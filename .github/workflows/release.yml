@@ -32,5 +32,9 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           V=$(node -p "require('./desktop/package.json').version")
-          gh release create "v$V" --title "Glose $V" --notes-file release/notes.md \
-            release/Glose-$V-Mac-AppleSilicon.zip release/Glose-$V-Mac-Intel.zip release/Glose-pour-Claude.mcpb release/latest.json docs/Glose-mode-emploi.pdf
+          FILES="release/Glose-$V-Mac-AppleSilicon.zip release/Glose-$V-Mac-Intel.zip release/Glose-pour-Claude.mcpb release/latest.json docs/Glose-mode-emploi.pdf"
+          if gh release view "v$V" >/dev/null 2>&1; then
+            gh release upload "v$V" $FILES --clobber   # version déjà publiée : on remplace les fichiers
+          else
+            gh release create "v$V" --title "Glose $V" --notes-file release/notes.md $FILES
+          fi
