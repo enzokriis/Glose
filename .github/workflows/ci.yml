@@ -21,7 +21,7 @@ jobs:
       - run: node --check claude-extension/server/index.js && node --check desktop/main.js && node --check desktop/preload.js
   mac:
     name: Application sur macOS (tests de bout en bout)
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
