@@ -22,6 +22,7 @@ jobs:
   mac:
     name: Application sur macOS (tests de bout en bout)
     runs-on: macos-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -36,10 +37,13 @@ jobs:
         env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' }
       - name: Tests de bout en bout (cœur)
         working-directory: e2e
+        timeout-minutes: 12
         run: node e2e.js
         env: { GLOSE_APP: '${{ github.workspace }}/desktop', GLOSE_CORPUS: '${{ github.workspace }}/app/testcorpus', GLOSE_EXT: '${{ github.workspace }}/claude-extension/server/index.js', GLOSE_SHOTS: '${{ runner.temp }}/shots' }
       - name: Tests de bout en bout (3.1 et suivantes)
+        if: always()
         working-directory: e2e
+        timeout-minutes: 12
         run: node e2e31.js
         env: { GLOSE_APP: '${{ github.workspace }}/desktop', GLOSE_CORPUS: '${{ github.workspace }}/app/testcorpus', GLOSE_EXT: '${{ github.workspace }}/claude-extension/server/index.js', GLOSE_SHOTS: '${{ runner.temp }}/shots' }
       - uses: actions/upload-artifact@v4

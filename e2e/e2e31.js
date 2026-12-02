@@ -6,8 +6,8 @@ const UD = ROOT + '/userdata', BR = UD + '/claude';
 const log = (...a) => console.log('•', ...a);
 const assert = (c, m) => { if (!c) { console.log('✗ ÉCHEC :', m); process.exitCode = 1; } else console.log('✓', m); };
 async function launch() {
-  const app = await electron.launch({ executablePath: ELECTRON, args: [APP, '--no-sandbox', `--user-data-dir=${UD}`], env: { ...process.env, ELECTRON_DISABLE_SECURITY_WARNINGS: '1' } });
-  const win = await app.firstWindow(); const errs = [];
+  const app = await electron.launch({ timeout: 90000, executablePath: ELECTRON, args: [APP, '--no-sandbox', `--user-data-dir=${UD}`], env: { ...process.env, ELECTRON_DISABLE_SECURITY_WARNINGS: '1' } });
+  console.log('• lancement'); const win = await app.firstWindow({ timeout: 60000 }); win.setDefaultTimeout(60000); console.log('• fenêtre ouverte'); const errs = [];
   win.on('pageerror', e => errs.push(String(e))); win.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   await win.setViewportSize({ width: 1440, height: 900 }).catch(() => { });
   await app.evaluate(({ dialog, shell }, o) => {
