@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-const SRC = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'src');
+import { fileURLToPath } from 'node:url';
+const SRC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src');
 // environnement minimal pour charger les modules sans navigateur
 const g = globalThis;
 g.window = g; g.localStorage = { getItem: () => null, setItem() { }, removeItem() { } };

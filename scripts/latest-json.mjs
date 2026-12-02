@@ -2,7 +2,8 @@
 // Les nouveautés sont prises dans CHANGELOG.md (section de la version).
 import fs from 'node:fs';
 import path from 'node:path';
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+import { fileURLToPath } from 'node:url';
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const v = JSON.parse(fs.readFileSync(path.join(ROOT, 'desktop/package.json'), 'utf8')).version;
 const log = fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8');
 const sec = log.split(/\n## /).find(s => s.startsWith(v) || s.startsWith('[' + v));
