@@ -34,7 +34,7 @@ select,input:not([type=checkbox]):not([type=color]),textarea{border:1px solid va
 select:focus,input:focus,textarea:focus{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc2)}
 textarea{width:100%;resize:vertical;font-size:13px;line-height:1.45}
 /* structure */
-#app{display:grid;grid-template-rows:50px 1fr;height:100vh}
+#app{display:grid;grid-template-rows:56px 1fr;height:100vh}
 header{display:flex;align-items:center;gap:18px;padding:0 16px;border-bottom:1px solid var(--line);background:var(--panel)}
 .brand{font:italic 600 22px var(--serif);letter-spacing:-.3px} .brand span{color:#c8553d}
 #pname{font-weight:600;cursor:text;padding:3px 6px;border-radius:5px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} #pname:hover{background:var(--chip)}
@@ -430,13 +430,50 @@ body.native header [data-act="help"],body.native header [data-act="close"]{displ
 .s1c{width:18px;height:18px;border-radius:50%;border:1.5px solid var(--line2);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;margin-top:1px}
 .s1.ok .s1c{background:var(--ok);border-color:var(--ok);color:#fff} .s1.ok b{color:var(--mute);text-decoration:line-through;font-weight:500}
 .rpinfo{background:var(--sub);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:11.5px/1.45 var(--mono);white-space:pre-wrap;max-height:160px;overflow:auto;color:var(--ink2)}
+
+.tabs2 button{white-space:nowrap}
+/* ===== 3.3 ===== */
+header .icon{width:34px;height:34px;color:var(--ink);border-radius:8px;display:inline-flex;align-items:center;justify-content:center} header .icon:hover{background:var(--chip)}
+header .icon .hi{width:20px;height:20px} .navbtns .icon .hi{width:22px;height:22px} .pal .hi{width:15px;height:15px;vertical-align:-3px}
+header .hright{gap:8px} header .hright>*{flex:none} header .hright>#status{flex:0 1 auto;min-width:24px} header .hright>#modeinfo{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:1500px){#status{max-width:160px}} @media (max-width:1320px){#status{max-width:26px}}
+@keyframes gFlash{0%{box-shadow:0 0 0 3px color-mix(in srgb,var(--fl,#ffc43c) 75%,transparent);background-color:color-mix(in srgb,var(--fl,#ffc43c) 45%,transparent)}100%{box-shadow:0 0 0 3px transparent}}
+.st{position:relative;background:none!important} .st .seg{position:absolute;left:0;right:0;top:0;bottom:0;border-radius:2px}
+.st.on:hover .seg{filter:brightness(1.15)}
+.ptext .xl{text-decoration:underline dotted 1.5px;text-decoration-color:var(--acc);text-underline-offset:4px}
+.chip.xlchip{border-color:var(--c);color:var(--c)}
+#linkbar{position:fixed;left:50%;top:64px;transform:translateX(-50%) translateY(-8px);opacity:0;pointer-events:none;z-index:58;background:var(--panel);border:1.5px solid var(--acc);border-radius:10px;padding:8px 12px;display:flex;gap:10px;align-items:center;box-shadow:0 8px 30px rgba(0,0,0,.15);font-size:13px;transition:.15s}
+#linkbar.on{opacity:1;pointer-events:auto;transform:translateX(-50%)}
+.xlpair{display:grid;grid-template-columns:1fr 28px 1fr;gap:8px;align-items:center;margin-bottom:12px} .xlpair blockquote{margin:4px 0;font:14px/1.5 var(--serif);max-height:180px;overflow:auto}
+.xlmid{text-align:center;font-size:20px;color:var(--acc)} .xlarrow{text-align:center;color:var(--mute);margin:4px 0}
+.xltypes{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0} .xlt{border:1.5px solid var(--line2);background:var(--card);border-radius:14px;padding:3px 11px;font-size:12.5px;cursor:pointer;color:var(--ink2)} .xlt.on{border-color:var(--c);color:var(--c);background:color-mix(in srgb,var(--c) 10%,transparent);font-weight:600}
+.xlb{color:var(--c);font-weight:600;font-size:12px}
+.subtabs{display:flex;gap:4px;margin:0 0 12px;border-bottom:1px solid var(--line)} .subtabs button{border:0;background:none;padding:6px 10px;cursor:pointer;color:var(--ink2);border-bottom:2px solid transparent;font-size:13px} .subtabs button.on{color:var(--ink);border-bottom-color:var(--acc);font-weight:600}
+.xltable{display:flex;flex-direction:column;gap:8px} .xlrow{display:grid;grid-template-columns:1fr 92px 1fr;gap:8px;align-items:stretch}
+.xlcell{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--card);cursor:pointer;font-size:12.5px} .xlcell p{margin:4px 0 0;font:13.5px/1.45 var(--serif)} .xlcell:hover{border-color:var(--acc)}
+.xlbadge{border:1.5px solid var(--c);color:var(--c);background:color-mix(in srgb,var(--c) 8%,transparent);border-radius:8px;cursor:pointer;font-size:11.5px;font-weight:600;line-height:1.3}
+.cmptab{display:grid;grid-template-columns:repeat(var(--n),minmax(240px,1fr));gap:10px;overflow-x:auto;padding-bottom:8px} .cmpcol{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:8px 10px;min-width:0} .cmpcol h4{margin:0 0 6px;font-size:13px}
+.cmpq{border-top:1px solid var(--line3);padding:6px 0;cursor:pointer} .cmpq p{margin:2px 0 0;font:13.5px/1.45 var(--serif)} .cmpq:hover p{color:var(--acc)} .silence{color:var(--mute);font-style:italic;text-align:center;padding:16px 0}
+.cmpdocs{margin-bottom:10px;font-size:13px} .cmpdocs .ilist{max-height:180px;overflow:auto;margin-top:6px}
+.proxgrid{display:grid;grid-template-columns:minmax(280px,1fr) minmax(280px,1fr);gap:16px;margin-bottom:14px}
+.nearrow{display:grid;grid-template-columns:1fr 120px 44px;gap:8px;align-items:center;padding:4px 6px;border-radius:6px;cursor:pointer;font-size:13px} .nearrow:hover{background:var(--hover)}
+.nbar{height:8px;background:var(--chip);border-radius:4px;overflow:hidden;display:block;min-width:60px} .nbar i{display:block;height:100%;background:var(--acc);border-radius:4px}
+.pairbox{padding:10px 12px} .pairbox h4{margin:0 0 8px} .pairbox p{margin:6px 0;font-size:12.5px;line-height:1.9}
+table.prox td{cursor:pointer;text-align:center;min-width:28px;font-size:11px} table.prox td.diag{background:var(--chip)}
+.convrow.silrow{grid-template-columns:minmax(180px,300px) auto auto 1fr} .convlist .tag{white-space:nowrap;justify-self:start;max-width:100%;overflow:hidden;text-overflow:ellipsis} .convlist{display:flex;flex-direction:column;gap:4px} .convrow{display:grid;grid-template-columns:minmax(180px,280px) 140px 60px 1fr;gap:10px;align-items:center;font-size:13px;padding:3px 0;border-bottom:1px solid var(--line3)}
+.srcmode{display:flex;align-items:center;gap:4px;margin:0 12px 6px 0} .srcmode .dstf{flex:1;margin-right:0}
+.fold{display:flex;align-items:center;gap:6px;padding:4px 12px;cursor:pointer;font-size:13px;font-weight:600;color:var(--ink2);user-select:none} .fold:hover{background:var(--hover)} .fold .tw{width:10px;font-size:10px;color:var(--mute)} .fold .fn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .fold .cnt{font-weight:400}
+.fic{display:inline-block;width:13px;height:10px;border:1.5px solid currentColor;border-radius:2px 2px 2px 2px;position:relative;flex:none;opacity:.75} .fic::before{content:"";position:absolute;left:-1.5px;top:-4px;width:6px;height:3px;border:1.5px solid currentColor;border-bottom:0;border-radius:2px 2px 0 0}
+.fold.dropon,.rootfold.dropon{background:var(--acc2);outline:1px dashed var(--acc)}
+.dfolders{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:8px;font-size:12px;color:var(--ink2)} .fchip{background:var(--chip);border-radius:10px;padding:1px 8px}
+.fiche textarea{width:100%;margin-top:6px} .pad1{padding:6px 14px}
 </style>
 </head>
 <body>
 <div id="app">
   <header>
     <div class="brand">Glose<span>.</span></div>
-    <div class="navbtns"><button class="icon" id="navBack" title="Retour (⌘[)" disabled>‹</button><button class="icon" id="navFwd" title="Avancer (⌘])" disabled>›</button></div>
+    <div class="navbtns"><button class="icon" id="navBack" title="Retour (⌘[)" disabled><svg class='hi' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M15 5l-7 7 7 7'/></svg></button><button class="icon" id="navFwd" title="Avancer (⌘])" disabled><svg class='hi' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M9 5l7 7-7 7'/></svg></button></div>
     <div id="pname" title="Renommer le projet"></div>
     <nav id="nav">
       <button data-view="code" class="on">Codage</button>
@@ -448,11 +485,11 @@ body.native header [data-act="help"],body.native header [data-act="close"]{displ
     </nav>
     <div class="hright">
       <span id="modeinfo"></span><button id="status" title="Enregistrement et sauvegardes"></button>
-      <button class="pal" id="palBtn" title="Aller à… (⌘P)">⌕ <span>Aller à…</span><kbd>⌘P</kbd></button>
-      <button class="icon" data-act="toggleinsp" title="Masquer / afficher l’inspecteur (⌘I)">▥</button>
-      <button class="icon" data-act="settings" title="Réglages">⚙</button>
-      <button class="icon" data-act="help" title="Aide et raccourcis">?</button>
-      <button class="icon" data-act="close" title="Fermer le projet">⏏</button>
+      <button class="pal" id="palBtn" title="Aller à… (⌘P)"><svg class='hi' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='11' cy='11' r='6.5'/><path d='M16 16l4.5 4.5'/></svg> <span>Aller à…</span><kbd>⌘P</kbd></button>
+      <button class="icon" data-act="toggleinsp" title="Masquer / afficher l’inspecteur (⌘I)"><svg class='hi' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3.5' y='4.5' width='17' height='15' rx='2.5'/><path d='M14.5 4.5v15'/></svg></button>
+      <button class="icon" data-act="settings" title="Réglages"><svg class='hi' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='12' r='3'/><path d='M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5a7.6 7.6 0 0 0-2.6 1.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 2.6-1.5l2.4 1 2-3.4z'/></svg></button>
+      <button class="icon" data-act="help" title="Aide et raccourcis"><svg class='hi' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='12' r='8.5'/><path d='M9.6 9.4a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.7'/><circle cx='12' cy='17' r='.6' fill='currentColor'/></svg></button>
+      <button class="icon" data-act="close" title="Fermer le projet"><svg class='hi' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M5 15l7-8 7 8z'/><path d='M5 19h14'/></svg></button>
     </div>
   </header>
   <main><aside id="left"></aside><section id="center"></section><aside id="right"></aside></main>

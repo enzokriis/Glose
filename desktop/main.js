@@ -19,7 +19,7 @@ function createWindow() {
   win = new BrowserWindow({
     width: st.width || 1440, height: st.height || 900, x: st.x, y: st.y, minWidth: 1000, minHeight: 640,
     title: 'Glose', backgroundColor: nativeTheme.shouldUseDarkColors ? '#1c1b19' : '#f7f4ee', show: false,
-    titleBarStyle: isMac ? 'hiddenInset' : 'default', trafficLightPosition: { x: 14, y: 17 },
+    titleBarStyle: isMac ? 'hiddenInset' : 'default', ...(isMac ? { trafficLightPosition: { x: 14, y: 17 } } : { icon: path.join(__dirname, 'icons', 'Glose.ico'), autoHideMenuBar: false }),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: true, webSecurity: true },
   });
   if (st.max) win.maximize();
@@ -52,6 +52,12 @@ function createWindow() {
 }
 
 /* ---------- fichiers ---------- */
+// Windows : un antivirus ou OneDrive peut verrouiller un fichier un court instant → on réessaie
+async function renameRetry(a, b) {
+  for (let i = 0; ; i++) {
+    try { return await fsp.rename(a, b); } catch (e) { if (process.platform !== 'win32' || !['EPERM', 'EACCES', 'EBUSY'].includes(e.code) || i >= 8) throw e; await new Promise(r => setTimeout(r, 60 * (i + 1))); }
+  }
+}
 async function writeAtomic(p, data) {
   const buf = Buffer.isBuffer(data) ? data : typeof data === 'string' ? Buffer.from(data, 'utf8') : Buffer.from(data.buffer ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : data);
   await fsp.mkdir(path.dirname(p), { recursive: true });
@@ -60,7 +66,7 @@ async function writeAtomic(p, data) {
   try { await fh.writeFile(buf); await fh.sync(); } finally { await fh.close(); }
   const st = await fsp.stat(tmp);
   if (st.size !== buf.length) { await fsp.rm(tmp, { force: true }); throw new Error(`écriture incomplète (${st.size}/${buf.length} octets)`); }
-  await fsp.rename(tmp, p);
+  await renameRetry(tmp, p);
   try { const d = await fsp.open(path.dirname(p), 'r'); await d.sync().catch(() => { }); await d.close(); } catch { }
   const f = await fsp.stat(p);
   return { size: f.size, mtime: f.mtimeMs };
@@ -80,7 +86,9 @@ function grant(p) {
   R.add(r); const list = [...R].slice(-400); ROOTS = new Set(list);
   fsp.writeFile(ROOTS_FILE(), JSON.stringify(list)).catch(() => { });
 }
-function inside(p, root) { return p === root || p.startsWith(root.endsWith(path.sep) ? root : root + path.sep); }
+// sous Windows, les chemins ne tiennent pas compte de la casse
+const lc = s => process.platform === 'win32' ? s.toLowerCase() : s;
+function inside(p, root) { p = lc(p); root = lc(root); return p === root || p.startsWith(root.endsWith(path.sep) ? root : root + path.sep); }
 function check(p, mode = 'rw') {
   if (typeof p !== 'string' || !p) throw new Error('chemin invalide');
   const r = path.resolve(p);
@@ -119,7 +127,7 @@ ipcMain.handle('list', safe(async p => (await fsp.readdir(check(p, 'r'), { withF
 ipcMain.handle('mkdir', safe(async p => { await fsp.mkdir(check(p), { recursive: true }); }));
 ipcMain.handle('writeAtomic', safe((p, d) => writeAtomic(check(p), d)));
 ipcMain.handle('remove', safe(async p => { p = check(p); if (roots().has(p)) throw new Error('refus de supprimer un dossier racine'); await fsp.rm(p, { recursive: true, force: true }); }));
-ipcMain.handle('copyFile', safe(async (a, b) => { a = check(a, 'r'); b = check(b); await fsp.mkdir(path.dirname(b), { recursive: true }); const tmp = b + '.tmp'; await fsp.copyFile(a, tmp); await fsp.rename(tmp, b); }));
+ipcMain.handle('copyFile', safe(async (a, b) => { a = check(a, 'r'); b = check(b); await fsp.mkdir(path.dirname(b), { recursive: true }); const tmp = b + '.tmp'; await fsp.copyFile(a, tmp); await renameRetry(tmp, b); }));
 ipcMain.handle('openExternal', safe(async u => { if (!URL_OK.test(String(u))) throw new Error('lien non autorisé'); return shell.openExternal(u); }));
 ipcMain.handle('grantDropped', safe(async p => { grant(p); }));
 ipcMain.handle('openPath', safe(async p => { p = check(p, 'r'); const st = await fsp.stat(p).catch(() => null); if (!st) throw new Error('introuvable'); if (!st.isDirectory() && !OPENABLE.test(p)) throw new Error('type de fichier non ouvert par Glose'); return shell.openPath(p); }));
@@ -187,7 +195,7 @@ function buildMenu() {
     { type: 'separator' },
     { label: 'Enregistrer', accelerator: 'CmdOrCtrl+S', click: send('save') },
     { label: 'Sauvegardes…', click: send('backups') },
-    { label: 'Afficher le dossier du projet dans le Finder', click: send('reveal') },
+    { label: isMac ? 'Afficher le dossier du projet dans le Finder' : 'Afficher le dossier du projet dans l’Explorateur', click: send('reveal') },
     { label: 'Supprimer le projet…', click: send('deleteProject') },
     { type: 'separator' },
     { label: 'Fermer le projet', accelerator: 'CmdOrCtrl+Shift+W', click: send('closeProject') },
@@ -241,6 +249,7 @@ const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) app.quit();
 else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+  if (process.platform === 'win32') app.setAppUserModelId('fr.glose.app');
   app.whenReady().then(() => { buildMenu(); createWindow(); });
   app.on('activate', () => { if (!win) createWindow(); });
   app.on('window-all-closed', () => { app.quit(); });

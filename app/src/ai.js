@@ -147,10 +147,10 @@ function aiRender() {
   b.style.display = '';
   const on = aiOn(); b.classList.toggle('on', on);
   b.innerHTML = `<span class="aidot"></span>Claude${AI.sugs.length ? ` <b>${AI.sugs.length}</b>` : ''}`;
-  b.title = !NATIVE ? 'Claude : disponible dans l’application Mac' : on ? `Claude peut lire ce projet (filtré)${AI.sugs.length ? ' — ' + AI.sugs.length + ' suggestion(s) en attente' : ''}` : 'Claude est désactivé pour ce projet';
+  b.title = !NATIVE ? 'Claude : disponible dans l’application Glose (Mac ou Windows)' : on ? `Claude peut lire ce projet (filtré)${AI.sugs.length ? ' — ' + AI.sugs.length + ' suggestion(s) en attente' : ''}` : 'Claude est désactivé pour ce projet';
 }
 function aiMenu(e) {
-  if (!NATIVE) { toast('Claude est disponible dans l’application Mac de Glose'); return; }
+  if (!NATIVE) { toast('Claude est disponible dans l’application Glose (Mac ou Windows)'); return; }
   const r = e.currentTarget.getBoundingClientRect(); const on = aiOn();
   ctxMenu(r.left, r.bottom + 4, [
     { head: on ? 'Claude peut lire ce projet' : 'Claude est désactivé' },
@@ -186,10 +186,10 @@ function aiSettings() {
   if (!P) return; const s = P.settings;
   const docs = [...P.documents].sort((a, b) => collator.compare(a.name, b.name));
   openModal('Claude — réglages et confidentialité', `
-    ${!NATIVE ? '<div class="warnbox">Claude n’est disponible que dans l’application Mac de Glose.</div>' : ''}
+    ${!NATIVE ? '<div class="warnbox">Claude n’est disponible que dans l’application Glose (Mac ou Windows).</div>' : ''}
     <div class="aiswitch"><label class="switch"><input type="checkbox" id="aiOn"${s.ai ? ' checked' : ''}${NATIVE ? '' : ' disabled'}><span></span></label><div><b>Claude peut lire ce projet</b><br><span class="muted small">Désactivé : Claude n’a accès à rien (les fichiers d’échange sont effacés).</span></div></div>
     <h4>Comment ça marche</h4>
-    <ol class="small steps"><li>Installez une fois l’extension « Glose » dans <b>Claude Desktop</b> (l’application Claude pour Mac, incluse dans l’abonnement Pro) : <button class="btn sm" id="aiInst">Installer l’extension…</button></li>
+    <ol class="small steps"><li>Installez une fois l’extension « Glose » dans <b>Claude Desktop</b> (l’application Claude pour Mac ou Windows, incluse dans l’abonnement Pro) : <button class="btn sm" id="aiInst">Installer l’extension…</button></li>
       <li>Dans Claude Desktop, demandez par exemple : « Regarde ma sélection dans Glose et propose des codes », « Résume l’entretien 3 », « Quels passages illustrent le code Sanction ? ».</li>
       <li>Claude Desktop vous demande d’autoriser chaque outil de Glose. Ses propositions arrivent dans Glose (bouton <b>Claude</b> en haut) : vous les acceptez ou les refusez.</li></ol>
     <h4>Ce qui n’est jamais transmis</h4>
@@ -287,6 +287,8 @@ function aiShowSuggestions() {
       const r = addRef(x._d.id, c.id, x._loc.start, x._loc.end); if (r) { r.by = 'claude'; if (it.justification) r.comment = (r.comment ? r.comment + '\n' : '') + '✳ ' + it.justification; }
       log(`Codage proposé par Claude accepté : « ${c.name} » — ${x._d.name}, § ${paraIndexAt(x._d, x._loc.start) + 1}`, 'claude');
       if (UI.view === 'code' && UI.docId === x._d.id) rerenderRange(x._d.id, x._loc.start, x._loc.end);
+    } else if (x.type === 'correspondances') {
+      createLink(x._a, x._b, x._type, it.justification ? '✳ ' + it.justification : '', 'claude');
     } else if (x.type === 'memo') {
       const links = []; for (const l of it.liens || []) { const c = aiFindCode(l); if (c) links.push({ t: 'code', id: c.id }); else { const d = aiFindDoc(l); if (d) links.push({ t: 'doc', id: d.id }); } }
       const mm = newMemo(it.titre || 'Mémo proposé par Claude', links); mm.text = it.texte || ''; mm.by = 'claude'; log(`Mémo proposé par Claude accepté : « ${mm.title} »`, 'claude');

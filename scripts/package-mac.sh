@@ -1,12 +1,12 @@
 #!/bin/bash
-# Fabrique les deux archives Mac (Apple Silicon et Intel) dans release/.
+# Fabrique l'archive Mac (Apple Silicon ; ARCHS="arm64 x64" pour ajouter Intel) dans release/.
 # Sur un Mac : signature ad hoc (pas de compte développeur Apple). Ailleurs : archives non signées.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; cd "$ROOT"
 V=$(node -p "require('./desktop/package.json').version")
 EXTRA=${ELECTRON_ZIP_DIR:+--electron-zip-dir=$ELECTRON_ZIP_DIR}
-rm -rf build && mkdir -p build release
-for ARCH in arm64 x64; do
+rm -rf build/Glose-darwin-* build/stage && mkdir -p build release
+for ARCH in ${ARCHS:-arm64}; do
   (cd desktop && npx --no-install electron-packager . Glose --platform=darwin --arch=$ARCH $EXTRA \
     --icon=icons/Glose.icns --out="$ROOT/build" --app-bundle-id=fr.glose.app --app-version=$V --build-version=$V \
     --app-copyright="Enzo Jadot" --app-category-type=public.app-category.education --no-asar --overwrite --quiet \

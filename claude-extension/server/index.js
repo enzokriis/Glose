@@ -9,7 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 
-const VERSION = '3.2.0';
+const VERSION = '3.3.0';
 function bridgeDir() {
   if (process.env.GLOSE_BRIDGE) return process.env.GLOSE_BRIDGE;
   const h = os.homedir();
@@ -59,6 +59,8 @@ const TOOLS = [
   { name: 'glose_selection', description: "Ce que le chercheur regarde en ce moment dans Glose : la source ouverte et le passage sélectionné. Utile quand il dit « ce passage », « ma sélection », « cet entretien ».", inputSchema: { type: 'object', properties: {} }, ro: true },
   { name: 'glose_memos', description: "Mémos analytiques du projet (seulement si le chercheur a choisi de les partager).", inputSchema: { type: 'object', properties: {} }, ro: true },
   { name: 'glose_proposer_codages', description: "Propose au chercheur de coder des passages. Rien n'est modifié : les propositions apparaissent dans Glose, où il les accepte ou les refuse. Citez le passage EXACTEMENT tel qu'il figure dans la source (copie littérale, sans reformulation), avec le numéro de paragraphe. Préférez les codes existants ; un code inexistant sera proposé comme nouveau code.", inputSchema: { type: 'object', properties: { propositions: { type: 'array', minItems: 1, maxItems: 50, items: { type: 'object', properties: { source: { type: 'string', description: 'Identifiant ou nom de la source' }, paragraphe: { type: 'integer', description: 'Numéro du paragraphe (§)' }, citation: { type: 'string', description: 'Passage exact à coder (une phrase à quelques phrases)' }, code: { type: 'string', description: 'Identifiant, nom ou chemin du code' }, parent: { type: 'string', description: 'Pour un nouveau code : code parent (facultatif)' }, justification: { type: 'string', description: 'Pourquoi ce code (une phrase)' } }, required: ['source', 'citation', 'code'] } } }, required: ['propositions'] } },
+  { name: 'glose_correspondances', description: "Correspondances déjà établies par le chercheur entre passages de sources différentes (confirme, contredit, précise, même événement, même formule…), et classement des sources en dossiers.", inputSchema: { type: 'object', properties: {} }, ro: true },
+  { name: 'glose_proposer_correspondances', description: "Propose de relier deux passages de sources différentes (ou de la même source) qui se répondent : l'un confirme, contredit ou précise l'autre, ils racontent le même événement, ou ils emploient la même formule. Rien n'est modifié : le chercheur accepte ou refuse dans Glose. Citez chaque passage EXACTEMENT (copie littérale), avec son numéro de paragraphe.", inputSchema: { type: 'object', properties: { propositions: { type: 'array', minItems: 1, maxItems: 30, items: { type: 'object', properties: { source_a: { type: 'string', description: 'Identifiant ou nom de la première source' }, paragraphe_a: { type: 'integer' }, citation_a: { type: 'string', description: 'Passage exact de la première source' }, source_b: { type: 'string' }, paragraphe_b: { type: 'integer' }, citation_b: { type: 'string' }, type: { type: 'string', enum: ['confirme', 'contredit', 'precise', 'evenement', 'formule', 'autre'], description: 'confirme · contredit · precise (apporte une précision) · evenement (même événement raconté) · formule (même expression employée) · autre' }, justification: { type: 'string', description: 'En quoi ces passages se répondent (une phrase)' } }, required: ['source_a', 'citation_a', 'source_b', 'citation_b', 'type'] } } }, required: ['propositions'] } },
   { name: 'glose_proposer_memo', description: "Propose un mémo analytique (synthèse, hypothèse, comparaison). Le chercheur le valide dans Glose avant qu'il ne soit ajouté.", inputSchema: { type: 'object', properties: { titre: { type: 'string' }, texte: { type: 'string' }, liens: { type: 'array', items: { type: 'string' }, description: 'Codes ou sources concernés (facultatif)' } }, required: ['titre', 'texte'] } },
   { name: 'glose_proposer_definition', description: "Propose une définition opératoire pour un code, avec critères d'inclusion et d'exclusion. Le chercheur la valide dans Glose.", inputSchema: { type: 'object', properties: { code: { type: 'string' }, definition: { type: 'string' }, inclusion: { type: 'string' }, exclusion: { type: 'string' } }, required: ['code', 'definition'] } },
 ];
@@ -136,6 +138,20 @@ function call(name, a = {}) {
       journal(ctx, name, `a proposé ${items.length} codage(s)`, {});
       return `${items.length} proposition(s) de codage transmise(s) à Glose. Le chercheur va les examiner (bouton « Claude » de Glose) et les accepter ou les refuser.${unknown ? ` Attention : ${unknown} proposition(s) visent une source inconnue.` : ''}`;
     }
+    case 'glose_correspondances': {
+      journal(ctx, name, 'a consulté les correspondances entre sources', {});
+      const nm = id => ctx.sources.find(s => s.id === id)?.nom || id;
+      const L = (ctx.correspondances || []).map((c, i) => `${i + 1}. [${c.type}] ${nm(c.a.source)} § ${c.a.paragraphe} ⇄ ${nm(c.b.source)} § ${c.b.paragraphe}\n   « ${c.a.citation} »\n   « ${c.b.citation} »${c.note ? '\n   Note : ' + c.note : ''}`);
+      const D = (ctx.dossiers || []).filter(d => d.sources.length).map(d => `- ${d.nom} : ${d.sources.map(nm).join(', ')}`);
+      return (L.length ? 'Correspondances :\n' + L.join('\n') : 'Aucune correspondance établie pour l’instant.') + (D.length ? '\n\nDossiers :\n' + D.join('\n') : '');
+    }
+    case 'glose_proposer_correspondances': {
+      const items = (a.propositions || []).map(p => ({ source_a: findSource(ctx, p.source_a)?.id || p.source_a, paragraphe_a: p.paragraphe_a, citation_a: String(p.citation_a || ''), source_b: findSource(ctx, p.source_b)?.id || p.source_b, paragraphe_b: p.paragraphe_b, citation_b: String(p.citation_b || ''), type: p.type || 'autre', justification: p.justification }));
+      if (!items.length) throw new Error('Aucune proposition.');
+      suggest(ctx, 'correspondances', items);
+      journal(ctx, name, `a proposé ${items.length} correspondance(s)`, {});
+      return `${items.length} correspondance(s) transmise(s) à Glose. Le chercheur va les examiner (bouton « Claude ») et les accepter ou les refuser.`;
+    }
     case 'glose_proposer_memo': {
       suggest(ctx, 'memo', [{ titre: a.titre, texte: a.texte, liens: a.liens || [] }]);
       journal(ctx, name, `a proposé un mémo : « ${a.titre} »`, {});
@@ -155,6 +171,7 @@ function call(name, a = {}) {
 const send = o => process.stdout.write(JSON.stringify(o) + '\n');
 const PROMPTS = [
   { name: 'analyser-selection', description: 'Analyser le passage sélectionné dans Glose et proposer des codes', text: "Regarde le passage que j'ai sélectionné dans Glose (outil glose_selection). Situe-le dans l'entretien, puis propose 1 à 4 codages en t'appuyant sur les définitions de mes codes existants (glose_codes). Envoie tes propositions avec glose_proposer_codages, en citant exactement le texte." },
+  { name: 'comparer-entretiens', description: 'Comparer deux entretiens et proposer des correspondances', arguments: [{ name: 'a', description: 'Premier entretien', required: true }, { name: 'b', description: 'Second entretien', required: true }], text: "Lis les entretiens « {a} » et « {b} » dans Glose (et glose_correspondances pour ce qui est déjà relié). Repère les passages qui se répondent : l'un confirme, contredit ou précise l'autre, ils racontent le même événement, ou reprennent la même formule. Propose-les avec glose_proposer_correspondances, en citant exactement chaque passage avec son §. Ne propose que des rapprochements solides, et explique chacun en une phrase." },
   { name: 'resumer-source', description: 'Résumer une source du projet', arguments: [{ name: 'source', description: 'Nom ou numéro de la source', required: true }], text: "Lis la source « {source} » dans Glose et fais-en un résumé analytique structuré (thèmes, positions de l'enquêté, passages saillants avec § ). N'invente rien et signale les passages non communiqués." },
 ];
 function handle(msg) {

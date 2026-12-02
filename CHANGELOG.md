@@ -1,5 +1,18 @@
 # Journal des versions
 
+## 3.3.0
+
+- Version Windows (10 et 11, 64 bits), en plus de la version Mac
+- Dossiers de sources, en arborescence : une source peut appartenir à plusieurs dossiers (glisser-déposer, clic droit)
+- Fiche de l’entretien : durée, mode, enregistrement, consentement, personnes présentes, prise de contact, notes
+- Renommer une source dans Glose (double-clic, F2 ou clic droit)
+- Correspondances entre passages d’entretiens différents : confirme, contredit, précise, même événement, même formule
+- Onglet Analyses › Comparer : correspondances, tableau comparatif par thème, proximité entre entretiens, convergences et silences
+- Claude peut proposer des correspondances, que vous validez une à une
+- Table des enquêtés et de leurs pseudonymes (Excel), avec avertissement de confidentialité
+- Analyses et portée filtrables par dossier ; matrices « par dossier »
+- Le clignotement après un codage prend la couleur du code ; les barres de marge suivent exactement les lignes surlignées
+- Barre du haut plus lisible, icônes plus grandes
 ## 3.2.0
 
 - Vérification des mises à jour, une fois par jour et avec votre accord (menu Aide › Rechercher des mises à jour)

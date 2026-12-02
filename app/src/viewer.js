@@ -15,7 +15,7 @@ function paneCtx(doc) {
   const show = activeCodeFilter();
   return {
     doc, show, refs: P.refs.filter(r => r.docId === doc.id && !r.orphan).sort((a, b) => a.start - b.start),
-    links: P.caseLinks.filter(l => l.docId === doc.id && !l.orphan), rx: P.restricted.filter(x => x.docId === doc.id && !x.orphan),
+    links: P.caseLinks.filter(l => l.docId === doc.id && !l.orphan), rx: P.restricted.filter(x => x.docId === doc.id && !x.orphan), xe: (P.xends || []).filter(x => x.docId === doc.id && !x.orphan),
     marks: [...(doc.marks || [])].sort((a, b) => a.s - b.s), turns: speakerTurns(doc), ps: paras(doc),
     pages: new Map((doc.pageStarts || []).map((s, i) => [s, i + 1])), media: !!doc.media,
     cols: P.settings.margin === 'labels' ? null : stripeCols(doc),
@@ -30,6 +30,7 @@ function paraHtml(ctx, i) {
   const mP = ctx.marks.filter(m => m.s < p.end && m.e > p.start);
   const bounds = new Set([p.start, p.end]);
   const addB = (s, e) => { bounds.add(Math.max(s, p.start)); bounds.add(Math.min(e, p.end)); };
+  const eP = (ctx.xe || []).filter(x => x.start < p.end && x.end > p.start); eP.forEach(x => addB(x.start, x.end));
   inP.forEach(r => addB(r.start, r.end)); lP.forEach(l => addB(l.start, l.end)); xP.forEach(x => addB(x.start, x.end)); mP.forEach(m => addB(m.s, m.e));
   const act = UI.activeRef ? ctx.refs.find(r => r.id === UI.activeRef) : null; const actIn = act && act.start < p.end && act.end > p.start;
   if (actIn) addB(act.start, act.end);
@@ -47,6 +48,7 @@ function paraHtml(ctx, i) {
     for (const m of mP) if (m.s < e && m.e > a) cls.push('m-' + m.t);
     if (lP.some(l => l.start < e && l.end > a)) cls.push('kl');
     if (xP.some(x => x.start < e && x.end > a)) cls.push('rx');
+    if (eP.some(x => x.start < e && x.end > a)) cls.push('xl');
     const ts = tsP.find(t => t.s <= a && t.e >= e); if (ts) cls.push('ts');
     let style = '';
     if (cov.length) {
@@ -63,10 +65,11 @@ function paraHtml(ctx, i) {
   let margin = '';
   const extra = [];
   for (const l of lP.filter(l => l.start >= p.start)) { const k = caseById(l.caseId); if (k) extra.push(`<button class="chip kchip" data-link="${l.id}" title="Cas : ${esc(k.name)}">◆ ${esc(k.name)}</button>`); }
+  for (const x of eP.filter(x => x.start >= p.start)) { const l = (P.xlinks || []).find(k => k.id === x.linkId); const o = xlOther(x); if (l && o) extra.push(`<button class="chip xlchip" data-xend="${x.id}" style="--c:${xlType(l.type)[2]}" title="${esc(xlType(l.type)[1])} — ${esc(docById(o.docId)?.name || '')}, § ${paraIndexAt(docById(o.docId), o.start) + 1}${l.note ? ' — ' + esc(l.note) : ''}">⇄ ${esc(xlType(l.type)[1])}</button>`); }
   for (const x of xP.filter(x => x.start >= p.start)) extra.push(`<button class="chip xchip" data-rx="${x.id}" title="${esc(x.note || 'Passage non citable')}">⊘ non citable</button>`);
   if (ctx.cols) {
     const shown = ctx.cols.slice(0, 14);
-    const cells = shown.map(id => { const has = inP.some(r => r.codeId === id); const c = codeById(id); return `<span class="st${has ? ' on' : ''}"${has ? ` style="background:${c.color}" data-stcode="${id}" title="${esc(codePath(id))}"` : ''}></span>`; }).join('');
+    const cells = shown.map(id => stripeCell(id, inP)).join('');
     margin = `<div class="stripes">${cells}</div><div class="mextra">${extra.join('')}</div>`;
   } else {
     const chips = inP.filter(r => r.start >= p.start).map(r => { const c = codeById(r.codeId); return c ? `<button class="chip" data-ref="${r.id}" title="${esc(codePath(c.id))}${r.comment ? ' — ' + esc(r.comment) : ''}"><i style="background:${c.color}"></i>${esc(c.name)}${r.comment ? ' ✎' : ''}</button>` : ''; });
@@ -106,7 +109,7 @@ function renderViewer() {
   if (!doc) {
     c.innerHTML = `<div class="empty-center"><div class="glyph">§</div>
       <h2>${P.documents.length ? 'Choisissez une source à coder' : 'Commencez par importer vos sources'}</h2>
-      <p>${P.documents.length ? 'Sélectionnez une source dans la colonne de gauche, ou ⌘P pour la chercher.' : 'Entretiens transcrits (.docx), archives (.pdf, y compris scannées), notes Markdown/Obsidian (.md), texte brut (.txt) et transcriptions Whisper (.txt, .srt, .vtt).'}</p>
+      <p>${P.documents.length ? 'Sélectionnez une source dans la colonne de gauche, ou ' + MOD + 'P pour la chercher.' : 'Entretiens transcrits (.docx), archives (.pdf, y compris scannées), notes Markdown/Obsidian (.md), texte brut (.txt) et transcriptions Whisper (.txt, .srt, .vtt).'}</p>
       ${P.documents.length ? '' : '<button class="btn primary" data-act="import">Importer des sources</button>'}</div>`;
     return;
   }

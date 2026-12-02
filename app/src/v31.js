@@ -53,21 +53,24 @@ function statusFilterHtml() {
 }
 
 /* ---------- menu contextuel des sources ---------- */
-function docMenu(d, x, y) {
-  const native = FS.dir?.native && d.path;
+function docMenu(d, x, y, inFolder) {
+  const native = FS.dir?.native && d.path; const fold = inFolder ? folderById(inFolder) : null;
   ctxMenu(x, y, [
     { head: d.name },
     { label: 'Ouvrir', icon: '▤', run: () => openDoc(d.id) },
+    { label: 'Renommer…', icon: '✎', key: 'F2', run: () => renameDoc(d) },
     d.id !== UI.docId && UI.docId ? { label: 'Ouvrir à côté (comparer)', icon: '◫', run: () => { UI.docId2 = d.id; UI.view = 'code'; renderAll(); } } : null,
     { label: 'Rechercher dans cette source', icon: '⌕', key: MOD + 'F', run: () => { if (UI.docId !== d.id) openDoc(d.id); setTimeout(openFind, 30); } },
     '-',
     d.status === 'done' ? { label: 'Marquer comme non traitée', icon: '○', run: () => setDocStatus(d, null) } : { label: 'Marquer comme traitée', icon: '<b class="ok">✓</b>', run: () => setDocStatus(d, 'done') },
     d.status === 'wip' ? { label: 'Retirer « en cours »', icon: '○', run: () => setDocStatus(d, null) } : { label: 'Marquer « en cours »', icon: WIPI, run: () => setDocStatus(d, 'wip') },
     '-',
+    { label: 'Dossiers…', icon: '▭', run: () => pickFolders(d) },
+    fold ? { label: `Retirer du dossier « ${fold.name} »`, icon: '−', run: () => removeDocFromFolder(d.id, fold.id) } : null,
     { label: 'Attribuer les tours de parole…', icon: '☰', run: () => assignSpeakers(d) },
     d.media ? null : { label: 'Associer un enregistrement…', icon: '♪', run: () => { openDoc(d.id); setTimeout(() => $('#docMedia')?.click(), 60); } },
     NATIVE ? (d.privacy === 'nocite' ? { label: 'Jamais transmise à Claude (non citable)', icon: '⊘', disabled: true } : d.aiExclude ? { label: 'Autoriser Claude à lire cette source', icon: '✳', run: () => setAiExclude(d, false) } : { label: 'Exclure de Claude', icon: '⊘', run: () => setAiExclude(d, true) }) : null,
-    native ? { label: 'Afficher dans le Finder', icon: '↗', run: () => NATIVE.showItem(pjoin(FS.dir.path, d.path)) } : null,
+    native ? { label: 'Afficher dans ' + FINDER, icon: '↗', run: () => NATIVE.showItem(pjoin(FS.dir.path, d.path)) } : null,
     '-',
     { label: 'Modifier le texte (exceptionnel)…', icon: '✎', run: () => editWholeText(d) },
     { label: 'Retirer du projet…', icon: '✕', danger: true, run: () => { UI.docId = d.id; doAct('deldoc'); } },
@@ -85,8 +88,11 @@ function textMenu(e) {
   ctxMenu(e.clientX, e.clientY, [
     sel ? { label: 'Coder la sélection…', icon: '◉', key: MOD + 'K', run: () => { selectOffsets(sel.start, sel.end, sel.docId); openCodePopover(sel); } } : null,
     sel ? { label: 'Citer…', icon: '❝', key: '⇧' + MOD + 'C', run: () => openCite(sel) } : null,
+    sel ? { label: 'Relier à un autre passage…', icon: '⇄', run: () => startLink(sel) } : null,
+    ...(!sel && off != null ? (P.xends || []).filter(x => x.docId === d.id && !x.orphan && x.start <= off && x.end > off).map(x => ({ label: `Voir la correspondance « ${xlType((P.xlinks.find(l => l.id === x.linkId) || {}).type)[1]} »`, icon: '⇄', run: () => { UI.insp = { type: 'xlink', id: x.linkId }; showInspector(); renderInspector(); } })) : []),
     sel ? { label: 'Copier', icon: '⧉', run: () => copyRich({ text: d.text.slice(sel.start, sel.end) }).then(() => toast('Copié')) } : null,
     ...here.map(r => ({ label: `Citer le passage « ${codeById(r.codeId)?.name} »…`, icon: '❝', run: () => openCite(r) })),
+    ...here.slice(0, 2).map(r => ({ label: `Relier le passage « ${codeById(r.codeId)?.name} »…`, icon: '⇄', run: () => startLink(r) })),
     ...here.slice(0, 3).map(r => ({ label: `Ajuster les bornes « ${codeById(r.codeId)?.name} »`, icon: '↔', run: () => { UI.insp = { type: 'refs', ids: [r.id] }; UI.activeRef = r.id; showInspector(); renderInspector(); rerenderRange(r.docId, r.start, r.end); } })),
     (sel || here.length) ? '-' : null,
     { label: 'Rechercher dans cette source', icon: '⌕', key: MOD + 'F', run: () => openFind(sel ? d.text.slice(sel.start, sel.end).slice(0, 80) : '') },
@@ -107,7 +113,7 @@ document.addEventListener('contextmenu', e => {
     return;
   }
   if (e.target.closest('input, textarea, select')) return;
-  const di = e.target.closest('.ditem'); if (di) { e.preventDefault(); docMenu(docById(di.dataset.doc), e.clientX, e.clientY); return; }
+  const di = e.target.closest('.ditem'); if (di) { e.preventDefault(); docMenu(docById(di.dataset.doc), e.clientX, e.clientY, di.dataset.infolder); return; }
   const cn = e.target.closest('.cnode'); if (cn) { e.preventDefault(); codeMenu(codeById(cn.dataset.code), e.clientX, e.clientY); return; }
   if (e.target.closest('article.docview')) { e.preventDefault(); textMenu(e); }
 });
@@ -129,7 +135,7 @@ function recentMenu(i, x, y) {
   ctxMenu(x, y, [
     { head: r.name },
     { label: 'Ouvrir', icon: '▤', run: () => $(`[data-recent="${i}"]`)?.click() },
-    { label: 'Afficher dans le Finder', icon: '↗', run: () => NATIVE.showItem(pjoin(r.path, PROJECT_FILE)) },
+    { label: 'Afficher dans ' + FINDER, icon: '↗', run: () => NATIVE.showItem(pjoin(r.path, PROJECT_FILE)) },
     { label: 'Retirer de la liste', icon: '−', run: () => { localStorage.setItem('glose:recent', JSON.stringify(recentList().filter(x => x.path !== r.path))); showStart(); } },
     '-',
     { label: 'Supprimer le projet…', icon: '✕', danger: true, run: () => deleteProjectDialog(r.path, r.name) },
@@ -278,7 +284,7 @@ window.addEventListener('mouseup', () => {
 document.addEventListener('selectionchange', () => { if (!P || UI.view !== 'code') return; const s = currentSelectionOffsets(true); if (s) UI._lastSel = s; });
 
 /* ---------- édition exceptionnelle du texte ---------- */
-const EDIT_WARN = '<div class="warnbox small"><b>Usage exceptionnel.</b> Le texte de Glose ne correspondra plus exactement au fichier d’origine. Les codages, cas, passages non citables et mises en forme sont recalés automatiquement ; chaque modification est notée dans le journal et peut être annulée (⌘Z).</div>';
+const EDIT_WARN = '<div class="warnbox small"><b>Usage exceptionnel.</b> Le texte de Glose ne correspondra plus exactement au fichier d’origine. Les codages, cas, passages non citables et mises en forme sont recalés automatiquement ; chaque modification est notée dans le journal et peut être annulée (' + MOD + 'Z).</div>';
 function afterTextEdit(d) {
   d.speakers = detectSpeakers(d, d.speakers || {}); touch();
   if (UI.view === 'code') rerenderViewerKeep(); renderLeft(); renderInspector();
@@ -479,7 +485,7 @@ async function deleteProjectDialog(path, name) {
       <label class="radio"><input type="radio" name="delw" value="all"><span><b>Tout le dossier, sources comprises</b><br><span class="muted small"><code>${esc(folder || '')}</code></span></span></label>
     </div>
     ${current ? '<label class="chk"><input type="checkbox" id="delBk"> exporter d’abord une sauvegarde complète (.json)</label>' : ''}
-    <p class="muted small">${native ? 'Les éléments sont placés dans la Corbeille du Mac : vous pouvez les récupérer tant qu’elle n’est pas vidée.' : 'Attention : dans le navigateur, la suppression est définitive.'}</p>
+    <p class="muted small">${native ? 'Les éléments sont placés dans la Corbeille ' + (THIS_PC === 'ce Mac' ? 'du Mac' : 'de l’ordinateur') + ' : vous pouvez les récupérer tant qu’elle n’est pas vidée.' : 'Attention : dans le navigateur, la suppression est définitive.'}</p>
     <div class="btnrow"><button class="btn danger" id="delGo">Supprimer</button><button class="btn ghost" data-mclose>Annuler</button></div>`, m => {
     $('#delGo', m).onclick = async () => {
       const all = $('[name="delw"]:checked', m).value === 'all';

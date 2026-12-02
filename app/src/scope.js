@@ -13,9 +13,14 @@ function scopePred(S) {
   if (S.caseId) preds.push(x => casesOfRange(x.docId, x.start, x.end).includes(S.caseId));
   if (S.kAttr && S.kVal) { const [, aid] = S.kAttr.split('|'); preds.push(x => casesOfRange(x.docId, x.start, x.end).some(id => (caseAttrValue(caseById(id), aid) || '—') === S.kVal)); }
   if (S.noRestricted) preds.push(x => !isRestricted(x.docId, x.start, x.end));
+  if (S.folder && folderById(S.folder)) { const ids = docsInFolder(S.folder, true); preds.push(x => ids.has(x.docId)); }
   return preds.length ? x => preds.every(p => p(x)) : null;
 }
-function scopeDocPred(S) { return S?.fAttr && S?.fVal ? d => (attrValue(d, S.fAttr) || '—') === S.fVal : () => true; }
+function scopeDocPred(S) {
+  const base = S?.fAttr && S?.fVal ? d => (attrValue(d, S.fAttr) || '—') === S.fVal : () => true;
+  if (!S?.folder || !folderById(S.folder)) return base;
+  const ids = docsInFolder(S.folder, true); return d => ids.has(d.id) && base(d);
+}
 function scopeSummary(S) {
   const p = [];
   if (S.fAttr && S.fVal) p.push(`${P.attributes.find(a => a.id === S.fAttr)?.name} = ${S.fVal}`);
@@ -33,6 +38,7 @@ function scopeHtml(S, opts = {}) {
   const kVals = S.kAttr ? (() => { const [tid, aid] = S.kAttr.split('|'); return [...new Set(P.cases.items.filter(k => k.typeId === tid).map(k => caseAttrValue(k, aid) || '—'))].sort(collator.compare); })() : [];
   const hasSpk = P.documents.some(d => Object.keys(d.speakers || {}).length);
   return `<div class="scope"><span class="sc-l">Portée</span>
+    ${(P.folders || []).length ? `<label>Dossier <select data-sc="folder">${optList(P.folders.map(f => [f.id, folderPath(f.id)]).sort((a, b) => collator.compare(a[1], b[1])), S.folder, 'tous')}</select></label>` : ''}
     <label>Sources <select data-sc="fAttr">${optList(P.attributes.map(a => [a.id, a.name + (a.type === 'date' ? ' (année)' : '')]), S.fAttr, 'toutes')}</select>
       ${S.fAttr ? `= <select data-sc="fVal">${optList(fVals.map(v => [v, v]), S.fVal, '…')}</select>` : ''}</label>
     ${hasSpk ? `<label>Parole <select data-sc="role">${optList([['', 'tous'], ['enquete', 'enquêtés'], ['enqueteur', 'enquêteur'], ['autre', 'autres']], S.role)}</select></label>` : ''}
@@ -46,7 +52,7 @@ function scopeHtml(S, opts = {}) {
 function bindScope(root, S, onChange) {
   $$('[data-scopeopen]', root).forEach(b => b.onclick = () => { S._open = true; onChange(); });
   $$('[data-scopeclose]', root).forEach(b => b.onclick = () => { S._open = false; onChange(); });
-  $$('[data-scopeclear]', root).forEach(b => b.onclick = () => { for (const k of ['fAttr', 'fVal', 'role', 'caseId', 'kAttr', 'kVal', 'noRestricted']) delete S[k]; onChange(); });
+  $$('[data-scopeclear]', root).forEach(b => b.onclick = () => { for (const k of ['fAttr', 'fVal', 'role', 'caseId', 'kAttr', 'kVal', 'noRestricted', 'folder']) delete S[k]; onChange(); });
   $$('[data-sc]', root).forEach(el => el.onchange = () => {
     const k = el.dataset.sc; S[k] = el.type === 'checkbox' ? el.checked : el.value;
     if (k === 'fAttr') S.fVal = ''; if (k === 'kAttr') S.kVal = '';

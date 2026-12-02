@@ -88,3 +88,15 @@ test('comparaison de versions (mises à jour)', () => {
   const cmpVer = (0, eval)('(' + /const cmpVer = (.+);\n/.exec(src)[1] + ')');
   assert.ok(cmpVer('3.10.0', '3.9.9') > 0); assert.ok(cmpVer('3.2.0', '3.2.0') === 0); assert.ok(cmpVer('3.2', '3.2.1') < 0);
 });
+test('3.3 : correspondances recalées après une édition, dossiers et liens annulables', () => {
+  const { P, d } = project('Un deux trois. Quatre cinq.');
+  P.xlinks.push({ id: 'l1', type: 'confirme', note: '', created: 1 });
+  P.xends.push({ id: 'e1', linkId: 'l1', side: 'a', docId: 'd1', start: 15, end: 27 });   // « Quatre cinq. »
+  G.applyTextEdit(d, 0, 2, 'Zéro un');
+  assert.equal(d.text.slice(P.xends[0].start, P.xends[0].end), 'Quatre cinq.');
+  P.folders.push({ id: 'f1', name: 'A', parentId: null, order: 1, docIds: ['d1'] });
+  G.pushUndo(); P.folders = []; P.xlinks = []; P.xends = []; G.undo();
+  const Q = G.getP(); assert.equal(Q.folders.length, 1); assert.equal(Q.xlinks.length, 1); assert.equal(Q.xends.length, 1);
+  const M = G.migrate({ app: 'glose', schema: 4, id: 'x', name: 'x', documents: [], codes: [], refs: [] });
+  assert.deepEqual([M.folders, M.xlinks, M.xends], [[], [], []]);
+});

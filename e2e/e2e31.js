@@ -1,7 +1,9 @@
 // Tests de bout en bout — nouveautés Glose 3.1 (application Electron, sous xvfb)
 const { _electron: electron } = require('playwright');
 const fs = require('fs'), path = require('path'), { execSync, spawnSync } = require('child_process');
-const APP = process.env.GLOSE_APP || '/home/claude/glose-app', CORPUS = process.env.GLOSE_CORPUS || '/home/claude/qda/testcorpus', EXT = process.env.GLOSE_EXT || '/home/claude/glose-ext/server/index.js', ELECTRON = require(require.resolve('electron', { paths: [APP] })), ROOT = '/tmp/g31', PROJ = ROOT + '/proj', SHOTS = process.env.GLOSE_SHOTS ? process.env.GLOSE_SHOTS + '/31' : '/home/claude/etest/shots31';
+const WIN = process.platform === 'win32', TMP = WIN ? require('os').tmpdir().replace(/\\/g, '/') : '/tmp', PY = WIN ? 'python' : 'python3';
+const rm = (...p) => p.forEach(x => fs.rmSync(x, { recursive: true, force: true })), mk = (...p) => p.forEach(x => fs.mkdirSync(x, { recursive: true }));
+const APP = process.env.GLOSE_APP || '/home/claude/glose-app', CORPUS = process.env.GLOSE_CORPUS || '/home/claude/qda/testcorpus', EXT = process.env.GLOSE_EXT || '/home/claude/glose-ext/server/index.js', ELECTRON = require(require.resolve('electron', { paths: [APP] })), ROOT = TMP + '/g31', PROJ = ROOT + '/proj', SHOTS = process.env.GLOSE_SHOTS ? process.env.GLOSE_SHOTS + '/31' : '/home/claude/etest/shots31';
 const UD = ROOT + '/userdata', BR = UD + '/claude';
 const log = (...a) => console.log('•', ...a);
 const assert = (c, m) => { if (!c) { console.log('✗ ÉCHEC :', m); process.exitCode = 1; } else console.log('✓', m); };
@@ -13,8 +15,9 @@ async function launch() {
   await app.evaluate(({ dialog, shell }, o) => {
     global.__next = []; dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [global.__next.shift() || o.proj] });
     dialog.showMessageBox = async () => ({ response: 0 });
+    dialog.showSaveDialog = async (w, opts) => ({ canceled: false, filePath: o.root + '/' + String((opts || w).defaultPath).split(/[\\/]/).pop() });
     global.__trashed = []; shell.trashItem = async p => { global.__trashed.push(p); const fs = process.mainModule.require('fs'); fs.renameSync(p, p + '.corbeille'); };
-  }, { proj: PROJ });
+  }, { proj: PROJ, root: ROOT });
   await win.waitForTimeout(800);
   return { app, win, errs };
 }
@@ -26,7 +29,7 @@ function mcp(msgs) {
 }
 const tool = (name, args = {}) => ({ method: 'tools/call', params: { name, arguments: args } });
 (async () => {
-  execSync(`rm -rf ${ROOT} ${SHOTS} && mkdir -p ${PROJ} ${SHOTS}`);
+  rm(ROOT, SHOTS); mk(PROJ, SHOTS);
   // corpus Whisper : SRT diarisé + même chose en TXT + audio de même nom ; TXT brut sans locuteurs
   const srt = [];
   const lines = [['SPEAKER_00', 'Bonjour, merci de me recevoir.'], ['SPEAKER_01', 'Je vous en prie, asseyez-vous.'], ['SPEAKER_00', 'Pouvez-vous me parler des sanctions disciplinaires ?'], ['SPEAKER_01', 'Oui. La censure est rarement prononcée.'], ['SPEAKER_01', 'Le rappel à l’ordre est bien plus courant, surtout depuis 2017.'], ['SPEAKER_00', 'Et le Bureau ?'], ['SPEAKER_01', 'Le Bureau statue sur les cas les plus graves, ce qui reste exceptionnel.']];
@@ -134,7 +137,7 @@ const tool = (name, args = {}) => ({ method: 'tools/call', params: { name, argum
   assert(!all.includes('Dupont') && all.includes('Durand'), 'Claude : pseudonymisation appliquée');
   const r = mcp([{ method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } } }, { method: 'tools/list' }, tool('glose_etat'), tool('glose_lire_source', { source: 'Entretien 01' }), tool('glose_proposer_codages', { propositions: [{ source: 'Entretien 01', paragraphe: 4, citation: 'Le rappel à l’ordre est bien plus courant', code: 'Rappel à l’ordre', justification: 'sanction la plus fréquente' }] })]);
   log(r[3].result.content[0].text.slice(0, 200).replace(/\n/g, ' ⏎ '));
-  assert(r[1].result.tools.length === 11 && /Durand/.test(r[3].result.content[0].text) && !/2017/.test(r[3].result.content[0].text), 'extension MCP : lecture filtrée');
+  assert(r[1].result.tools.length === 13 && /Durand/.test(r[3].result.content[0].text) && !/2017/.test(r[3].result.content[0].text), 'extension MCP : lecture filtrée');
   await win.waitForFunction(() => AI.sugs.length === 1, null, { timeout: 10000 });
   await win.waitForFunction(() => P.journal.some(j => j.kind === 'claude' && /a lu « Entretien 01 »/.test(j.text)), null, { timeout: 10000 });
   assert(true, 'accès de Claude notés dans le journal');
@@ -145,12 +148,51 @@ const tool = (name, args = {}) => ({ method: 'tools/call', params: { name, argum
   log(JSON.stringify(acc));
   assert(acc && acc[0] === 'Rappel à l’ordre' && acc[1] === 'Le rappel à l’ordre est bien plus courant', 'suggestion de Claude acceptée : nouveau code et passage localisé');
   assert(fs.readdirSync(BR + '/suggestions').length === 0, 'suggestion traitée retirée du dossier d’échange');
+  // 3.3 : correspondances proposées par Claude
+  const rc = mcp([tool('glose_proposer_correspondances', { propositions: [{ source_a: 'Entretien 01', paragraphe_a: 2, citation_a: 'Pouvez-vous me parler des sanctions disciplinaires ?', source_b: 'Entretien 01', paragraphe_b: 4, citation_b: 'Le rappel à l’ordre est bien plus courant', type: 'precise', justification: 'la réponse précise la question' }] }), tool('glose_proposer_correspondances', { propositions: [{ source_a: 'Entretien 02', citation_a: 'alors la question', source_b: 'Entretien 01', citation_b: 'Bonjour', type: 'confirme' }] })]);
+  assert(/transmise/.test(rc[0].result.content[0].text), 'MCP : correspondance proposée');
+  await win.waitForFunction(() => AI.sugs.some(s => s.type === 'correspondances'), null, { timeout: 10000 });
+  await win.evaluate(() => closeModal()); await win.waitForTimeout(200);
+  await win.click('#aiBtn'); await win.click('.ctxmenu .ci:has-text("Suggestions")'); await win.waitForSelector('.sug [data-sok]');
+  await win.screenshot({ path: SHOTS + '/08-sug-corresp.png' });
+  const dis = await win.$$eval('.sug [data-sok]', b => b.map(x => x.disabled)); log('relier désactivé : ' + JSON.stringify(dis));
+  await win.click('.sug [data-sok]:not([disabled])'); await win.waitForTimeout(400);
+  const xl = await win.evaluate(() => { const l = P.xlinks[0]; if (!l) return null; const e = P.xends.filter(x => x.linkId === l.id); return [l.type, l.by, e.map(x => docById(x.docId).text.slice(x.start, x.end))]; });
+  log(JSON.stringify(xl));
+  assert(xl && xl[0] === 'precise' && xl[1] === 'claude' && xl[2][1] === 'Le rappel à l’ordre est bien plus courant', 'correspondance de Claude acceptée et localisée');
+  assert(dis.includes(true), 'correspondance vers une source non communiquée : impossible à accepter');
+  await win.waitForTimeout(2500); const cx = mcp([tool('glose_correspondances')]); log(cx[0].result.content[0].text.slice(0, 160).replace(/\n/g, ' ⏎ ')); assert(/précise/.test(cx[0].result.content[0].text), 'MCP : Claude lit les correspondances');
+  await win.evaluate(() => closeModal?.());
   await win.evaluate(() => aiSetEnabled(false)); await win.waitForTimeout(600);
   const off = mcp([tool('glose_sources')]);
   assert(!fs.existsSync(BR + '/contexte.json') && off[0].result.isError && /désactivé/.test(off[0].result.content[0].text), 'interrupteur : Claude désactivé, plus aucun accès');
 
+  // 3.3 : renommer, dossiers, fiche, comparer, table des pseudonymes
+  await win.evaluate(() => { setView('code'); openDoc(P.documents.find(x => x.name === 'Confidentiel').id); }); await win.waitForTimeout(300);
+  await win.dblclick('.ditem.on .dn'); await win.waitForSelector('#dlgIn'); await win.fill('#dlgIn', 'Entretien 03'); await win.click('#dlg [data-dok]'); await win.waitForTimeout(200);
+  assert(await win.evaluate(() => P.documents.some(d => d.name === 'Entretien 03') && !P.documents.some(d => d.name === 'Confidentiel')), 'renommer une source (double-clic)');
+  await win.click('[data-srcmode="folders"]'); await win.click('#newFolder'); await win.waitForSelector('#dlgIn'); await win.fill('#dlgIn', 'Assemblée'); await win.click('#dlg [data-dok]'); await win.waitForTimeout(200);
+  await win.evaluate(() => { const f = P.folders[0]; addDocToFolder(P.documents.find(d => d.name === 'Entretien 01').id, f.id); addDocToFolder(P.documents.find(d => d.name === 'Entretien 03').id, f.id); P.folders.push({ id: 'f_q', name: 'Questeurs', parentId: f.id, order: Date.now(), docIds: [] }); addDocToFolder(P.documents.find(d => d.name === 'Entretien 03').id, 'f_q'); renderLeft(); });
+  await win.waitForTimeout(300);
+  const tree = await win.$$eval('#left .fold .fn', e => e.map(x => x.textContent)); log(JSON.stringify(tree));
+  assert(tree.includes('Assemblée') && tree.includes('Questeurs') && await win.evaluate(() => docsInFolder(P.folders[0].id, true).size === 2 && foldersOfDoc(P.documents.find(d => d.name === 'Entretien 03')).length === 2), 'dossiers : arborescence, une source dans plusieurs dossiers');
+  await win.screenshot({ path: SHOTS + '/09-dossiers.png' });
+  await win.evaluate(() => { UI.insp = { type: 'doc', id: P.documents.find(d => d.name === 'Entretien 03').id }; showInspector(); renderInspector(); document.querySelector('.isec.fiche')?.classList.remove('folded'); });
+  await win.fill('[data-fiche="duree"]', '1 h 20'); await win.dispatchEvent('[data-fiche="duree"]', 'change'); await win.waitForTimeout(150);
+  assert(await win.evaluate(() => P.documents.find(d => d.name === 'Entretien 03').fiche?.duree === '1 h 20'), 'fiche de l’entretien : durée enregistrée');
+  await win.evaluate(() => { UI.ana.tab = 'cmp'; UI.ana.cmp.sub = 'links'; setView('ana'); renderAnalyses(); }); await win.waitForTimeout(300);
+  assert(await win.$$eval('.xlrow', r => r.length) === 1, 'Comparer : la correspondance est listée');
+  await win.screenshot({ path: SHOTS + '/10-comparer.png' });
+  for (const s of ['table', 'prox', 'conv']) { await win.click(`[data-cmps="${s}"]`); await win.waitForTimeout(200); }
+  await win.evaluate(() => setView('export')); await win.waitForTimeout(200);
+  await win.click('#xpseudo'); await dlgOk(win); await win.waitForTimeout(1200);
+  const px = fs.readdirSync(ROOT).find(f => /pseudonymes.*\.xlsx$/.test(f)); log('table : ' + px);
+  const py = px ? spawnSync(PY, ['-c', `import openpyxl,sys; wb=openpyxl.load_workbook(sys.argv[1]); print(wb.sheetnames, wb.worksheets[0]['A1'].value)`, ROOT + '/' + px]).stdout.toString() : '';
+  log(py.trim());
+  assert(/CONFIDENTIEL/.test(px || '') && /Enquêtés/.test(py) && /CONFIDENTIEL/.test(py), 'table des enquêtés et pseudonymes (.xlsx) avec avertissement');
+
   // garde de version
-  execSync(`mkdir -p ${ROOT}/futur`); fs.writeFileSync(ROOT + '/futur/projet-glose.json', JSON.stringify({ app: 'glose', schema: 99, id: 'zz', name: 'Futur', documents: [], codes: [], refs: [] }));
+  mk(ROOT + '/futur'); fs.writeFileSync(ROOT + '/futur/projet-glose.json', JSON.stringify({ app: 'glose', schema: 99, id: 'zz', name: 'Futur', documents: [], codes: [], refs: [] }));
   await win.evaluate(() => closeProject()); await win.waitForTimeout(400);
   await app.evaluate((_e, p) => { global.__next.push(p); }, ROOT + '/futur');
   await win.click('#openNative'); await win.waitForSelector('#dlg h2'); const vt = await win.textContent('#dlg h2'); await win.click('#dlg [data-dok]');

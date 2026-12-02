@@ -5,19 +5,19 @@ Object.assign(A, { scope: {}, cols: 'doc', measure: 'refs', pct: '', agg: true, 
   q: { rows: [{ op: '', code: '', sub: true }, { op: 'and', code: '', sub: true }], unit: 'para', near: 0, res: null },
   tl: { date: '', gran: 'auto' }, lex: { src: 'all', code: '', stop: true, min: 3 }, net: null });
 
-const ANA_TABS = [['matrix', 'Matrice'], ['cooc', 'Co-occurrences'], ['net', 'Réseau'], ['query', 'Requête'], ['time', 'Frise'], ['lex', 'Lexique'], ['frame', 'Synthèse']];
+const ANA_TABS = [['matrix', 'Matrice'], ['cooc', 'Co-occurrences'], ['net', 'Réseau'], ['query', 'Requête'], ['time', 'Frise'], ['lex', 'Lexique'], ['frame', 'Synthèse'], ['cmp', 'Comparer']];
 function renderAnalyses() {
   const C = $('#center');
   let body = '';
   if (!P.documents.length) body = '<p class="muted pad">Importez et codez des sources pour lancer des analyses.</p>';
-  else body = ({ matrix: matrixView, cooc: coocView, net: netView, query: queryView, time: timeView, lex: lexView, frame: frameView }[A.tab] || matrixView)();
+  else body = ({ matrix: matrixView, cooc: coocView, net: netView, query: queryView, time: timeView, lex: lexView, frame: frameView, cmp: compareView }[A.tab] || matrixView)();
   C.innerHTML = `<div class="pane">
     <div class="panehead"><h1>Analyses</h1><div class="tabs2">${ANA_TABS.map(([k, l]) => `<button data-atab="${k}" class="${A.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
     ${A.tab !== 'frame' ? scopeHtml(A.scope) : ''}
     <div id="anabody">${body}</div><div id="qdetail"></div></div>`;
   $$('[data-atab]').forEach(b => b.onclick = () => { A.tab = b.dataset.atab; A.sel = null; renderAnalyses(); });
   bindScope(C, A.scope, () => { A.sel = null; A.q.res = null; renderAnalyses(); });
-  ({ matrix: bindMatrix, cooc: bindCooc, net: bindNet, query: bindQuery, time: bindTime, lex: bindLex, frame: bindFrame }[A.tab] || bindMatrix)();
+  ({ matrix: bindMatrix, cooc: bindCooc, net: bindNet, query: bindQuery, time: bindTime, lex: bindLex, frame: bindFrame, cmp: bindCompare }[A.tab] || bindMatrix)();
 }
 function showList(title, items) {
   UI.insp = { type: 'list', title, items }; showInspector(); renderInspector(); $('#right').scrollTop = 0;
@@ -34,6 +34,7 @@ function colDefs() {
   const pred = scopePred(A.scope); const dp = scopeDocPred(A.scope);
   const c = A.cols;
   if (c === 'doc') return P.documents.filter(dp).map(d => ({ key: d.id, label: d.name, keys: r => [r.docId] }));
+  if (c === 'folder') { const fs = [...P.folders].sort((a, b) => collator.compare(folderPath(a.id), folderPath(b.id))); return fs.map(f => { const ids = docsInFolder(f.id, true); return { key: f.id, label: folderPath(f.id), keys: r => ids.has(r.docId) ? [f.id] : [] }; }); }
   if (c === 'role') return Object.entries(ROLES).filter(([k]) => k).map(([k, l]) => ({ key: k, label: l })).concat([{ key: '∅', label: 'sans locuteur' }]).map(x => ({ ...x, keys: r => [roleAt(docById(r.docId), r.start) || '∅'] }));
   if (c.startsWith('attr:')) { const id = c.slice(5); const vals = [...new Set(P.documents.filter(dp).map(d => attrValue(d, id) || '—'))].sort((a, b) => a === '—' ? 1 : b === '—' ? -1 : collator.compare(a, b)); return vals.map(v => ({ key: v, label: v === '—' ? 'non renseigné' : v, keys: r => [attrValue(docById(r.docId), id) || '—'] })); }
   if (c.startsWith('case:')) { const tid = c.slice(5); return P.cases.items.filter(k => k.typeId === tid).sort((a, b) => collator.compare(a.name, b.name)).map(k => ({ key: k.id, label: k.name, keys: r => casesOfRange(r.docId, r.start, r.end) })); }
@@ -64,7 +65,7 @@ function matrixData() {
   return { cols, data, colDen };
 }
 function colOptions() {
-  const o = [['doc', 'chaque source'], ...P.attributes.map(a => ['attr:' + a.id, 'source · ' + a.name + (a.type === 'date' ? ' (année)' : '')])];
+  const o = [['doc', 'chaque source'], ...((P.folders || []).length ? [['folder', 'chaque dossier']] : []), ...P.attributes.map(a => ['attr:' + a.id, 'source · ' + a.name + (a.type === 'date' ? ' (année)' : '')])];
   if (P.documents.some(d => Object.keys(d.speakers || {}).length)) o.push(['role', 'rôle du locuteur']);
   for (const t of P.cases.types) { o.push(['case:' + t.id, 'chaque cas · ' + t.name]); for (const a of t.attrs) o.push(['kattr:' + t.id + '|' + a.id, 'cas · ' + t.name + ' · ' + a.name]); }
   return o;

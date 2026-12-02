@@ -2,6 +2,7 @@
 
 const HAS_FS = 'showDirectoryPicker' in window && !window.__GLOSE_NOFS;
 if (NATIVE) document.documentElement.classList.add('native', 'plat-' + NATIVE.platform);
+if (MOD !== '⌘') { $$('[title*="⌘"]').forEach(e => e.title = modText(e.title)); $$('kbd').forEach(e => { if (e.textContent.includes('⌘')) e.textContent = modText(e.textContent); }); }
 
 function renderTop() {
   $('#pname').textContent = P ? P.name : '';
@@ -37,7 +38,7 @@ async function showStart() {
       ${last ? `<button class="btn primary big" id="reopen">Rouvrir « ${esc(last.name)} »</button>` : ''}
       <button class="btn ${last ? '' : 'primary'} big" id="openDir">Ouvrir ou créer un projet (choisir un dossier)…</button>
       <p class="muted small">Choisissez le dossier qui contient (ou contiendra) vos sources. Glose y enregistre en continu <code>${PROJECT_FILE}</code> et des sauvegardes horodatées dans <code>${BACKUP_DIR}/</code>.</p>`
-    : `<div class="warnbox"><b>Mode navigateur.</b> Ce navigateur ne permet pas de travailler dans un dossier (Safari, Firefox). Le projet est conservé dans le navigateur ; téléchargez régulièrement une sauvegarde. L’application Mac ou Chrome/Edge/Brave/Arc permettent de travailler dans un dossier.</div>
+    : `<div class="warnbox"><b>Mode navigateur.</b> Ce navigateur ne permet pas de travailler dans un dossier (Safari, Firefox). Le projet est conservé dans le navigateur ; téléchargez régulièrement une sauvegarde. L’application Glose (Mac ou Windows) ou Chrome/Edge/Brave/Arc permettent de travailler dans un dossier.</div>
       ${local ? `<button class="btn primary big" id="resume">Reprendre « ${esc(localName || 'le projet')} »</button>` : ''}
       <button class="btn big" id="newLocal">Nouveau projet</button>`}
     <div class="srow"><label class="btn ghost">Ouvrir une sauvegarde (.json)…<input type="file" id="openJson" accept=".json" hidden></label>
@@ -217,7 +218,7 @@ function showSettings() {
   const s = P.settings; const th = localStorage.getItem('glose:theme') || 'auto'; const pr = prefs();
   const set = (k, v, rerender) => { s[k] = v; savePref(k, v); touch(); if (rerender && UI.view === 'code') rerenderViewerKeep(); };
   openModal('Réglages', `
-    <h4 class="sthead">Vos préférences <span class="muted small">— valent pour tous vos projets, sur ce Mac</span></h4>
+    <h4 class="sthead">Vos préférences <span class="muted small">— valent pour tous vos projets, sur ${THIS_PC}</span></h4>
     <div class="attrs">
       <label><span>Thème</span><select id="stTheme">${optList([['auto', 'automatique (comme macOS)'], ['light', 'clair'], ['dark', 'sombre']], th)}</select></label>
       <label><span>Taille du texte</span><input type="range" id="stSize" min="13" max="22" step="0.5" value="${s.readSize}"></label>
@@ -249,10 +250,9 @@ function showSettings() {
     const ai = $('#stAi', m); if (ai) ai.onclick = () => aiSettings();
   });
 }
-const MOD = NATIVE?.platform === 'darwin' || /Mac/.test(navigator.platform) || localStorage.getItem('glose:macKeys') ? '⌘' : 'Ctrl';
 function showHelp() {
   const k = s => s.split('+').map(x => `<kbd>${x === 'Mod' ? MOD : x}</kbd>`).join('+');
-  const rows = [['1 … 9', 'appliquer le code favori n° 1 à 9 à la sélection'], ['R', 'répéter le dernier code utilisé'], ['Mod+K', 'ouvrir la fenêtre de codage sur la sélection'], ['Alt (en sélectionnant)', 'ne pas ajuster la sélection au mot entier'], ['Mod+P', 'palette : aller à une source, un code, un cas, une action'], ['Mod+F', 'rechercher dans la source ouverte (↵ suivante, ⇧↵ précédente)'], ['Mod+Shift+F', 'rechercher dans tout le corpus'], ['Mod+Shift+C', 'citer la sélection (citation + note)'], ['Clic droit', 'menu : sur une source, un code, un passage ou une sélection'], ['Mod+[  /  Mod+]', 'retour / avancer'], ['Mod+1 … Mod+6', 'changer d’espace'], ['Mod+I', 'masquer / afficher l’inspecteur'], ['Mod+Z  /  Mod+Shift+Z', 'annuler / rétablir'], ['Mod+S', 'enregistrer immédiatement'], ['F2', 'renommer le code sélectionné'], ['↑ ↓ ← →', 'parcourir l’arbre des codes (après un clic dedans)'], ['Alt+clic', 'lire le média depuis le dernier horodatage'], ['Échap', 'fermer une fenêtre']];
+  const rows = [['1 … 9', 'appliquer le code favori n° 1 à 9 à la sélection'], ['R', 'répéter le dernier code utilisé'], ['Mod+K', 'ouvrir la fenêtre de codage sur la sélection'], ['Alt (en sélectionnant)', 'ne pas ajuster la sélection au mot entier'], ['Mod+P', 'palette : aller à une source, un code, un cas, une action'], ['Mod+F', 'rechercher dans la source ouverte (↵ suivante, ⇧↵ précédente)'], ['Mod+Shift+F', 'rechercher dans tout le corpus'], ['Mod+Shift+C', 'citer la sélection (citation + note)'], ['F2 / double-clic', 'renommer la source (dans la liste)'], ['Clic droit', 'menu : sur une source, un code, un passage ou une sélection'], ['Mod+[  /  Mod+]', 'retour / avancer'], ['Mod+1 … Mod+6', 'changer d’espace'], ['Mod+I', 'masquer / afficher l’inspecteur'], ['Mod+Z  /  Mod+Shift+Z', 'annuler / rétablir'], ['Mod+S', 'enregistrer immédiatement'], ['F2', 'renommer le code sélectionné'], ['↑ ↓ ← →', 'parcourir l’arbre des codes (après un clic dedans)'], ['Alt+clic', 'lire le média depuis le dernier horodatage'], ['Échap', 'fermer une fenêtre']];
   openModal('Aide rapide', `<div class="help">
     <h4>Coder</h4><p>Sélectionnez un passage : une fenêtre propose les codes (tapez pour filtrer, ↵ pour valider, un nom nouveau crée le code). <kbd>Tab</kbd> bascule vers « Rattacher à un cas ». Plus rapide : marquez vos codes les plus fréquents comme favoris (★ dans l’arbre) puis tapez leur numéro, ou glissez la sélection sur un code de l’arbre.</p>
     <h4>Raccourcis</h4><table class="kb">${rows.map(([a, b]) => `<tr><td>${a.includes('Mod') || a.length < 4 ? a.split('  /  ').map(k).join(' / ') : esc(a)}</td><td>${b}</td></tr>`).join('')}</table>
@@ -297,7 +297,7 @@ function doAct(act, arg) {
     cbdocx: () => exportCodebookDocx().catch(err => toast(err.message, 'err')), cbmd: exportCodebookMd, periods: managePeriods,
     toggleDone: () => d && setDocStatus(d, d.status === 'done' ? null : 'done'), justify: toggleJustify, speakers: () => d && assignSpeakers(d), edittext: () => d && editWholeText(d),
     cite: () => openCite(), findDoc: () => openFind(), deleteProject: () => deleteProjectDialog(),
-    report: reportProblem, checkUpdates: () => checkUpdates(true), viewexport: () => setView('export'),
+    report: reportProblem, renamedoc: () => d && renameDoc(d), newfolder: () => createFolder(null), pseudotable: () => exportPseudoTable().catch(err => toast(err.message, 'err')), compare: () => { UI.ana.tab = 'cmp'; setView('ana'); }, checkUpdates: () => checkUpdates(true), viewexport: () => setView('export'),
     aiToggle: () => aiToggle(), aiSuggestions: () => aiShowSuggestions(), aiPreview: () => aiPreview(), aiSettings: () => aiSettings(), aiInstall: () => aiInstall(),
   };
   if (A2[act]) A2[act](arg);
@@ -358,6 +358,7 @@ document.addEventListener('click', e => {
   if (g('[data-delorphan]', el => { pushUndo(); P.refs = P.refs.filter(r => r.id !== el.dataset.delorphan); P.caseLinks = P.caseLinks.filter(r => r.id !== el.dataset.delorphan); touch(); renderAll(); })) return;
   if (g('[data-extend]', el => { const r = P.refs.find(x => x.id === el.dataset.extend); const d = docById(r.docId); const [s, en] = turnRange(d, r.start); UI.activeRef = r.id; setRefBounds(r, Math.min(s, r.start), Math.max(en, r.end)); })) return;
   if (g('[data-bd]', el => { e.stopPropagation(); boundAction(el.dataset.bd, e.shiftKey); })) return;
+  if (g('[data-xlfrom]', el => { e.stopPropagation(); const r = P.refs.find(x => x.id === el.dataset.xlfrom); if (r) startLink(r); })) return;
   if (g('[data-cite]', el => { e.stopPropagation(); const r = P.refs.find(x => x.id === el.dataset.cite); if (r) openCite(r); })) return;
   if (g('[data-dst]', el => { e.stopPropagation(); const d = docById(el.dataset.dst); setDocStatus(d, d.status === 'done' ? null : 'done'); })) return;
   if (g('[data-dstf]', el => { UI.docStatus = el.dataset.dstf; renderLeft(); })) return;
@@ -391,6 +392,7 @@ document.addEventListener('mouseup', e => {
   UI._altSel = e.altKey;
   setTimeout(() => {
     const sel = currentSelectionOffsets(e.altKey);
+    if (sel && UI.linkFrom) { linkDialog(sel); return; }
     if (sel) { if (P.settings.popOnSelect !== false) openCodePopover(sel); return; }
     const span = e.target.closest('.ptext span[data-s]');
     if (span && getSelection().isCollapsed && (span.classList.contains('hl') || span.classList.contains('kl') || span.classList.contains('rx'))) {

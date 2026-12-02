@@ -3,7 +3,7 @@
   <img src="img/icon.png" style="width:90px;margin-bottom:18pt">
   <h1>Glose<span>.</span></h1>
   <div class="sub">Mode d’emploi — analyse qualitative de données textuelles<br>entretiens · archives · notes</div>
-  <div class="meta">Version 3.2 · application pour macOS · décembre 2026<br>Vos données restent sur votre ordinateur. Rien n’est transmis, sauf ce que vous choisissez de laisser lire à Claude<br>et, si vous l’acceptez, la vérification des mises à jour.</div>
+  <div class="meta">Version 3.3 · application pour macOS et Windows · décembre 2026<br>Vos données restent sur votre ordinateur. Rien n’est transmis, sauf ce que vous choisissez de laisser lire à Claude<br>et, si vous l’acceptez, la vérification des mises à jour.</div>
 </div>
 
 <section>
@@ -20,7 +20,17 @@
 <div><b>17</b>Exports et interopérabilité</div><div><b>18</b>Raccourcis clavier</div>
 <div><b>19</b>Questions fréquentes et limites</div><div><b>20</b>Claude, assistant d’analyse</div>
 </div>
-<div class="box"><b>Nouveautés de la version 3.2</b>
+<div class="box"><b>Nouveautés de la version 3.3</b>
+<ul style="margin:4pt 0 0">
+<li><b>Version Windows</b> (10 et 11), à côté de la version Mac (chapitre 2).</li>
+<li><b>Dossiers</b> pour ranger les sources, en arborescence ; une source peut être dans plusieurs dossiers (chapitre 6).</li>
+<li><b>Fiche de l’entretien</b> : durée, mode, enregistrement, consentement, personnes présentes, prise de contact (chapitre 6).</li>
+<li><b>Renommer une source</b> dans Glose : double-clic, <kbd>F2</kbd> ou clic droit (chapitre 6).</li>
+<li><b>Comparer les entretiens</b> : correspondances entre passages (confirme, contredit, précise, même événement, même formule), tableau comparatif par thème, proximité, convergences et silences (chapitre 15).</li>
+<li><b>Table des enquêtés et de leurs pseudonymes</b>, au format Excel (chapitre 13).</li>
+<li>Claude peut proposer des <b>correspondances</b> (chapitre 20). Le clignotement après un codage prend la couleur du code ; les barres de la marge suivent exactement les lignes surlignées.</li>
+</ul></div>
+<div class="box"><b>Rappel : nouveautés de la version 3.2</b>
 <ul style="margin:4pt 0 0">
 <li><b>Mises à jour</b> : Glose vérifie une fois par jour, si vous l’acceptez, qu’une nouvelle version existe (chapitre 2).</li>
 <li><b>« Annuler » plutôt que « Êtes-vous sûr ? »</b> : supprimer un code, un cas, un mémo ou un codage se fait tout de suite, et le message propose de l’annuler (chapitre 7).</li>
@@ -29,19 +39,6 @@
 <li><b>Animations</b> discrètes, qui suivent le réglage « Réduire les animations » de macOS.</li>
 <li><b>Signaler un problème</b> depuis le menu Aide (chapitre 19).</li>
 <li>Plus rapide sur les gros corpus ; sécurité renforcée (Glose n’accède qu’aux dossiers que vous avez ouverts).</li>
-</ul></div>
-<div class="box"><b>Rappel : nouveautés de la version 3.1</b>
-<ul style="margin:4pt 0 0">
-<li><b>Clic droit</b> sur une source, un code, un passage ou une sélection : les actions utiles au bon endroit (chapitre 6).</li>
-<li><b>Sources traitées</b> : coche verte ✓ dans la liste, statut « en cours », filtre « À traiter » (chapitre 6).</li>
-<li><b>⌘F cherche dans la source ouverte</b> ; <kbd>⇧⌘F</kbd> dans tout le corpus (chapitre 14).</li>
-<li><b>Texte justifié</b>, avec césure (Réglages, ou Affichage › Texte justifié).</li>
-<li><b>Étendre ou rétrécir un codage</b>, au mot près ou en faisant glisser ses poignées ; la vue ne bouge plus quand on modifie un codage (chapitre 7).</li>
-<li><b>Citer</b> un passage : citation entre guillemets, italique conservé, et note de bas de page prête à coller dans Word (<kbd>⇧⌘C</kbd>, chapitre 7).</li>
-<li><b>Transcriptions Whisper</b> (Huma-Num ShareDocs) : import des .txt, .srt, .vtt, .json et .tsv, enregistrement associé automatiquement, attribution des tours de parole au clavier (chapitres 5 et 9).</li>
-<li><b>Correction du texte</b> dans Glose, à titre exceptionnel, sans perdre les codages (chapitre 5).</li>
-<li><b>Supprimer un projet</b> (chapitre 3).</li>
-<li><b>Claude</b> : avec votre abonnement Claude, Claude Desktop peut lire une version filtrée du projet et vous proposer codages, définitions et mémos, que vous validez — désactivé par défaut (chapitre 20).</li>
 </ul></div>
 <h2 style="margin-top:20pt">1. Présentation</h2>
 <p>Glose est un logiciel d’analyse qualitative (CAQDAS) dans l’esprit de NVivo, ATLAS.ti ou MAXQDA, pensé pour les sciences humaines et sociales — en particulier le travail sur entretiens et sur archives. On y <b>code</b> des passages de textes, on les rattache à des <b>cas</b> (personnes, institutions, affaires…), on interroge le corpus ainsi structuré et on en exporte les résultats, jusqu’aux figures prêtes pour une publication.</p>
@@ -61,18 +58,27 @@
 
 <section>
 <h2>2. Installer l’application</h2>
-<p>Deux versions sont fournies : <b>Apple Silicon</b> (Mac M1, M2, M3, M4… — menu  › À propos de ce Mac : « Puce Apple ») et <b>Intel</b> (« Processeur Intel »). Décompressez l’archive puis glissez <b>Glose.app</b> dans le dossier <b>Applications</b>.</p>
-<h3>Première ouverture</h3>
+<p>Sur la page de téléchargement, deux archives : <b>Mac-AppleSilicon</b> (Mac M1, M2, M3, M4… — menu  › À propos de ce Mac : « Puce Apple ») et <b>Windows</b> (Windows 10 et 11, 64 bits). Les Mac à processeur Intel peuvent garder la version 3.2 ou utiliser la version navigateur (ci-dessous). Les projets sont les mêmes sur Mac et sur Windows : un projet ouvert sur l’un s’ouvre sur l’autre.</p>
+<h3>Sur Mac</h3><p>Décompressez l’archive puis glissez <b>Glose.app</b> dans le dossier <b>Applications</b>.</p>
+<h3>Première ouverture sur Mac</h3>
 <p>L’application n’est pas signée par un compte développeur Apple. macOS la bloque donc à la première ouverture ; il suffit de l’autoriser une fois :</p>
 <ol>
 <li>Double-cliquez sur Glose. Un message indique que l’application ne peut pas être ouverte : cliquez <b>Terminé</b> (ou OK).</li>
 <li>Ouvrez <b>Réglages Système › Confidentialité et sécurité</b>. En bas, à côté de « Glose a été bloquée », cliquez <b>Ouvrir quand même</b>, puis confirmez.</li>
 </ol>
 <div class="box warn"><b>Si macOS dit « Glose est endommagé »</b>C’est le même blocage, sous une autre forme (fréquent sur les Mac Apple Silicon pour les applications téléchargées). Ouvrez l’application <b>Terminal</b> et tapez, puis validez :<br><code>xattr -cr /Applications/Glose.app</code><br>Cette commande retire seulement la marque « téléchargé depuis Internet » posée sur l’application. Glose s’ouvre ensuite normalement.</div>
+<h3>Sur Windows</h3>
+<ol>
+<li>Clic droit sur l’archive › <b>Extraire tout…</b>, dans un dossier durable (Documents, par exemple — pas Téléchargements, que l’on vide souvent).</li>
+<li>Ouvrez le dossier <b>Glose</b> et double-cliquez sur <b>Glose.exe</b>. Gardez tout le dossier : Glose.exe ne fonctionne pas seul.</li>
+<li>Première ouverture : Windows affiche « Windows a protégé votre ordinateur » (application non signée par un certificat payant). Cliquez <b>Informations complémentaires</b>, puis <b>Exécuter quand même</b>. Une seule fois.</li>
+<li>Pour l’avoir sous la main : clic droit sur Glose dans la barre des tâches › <b>Épingler à la barre des tâches</b>.</li>
+</ol>
+<p>Sous Windows, les menus sont en haut de la fenêtre, et les raccourcis notés <kbd>⌘</kbd> dans ce mode d’emploi se font avec <kbd>Ctrl</kbd> (<kbd>⌘K</kbd> devient <kbd>Ctrl</kbd>+<kbd>K</kbd>). « Finder » se lit « Explorateur de fichiers ».</p>
 <p>Les réglages de fenêtre, le thème et les projets récents sont conservés d’une ouverture à l’autre. L’application fonctionne hors ligne, y compris la reconnaissance de texte.</p>
 <div class="two"><figure><img src="img/update.png"><figcaption>Une nouvelle version est disponible.</figcaption></figure>
 <div><h3>Mises à jour</h3><p>Au premier lancement, Glose demande s’il peut vérifier <b>une fois par jour</b> qu’une nouvelle version existe. Seule la question « quelle est la dernière version ? » est posée au site GitHub où Glose est publié : aucune donnée de vos projets, aucun identifiant. Vous pouvez changer d’avis dans <span class="ui">Réglages › Mises à jour</span>, et vérifier à tout moment par <span class="ui">Aide › Rechercher des mises à jour…</span>.</p>
-<p>Quand une version est disponible, une fenêtre présente les nouveautés : <span class="ui">Télécharger</span> récupère l’archive adaptée à votre Mac ; quittez Glose et remplacez l’application dans Applications. <b>Vos projets ne sont pas touchés</b> : ils sont dans vos dossiers. Au premier lancement de la nouvelle version, une fenêtre résume ce qui a changé.</p></div></div>
+<p>Quand une version est disponible, une fenêtre présente les nouveautés : <span class="ui">Télécharger</span> récupère l’archive adaptée à votre ordinateur ; quittez Glose et remplacez l’application (sur Mac, dans Applications ; sur Windows, en extrayant la nouvelle archive à la place du dossier « Glose »). <b>Vos projets ne sont pas touchés</b> : ils sont dans vos dossiers. Au premier lancement de la nouvelle version, une fenêtre résume ce qui a changé.</p></div></div>
 <h3>Version navigateur</h3>
 <p>Le fichier <code>Glose.html</code> offre les mêmes fonctions dans Chrome, Edge, Brave ou Arc (sauf l’OCR et la resynchronisation des tableaux de cas). Il peut dépanner sur un autre ordinateur ; les projets sont compatibles.</p>
 </section>
@@ -145,10 +151,18 @@
 <ul>
 <li><b>En haut</b> : <span class="ui">‹ ›</span> retour / avancer (<kbd>⌘[</kbd> <kbd>⌘]</kbd>, ou les boutons latéraux de la souris), nom du projet, les six espaces (<kbd>⌘1</kbd> à <kbd>⌘6</kbd>), l’indicateur d’enregistrement, <span class="ui">⌕ Aller à…</span> (<kbd>⌘P</kbd>), puis l’inspecteur ▥ (<kbd>⌘I</kbd>), les réglages ⚙, l’aide ? et la fermeture du projet.</li>
 <li><b>À gauche</b> : les sources, puis trois onglets — <b>Codes</b>, <b>Cas</b>, <b>Mémos</b>.</li>
-<li><b>Au centre</b> : la source. Sous son titre, la <b>légende</b> des codes présents ; dans la marge droite, les <b>bandes de codage</b> : une colonne par code, une barre en face de chaque paragraphe codé. Cliquer une barre affiche les passages ; cliquer un code de la légende ne surligne que lui. Le bouton ⦀ / ≡ bascule entre bandes et étiquettes.</li>
+<li><b>Au centre</b> : la source. Sous son titre, la <b>légende</b> des codes présents ; dans la marge droite, les <b>bandes de codage</b> : une colonne par code, une barre en face des lignes codées (de la hauteur exacte du passage surligné). Cliquer une barre affiche les passages ; cliquer un code de la légende ne surligne que lui. Le bouton ⦀ / ≡ bascule entre bandes et étiquettes.</li>
 <li><b>À droite</b> : l’<b>inspecteur</b>, qui s’adapte à chaque espace (masqué par défaut dans Méthode et Exports) ; ses sections se replient en cliquant leur titre.</li>
 </ul>
 <div class="two even"><figure><img src="img/stripes.png"><figcaption>Légende et bandes de codage.</figcaption></figure><figure><img src="img/palette.png"><figcaption>La palette ⌘P : aller n’importe où.</figcaption></figure></div>
+<div class="two"><figure><img src="img/folders.png"><figcaption>Les sources rangées par dossier.</figcaption></figure>
+<div><h3>Dossiers</h3><p>En haut de la liste, <span class="ui">Par type</span> / <span class="ui">Par dossier</span> change de présentation. <span class="ui">＋</span> à côté crée un dossier ; clic droit sur un dossier : sous-dossier, renommer, supprimer (les sources ne sont jamais supprimées avec lui).</p>
+<p>Pour ranger une source : <b>glissez-la sur un dossier</b>, ou clic droit › <span class="ui">Dossiers…</span>, ou <span class="ui">modifier</span> sous le statut, dans l’inspecteur. Une source peut appartenir à <b>plusieurs dossiers</b> (« Assemblée nationale » et « Entretiens 2025 », par exemple) ; glisser un dossier sur un autre le range dedans. Les sources sans dossier sont regroupées en bas.</p>
+<p>Les dossiers servent aussi de filtre : la <b>portée</b> des recherches, analyses et exports peut se limiter à un dossier, et la matrice peut avoir une colonne par dossier.</p></div></div>
+<h3>Renommer une source</h3><p>Double-clic sur la source dans la liste, <kbd>F2</kbd>, ou clic droit › <span class="ui">Renommer…</span>. Seul le nom dans Glose change : le fichier d’origine garde le sien.</p>
+<div class="two"><figure><img src="img/fiche.png"><figcaption>La fiche de l’entretien, dans l’inspecteur.</figcaption></figure>
+<div><h3>Fiche de l’entretien</h3><p>Dans l’inspecteur de la source, la section repliable <span class="ui">Fiche de l’entretien</span> note les conditions de réalisation : durée (Glose la suggère d’après les horodatages de la transcription), mode (présentiel, visioconférence…), enregistrement, consentement et conditions de citation, personnes présentes, prise de contact, et des notes libres (ambiance, incidents, impressions à chaud).</p>
+<p>La date, l’enquêté, sa fonction et le lieu restent dans les <b>attributs</b>, juste au-dessus : ils servent aux analyses. La fiche figure dans la table des enquêtés (chapitre 13).</p></div></div>
 <h3>Comparer deux sources</h3>
 <p>◫ dans la barre de la source (ou <kbd>⌘</kbd>+clic sur une source de la liste) ouvre une deuxième source <b>côte à côte</b> — par exemple deux entretiens sur le même thème. On peut coder dans les deux. ✕ ferme la comparaison.</p>
 <figure><img src="img/split.png"><figcaption>Vue côte à côte.</figcaption></figure>
@@ -245,7 +259,9 @@
 <tr><td>Passage non citable</td><td>Hachuré en rouge, exclu des citations (motif à noter : propos <i>off</i>, demande de l’enquêté…).</td></tr>
 <tr><td>Pseudonyme d’un locuteur</td><td>Remplace son nom dans les citations.</td></tr>
 <tr><td>Table de pseudonymisation</td><td>(Exports) Remplacements « nom réel → pseudonyme » appliqués à tout texte exporté.</td></tr></table>
-<div class="box warn"><b>Attention</b>Le dossier du projet contient les textes complets et les noms réels : protégez-le comme vos transcriptions (FileVault, partage restreint) et ne diffusez que des exports pseudonymisés.</div>
+<h3>Table des enquêtés et de leurs pseudonymes</h3>
+<p>Dans <span class="ui">Exports</span>, à côté de la table de pseudonymisation : <span class="ui">Table des enquêtés et pseudonymes (.xlsx)…</span> produit un classeur Excel qui récapitule, source par source, l’enquêté (nom réel), son pseudonyme, sa fonction, la date, la fiche de l’entretien, les locuteurs et leurs pseudonymes, le niveau de confidentialité et les dossiers ; une seconde feuille reprend la table de pseudonymisation. Glose demande confirmation : ce fichier <b>lève l’anonymat</b>. Il est marqué « CONFIDENTIEL » ; rangez-le à part du manuscrit, dans un emplacement protégé, et ne le transmettez pas.</p>
+<div class="box warn"><b>Attention</b>Le dossier du projet contient les textes complets et les noms réels : protégez-le comme vos transcriptions (FileVault ou BitLocker, partage restreint) et ne diffusez que des exports pseudonymisés.</div>
 <h2 style="margin-top:16pt">14. Recherche</h2>
 <div class="two"><figure><img src="img/find.png"><figcaption>Rechercher dans la source ouverte.</figcaption></figure>
 <div><h3>Dans la source ouverte</h3><p><kbd>⌘F</kbd> ouvre une barre de recherche au-dessus du texte : les occurrences sont surlignées, <kbd>↵</kbd> / <kbd>⇧↵</kbd> (ou <kbd>⌘G</kbd> / <kbd>⇧⌘G</kbd>) passent à la suivante ou à la précédente ; accents et apostrophes sont ignorés, <span class="ui">Aa</span> respecte la casse. <kbd>Échap</kbd> ferme la barre ; <span class="ui">dans tout le corpus</span> relance la même recherche partout.</p></div></div>
@@ -276,6 +292,15 @@
 <div class="two even"><figure><img src="img/query.png"><figcaption>Requête ET.</figcaption></figure><figure><img src="img/time.png"><figcaption>Frise par périodes.</figcaption></figure></div>
 <h3>Lexique et synthèse</h3>
 <p>Le <b>lexique</b> donne les fréquences des mots (mots outils retirés, noms des locuteurs ignorés) ; un clic sur un mot lance sa recherche. La <b>synthèse</b> est une matrice sources (ou cas) × codes où vous rédigez, case par case, ce que dit chaque thème ; export Word.</p>
+<h3>Comparer les entretiens</h3>
+<p>L’onglet <span class="ui">Comparer</span> rassemble quatre outils, qui respectent la portée (un dossier, des sources choisies…).</p>
+<p><b>Correspondances.</b> Reliez deux passages de sources différentes qui se répondent : sélectionnez le premier, clic droit › <span class="ui">Relier à un autre passage…</span> (ou <span class="ui">⇄ Relier</span> dans l’inspecteur d’un passage codé), puis sélectionnez le second — dans la même source ou une autre ; la vue côte à côte est commode. Choisissez le type : <i>confirme</i>, <i>contredit</i>, <i>précise</i>, <i>même événement</i>, <i>même formule</i> ou <i>autre</i>, et ajoutez une note si besoin. Les passages reliés sont soulignés de pointillés, avec une pastille ⇄ en marge ; un clic ouvre la correspondance et permet de passer d’un passage à l’autre.</p>
+<div class="two even"><figure><img src="img/relier.png"><figcaption>Relier deux passages.</figcaption></figure><figure><img src="img/cmp-links.png"><figcaption>La table des correspondances.</figcaption></figure></div>
+<p>La table des correspondances se filtre par type et s’exporte en Excel ou en Word (avec la confidentialité appliquée) : c’est une matière directe pour un chapitre qui confronte les témoignages.</p>
+<p><b>Tableau comparatif.</b> Choisissez un thème (un code, avec ou sans ses sous-codes) : une colonne par entretien, avec ses passages. Une colonne vide signale un <b>silence</b> : l’entretien n’aborde pas le thème. Exportable en Word.</p>
+<div class="two even"><figure><img src="img/cmp-table.png"><figcaption>Tableau comparatif d’un thème.</figcaption></figure><figure><img src="img/cmp-prox.png"><figcaption>Proximité entre entretiens.</figcaption></figure></div>
+<p><b>Proximité.</b> Glose compare les profils de codes des sources (présence ou fréquence des codes) : la liste des plus proches d’un entretien, et une carte de toutes les paires. Un clic sur une case montre les codes partagés et ceux propres à chacun. C’est une aide pour choisir quels entretiens lire ensemble, pas une mesure de ressemblance des propos.</p>
+<p><b>Convergences et silences.</b> Pour chaque code, combien de sources l’abordent ; les thèmes communs à (presque) tous, les thèmes rares, et les <b>silences notables</b> : un thème abordé par au moins trois sources sur quatre, mais pas par celle-ci.</p>
 </section>
 
 <section>
@@ -300,6 +325,7 @@
 
 <section>
 <h2>18. Raccourcis clavier</h2>
+<p class="small muted">Sous Windows, <kbd>⌘</kbd> se lit <kbd>Ctrl</kbd>.</p>
 <table><tr><th style="width:34%">Raccourci</th><th>Action</th></tr>
 <tr><td><kbd>1</kbd> … <kbd>9</kbd></td><td>Coder la sélection avec le favori n°</td></tr>
 <tr><td><kbd>R</kbd></td><td>Répéter le dernier code</td></tr>
@@ -364,8 +390,9 @@
 <li>« Résume l’entretien avec l’enquêté B, avec les paragraphes » ;</li>
 <li>« Quels passages illustrent le code Durcissement ? Lesquels sont ambigus au regard de sa définition ? » ;</li>
 <li>« Propose une définition opératoire du code Stigmate et tribune, avec critères d’inclusion et d’exclusion » ;</li>
-<li>« Rédige un mémo comparant les entretiens 3 et 7 sur la publicité des sanctions ».</li></ul>
-<p>Deux invites toutes prêtes sont fournies par l’extension (menu « + » de Claude Desktop) : <i>analyser-selection</i> et <i>resumer-source</i>.</p>
+<li>« Rédige un mémo comparant les entretiens 3 et 7 sur la publicité des sanctions » ;</li>
+<li>« Compare les entretiens 3 et 7 et propose des correspondances : ce qui se confirme, se contredit, raconte le même événement ».</li></ul>
+<p>Trois invites toutes prêtes sont fournies par l’extension (menu « + » de Claude Desktop) : <i>analyser-selection</i>, <i>resumer-source</i> et <i>comparer-entretiens</i>. Les correspondances proposées s’acceptent comme les codages : Glose retrouve les deux passages ; une correspondance qui viserait une source non communiquée ne peut pas être acceptée.</p>
 <figure><img src="img/aisug.png"><figcaption>Les propositions de Claude, à accepter ou refuser.</figcaption></figure>
 <h3>Valider les propositions</h3>
 <p>Les propositions arrivent dans Glose : le bouton <span class="ui">Claude</span> affiche leur nombre. Pour un codage, Glose retrouve la citation dans le texte (même pseudonymisée) ; <span class="ui">Voir dans le texte</span> l’ouvre, <span class="ui">Accepter</span> crée le codage (et le code s’il est nouveau), <span class="ui">Refuser</span> l’écarte. Les codages acceptés portent la justification de Claude en annotation (✳) ; tout est noté au journal, ce qui documente l’usage de l’IA dans votre méthodologie. Une définition proposée peut remplacer la définition actuelle ou s’y ajouter.</p>

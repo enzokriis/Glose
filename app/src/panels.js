@@ -9,13 +9,7 @@ function renderLeft() {
   const order = [...(P.attributes.find(a => a.id === 'a_type')?.options || []), 'Sans type'];
   const gkeys = [...groups.keys()].sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99) || collator.compare(a, b));
   const refCount = new Map(); for (const r of P.refs) if (!r.orphan) refCount.set(r.docId, (refCount.get(r.docId) || 0) + 1);
-  const docsHtml = gkeys.map(g => `<div class="grp">${esc(g)} <span>${groups.get(g).length}</span></div>` +
-    groups.get(g).sort((a, b) => collator.compare(a.name, b.name)).map(d => `
-      <div class="ditem${d.id === UI.docId ? ' on' : ''}${d.status === 'done' ? ' isdone' : ''}" data-doc="${d.id}" title="${esc(d.path || d.name)}">
-        ${statusHtml(d)}<span class="kind ${d.kind}">${d.kind}</span><span class="dn">${esc(d.name)}</span>
-        ${d.media ? '<span class="ico" title="Média associé">♪</span>' : ''}${d.privacy !== 'normal' ? `<span class="ico" title="${d.privacy === 'pseudo' ? 'Pseudonymisée' : 'Non citable'}">⊘</span>` : ''}${d.aiExclude && P.settings.ai ? '<span class="ico" title="Exclue de Claude">✳̸</span>' : ''}
-        ${changedDocs.has(d.id) ? '<span class="dot-warn" title="Source modifiée depuis l’import">●</span>' : ''}
-        <span class="cnt">${refCount.get(d.id) || ''}</span></div>`).join('')).join('');
+  const docsHtml = srcModeFolders() ? foldersHtml(docs, refCount) : gkeys.map(g => `<div class="grp">${esc(g)} <span>${groups.get(g).length}</span></div>` + groups.get(g).sort((a, b) => collator.compare(a.name, b.name)).map(d => ditemHtml(d, refCount)).join('')).join('');
   const tab = UI.leftTab;
   let body = '';
   if (tab === 'codes') {
@@ -48,7 +42,7 @@ function renderLeft() {
   L.innerHTML = `
     <section class="lsec docs">
       <div class="lhead"><h3>Sources <span class="muted">${P.documents.length}</span></h3><button class="icon" data-act="import" title="Importer des sources">＋</button></div>
-      ${P.documents.length > 6 ? `<input class="filter" id="docFilter" placeholder="Filtrer les sources…" value="${esc(UI.docFilter)}">` : ''}${statusFilterHtml()}
+      ${P.documents.length > 6 ? `<input class="filter" id="docFilter" placeholder="Filtrer les sources…" value="${esc(UI.docFilter)}">` : ''}${statusFilterHtml()}${P.documents.length ? srcModeHtml() : ''}
       <div class="dlist">${docsHtml || '<p class="muted pad">Aucune source importée.</p>'}</div>
     </section>
     <section class="lsec codes">
@@ -168,7 +162,7 @@ function renderInspector0() {
   if (I.type === 'refs') return renderRefsInspector(R, I);
   if (I.type === 'case') return renderCaseInspector(R, caseById(I.id));
   if (I.type === 'memo') return renderMemoInspector(R, memoById(I.id));
-  if (I.type === 'list') { R.innerHTML = `<div class="ihead"><span class="eyebrow">Passages</span><h2>${esc(I.title)}</h2><p class="muted">${I.items.length} passage(s) · cliquez pour ouvrir dans la source (⌘[ pour revenir)</p></div><div class="isec"><div class="reflist">${I.items.slice(0, 400).map(x => x.codeId ? refCard(x) : passageCard(x, x.extra || '')).join('')}${I.items.length > 400 ? '<p class="muted">… passages suivants non affichés</p>' : ''}</div></div>`; return; }
+  if (I.type === 'list') { R.innerHTML = `<div class="ihead"><span class="eyebrow">Passages</span><h2>${esc(I.title)}</h2><p class="muted">${I.items.length} passage(s) · cliquez pour ouvrir dans la source (${MOD}[ pour revenir)</p></div><div class="isec"><div class="reflist">${I.items.slice(0, 400).map(x => x.codeId ? refCard(x) : passageCard(x, x.extra || '')).join('')}${I.items.length > 400 ? '<p class="muted">… passages suivants non affichés</p>' : ''}</div></div>`; return; }
 }
 function attrInput(a, v, data = 'attr') {
   if (a.type === 'choice') { const opts = [...a.options]; if (v && !opts.includes(v)) opts.push(v); return `<select data-${data}="${a.id}"><option value=""></option>${opts.map(o => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}<option value="__new">＋ autre valeur…</option></select>`; }
@@ -194,7 +188,7 @@ function renderDocInspector(R, d) {
   const memos = memosLinkedTo('doc', d.id);
   R.innerHTML = `
     <div class="ihead"><span class="eyebrow">Source</span><input class="title-in" id="docName" value="${esc(d.name)}">
-      <div class="dstrow">${[['', 'À traiter'], ['wip', WIPI + ' En cours'], ['done', '✓ Traitée']].map(([k, l]) => `<button class="${(d.status || '') === k ? 'on' : ''}${k === 'done' ? ' okb' : ''}" data-dstset="${k}">${l}</button>`).join('')}</div></div>
+      <div class="dstrow">${[['', 'À traiter'], ['wip', WIPI + ' En cours'], ['done', '✓ Traitée']].map(([k, l]) => `<button class="${(d.status || '') === k ? 'on' : ''}${k === 'done' ? ' okb' : ''}" data-dstset="${k}">${l}</button>`).join('')}</div>${folderLineHtml(d)}</div>
     <div class="isec"><h4>Attributs <button class="lnk" data-act="attrs">gérer…</button></h4>
       <div class="attrs">${P.attributes.map(a => `<label><span>${esc(a.name)}</span>${attrInput(a, d.attrs?.[a.id])}</label>`).join('')}
         <label><span>Zotero</span><span class="zrow"><input id="docKey" placeholder="clé de citation (citekey)" value="${esc(d.citekey || '')}">${d.citekey ? `<a class="lnk" href="zotero://select/items/@${encodeURIComponent(d.citekey)}" title="Ouvrir dans Zotero (Better BibTeX)">↗</a>` : ''}</span></label></div></div>
@@ -208,6 +202,7 @@ function renderDocInspector(R, d) {
         <label>Pseudonyme<input data-spkpseudo="${esc(lab)}" value="${esc(s.pseudonym || '')}" placeholder="—"></label></div></div>`).join('')}</div>
       <p class="muted small">Le rôle permet de limiter recherches, analyses et exports à la parole des enquêtés.</p></div>`
       : `<div class="isec"><h4>Locuteurs</h4><p class="muted small">Aucun tour de parole détecté (format attendu : « Nom : … » en début de paragraphe, ou « M. X. — … » pour des débats). <button class="lnk" data-act="redetect">relancer</button></p>${d.transcript || d.kind === 'txt' ? '<button class="btn sm" data-act="speakers">Attribuer les tours de parole…</button><p class="muted small">Pour une transcription automatique (Whisper) : indiquez qui parle, paragraphe par paragraphe, au clavier.</p>' : ''}</div>`}
+    ${ficheHtml(d)}
     <div class="isec"><h4>Confidentialité</h4>
       <div class="attrs"><label><span>Statut</span><select id="docPriv">${optList([['normal', 'Citable normalement'], ['pseudo', 'Pseudonymiser dans les exports'], ['nocite', 'Ne jamais citer (exclue des exports)']], d.privacy)}</select></label>
       ${d.privacy === 'pseudo' ? `<label><span>Pseudonyme</span><input id="docPseudo" value="${esc(d.pseudonym || '')}" placeholder="ex. Enquêté A"></label>` : ''}</div>
@@ -239,7 +234,7 @@ function renderDocInspector(R, d) {
   $$('[data-spkpseudo]', R).forEach(s => s.onchange = () => { d.speakers[s.dataset.spkpseudo].pseudonym = s.value.trim(); touch(); });
   $('#docPriv').onchange = e => { d.privacy = e.target.value; log(`Confidentialité de « ${d.name} » : ${e.target.selectedOptions[0].text}`); touch(); renderDocInspector(R, d); renderLeft(); rerenderIfCode(); };
   const ps = $('#docPseudo'); if (ps) ps.onchange = () => { d.pseudonym = ps.value.trim(); touch(); };
-  $$('[data-dstset]', R).forEach(b => b.onclick = () => setDocStatus(d, b.dataset.dstset || null));
+  $$('[data-dstset]', R).forEach(b => b.onclick = () => setDocStatus(d, b.dataset.dstset || null)); bindFiche(d, R);
   const ai = $('#docAi'); if (ai) ai.onchange = () => setAiExclude(d, !ai.checked);
   $('#docMedia').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { toast('Copie du média…'); await attachMedia(d, f); renderDocInspector(R, d); renderLeft(); rerenderIfCode(); toast('Média associé'); } catch (err) { toast('Impossible d’associer le média : ' + err.message, 'err'); } };
 }
@@ -294,6 +289,7 @@ function renderRefsInspector(R, I) {
         <div class="btnrow"><select data-recode="${r.id}">${codeOptions('', 'Déplacer vers…')}</select>
           <button class="btn sm" data-extend="${r.id}" title="Étendre ce codage au tour de parole entier">↔ tour</button>
           <button class="btn sm" data-cite="${r.id}" title="Copier la citation et sa note (${MOD}⇧C)">❝ Citer</button>
+          <button class="btn sm" data-xlfrom="${r.id}" title="Relier ce passage à un passage d’un autre entretien">⇄ Relier</button>
           <button class="btn sm danger" data-delref="${r.id}">Décoder</button></div>
       </div>`; }).join('')}
     ${ls.map(l => `<div class="isec refedit"><div class="rmeta"><span class="kpill" data-case="${l.caseId}">◆ ${esc(caseById(l.caseId)?.name || '')}</span></div><blockquote>${esc(docById(l.docId).text.slice(l.start, l.end))}</blockquote><div class="btnrow"><button class="btn sm danger" data-dellink="${l.id}">Détacher du cas</button></div></div>`).join('')}

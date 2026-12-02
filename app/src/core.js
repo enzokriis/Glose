@@ -1,7 +1,7 @@
 /* ===================== Glose — noyau (v2) ===================== */
 'use strict';
 
-const APP_VERSION = '3.2';
+const APP_VERSION = '3.3';
 const SCHEMA = 4;
 const PROJECT_FILE = 'projet-glose.json';
 const BACKUP_DIR = 'sauvegardes-glose';
@@ -76,7 +76,7 @@ function migrate(o) {
   o.id = o.id || uuid();
   o.settings = Object.assign({ citeTpl: '{document}, § {§}', noteTpl: 'Entretien avec {Enquêté / auteur}, {Fonction}, {Date:long}.', readSize: 16.5, readWidth: 860, justify: true, speakers: true, backupMin: 15, pseudoTable: [], ai: false }, o.settings || {});
   if (!o.settings.pseudoTable) o.settings.pseudoTable = [];
-  for (const k of ['attributes', 'documents', 'codes', 'refs', 'caseLinks', 'restricted', 'memos', 'journal', 'periods', 'events', 'reliability', 'snapshots']) o[k] = o[k] || [];
+  for (const k of ['attributes', 'documents', 'codes', 'refs', 'caseLinks', 'restricted', 'memos', 'journal', 'periods', 'events', 'reliability', 'snapshots', 'folders', 'xlinks', 'xends']) o[k] = o[k] || [];
   o.cases = o.cases || { types: [], items: [] };
   o.framework = o.framework || { rows: 'docs', codeIds: [], cells: {} };
   if (!o.attributes.find(a => a.id === 'a_type')) o.attributes.unshift({ id: 'a_type', name: 'Type', type: 'choice', options: [] });
@@ -271,7 +271,7 @@ function attrValue(doc, attrId) {
 function log(text, kind = 'auto') { if (!P) return; P.journal.push({ t: Date.now(), kind, text }); }
 
 /* ---------- annulation ---------- */
-const UNDO_KEYS = ['codes', 'refs', 'caseLinks', 'restricted', 'cases', 'memos'];
+const UNDO_KEYS = ['codes', 'refs', 'caseLinks', 'restricted', 'cases', 'memos', 'folders', 'xlinks', 'xends'];
 const UNDO_DOC_KEYS = ['text', 'marks', 'ptypes', 'speakers', 'edited', 'pageStarts', 'noSpeakers', 'caseIds'];
 const UNDO_BUDGET = 25e6;   // ~25 millions de caractères au total pour l'historique d'annulation
 /* un instantané = l'état des collections + le texte des sources modifiées (édition du texte) */
@@ -565,7 +565,7 @@ async function extractPdf(file) {
   }
   const text = outParas.join('\n');
   const empty = outParas.every(x => /^\[page \d+ sans texte\]$/.test(x));
-  return { kind: 'pdf', text, pageStarts, marks: [], ptypes: {}, empty, warn: empty && !NATIVE ? 'ce PDF ne contient pas de texte (scan) : une reconnaissance de caractères (OCR) préalable est nécessaire — elle est intégrée à l’application Mac' : '' };
+  return { kind: 'pdf', text, pageStarts, marks: [], ptypes: {}, empty, warn: empty && !NATIVE ? 'ce PDF ne contient pas de texte (scan) : une reconnaissance de caractères (OCR) préalable est nécessaire — elle est intégrée à l’application Glose' : '' };
 }
 /* reconnaissance de texte (application Mac) : rendu de chaque page puis OCR local */
 async function ocrPdf(file, progress) {
@@ -594,7 +594,7 @@ function guessType(name, kind) {
 }
 async function importFile(file, path, progress) {
   let r = await extractText(file);
-  if (r.empty && NATIVE && await askConfirm('PDF scanné', `« ${file.name} » ne contient pas de texte (document numérisé). Lancer la reconnaissance de texte (OCR) ? Elle se fait sur votre Mac et peut prendre quelques secondes par page.`, { ok: 'Lancer l’OCR' })) r = await ocrPdf(file, progress);
+  if (r.empty && NATIVE && await askConfirm('PDF scanné', `« ${file.name} » ne contient pas de texte (document numérisé). Lancer la reconnaissance de texte (OCR) ? Elle se fait sur ${THIS_PC === 'ce Mac' ? 'votre Mac' : 'votre ordinateur'} et peut prendre quelques secondes par page.`, { ok: 'Lancer l’OCR' })) r = await ocrPdf(file, progress);
   const name = file.name.replace(/\.(docx|pdf|md|txt|srt|vtt|json|tsv)$/i, '');
   const doc = {
     id: 'd_' + uid(), name, path: path || null, kind: r.kind, text: r.text, marks: r.marks || [], ptypes: r.ptypes || {}, memo: '',
@@ -629,7 +629,7 @@ async function reimportDoc(doc, opts = {}) {
   await backup('avant-relecture');
   pushUndo();
   const old = doc.text;
-  const a = reanchor(P.refs, doc.id, old, r.text); const b = reanchor(P.caseLinks, doc.id, old, r.text); reanchor(P.restricted, doc.id, old, r.text);
+  const a = reanchor(P.refs, doc.id, old, r.text); const b = reanchor(P.caseLinks, doc.id, old, r.text); reanchor(P.restricted, doc.id, old, r.text); reanchor(P.xends || [], doc.id, old, r.text);
   Object.assign(doc, { text: r.text, kind: r.kind, marks: r.marks || [], ptypes: r.ptypes || {}, sourceModified: file.lastModified }); delete doc.edited; resetDocCaches(doc);
   if (r.pageStarts) doc.pageStarts = r.pageStarts; else delete doc.pageStarts;
   doc.speakers = detectSpeakers(doc, doc.speakers || {});
@@ -795,7 +795,7 @@ function applyTextEdit(doc, s, e, ins, label) {
   const delta = ins.length - (e - s);
   const map = (p, side) => p < s ? p : p > e ? p + delta : (p === s && p === e) ? (side === 'start' ? p + delta : p) : p === s ? s : p === e ? s + ins.length : (side === 'start' ? s : s + ins.length);
   const old = doc.text.slice(s, e);
-  for (const list of [P.refs, P.caseLinks, P.restricted]) {
+  for (const list of [P.refs, P.caseLinks, P.restricted, P.xends || []]) {
     for (const x of list) {
       if (x.docId !== doc.id || x.orphan) continue;
       const a = map(x.start, 'start'), b = map(x.end, 'end');

@@ -39,7 +39,7 @@ function renderExport() {
         <h2>Pseudonymisation</h2>
         <p class="muted">Remplacements appliqués aux exports lorsque « respecter la confidentialité » est coché (en plus des pseudonymes définis par source et par locuteur).</p>
         <div class="attrmgr">${pt.map((r, i) => `<div class="pt-row"><input data-ptf="${i}" value="${esc(r.from)}" placeholder="nom réel"><span>→</span><input data-ptt="${i}" value="${esc(r.to)}" placeholder="pseudonyme"><button class="icon danger" data-ptdel="${i}">✕</button></div>`).join('')}</div>
-        <button class="btn sm" id="ptAdd">＋ Ajouter un remplacement</button>
+        <button class="btn sm" id="ptAdd">＋ Ajouter un remplacement</button> <button class="btn sm" id="xpseudo" title="Fichier confidentiel : noms réels et pseudonymes">Table des enquêtés et pseudonymes (.xlsx)…</button>
       </section>
       <section class="card">
         <h2>Obsidian</h2>

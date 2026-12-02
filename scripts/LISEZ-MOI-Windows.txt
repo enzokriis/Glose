@@ -1,0 +1,27 @@
+GLOSE — application pour Windows (10 et 11, 64 bits)
+=====================================================
+
+INSTALLATION
+1. Faites un clic droit sur l'archive › « Extraire tout… », et choisissez un dossier durable,
+   par exemple Documents ou C:\Utilisateurs\<vous>\Applications (pas le dossier Téléchargements,
+   que l'on vide souvent).
+2. Ouvrez le dossier « Glose » et double-cliquez sur Glose.exe.
+3. Première ouverture : Windows affiche « Windows a protégé votre ordinateur » (application non
+   signée par un certificat payant). Cliquez « Informations complémentaires », puis
+   « Exécuter quand même ». Cela ne se produit qu'une fois.
+4. Pour l'avoir sous la main : clic droit sur Glose dans la barre des tâches › « Épingler à la
+   barre des tâches » (ou clic droit sur Glose.exe › « Épingler à l'écran de démarrage »).
+
+Gardez tout le dossier « Glose » : Glose.exe ne fonctionne pas seul.
+
+MISES À JOUR
+Glose peut vérifier une fois par jour s'il existe une nouvelle version (vous choisissez au premier
+lancement ; réglable ensuite). Menu Aide › Rechercher des mises à jour. Pour installer : quittez
+Glose, extrayez la nouvelle archive au même endroit en remplaçant le dossier « Glose ».
+Vos projets ne bougent pas : ils sont dans vos propres dossiers.
+
+AIDE
+Mode d'emploi : menu Aide › Mode d'emploi (PDF). Les raccourcis notés ⌘ sur Mac se font avec Ctrl.
+Un problème, une idée : menu Aide › Signaler un problème, ou enzokriis@gmail.com.
+Vos données restent sur votre ordinateur. Rien n'est transmis, sauf ce que vous laissez lire à
+Claude (désactivé par défaut) et la vérification des mises à jour si vous l'acceptez.

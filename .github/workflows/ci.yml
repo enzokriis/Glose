@@ -19,20 +19,30 @@ jobs:
       - run: npm run build
         working-directory: app
       - run: node --check claude-extension/server/index.js && node --check desktop/main.js && node --check desktop/preload.js
-  mac:
-    name: Application sur macOS (tests de bout en bout)
-    runs-on: macos-latest
+  appli:
+    name: Application sur ${{ matrix.nom }} (tests de bout en bout)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, nom: macOS, cle: mac }
+          - { os: windows-latest, nom: Windows, cle: windows }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 40
+    defaults:
+      run: { shell: bash }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
       - run: npm ci && npm run build
         working-directory: app
       - run: npm ci
         working-directory: desktop
       - run: node scripts/prepare-desktop.mjs
-      - run: python3 -m pip install --break-system-packages openpyxl || python3 -m pip install openpyxl
+      - run: python -m pip install openpyxl
       - run: npm install
         working-directory: e2e
         env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' }
@@ -47,6 +57,9 @@ jobs:
         timeout-minutes: 12
         run: node e2e31.js
         env: { GLOSE_APP: '${{ github.workspace }}/desktop', GLOSE_CORPUS: '${{ github.workspace }}/app/testcorpus', GLOSE_EXT: '${{ github.workspace }}/claude-extension/server/index.js', GLOSE_SHOTS: '${{ runner.temp }}/shots' }
+      - name: Archive Windows (fabrication et contrôle)
+        if: matrix.cle == 'windows'
+        run: node scripts/package-win.mjs
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: captures-mac, path: '${{ runner.temp }}/shots', if-no-files-found: ignore }
+        with: { name: 'captures-${{ matrix.cle }}', path: '${{ runner.temp }}/shots', if-no-files-found: ignore }

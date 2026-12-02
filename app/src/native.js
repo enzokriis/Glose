@@ -4,6 +4,12 @@
    « File System Access » utilisée par le reste de Glose. */
 'use strict';
 const NATIVE = window.gloseNative || null;
+const IS_MAC = NATIVE ? NATIVE.platform === 'darwin' : /Mac/.test(navigator.platform);
+const MOD = IS_MAC || localStorage.getItem('glose:macKeys') ? '⌘' : 'Ctrl';
+const FINDER = NATIVE?.platform === 'win32' ? 'l’Explorateur' : 'le Finder';
+const THIS_PC = NATIVE?.platform === 'darwin' ? 'ce Mac' : 'cet ordinateur';
+/* sous Windows, les raccourcis affichés « ⌘ » deviennent « Ctrl » partout (titres, textes) */
+const modText = s => MOD === '⌘' ? s : String(s).replace(/⌘\s?/g, 'Ctrl+');
 const pjoin = (a, ...r) => r.reduce((x, b) => (x.endsWith('/') ? x : x + '/') + b, a);
 const pbase = p => p.replace(/\/+$/, '').split('/').pop();
 function domErr(name, msg) { const e = new Error(msg || name); e.name = name; return e; }

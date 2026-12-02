@@ -1,7 +1,9 @@
 // Tests de bout en bout de l'application Electron (Linux sous xvfb ou macOS)
 const { _electron: electron } = require('playwright');
-const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const APP = process.env.GLOSE_APP || '/home/claude/glose-app', CORPUS = process.env.GLOSE_CORPUS || '/home/claude/qda/testcorpus', EXT = process.env.GLOSE_EXT || '/home/claude/glose-ext/server/index.js', ELECTRON = require(require.resolve('electron', { paths: [APP] })), ROOT = '/tmp/gt', PROJ = ROOT + '/proj', OUT = ROOT + '/exports', SHOTS = process.env.GLOSE_SHOTS || '/home/claude/etest/shots';
+const fs = require('fs'), path = require('path'), { execSync, spawnSync } = require('child_process');
+const WIN = process.platform === 'win32', TMP = WIN ? require('os').tmpdir().replace(/\\/g, '/') : '/tmp', PY = WIN ? 'python' : 'python3';
+const rm = (...p) => p.forEach(x => fs.rmSync(x, { recursive: true, force: true })), mk = (...p) => p.forEach(x => fs.mkdirSync(x, { recursive: true }));
+const APP = process.env.GLOSE_APP || '/home/claude/glose-app', CORPUS = process.env.GLOSE_CORPUS || '/home/claude/qda/testcorpus', EXT = process.env.GLOSE_EXT || '/home/claude/glose-ext/server/index.js', ELECTRON = require(require.resolve('electron', { paths: [APP] })), ROOT = TMP + '/gt', PROJ = ROOT + '/proj', OUT = ROOT + '/exports', SHOTS = process.env.GLOSE_SHOTS || '/home/claude/etest/shots';
 const log = (...a) => console.log('•', ...a);
 const assert = (c, m) => { if (!c) { console.log('✗ ÉCHEC :', m); process.exitCode = 1; } else console.log('✓', m); };
 async function launch(userData) {
@@ -11,7 +13,7 @@ async function launch(userData) {
   await win.setViewportSize({ width: 1440, height: 900 }).catch(() => { });
   await app.evaluate(({ dialog }, o) => {
     global.__next = []; dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [global.__next.shift() || o.proj] });
-    dialog.showSaveDialog = async (w, opts) => ({ canceled: false, filePath: o.out + '/' + String((opts || w).defaultPath).split('/').pop() });
+    dialog.showSaveDialog = async (w, opts) => ({ canceled: false, filePath: o.out + '/' + String((opts || w).defaultPath).split(/[\\/]/).pop() });
     dialog.showMessageBox = async () => ({ response: 0 });
   }, { proj: PROJ, out: OUT });
   await win.waitForTimeout(800);
@@ -19,7 +21,7 @@ async function launch(userData) {
 }
 const dlgOk = async win => { await win.waitForSelector('#dlg [data-dok], #dlg [data-dc]', { timeout: 8000 }); await win.click('#dlg [data-dok], #dlg [data-dc]'); };
 (async () => {
-  execSync(`rm -rf ${ROOT} ${SHOTS} && mkdir -p ${PROJ} ${OUT} ${SHOTS} && cp "${CORPUS}"/*.docx "${CORPUS}"/*.pdf "${CORPUS}"/*.md ${PROJ}/`);
+  rm(ROOT, SHOTS); mk(PROJ, OUT, SHOTS); for (const f of fs.readdirSync(CORPUS)) if (/\.(docx|pdf|md)$/.test(f)) fs.copyFileSync(path.join(CORPUS, f), PROJ + '/' + f);
   const UD = ROOT + '/userdata';
   let { app, win, errs } = await launch(UD);
   await win.screenshot({ path: SHOTS + '/00-start.png' });
@@ -65,10 +67,10 @@ const dlgOk = async win => { await win.waitForSelector('#dlg [data-dok], #dlg [d
   assert(await win.evaluate(() => document.querySelectorAll('article.docview').length === 2), 'vue côte à côte');
   await win.evaluate(() => { UI.docId2 = null; renderAll(); });
   // cas : import xlsx + resynchro
-  execSync(`cp "${CORPUS}"/sanctions.xlsx ${ROOT}/sanctions.xlsx`);
+  fs.copyFileSync(path.join(CORPUS, 'sanctions.xlsx'), ROOT + '/sanctions.xlsx');
   await win.evaluate(() => setView('cases')); await win.setInputFiles('#caseImport', ROOT + '/sanctions.xlsx'); await win.waitForSelector('#ciGo'); await win.click('#ciGo'); await win.waitForTimeout(500);
   const n1 = await win.evaluate(() => P.cases.items.length);
-  execSync(`python3 -c "import openpyxl,datetime;wb=openpyxl.load_workbook('${ROOT}/sanctions.xlsx');ws=wb.active;ws.append(['M. Cachin',datetime.date(1923,6,14),'PCF','Censure','Gauche']);ws.append(['Vaillant Couturier',datetime.date(1923,3,12),'PCF','Censure','Gauche']);wb.save('${ROOT}/sanctions.xlsx')"`);
+  execSync(`${PY} -c "import openpyxl,datetime;wb=openpyxl.load_workbook('${ROOT}/sanctions.xlsx');ws=wb.active;ws.append(['M. Cachin',datetime.date(1923,6,14),'PCF','Censure','Gauche']);ws.append(['Vaillant Couturier',datetime.date(1923,3,12),'PCF','Censure','Gauche']);wb.save('${ROOT}/sanctions.xlsx')"`);
   await win.click('#caseResync'); await win.waitForTimeout(600);
   const n2 = await win.evaluate(() => P.cases.items.length);
   assert(n2 === n1 + 2, `resynchronisation du tableau de cas (${n1} → ${n2})`);
@@ -120,7 +122,7 @@ const dlgOk = async win => { await win.waitForSelector('#dlg [data-dok], #dlg [d
   await win.evaluate(() => { createCode('Code avant plantage'); });
   await win.waitForTimeout(150); // le miroir est écrit, le fichier pas encore
   await win.evaluate(async () => { const o = JSON.parse(serialize()); await idbSet('mirror:' + P.id, { modified: P.modified, name: P.name, data: JSON.stringify(o) }); });
-  const pid = app.process().pid; execSync(`kill -9 ${pid}`); await new Promise(r => setTimeout(r, 1000));
+  const pid = app.process().pid; process.kill(pid, 'SIGKILL'); await new Promise(r => setTimeout(r, 1000));
   ({ app, win, errs } = await launch(UD));
   await win.click('.recent >> nth=0');
   let prompts = [];
@@ -131,7 +133,7 @@ const dlgOk = async win => { await win.waitForSelector('#dlg [data-dok], #dlg [d
   assert(recovered, 'reprise après plantage : rien de perdu');
   // import REFI-QDA dans un nouveau projet
   const q = path.join(OUT, outs().find(f => f.endsWith('.qdpx')));
-  execSync(`mkdir -p ${ROOT}/proj2`);
+  mk(ROOT + '/proj2');
   await app.evaluate((_e, p) => { global.__next.push(p); }, ROOT + '/proj2');
   await win.evaluate(() => closeProject()); await win.waitForTimeout(500);
   await win.click('#newNative'); await win.waitForSelector('#npGo'); await win.click('#npGo'); await win.waitForTimeout(800);

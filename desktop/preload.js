@@ -1,12 +1,15 @@
 // Pont sécurisé entre l'interface et le système de fichiers du Mac.
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 const call = (ch, ...a) => ipcRenderer.invoke(ch, ...a);
+// sous Windows, l'interface manipule des chemins à barres obliques « / » (que Windows accepte aussi)
+const fwd = p => process.platform === 'win32' && typeof p === 'string' ? p.replace(/\\/g, '/') : p;
+const callP = (ch, ...a) => call(ch, ...a).then(fwd);
 contextBridge.exposeInMainWorld('gloseNative', {
   platform: process.platform,
   info: () => call('info'),
   checkUpdate: () => call('checkUpdate'),
-  pickDir: o => call('pickDir', o),
-  pickSave: (name, filters) => call('pickSave', name, filters),
+  pickDir: o => callP('pickDir', o),
+  pickSave: (name, filters) => callP('pickSave', name, filters),
   readFile: p => call('readFile', p),
   stat: p => call('stat', p),
   list: p => call('list', p),
@@ -22,14 +25,14 @@ contextBridge.exposeInMainWorld('gloseNative', {
   setTitle: t => call('setTitle', t),
   setDirty: d => call('setDirty', d),
   ocrImage: (png, lang) => call('ocrImage', png, lang),
-  manualPath: () => call('manualPath'),
+  manualPath: () => callP('manualPath'),
   trash: p => call('trash', p),
   clipWrite: o => call('clipWrite', o),
-  bridgeDir: () => call('bridgeDir'),
-  extensionPath: () => call('extensionPath'),
+  bridgeDir: () => callP('bridgeDir'),
+  extensionPath: () => callP('extensionPath'),
   installExtension: () => call('installExtension'),
   // seul un vrai fichier glissé ou choisi par l'utilisateur a un chemin : il devient alors lisible par Glose
-  pathForFile: f => { try { const p = webUtils.getPathForFile(f) || null; if (p) ipcRenderer.invoke('grantDropped', p); return p; } catch { return null; } },
+  pathForFile: f => { try { const p = webUtils.getPathForFile(f) || null; if (p) ipcRenderer.invoke('grantDropped', p); return fwd(p); } catch { return null; } },
   onMenu: cb => ipcRenderer.on('menu', (_e, cmd, arg) => cb(cmd, arg)),
   onCloseRequest: cb => ipcRenderer.on('close-request', () => cb()),
   closeReply: ok => ipcRenderer.send('close-reply', ok),

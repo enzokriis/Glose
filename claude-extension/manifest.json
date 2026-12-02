@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "glose",
   "display_name": "Glose",
-  "version": "3.2.0",
+  "version": "3.3.0",
   "description": "Donne à Claude un accès en lecture, filtré et contrôlé, au projet ouvert dans Glose (codage qualitatif).",
   "long_description": "Glose est un logiciel de codage qualitatif pour Mac. Cette extension permet à Claude Desktop de lire le projet ouvert dans Glose **uniquement si le chercheur l'a activé pour ce projet**, et seulement dans sa version filtrée : les sources « ne jamais citer » et les sources exclues ne sont jamais transmises, les passages non citables sont masqués et la pseudonymisation est appliquée. Claude ne modifie rien : il propose des codages, des définitions ou des mémos, que le chercheur accepte ou refuse dans Glose. Chaque lecture est notée dans le journal du projet.",
   "author": {
@@ -65,6 +65,14 @@
       "description": "Propose au chercheur de coder des passages. Rien n'est modifié : les propositions apparaissent dans Glose, où il les accepte ou les refuse. Citez le passage EXACTEMENT tel qu'il figure dans la source (copie littérale, sans reformulation), avec le numéro de paragraphe. Préférez les codes existants ; un code inexistant sera proposé comme nouveau code."
     },
     {
+      "name": "glose_correspondances",
+      "description": "Correspondances établies entre passages de sources différentes, et classement des sources en dossiers."
+    },
+    {
+      "name": "glose_proposer_correspondances",
+      "description": "Propose de relier deux passages qui se répondent (confirme, contredit, précise, même événement, même formule). Le chercheur valide dans Glose."
+    },
+    {
       "name": "glose_proposer_memo",
       "description": "Propose un mémo analytique (synthèse, hypothèse, comparaison). Le chercheur le valide dans Glose avant qu'il ne soit ajouté."
     },
@@ -87,6 +95,22 @@
         "source"
       ],
       "text": "Lis la source « ${arguments.source} » dans Glose et fais-en un résumé analytique structuré (thèmes, positions de l'enquêté, passages saillants avec § ). N'invente rien et signale les passages non communiqués."
+    },
+    {
+      "name": "comparer-entretiens",
+      "description": "Comparer deux entretiens et proposer des correspondances",
+      "arguments": [
+        {
+          "name": "a",
+          "description": "Premier entretien",
+          "required": true
+        },
+        {
+          "name": "b",
+          "description": "Second entretien",
+          "required": true
+        }
+      ]
     }
   ],
   "compatibility": {

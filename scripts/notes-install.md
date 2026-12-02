@@ -1,3 +1,7 @@
 
 ---
-**Installer** : téléchargez l’archive de votre Mac (**Apple Silicon** pour les puces M1, M2, M3, M4… ; **Intel** sinon — menu  › À propos de ce Mac), décompressez-la et glissez Glose dans Applications. Première ouverture : Réglages Système › Confidentialité et sécurité › « Ouvrir quand même ». Le mode d’emploi est joint ci-dessous.
+**Installer sur Mac** (puces Apple M1, M2, M3, M4…) : téléchargez **Glose-…-Mac-AppleSilicon.zip**, décompressez-le et glissez Glose dans Applications. Première ouverture : Réglages Système › Confidentialité et sécurité › « Ouvrir quand même ».
+
+**Installer sur Windows** (10 ou 11, 64 bits) : téléchargez **Glose-…-Windows.zip**, faites clic droit › « Extraire tout… » dans un dossier durable, puis lancez **Glose.exe** dans le dossier « Glose ». Au premier lancement, Windows affiche « Windows a protégé votre ordinateur » : « Informations complémentaires » › « Exécuter quand même ».
+
+Le fichier **LISEZ-MOI.txt** de chaque archive détaille l’installation ; le mode d’emploi est joint ci-dessous.

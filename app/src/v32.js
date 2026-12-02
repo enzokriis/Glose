@@ -14,11 +14,10 @@ const MQ_REDUCE = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduc
 function applyMotion() { const a = prefs().anim || 'auto'; document.documentElement.classList.toggle('nomotion', a === 'off' || (a === 'auto' && !!MQ_REDUCE?.matches)); }
 MQ_REDUCE?.addEventListener?.('change', applyMotion); applyMotion();
 /* retour visuel : le passage qui vient d'être codé s'illumine brièvement */
-function flashRange(docId, s, e) {
+function flashRange(docId, s, e, color) {
   const art = $(`article.docview[data-doc="${docId}"]`); if (!art || document.documentElement.classList.contains('nomotion')) return;
-  for (const sp of art.querySelectorAll('.ptext span[data-s]')) { const a = +sp.dataset.s, b = a + sp.textContent.length; if (b > s && a < e) { sp.classList.remove('justcoded'); void sp.offsetWidth; sp.classList.add('justcoded'); } }
+  for (const sp of art.querySelectorAll('.ptext span[data-s]')) { const a = +sp.dataset.s, b = a + sp.textContent.length; if (b > s && a < e) { if (color) sp.style.setProperty('--fl', color); sp.classList.remove('justcoded'); void sp.offsetWidth; sp.classList.add('justcoded'); } }
 }
-{ const ar = addRef; addRef = function (docId, codeId, s, e, o) { const r = ar.apply(this, arguments); if (r && !o?.noUndo) requestAnimationFrame(() => flashRange(docId, r.start, r.end)); return r; }; }
 
 /* ---------- accessibilité : chaque bouton-icône reçoit un nom lisible par VoiceOver ---------- */
 function a11yLabels(root) {
@@ -84,7 +83,7 @@ async function reportProblem() {
 /* ---------- mises à jour : une fiche latest.json publiée avec chaque version sur GitHub ---------- */
 const cmpVer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); } return 0; };
 async function checkUpdates(manual) {
-  if (!NATIVE?.checkUpdate) { if (manual) toast('Les mises à jour se vérifient dans l’application Mac'); return; }
+  if (!NATIVE?.checkUpdate) { if (manual) toast('Les mises à jour se vérifient dans l’application Glose (Mac ou Windows)'); return; }
   const p = prefs();
   if (!manual && (p.updates === false || Date.now() - (p.lastCheck || 0) < 20 * 3600e3)) return;
   savePref('lastCheck', Date.now());
@@ -92,11 +91,12 @@ async function checkUpdates(manual) {
   const i = await NATIVE.info(); const cur = i.version || APP_VERSION;
   if (!info?.version || cmpVer(info.version, cur) <= 0) { if (manual) toast(`Glose est à jour (version ${cur})`); return; }
   if (!manual && p.skip === info.version) return;
-  const url = (i.arch === 'arm64' ? info.url_arm64 : info.url_x64) || info.page;
+  const win = i.platform === 'win32';
+  const url = (win ? info.url_win : i.arch === 'arm64' ? info.url_arm64 : info.url_x64) || info.page;
   openModal(`Glose ${info.version} est disponible`, `
     <p>Vous utilisez la version ${esc(cur)}${info.date ? ` · nouvelle version publiée le ${esc(new Date(info.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }))}` : ''}.</p>
     ${info.notes?.length ? `<h4>Nouveautés</h4><ul class="small">${info.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
-    <div class="box small"><b>Installer</b><ol><li>Téléchargez l’archive (${i.arch === 'arm64' ? 'Mac Apple Silicon' : 'Mac Intel'}) puis ouvrez-la.</li><li>Quittez Glose et glissez la nouvelle Glose.app dans Applications, en remplaçant l’ancienne.</li><li>Vos projets ne bougent pas : ils sont dans vos dossiers.</li></ol></div>
+    <div class="box small"><b>Installer</b><ol>${win ? '<li>Téléchargez l’archive Windows.</li><li>Quittez Glose, puis extrayez l’archive au même endroit que l’ancienne version en remplaçant le dossier « Glose » (vos raccourcis continuent de fonctionner).</li>' : `<li>Téléchargez l’archive (${i.arch === 'arm64' ? 'Mac Apple Silicon' : 'Mac Intel'}) puis ouvrez-la.</li><li>Quittez Glose et glissez la nouvelle Glose.app dans Applications, en remplaçant l’ancienne.</li>`}<li>Vos projets ne bougent pas : ils sont dans vos dossiers.</li></ol></div>
     <div class="btnrow"><button class="btn primary" id="upGo">Télécharger</button><button class="btn" id="upLater">Plus tard</button><button class="btn ghost" id="upSkip">Ignorer cette version</button></div>`, m => {
     $('#upGo', m).onclick = () => { NATIVE.openExternal(url); closeModal(); toast('Téléchargement lancé dans votre navigateur', '', 5000); };
     $('#upLater', m).onclick = closeModal;
@@ -114,6 +114,7 @@ function askUpdateConsent() {
 
 /* ---------- nouveautés de la version ---------- */
 const WHATSNEW = {
+  '3.3': ['Dossiers pour ranger les sources (une source peut être dans plusieurs) : « Par dossier » en haut de la liste', 'Fiche de l’entretien dans l’inspecteur : durée, mode, consentement, conditions…', 'Renommer une source : double-clic ou F2', 'Analyses › Comparer : correspondances entre passages, tableau par thème, proximité, convergences et silences', 'Relier deux passages : clic droit sur une sélection › Relier à un autre passage', 'Table des enquêtés et pseudonymes (Excel), dans Exports', 'Le clignotement prend la couleur du code ; barres de marge à la hauteur exacte du passage'],
   '3.2': ['Vérification des mises à jour (une fois par jour, réglable)', 'Animations sobres ; elles suivent le réglage « Réduire les animations » de macOS', 'Supprimer un code, un cas, un mémo ou un codage se fait tout de suite, avec « Annuler » dans le message', 'Réglages séparés : vos préférences de lecture (pour tous vos projets) et celles du projet', 'Modèles de projet pour la sociologie, l’histoire, la science politique et le droit', 'Premiers pas guidés dans un nouveau projet', 'Aide › Signaler un problème (e-mail ou GitHub, sans données du projet)', 'Recherche dans le corpus beaucoup plus rapide sur les gros corpus', 'Sécurité renforcée : Glose n’accède qu’aux dossiers que vous avez ouverts'],
 };
 function whatsNew() {
