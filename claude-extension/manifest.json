@@ -1,0 +1,102 @@
+{
+  "manifest_version": "0.3",
+  "name": "glose",
+  "display_name": "Glose",
+  "version": "3.2.0",
+  "description": "Donne à Claude un accès en lecture, filtré et contrôlé, au projet ouvert dans Glose (codage qualitatif).",
+  "long_description": "Glose est un logiciel de codage qualitatif pour Mac. Cette extension permet à Claude Desktop de lire le projet ouvert dans Glose **uniquement si le chercheur l'a activé pour ce projet**, et seulement dans sa version filtrée : les sources « ne jamais citer » et les sources exclues ne sont jamais transmises, les passages non citables sont masqués et la pseudonymisation est appliquée. Claude ne modifie rien : il propose des codages, des définitions ou des mémos, que le chercheur accepte ou refuse dans Glose. Chaque lecture est notée dans le journal du projet.",
+  "author": {
+    "name": "Glose"
+  },
+  "license": "MIT",
+  "keywords": [
+    "recherche qualitative",
+    "codage",
+    "entretiens",
+    "QDA"
+  ],
+  "icon": "icon.png",
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/server/index.js"
+      ],
+      "env": {}
+    }
+  },
+  "tools": [
+    {
+      "name": "glose_etat",
+      "description": "Résumé du projet ouvert dans Glose (nom, nombre de sources, de codes, de passages codés) et règles de confidentialité à respecter. À appeler en premier."
+    },
+    {
+      "name": "glose_sources",
+      "description": "Liste des sources (entretiens, archives, notes) que le chercheur a autorisé Claude à lire, avec leurs attributs, leur statut (à traiter, en cours, traitée) et leur taille."
+    },
+    {
+      "name": "glose_lire_source",
+      "description": "Lit le texte d'une source, paragraphe par paragraphe (numérotés § 1, § 2…). Les longues sources sont renvoyées par tranches : utilisez 'debut' et 'fin' pour lire la suite."
+    },
+    {
+      "name": "glose_codes",
+      "description": "Arbre des codes du projet, avec la définition, les critères d'inclusion et d'exclusion de chaque code et le nombre de passages codés."
+    },
+    {
+      "name": "glose_passages_code",
+      "description": "Passages déjà codés avec un code donné (et ses sous-codes), avec la source et les paragraphes."
+    },
+    {
+      "name": "glose_rechercher",
+      "description": "Recherche plein texte (sans tenir compte des accents ni des majuscules) dans les sources lisibles. Renvoie les paragraphes contenant l'expression."
+    },
+    {
+      "name": "glose_selection",
+      "description": "Ce que le chercheur regarde en ce moment dans Glose : la source ouverte et le passage sélectionné. Utile quand il dit « ce passage », « ma sélection », « cet entretien »."
+    },
+    {
+      "name": "glose_memos",
+      "description": "Mémos analytiques du projet (seulement si le chercheur a choisi de les partager)."
+    },
+    {
+      "name": "glose_proposer_codages",
+      "description": "Propose au chercheur de coder des passages. Rien n'est modifié : les propositions apparaissent dans Glose, où il les accepte ou les refuse. Citez le passage EXACTEMENT tel qu'il figure dans la source (copie littérale, sans reformulation), avec le numéro de paragraphe. Préférez les codes existants ; un code inexistant sera proposé comme nouveau code."
+    },
+    {
+      "name": "glose_proposer_memo",
+      "description": "Propose un mémo analytique (synthèse, hypothèse, comparaison). Le chercheur le valide dans Glose avant qu'il ne soit ajouté."
+    },
+    {
+      "name": "glose_proposer_definition",
+      "description": "Propose une définition opératoire pour un code, avec critères d'inclusion et d'exclusion. Le chercheur la valide dans Glose."
+    }
+  ],
+  "prompts": [
+    {
+      "name": "analyser-selection",
+      "description": "Analyser le passage sélectionné dans Glose et proposer des codes",
+      "arguments": [],
+      "text": "Regarde le passage que j'ai sélectionné dans Glose (outil glose_selection). Situe-le dans l'entretien, puis propose 1 à 4 codages en t'appuyant sur les définitions de mes codes existants (glose_codes). Envoie tes propositions avec glose_proposer_codages, en citant exactement le texte."
+    },
+    {
+      "name": "resumer-source",
+      "description": "Résumer une source du projet",
+      "arguments": [
+        "source"
+      ],
+      "text": "Lis la source « ${arguments.source} » dans Glose et fais-en un résumé analytique structuré (thèmes, positions de l'enquêté, passages saillants avec § ). N'invente rien et signale les passages non communiqués."
+    }
+  ],
+  "compatibility": {
+    "platforms": [
+      "darwin",
+      "win32",
+      "linux"
+    ],
+    "runtimes": {
+      "node": ">=16.0.0"
+    }
+  }
+}

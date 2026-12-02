@@ -1,0 +1,154 @@
+// Tests de bout en bout de l'application Electron (Linux sous xvfb ou macOS)
+const { _electron: electron } = require('playwright');
+const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
+const APP = process.env.GLOSE_APP || '/home/claude/glose-app', CORPUS = process.env.GLOSE_CORPUS || '/home/claude/qda/testcorpus', EXT = process.env.GLOSE_EXT || EXT, ELECTRON = require(require.resolve('electron', { paths: [APP] })), ROOT = '/tmp/gt', PROJ = ROOT + '/proj', OUT = ROOT + '/exports', SHOTS = process.env.GLOSE_SHOTS || '/home/claude/etest/shots';
+const log = (...a) => console.log('•', ...a);
+const assert = (c, m) => { if (!c) { console.log('✗ ÉCHEC :', m); process.exitCode = 1; } else console.log('✓', m); };
+async function launch(userData) {
+  const app = await electron.launch({ executablePath: ELECTRON, args: [APP, '--no-sandbox', `--user-data-dir=${userData}`], env: { ...process.env, ELECTRON_DISABLE_SECURITY_WARNINGS: '1' } });
+  const win = await app.firstWindow(); const errs = [];
+  win.on('pageerror', e => errs.push(String(e))); win.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  await win.setViewportSize({ width: 1440, height: 900 }).catch(() => { });
+  await app.evaluate(({ dialog }, o) => {
+    global.__next = []; dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [global.__next.shift() || o.proj] });
+    dialog.showSaveDialog = async (w, opts) => ({ canceled: false, filePath: o.out + '/' + String((opts || w).defaultPath).split('/').pop() });
+    dialog.showMessageBox = async () => ({ response: 0 });
+  }, { proj: PROJ, out: OUT });
+  await win.waitForTimeout(800);
+  return { app, win, errs };
+}
+const dlgOk = async win => { await win.waitForSelector('#dlg [data-dok], #dlg [data-dc]', { timeout: 8000 }); await win.click('#dlg [data-dok], #dlg [data-dc]'); };
+(async () => {
+  execSync(`rm -rf ${ROOT} ${SHOTS} && mkdir -p ${PROJ} ${OUT} ${SHOTS} && cp "${CORPUS}"/*.docx "${CORPUS}"/*.pdf "${CORPUS}"/*.md ${PROJ}/`);
+  const UD = ROOT + '/userdata';
+  let { app, win, errs } = await launch(UD);
+  await win.screenshot({ path: SHOTS + '/00-start.png' });
+  // nouveau projet
+  await win.click('#newNative'); await win.waitForSelector('#npGo'); await win.fill('#npName', 'Thèse — test'); await win.click('#npGo');
+  await win.waitForSelector('#idoit'); await win.click('#idoit');
+  await dlgOk(win); // OCR du PDF scanné
+  await win.waitForFunction(() => P && P.documents.length >= 5, null, { timeout: 120000 });
+  await win.waitForTimeout(1500);
+  await win.evaluate(() => startTour(TOUR.length));
+  const docs = await win.evaluate(() => P.documents.map(d => ({ n: d.name, k: d.kind, ocr: !!d.ocr, t: d.text.slice(0, 80) })));
+  log(JSON.stringify(docs));
+  const scan = docs.find(d => d.n.includes('scannées'));
+  assert(scan && scan.ocr && /censure|Cachin|président/i.test(await win.evaluate(() => P.documents.find(d => d.name.includes('scannées')).text)), 'OCR du PDF scanné : texte reconnu');
+  assert(fs.existsSync(PROJ + '/projet-glose.json'), 'fichier projet écrit sur le disque');
+  assert(fs.existsSync(PROJ + '/.glose-verrou.json'), 'verrou de dossier présent pendant le travail');
+  assert(fs.readdirSync(PROJ + '/sauvegardes-glose').length >= 1, 'sauvegarde horodatée créée');
+  // codage clavier : favoris et R
+  await win.evaluate(() => { const d = P.documents.find(x => x.name.includes('riche')); openDoc(d.id); });
+  await win.waitForTimeout(300);
+  await win.evaluate(() => { const c1 = createCode('Procédure'); c1.fav = true; c1.favOrder = 1; const c2 = createCode('Bureau'); c2.fav = true; c2.favOrder = 2; renderLeft(); });
+  const sel = async (t, partial) => win.evaluate(([t, partial]) => { const d = docById(UI.docId); let s = d.text.indexOf(t); let e = s + t.length; if (partial) { s += 5; e -= 2; } selectOffsets(s, e, d.id); }, [t, partial]);
+  await sel('La censure est rarement prononcée', true); await win.keyboard.press('1'); await win.waitForTimeout(200);
+  await sel('Ensuite le Bureau statue.'); await win.keyboard.press('2'); await win.waitForTimeout(200);
+  await sel('C’est une étape essentielle.'); await win.keyboard.press('r'); await win.waitForTimeout(200);
+  const refs = await win.evaluate(() => P.refs.map(r => codeById(r.codeId).name + ' = ' + refText(r)));
+  log(refs.join(' | '));
+  assert(refs.some(r => r === 'Procédure = censure est rarement prononcée'), 'touche 1 + ajustement au mot entier (sélection « nsure … prononc » → « censure … prononcée »)');
+  assert(refs.some(r => r.startsWith('Bureau = C’est une étape')), 'touche R répète le dernier code');
+  // popover + glisser vers un code
+  await sel('Le rappel à l’ordre est plus courant.'); await win.evaluate(() => document.querySelector('#doc').dispatchEvent(new MouseEvent('mouseup', { bubbles: true })));
+  await win.waitForSelector('#pop', { state: 'visible' }); await win.keyboard.type('Sanctions courantes'); await win.keyboard.press('Enter'); await win.waitForTimeout(300);
+  assert(await win.evaluate(() => P.codes.some(c => c.name === 'Sanctions courantes')), 'création de code depuis la fenêtre de codage');
+  await win.screenshot({ path: SHOTS + '/10-code.png' });
+  // média
+  await win.setInputFiles('#docMedia', CORPUS + '/audio.wav'); await win.waitForTimeout(1500);
+  assert(fs.existsSync(PROJ + '/medias-glose') && fs.readdirSync(PROJ + '/medias-glose').length === 1, 'média copié dans le dossier du projet');
+  await win.waitForSelector('.media', { timeout: 5000 }); await win.click('span.ts >> nth=1'); await win.waitForTimeout(500);
+  assert(await win.evaluate(() => document.querySelector('.media').currentTime > 0), 'lecture du média depuis un horodatage');
+  // vue double
+  await win.evaluate(() => { UI.docId2 = P.documents.find(d => d.name.includes('Séance AN')).id; renderAll(); }); await win.waitForTimeout(300);
+  await win.screenshot({ path: SHOTS + '/11-split.png' });
+  assert(await win.evaluate(() => document.querySelectorAll('article.docview').length === 2), 'vue côte à côte');
+  await win.evaluate(() => { UI.docId2 = null; renderAll(); });
+  // cas : import xlsx + resynchro
+  execSync(`cp "${CORPUS}"/sanctions.xlsx ${ROOT}/sanctions.xlsx`);
+  await win.evaluate(() => setView('cases')); await win.setInputFiles('#caseImport', ROOT + '/sanctions.xlsx'); await win.waitForSelector('#ciGo'); await win.click('#ciGo'); await win.waitForTimeout(500);
+  const n1 = await win.evaluate(() => P.cases.items.length);
+  execSync(`python3 -c "import openpyxl,datetime;wb=openpyxl.load_workbook('${ROOT}/sanctions.xlsx');ws=wb.active;ws.append(['M. Cachin',datetime.date(1923,6,14),'PCF','Censure','Gauche']);ws.append(['Vaillant Couturier',datetime.date(1923,3,12),'PCF','Censure','Gauche']);wb.save('${ROOT}/sanctions.xlsx')"`);
+  await win.click('#caseResync'); await win.waitForTimeout(600);
+  const n2 = await win.evaluate(() => P.cases.items.length);
+  assert(n2 === n1 + 2, `resynchronisation du tableau de cas (${n1} → ${n2})`);
+  await win.click('#caseDups'); await win.waitForTimeout(300); const dups = await win.$$eval('[data-dm]', b => b.length);
+  assert(dups >= 2, 'détection des doublons probables');
+  await win.click('[data-dm] >> nth=0'); await win.waitForTimeout(200); await win.keyboard.press('Escape');
+  assert(await win.evaluate(() => P.cases.items.length) === n2 - 1, 'fusion de cas');
+  await win.screenshot({ path: SHOTS + '/20-cases.png' });
+  // analyses + figures
+  await win.evaluate(() => setView('ana')); await win.waitForTimeout(300);
+  await win.selectOption('#qpct', 'row'); await win.waitForTimeout(200);
+  await win.click('[data-fig="svg"]'); await win.waitForTimeout(500); await win.click('[data-fig="png"]'); await win.waitForTimeout(1500);
+  const outs = () => fs.readdirSync(OUT);
+  assert(outs().some(f => f.endsWith('.svg')) && outs().some(f => f.endsWith('.png')), 'figures SVG et PNG exportées');
+  await win.click('td[data-cell]:not(.z) >> nth=0'); await win.waitForTimeout(300);
+  assert(await win.evaluate(() => UI.insp?.type === 'list'), 'passages d’une case affichés dans l’inspecteur');
+  await win.screenshot({ path: SHOTS + '/30-matrix.png' });
+  // navigation retour
+  await win.click('#right .ref >> nth=0'); await win.waitForTimeout(300);
+  assert(await win.evaluate(() => UI.view === 'code'), 'ouverture du passage dans sa source');
+  await win.evaluate(() => navBack()); await win.waitForTimeout(300);
+  assert(await win.evaluate(() => UI.view === 'ana'), 'bouton Retour revient à l’analyse');
+  // livre de codes : versions
+  await win.evaluate(() => { setView('method'); }); await win.waitForTimeout(200);
+  await win.click('#snapNew'); await dlgOk(win); await win.waitForTimeout(200);
+  await win.evaluate(() => { const c = P.codes.find(x => x.name === 'Bureau'); c.name = 'Bureau de l’Assemblée'; c.memo = 'Organe collégial.'; createCode('Nouveau thème'); touch(); renderMethod(); });
+  await win.click('#snapCmp'); await win.waitForTimeout(300);
+  const diffTxt = await win.$eval('.diffgrid', e => e.textContent);
+  assert(/Nouveau thème/.test(diffTxt) && /Bureau de l’Assemblée/.test(diffTxt), 'comparaison des versions du livre de codes');
+  await win.screenshot({ path: SHOTS + '/40-diff.png' }); await win.keyboard.press('Escape');
+  // exports
+  await win.evaluate(() => setView('export')); await win.waitForTimeout(200);
+  for (const id of ['#xdocx', '#xmd', '#xrep', '#xqdpx', '#xcsv']) { await win.click(id); await win.waitForTimeout(900); }
+  log('exports : ' + outs().join(', '));
+  assert(outs().some(f => f.endsWith('.docx')) && outs().some(f => f.endsWith('.html')) && outs().some(f => f.endsWith('.qdpx')) && outs().some(f => f.endsWith('.csv')), 'exports Word, Markdown, rapport HTML, REFI-QDA, CSV via la fenêtre d’enregistrement');
+  const md = fs.readFileSync(path.join(OUT, outs().find(f => f.startsWith('Citations') && f.endsWith('.md'))), 'utf8');
+  assert(/\*\*rarement\*\*/.test(md), 'mise en forme (gras) conservée dans les citations Markdown');
+  await win.screenshot({ path: SHOTS + '/50-export.png' });
+  // fermeture propre : une modification non encore écrite doit être enregistrée
+  await win.evaluate(() => { P.name = 'Thèse — test (fermeture)'; touch(); });
+  await app.close();
+  const saved = JSON.parse(fs.readFileSync(PROJ + '/projet-glose.json', 'utf8'));
+  assert(saved.name === 'Thèse — test (fermeture)', 'modification enregistrée à la fermeture de l’application');
+  assert(!fs.existsSync(PROJ + '/.glose-verrou.json'), 'verrou retiré à la fermeture');
+  assert(!fs.readdirSync(PROJ).some(f => f.endsWith('.tmp')), 'aucun fichier temporaire laissé');
+  // plantage : modification non écrite, processus tué
+  ({ app, win, errs } = await launch(UD));
+  await win.click('.recent >> nth=0'); await win.waitForTimeout(1500);
+  await win.evaluate(() => { createCode('Code avant plantage'); });
+  await win.waitForTimeout(150); // le miroir est écrit, le fichier pas encore
+  await win.evaluate(async () => { const o = JSON.parse(serialize()); await idbSet('mirror:' + P.id, { modified: P.modified, name: P.name, data: JSON.stringify(o) }); });
+  const pid = app.process().pid; execSync(`kill -9 ${pid}`); await new Promise(r => setTimeout(r, 1000));
+  ({ app, win, errs } = await launch(UD));
+  await win.click('.recent >> nth=0');
+  let prompts = [];
+  for (let i = 0; i < 3; i++) { const ok = await win.waitForSelector('#dlg [data-dok]', { timeout: 4000 }).catch(() => null); if (!ok) break; prompts.push(await win.$eval('#dlg h2', e => e.textContent)); await win.click('#dlg [data-dok]'); await win.waitForTimeout(300); }
+  log('fenêtres à la réouverture : ' + JSON.stringify(prompts));
+  await win.waitForTimeout(1500);
+  const recovered = await win.evaluate(() => P && P.codes.some(c => c.name === 'Code avant plantage'));
+  assert(recovered, 'reprise après plantage : rien de perdu');
+  // import REFI-QDA dans un nouveau projet
+  const q = path.join(OUT, outs().find(f => f.endsWith('.qdpx')));
+  execSync(`mkdir -p ${ROOT}/proj2`);
+  await app.evaluate((_e, p) => { global.__next.push(p); }, ROOT + '/proj2');
+  await win.evaluate(() => closeProject()); await win.waitForTimeout(500);
+  await win.click('#newNative'); await win.waitForSelector('#npGo'); await win.click('#npGo'); await win.waitForTimeout(800);
+  if (await win.$('#modal .mhead')) await win.keyboard.press('Escape');
+  const qb = Array.from(fs.readFileSync(q)); await win.evaluate((bytes) => { window.__imp = importQdpx(new File([new Uint8Array(bytes)], 'test.qdpx')).catch(e => { window.__impErr = e.message; }); }, qb);
+  await win.waitForSelector('#dlg [data-dok]', { timeout: 5000 }).then(() => win.click('#dlg [data-dok]')).catch(() => { });
+  await win.waitForTimeout(1500);
+  const imp = await win.evaluate(() => ({ d: P.documents.length, c: P.codes.length, r: P.refs.length, k: P.cases.items.length }));
+  log('REFI importé : ' + JSON.stringify(imp));
+  assert(imp.d >= 5 && imp.c >= 3 && imp.r >= 3, 'import REFI-QDA : sources, codes et passages');
+  // thème sombre + palette
+  await win.evaluate(() => { localStorage.setItem('glose:theme', 'dark'); applyTheme(); openDoc(P.documents[1].id); });
+  await win.waitForTimeout(300); await win.screenshot({ path: SHOTS + '/60-dark.png' });
+  await win.evaluate(() => openPalette()); await win.keyboard.type('anal'); await win.waitForTimeout(200); await win.screenshot({ path: SHOTS + '/61-palette.png' }); await win.keyboard.press('Enter'); await win.waitForTimeout(200);
+  assert(await win.evaluate(() => UI.view === 'ana'), 'palette de commandes');
+  await win.evaluate(() => { localStorage.setItem('glose:theme', 'light'); applyTheme(); });
+  log('erreurs JS : ' + JSON.stringify(errs));
+  assert(errs.length === 0, 'aucune erreur JavaScript');
+  await app.close();
+})().catch(e => { console.error(e); process.exitCode = 1; });

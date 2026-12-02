@@ -1,0 +1,20 @@
+{
+  "name": "glose",
+  "version": "3.2.0",
+  "description": "Glose — analyse qualitative de données textuelles",
+  "main": "main.js",
+  "keywords": [],
+  "author": "Enzo Jadot",
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^45.6.0"
+  },
+  "dependencies": {
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@tesseract.js-data/fra": "^1.0.0",
+    "tesseract.js": "^7.0.0"
+  },
+  "productName": "Glose",
+  "private": true
+}

@@ -1,0 +1,20 @@
+{
+  "name": "glose-app",
+  "version": "3.2.0",
+  "description": "Glose — interface (un seul fichier HTML)",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test tests/unit.test.mjs"
+  },
+  "author": "Enzo Jadot",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "docx": "^8.5.0",
+    "esbuild": "^0.28.2",
+    "jszip": "^3.10.2",
+    "mammoth": "^1.13.0",
+    "pdfjs-dist": "^3.11.174",
+    "xlsx": "^0.18.5"
+  },
+  "private": true
+}

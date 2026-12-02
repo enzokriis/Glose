@@ -1,0 +1,1 @@
+{ "name": "glose-e2e", "private": true, "description": "Tests de bout en bout de l’application (Electron)", "dependencies": { "playwright": "1.65.2" } }

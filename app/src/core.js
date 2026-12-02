@@ -1,0 +1,822 @@
+/* ===================== Glose — noyau (v2) ===================== */
+'use strict';
+
+const APP_VERSION = '3.2';
+const SCHEMA = 4;
+const PROJECT_FILE = 'projet-glose.json';
+const BACKUP_DIR = 'sauvegardes-glose';
+const MEDIA_DIR = 'medias-glose';
+const SUPPORTED = ['docx', 'pdf', 'md', 'txt', 'srt', 'vtt', 'json', 'tsv'];
+const AUDIO_EXT = ['mp3', 'm4a', 'wav', 'aac', 'ogg', 'oga', 'opus', 'flac', 'webm', 'mp4', 'mov', 'm4v'];
+const PALETTE = ['#c8553d', '#2f6690', '#e0a100', '#3a7d44', '#7b4b94', '#d1495b', '#00798c',
+  '#8c6a4f', '#5c80bc', '#b5838d', '#6b9080', '#e07a5f', '#4a5759', '#9c6644'];
+const ROLES = { '': '—', enqueteur: 'Enquêteur', enquete: 'Enquêté', autre: 'Autre' };
+
+let P = null;
+const FS = { dir: null, mode: null };   // 'fs' | 'idb' | 'demo'
+const UI = {
+  view: 'code', docId: null, docId2: null, codeId: null, caseId: null, insp: null, leftTab: 'codes',
+  hlMode: 'all', collapsed: new Set(), recent: [], recentCases: [], docFilter: '', inclSub: true,
+  search: { q: '', accents: true, caseS: false, word: false, regex: false, scope: {}, results: [] },
+  ana: { tab: 'matrix' }, method: { tab: 'codebook' },
+};
+const changedDocs = new Set();
+const mediaURLs = new Map();
+let undoStack = [], redoStack = [];
+
+/* ---------- utilitaires ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const debounce = (fn, ms) => { let t; const f = (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; f.flush = (...a) => { clearTimeout(t); fn(...a); }; return f; };
+const collator = new Intl.Collator('fr', { sensitivity: 'base', numeric: true });
+const fmtDate = d => d ? new Date(d).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '';
+const fmtDay = d => d ? new Date(d).toLocaleDateString('fr-FR') : '';
+const words = s => (s.match(/[\p{L}\p{N}’'-]+/gu) || []).length;
+const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const stamp = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}h${p(d.getMinutes())}m${p(d.getSeconds())}`; };
+function hexA(hex, a) { const n = parseInt((hex || '#888888').slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; }
+function toast(msg, kind = '', ms = 3600, act) {
+  const t = $('#toast'); t.textContent = msg; t.className = 'show ' + kind + (act ? ' act' : '');
+  t.setAttribute('role', kind === 'err' ? 'alert' : 'status');
+  if (act) { const b = document.createElement('button'); b.textContent = act.label; b.onclick = () => { t.className = ''; act.run(); }; t.appendChild(b); ms = Math.max(ms, 7000); }
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.className = '', ms);
+}
+/* action faite tout de suite, annulable depuis le message (au lieu d'une demande de confirmation) */
+function toastUndo(msg) { toast(msg, '', 7000, { label: 'Annuler', run: () => undo() }); }
+function optList(items, sel, empty) {
+  return (empty != null ? `<option value="">${esc(empty)}</option>` : '') + items.map(([v, l]) => `<option value="${esc(v)}"${String(v) === String(sel ?? '') ? ' selected' : ''}>${esc(l)}</option>`).join('');
+}
+function codeOptions(sel, empty) { return optList(codesInTreeOrder().map(x => [x.code.id, ' '.repeat(x.depth) + x.code.name]), sel, empty); }
+
+/* ---------- modèles de projet ---------- */
+const TEMPLATES = {
+  entretiens: { label: 'Entretiens', attrs: [['Type', 'choice', ['Entretien', 'Note']], ['Enquêté', 'text'], ['Fonction', 'text'], ['Institution', 'choice', []], ['Date', 'date'], ['Lieu', 'text']] },
+  archives: { label: 'Archives et documents', attrs: [['Type', 'choice', ['Archive', 'Presse', 'Texte juridique', 'Rapport', 'Note']], ['Auteur', 'text'], ['Date', 'date'], ['Fonds / cote', 'text']] },
+  mixte: { label: 'Mixte (entretiens + archives)', attrs: [['Type', 'choice', ['Entretien', 'Archive', 'Presse', 'Note']], ['Enquêté / auteur', 'text'], ['Fonction', 'text'], ['Institution', 'choice', []], ['Date', 'date']] },
+  sociologie: { label: 'Sociologie — entretiens biographiques', attrs: [['Type', 'choice', ['Entretien', 'Observation', 'Note']], ['Enquêté', 'text'], ['Âge', 'text'], ['Profession', 'text'], ['Lieu', 'text'], ['Date', 'date']], note: 'Entretien avec {Enquêté}, {Profession}, {Lieu}, {Date:long}.' },
+  histoire: { label: 'Histoire — fonds d’archives', attrs: [['Type', 'choice', ['Archive', 'Correspondance', 'Presse', 'Imprimé', 'Iconographie']], ['Auteur', 'text'], ['Date', 'date'], ['Lieu de conservation', 'text'], ['Fonds / cote', 'text']], note: '{Auteur}, {document}, {Date:long}, {Lieu de conservation}, {Fonds / cote}.' },
+  scpo: { label: 'Science politique — acteurs et institutions', attrs: [['Type', 'choice', ['Entretien', 'Débat', 'Presse', 'Document officiel']], ['Enquêté / auteur', 'text'], ['Fonction', 'text'], ['Institution', 'choice', []], ['Parti / groupe', 'choice', []], ['Date', 'date']] },
+  droit: { label: 'Droit — débats, décisions, doctrine', attrs: [['Type', 'choice', ['Débat parlementaire', 'Décision', 'Doctrine', 'Entretien', 'Texte']], ['Auteur / juridiction', 'text'], ['Date', 'date'], ['Référence', 'text']], note: '{Auteur / juridiction}, {document}, {Date:long}, {Référence}.' },
+  vide: { label: 'Vide', attrs: [['Type', 'choice', []], ['Date', 'date']] },
+};
+function newProject(name, tpl = 'mixte') {
+  const T = TEMPLATES[tpl] || TEMPLATES.mixte;
+  const attributes = T.attrs.map(([n, type, options], i) => ({ id: i === 0 ? 'a_type' : 'a_' + uid(), name: n, type, options: options || [] }));
+  return migrate({
+    app: 'glose', schema: SCHEMA, id: uuid(), name: name || 'Projet', created: Date.now(), modified: Date.now(),
+    settings: T.note ? { noteTpl: T.note } : {}, attributes, documents: [], codes: [], refs: [],
+  });
+}
+function migrate(o) {
+  o.schema = o.schema || 1;
+  if (o.schema > SCHEMA) { const e = new Error(`ce projet a été enregistré par une version plus récente de Glose (format ${o.schema}). Mettez Glose à jour pour l’ouvrir : l’ouvrir avec cette version risquerait d’abîmer des données.`); e.name = 'VersionError'; throw e; }
+  o.id = o.id || uuid();
+  o.settings = Object.assign({ citeTpl: '{document}, § {§}', noteTpl: 'Entretien avec {Enquêté / auteur}, {Fonction}, {Date:long}.', readSize: 16.5, readWidth: 860, justify: true, speakers: true, backupMin: 15, pseudoTable: [], ai: false }, o.settings || {});
+  if (!o.settings.pseudoTable) o.settings.pseudoTable = [];
+  for (const k of ['attributes', 'documents', 'codes', 'refs', 'caseLinks', 'restricted', 'memos', 'journal', 'periods', 'events', 'reliability', 'snapshots']) o[k] = o[k] || [];
+  o.cases = o.cases || { types: [], items: [] };
+  o.framework = o.framework || { rows: 'docs', codeIds: [], cells: {} };
+  if (!o.attributes.find(a => a.id === 'a_type')) o.attributes.unshift({ id: 'a_type', name: 'Type', type: 'choice', options: [] });
+  for (const d of o.documents) {
+    d.marks = d.marks || []; d.ptypes = d.ptypes || {}; d.attrs = d.attrs || {}; d.caseIds = d.caseIds || [];
+    d.speakers = d.speakers || null; d.privacy = d.privacy || 'normal';
+  }
+  for (const c of o.codes) { c.incl = c.incl || ''; c.excl = c.excl || ''; }
+  if (o.schema < SCHEMA) { o.journal.push({ t: Date.now(), kind: 'auto', text: `Projet migré vers le format ${SCHEMA} de Glose (version ${APP_VERSION}).` }); }
+  o.schema = SCHEMA; o.app = 'glose';
+  for (const d of o.documents) if (!d.speakers) d.speakers = detectSpeakers(d, {});
+  return o;
+}
+
+/* ---------- accès ---------- */
+const docById = id => P.documents.find(d => d.id === id);
+const codeById = id => P.codes.find(c => c.id === id);
+const caseById = id => P.cases.items.find(c => c.id === id);
+const caseTypeById = id => P.cases.types.find(t => t.id === id);
+const memoById = id => P.memos.find(m => m.id === id);
+const childrenOf = pid => P.codes.filter(c => (c.parentId || null) === (pid || null)).sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9) || collator.compare(a.name, b.name));
+function descendants(id) { const out = [id]; for (const c of childrenOf(id)) out.push(...descendants(c.id)); return out; }
+function codePath(id) { const parts = []; let c = codeById(id); while (c) { parts.unshift(c.name); c = c.parentId ? codeById(c.parentId) : null; } return parts.join(' › '); }
+function codesInTreeOrder(pid = null, depth = 0, out = []) { for (const c of childrenOf(pid)) { out.push({ code: c, depth }); codesInTreeOrder(c.id, depth + 1, out); } return out; }
+function nextColor() { return PALETTE[P.codes.length % PALETTE.length]; }
+function docOrder(id) { return P.documents.findIndex(d => d.id === id); }
+
+function createCode(name, parentId = null, silent) {
+  name = name.trim(); if (!name) return null;
+  const ex = P.codes.find(c => (c.parentId || null) === (parentId || null) && collator.compare(c.name, name) === 0);
+  if (ex) return ex;
+  if (!silent) pushUndo();
+  const c = { id: 'c_' + uid(), name, parentId: parentId || null, color: nextColor(), memo: '', incl: '', excl: '', created: Date.now() };
+  P.codes.push(c); log(`Code créé : « ${codePath(c.id)} »`); touch(); return c;
+}
+
+/* ---------- paragraphes, locuteurs ---------- */
+function defineCache(o, k, v) { Object.defineProperty(o, k, { value: v, writable: true, enumerable: false, configurable: true }); return v; }
+function paras(doc) {
+  if (doc._paras && doc._parasLen === doc.text.length) return doc._paras;
+  const out = []; let off = 0;
+  for (const p of doc.text.split('\n')) { out.push({ start: off, end: off + p.length }); off += p.length + 1; }
+  defineCache(doc, '_parasLen', doc.text.length); return defineCache(doc, '_paras', out);
+}
+function paraIndexAt(doc, off) {
+  const ps = paras(doc); let lo = 0, hi = ps.length - 1;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (ps[m].start <= off) lo = m; else hi = m - 1; }
+  return lo;
+}
+function pageAt(doc, off) {
+  if (!doc.pageStarts) return '';
+  let p = 1; for (let i = 0; i < doc.pageStarts.length; i++) if (doc.pageStarts[i] <= off) p = i + 1;
+  return String(p);
+}
+const SPK_COLON = /^([A-ZÀ-Ý][^:\n]{0,38}?)\s?:\s/;
+const SPK_DEBATE = /^((?:M\.|MM\.|Mme|Mmes|Mlle|Mgr)\s[^—\n]{1,60}?)\.?\s?—\s?/;
+function speakerLabelOf(txt) {
+  let m = txt.match(SPK_DEBATE); if (m) return { label: m[1].trim(), len: m[0].length, debate: true };
+  m = txt.match(SPK_COLON); if (m && m[1].split(/\s+/).length <= 6 && !/[,;]/.test(m[1])) return { label: m[1].trim(), len: m[0].length };
+  return null;
+}
+function detectSpeakers(doc, prev) {
+  const counts = {}, quest = {}, deb = {};
+  const ps = paras(doc);
+  ps.forEach(p => {
+    const t = doc.text.slice(p.start, p.end); const s = speakerLabelOf(t); if (!s) return;
+    counts[s.label] = (counts[s.label] || 0) + 1; if (s.debate) deb[s.label] = true;
+    if (/\?\s*$/.test(t)) quest[s.label] = (quest[s.label] || 0) + 1;
+  });
+  const out = {};
+  for (const [lab, n] of Object.entries(counts)) {
+    if (n < 2 && !deb[lab] && !prev?.[lab]) continue;
+    const old = prev?.[lab];
+    out[lab] = old || { role: deb[lab] ? 'autre' : (quest[lab] || 0) / n > 0.5 ? 'enqueteur' : 'enquete', caseId: '', pseudonym: '' };
+  }
+  const n = Object.keys(out).length; if (n === 1) { const k = Object.keys(out)[0]; if (!prev?.[k] && out[k].role === 'enqueteur') out[k].role = 'enquete'; }
+  return out;
+}
+function speakerTurns(doc) {
+  if (doc._spk && doc._spkLen === doc.text.length && doc._spkKey === JSON.stringify(doc.speakers)) return doc._spk;
+  const ps = paras(doc); const arr = new Array(ps.length); let cur = null;
+  const known = doc.speakers || {}; const on = P.settings.speakers !== false && !doc.noSpeakers;
+  ps.forEach((p, i) => {
+    if (on) {
+      if (doc.ptypes?.[i]?.startsWith('h') || doc.ptypes?.[i] === 'fn') cur = null;
+      else { const s = speakerLabelOf(doc.text.slice(p.start, p.end)); if (s && known[s.label]) cur = { label: s.label, len: s.len, start: p.start }; }
+    }
+    arr[i] = cur ? { label: cur.label, labelEnd: cur.start === p.start ? p.start + cur.len : -1 } : null;
+  });
+  defineCache(doc, '_spkLen', doc.text.length); defineCache(doc, '_spkKey', JSON.stringify(doc.speakers));
+  return defineCache(doc, '_spk', arr);
+}
+function speakerAt(doc, off) { if (!doc.speakers || !Object.keys(doc.speakers).length) return null; const t = speakerTurns(doc)[paraIndexAt(doc, off)]; return t ? t.label : null; }
+function roleAt(doc, off) { const l = speakerAt(doc, off); return l ? (doc.speakers[l]?.role || '') : null; }
+function turnRange(doc, off) {
+  const ts = speakerTurns(doc), ps = paras(doc); const i = paraIndexAt(doc, off); const lab = ts[i]?.label;
+  if (!lab) return [ps[i].start, ps[i].end];
+  let a = i; while (a > 0 && ts[a - 1]?.label === lab && ts[a].labelEnd < 0) a--;
+  let b = i; while (b < ps.length - 1 && ts[b + 1]?.label === lab && ts[b + 1].labelEnd < 0) b++;
+  return [ps[a].start, ps[b].end];
+}
+
+/* ---------- références, cas, restrictions ---------- */
+function refText(r) { const d = docById(r.docId); return d ? d.text.slice(r.start, r.end) : ''; }
+function refsFor(codeIds, pred) {
+  const set = new Set(codeIds);
+  return P.refs.filter(r => set.has(r.codeId) && !r.orphan && (!pred || pred(r)))
+    .sort((a, b) => docOrder(a.docId) - docOrder(b.docId) || a.start - b.start);
+}
+function codeStats(id, agg) {
+  const ids = new Set(agg ? descendants(id) : [id]);
+  const rs = P.refs.filter(r => ids.has(r.codeId) && !r.orphan);
+  return { refs: rs.length, docs: new Set(rs.map(r => r.docId)).size };
+}
+function casesOfRange(docId, start, end) {
+  const d = docById(docId); const out = new Set(d?.caseIds || []);
+  for (const l of P.caseLinks) if (l.docId === docId && !l.orphan && l.start < end && l.end > start) out.add(l.caseId);
+  if (d) { const lab = speakerAt(d, start); if (lab && d.speakers[lab]?.caseId) out.add(d.speakers[lab].caseId); }
+  return [...out].filter(caseById);
+}
+function isRestricted(docId, start, end) {
+  const d = docById(docId); if (d?.privacy === 'nocite') return true;
+  return P.restricted.some(x => x.docId === docId && !x.orphan && x.start < end && x.end > start);
+}
+function addRef(docId, codeId, start, end, opts = {}) {
+  const d = docById(docId); if (!d || end <= start) return null;
+  while (start < end && /\s/.test(d.text[start])) start++;
+  while (end > start && /\s/.test(d.text[end - 1])) end--;
+  if (end <= start) return null;
+  if (!opts.noUndo) pushUndo();
+  const same = P.refs.filter(r => r.docId === docId && r.codeId === codeId && !r.orphan && r.start <= end && r.end >= start);
+  let comment = '';
+  for (const r of same) { start = Math.min(start, r.start); end = Math.max(end, r.end); if (r.comment) comment += (comment ? '\n' : '') + r.comment; }
+  P.refs = P.refs.filter(r => !same.includes(r));
+  const ref = { id: 'r_' + uid(), docId, codeId, start, end, comment, created: Date.now() };
+  P.refs.push(ref);
+  UI.recent = [codeId, ...UI.recent.filter(x => x !== codeId)].slice(0, 6);
+  touch(); return ref;
+}
+function addCaseLink(docId, caseId, start, end) {
+  pushUndo();
+  const same = P.caseLinks.filter(l => l.docId === docId && l.caseId === caseId && l.start <= end && l.end >= start);
+  for (const l of same) { start = Math.min(start, l.start); end = Math.max(end, l.end); }
+  P.caseLinks = P.caseLinks.filter(l => !same.includes(l));
+  const l = { id: 'l_' + uid(), docId, caseId, start, end }; P.caseLinks.push(l);
+  UI.recentCases = [caseId, ...UI.recentCases.filter(x => x !== caseId)].slice(0, 6);
+  touch(); return l;
+}
+function createCase(name, typeId) {
+  name = name.trim(); if (!name) return null;
+  if (!typeId) { let t = P.cases.types[0]; if (!t) { t = { id: 't_' + uid(), name: 'Personne', attrs: [] }; P.cases.types.push(t); } typeId = t.id; }
+  const ex = P.cases.items.find(c => c.typeId === typeId && collator.compare(c.name, name) === 0); if (ex) return ex;
+  const c = { id: 'k_' + uid(), typeId, name, attrs: {}, memo: '' }; P.cases.items.push(c);
+  log(`Cas créé : « ${name} » (${caseTypeById(typeId).name})`); touch(); return c;
+}
+
+/* ---------- citation, pseudonymisation ---------- */
+function attrDisplay(a, v, mod) { if (a?.type === 'date' && v) { const d = new Date(v.length === 10 ? v + 'T12:00:00' : v); return mod === 'long' ? d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).replace(/^1 /, '1er ') : d.toLocaleDateString('fr-FR'); } return v || ''; }
+function docDisplayName(d, pseudo) { return pseudo && d.privacy === 'pseudo' && d.pseudonym ? d.pseudonym : d.name; }
+function citeRef(r, tpl, pseudo) {
+  const d = docById(r.docId); if (!d) return '';
+  tpl = tpl ?? P.settings.citeTpl;
+  const out = tpl.replace(/\{([^}]+)\}/g, (m, k0) => {
+    const [k, mod] = k0.split(':');
+    if (k === 'document') return docDisplayName(d, pseudo);
+    if (k === '§') return String(paraIndexAt(d, r.start) + 1);
+    if (k === 'page') return pageAt(d, r.start);
+    if (k === 'citekey') return d.citekey || '';
+    if (k === 'locuteur') { const l = speakerAt(d, r.start); return l ? (pseudo && d.speakers[l]?.pseudonym ? d.speakers[l].pseudonym : l) : ''; }
+    const head = s => norm(s).split(/[\s\/]+/)[0];
+    const a = P.attributes.find(a => collator.compare(a.name, k) === 0) || P.attributes.find(a => head(a.name) === head(k));
+    if (a) { if (pseudo && d.privacy === 'pseudo' && /enqu|auteur|nom/i.test(a.name)) return d.pseudonym || 'anonyme'; return attrDisplay(a, d.attrs?.[a.id], mod); }
+    return m;
+  });
+  return out.replace(/\(\s*\)|\[\s*\]/g, '').replace(/\s*,(\s*,)+/g, ',').replace(/,\s*\./g, '.').replace(/\s+([,.])/g, '$1').replace(/(\s*[,;·]\s*)+$/, '').replace(/^\s*[,;·]\s*/, '').replace(/\s{2,}/g, ' ').replace(/\b(avec|le|du)\s*([,.]|$)/g, '$2').trim();
+}
+function pseudonymize(text, d) {
+  let t = text;
+  const pairs = [...(P.settings.pseudoTable || [])];
+  if (d) { for (const [lab, s] of Object.entries(d.speakers || {})) if (s.pseudonym) pairs.push({ from: lab, to: s.pseudonym }); }
+  pairs.sort((a, b) => b.from.length - a.from.length);
+  for (const { from, to } of pairs) if (from) t = t.split(from).join(to);
+  return t;
+}
+function attrValue(doc, attrId) {
+  const a = P.attributes.find(x => x.id === attrId); const v = doc.attrs?.[attrId] || '';
+  if (a?.type === 'date' && v) return v.slice(0, 4);
+  return v;
+}
+
+/* ---------- journal ---------- */
+function log(text, kind = 'auto') { if (!P) return; P.journal.push({ t: Date.now(), kind, text }); }
+
+/* ---------- annulation ---------- */
+const UNDO_KEYS = ['codes', 'refs', 'caseLinks', 'restricted', 'cases', 'memos'];
+const UNDO_DOC_KEYS = ['text', 'marks', 'ptypes', 'speakers', 'edited', 'pageStarts', 'noSpeakers', 'caseIds'];
+const UNDO_BUDGET = 25e6;   // ~25 millions de caractères au total pour l'historique d'annulation
+/* un instantané = l'état des collections + le texte des sources modifiées (édition du texte) */
+function undoSnap(docIds) {
+  const o = {}; for (const k of UNDO_KEYS) o[k] = P[k];
+  const snap = { s: JSON.stringify(o), docs: null };
+  if (docIds?.length) { snap.docs = {}; for (const id of docIds) { const d = docById(id); if (d) { const x = {}; for (const k of UNDO_DOC_KEYS) x[k] = d[k]; snap.docs[id] = JSON.stringify(x); } } }
+  snap.size = snap.s.length + (snap.docs ? Object.values(snap.docs).reduce((a, x) => a + x.length, 0) : 0);
+  return snap;
+}
+function restoreSnap(snap) {
+  Object.assign(P, JSON.parse(snap.s));
+  if (snap.docs) for (const [id, js] of Object.entries(snap.docs)) { const d = docById(id); if (!d) continue; const x = JSON.parse(js); for (const k of UNDO_DOC_KEYS) { if (x[k] === undefined) delete d[k]; else d[k] = x[k]; } resetDocCaches(d); }
+}
+function pushUndo(docIds) {
+  undoStack.push(undoSnap(docIds)); redoStack = [];
+  let total = undoStack.reduce((a, x) => a + x.size, 0);
+  while (undoStack.length > 1 && (undoStack.length > 80 || total > UNDO_BUDGET)) total -= undoStack.shift().size;
+}
+function undo() {
+  const s = undoStack.pop(); if (!s) { toast('Rien à annuler'); return; }
+  redoStack.push(undoSnap(s.docs ? Object.keys(s.docs) : null));
+  restoreSnap(s);
+  if (UI.codeId && !codeById(UI.codeId)) UI.codeId = null;
+  if (UI.insp?.type === 'code' && !codeById(UI.insp.id)) UI.insp = null;
+  log('Annulation de la dernière action'); touch(); renderAll(); toast('Action annulée', '', 3600, { label: 'Rétablir', run: () => redo() });
+}
+function redo() {
+  const s = redoStack.pop(); if (!s) { toast('Rien à rétablir'); return; }
+  undoStack.push(undoSnap(s.docs ? Object.keys(s.docs) : null)); restoreSnap(s);
+  if (UI.insp?.type === 'code' && !codeById(UI.insp.id)) UI.insp = null;
+  touch(); renderAll(); toast('Action rétablie');
+}
+
+/* ---------- IndexedDB ---------- */
+let _db = null;
+function idb() {
+  if (_db) return Promise.resolve(_db);
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('glose', 2);
+    r.onupgradeneeded = () => { const db = r.result; if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv'); if (!db.objectStoreNames.contains('blobs')) db.createObjectStore('blobs'); };
+    r.onsuccess = () => { _db = r.result; res(_db); }; r.onerror = () => rej(r.error);
+  });
+}
+async function idbOp(store, mode, fn) { const db = await idb(); return new Promise((res, rej) => { const t = db.transaction(store, mode); const q = fn(t.objectStore(store)); t.oncomplete = () => res(q?.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); }); }
+const idbGet = (k, s = 'kv') => idbOp(s, 'readonly', st => st.get(k)).catch(() => null);
+const idbSet = (k, v, s = 'kv') => idbOp(s, 'readwrite', st => st.put(v, k));
+const idbDel = (k, s = 'kv') => idbOp(s, 'readwrite', st => st.delete(k)).catch(() => null);
+const idbKeys = (s = 'kv') => idbOp(s, 'readonly', st => st.getAllKeys()).catch(() => []);
+
+/* ---------- enregistrement fiable ---------- */
+const SAVE = { saving: false, dirty: false, fileMod: 0, lastBackup: 0, lastOk: 0, release: null, failures: 0, lastMirror: 0 };
+function setStatus(txt, cls = '') { const s = $('#status'); if (s) { s.textContent = txt; s.className = cls; } }
+/* petit bus d'événements : 'change' (projet modifié), 'open', 'close' */
+const EVT = {}; function on(ev, fn) { (EVT[ev] ||= []).push(fn); }
+function emit(ev, ...a) { for (const fn of EVT[ev] || []) { try { fn(...a); } catch (e) { console.error(ev, e); } } }
+function touch() {
+  if (!P) return; SAVE.dirty = true; P.modified = Date.now(); emit('change');
+  if (FS.mode === 'demo') { setStatus('Démonstration — rien n’est enregistré', 'pending'); return; }
+  if (typeof NATIVE !== 'undefined' && NATIVE) NATIVE.setDirty(true);
+  setStatus('Modifications…', 'pending'); saveSoon();
+}
+const saveSoon = debounce(() => save(), 900);
+function serialize() { return JSON.stringify(P, (k, v) => k.startsWith('_') ? undefined : v); }
+async function writeFile(dir, name, data) {
+  const fh = await dir.getFileHandle(name, { create: true });
+  const w = await fh.createWritable(); await w.write(data); await w.close();   // écriture atomique (fichier temporaire puis remplacement)
+  return fh;
+}
+async function save(force) {
+  if (!P || FS.mode === 'demo') return true;
+  if (SAVE.saving) { saveSoon(); return false; }
+  if (!SAVE.dirty && !force) return true;
+  SAVE.saving = true; SAVE.dirty = false;
+  const data = serialize(); const size = new Blob([data]).size;
+  try {
+    // 1. miroir de secours dans le navigateur (avant toute écriture disque)
+    // dans l'application, l'écriture disque est atomique et vérifiée : le miroir n'est rafraîchi que toutes les 2 minutes (et en cas d'échec)
+    const native = typeof NATIVE !== 'undefined' && NATIVE && FS.mode === 'fs';
+    if (!native || Date.now() - SAVE.lastMirror > 120000) { await idbSet('mirror:' + P.id, { modified: P.modified, name: P.name, data }).catch(e => console.warn('miroir', e)); SAVE.lastMirror = Date.now(); }
+    if (FS.mode === 'fs' && FS.dir) {
+      const fh = await FS.dir.getFileHandle(PROJECT_FILE, { create: true });
+      // 2. modification externe ? (synchronisation cloud, autre ordinateur…)
+      const cur = fh.stat ? await fh.stat() : await fh.getFile();
+      if (SAVE.fileMod && cur && cur.size && cur.lastModified > SAVE.fileMod + 1500) {
+        await backup('version-externe', await (await fh.getFile()).text());
+        toast('Le fichier du projet a été modifié par un autre programme. Sa version a été mise de côté dans les sauvegardes ; la vôtre est enregistrée.', 'err', 9000);
+        log('Modification externe du fichier projet détectée : version mise de côté dans les sauvegardes.');
+      }
+      // 3. écriture atomique puis relecture de contrôle
+      const w = await fh.createWritable(); await w.write(data); await w.close();
+      const back = fh.stat ? await fh.stat() : await fh.getFile();
+      if (!back || back.size !== size) throw new Error(`vérification échouée (${back.size} octets écrits au lieu de ${size})`);
+      SAVE.fileMod = back.lastModified;
+      if (Date.now() - SAVE.lastBackup > (P.settings.backupMin || 15) * 60000) await backup('auto', data);
+    } else {
+      await idbSet('project', data);
+      const chk = await idbGet('project'); if (!chk || chk.length !== data.length) throw new Error('vérification du stockage navigateur échouée');
+      if (Date.now() - SAVE.lastBackup > (P.settings.backupMin || 15) * 60000) await backup('auto', data);
+    }
+    SAVE.lastOk = Date.now(); SAVE.failures = 0; if (NATIVE && !SAVE.dirty) NATIVE.setDirty(false);
+    setStatus('Enregistré · ' + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }), 'ok');
+    return true;
+  } catch (e) {
+    console.error(e); SAVE.dirty = true; SAVE.failures++;
+    idbSet('mirror:' + P.id, { modified: P.modified, name: P.name, data }).catch(() => { }); SAVE.lastMirror = Date.now();
+    setStatus('Non enregistré — cliquer ici', 'err');
+    toast('Enregistrement impossible : ' + e.message + '. Une copie de secours est gardée dans le navigateur ; téléchargez une sauvegarde par précaution.', 'err', 10000);
+    if (SAVE.failures < 4) setTimeout(() => save(), 4000 * SAVE.failures);
+    return false;
+  } finally { SAVE.saving = false; if (SAVE.dirty && SAVE.failures === 0) saveSoon(); }
+}
+async function backup(label, data) {
+  if (FS.mode === 'demo') return;
+  data = data || (P && serialize()); if (!data) return;
+  const name = `projet-${stamp()}-${label}.json`;
+  try {
+    if (FS.mode === 'fs' && FS.dir) {
+      const bd = await FS.dir.getDirectoryHandle(BACKUP_DIR, { create: true });
+      await writeFile(bd, name, data);
+      const names = []; for await (const [n, h] of bd.entries()) if (h.kind === 'file' && n.endsWith('.json')) names.push(n);
+      names.sort(); while (names.length > 60) await bd.removeEntry(names.shift());
+    } else {
+      const pid = P?.id || 'x';
+      await idbSet('bk:' + pid + ':' + name, data);
+      const ks = (await idbKeys()).filter(k => String(k).startsWith('bk:' + pid + ':')).sort();
+      while (ks.length > 15) await idbDel(ks.shift());
+    }
+    SAVE.lastBackup = Date.now();
+  } catch (e) { console.warn('sauvegarde', e); toast('Sauvegarde horodatée impossible : ' + e.message, 'err'); }
+}
+async function listBackups() {
+  const out = [];
+  if (FS.mode === 'fs' && FS.dir) {
+    try { const bd = await FS.dir.getDirectoryHandle(BACKUP_DIR); for await (const [n, h] of bd.entries()) if (h.kind === 'file' && n.endsWith('.json')) { const f = await h.getFile(); out.push({ name: n, size: f.size, date: f.lastModified, get: () => f.text() }); } } catch { }
+  } else if (P) {
+    for (const k of await idbKeys()) if (String(k).startsWith('bk:' + P.id + ':')) { const n = String(k).split(':').slice(2).join(':'); out.push({ name: n, size: 0, date: 0, get: () => idbGet(k) }); }
+  }
+  return out.sort((a, b) => b.name.localeCompare(a.name));
+}
+async function acquireLock(key) {
+  if (!navigator.locks) return true;
+  return new Promise(res => {
+    navigator.locks.request('glose:' + key, { ifAvailable: true }, lock => {
+      if (!lock) { res(false); return; }
+      res(true); return new Promise(r => { SAVE.release = r; });
+    });
+  });
+}
+function releaseLock() { if (SAVE.release) { SAVE.release(); SAVE.release = null; } }
+function downloadBlob(blob, name) {
+  if (typeof NATIVE !== 'undefined' && NATIVE) { const ext = name.split('.').pop(); return saveBlob(blob, name, ext.toUpperCase(), { 'application/octet-stream': ['.' + ext] }); }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+async function saveBlob(blob, name, desc, accept) {
+  if (window.showSaveFilePicker) {
+    try {
+      const h = await showSaveFilePicker({ suggestedName: name, types: [{ description: desc, accept }] });
+      const w = await h.createWritable(); await w.write(blob); await w.close(); toast('Fichier enregistré : ' + h.name); return;
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+      if (typeof NATIVE !== 'undefined' && NATIVE) { toast('Enregistrement du fichier impossible : ' + e.message, 'err', 8000); return; }
+    }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+const safeName = s => String(s).replace(/[\\/:*?"<>|]+/g, '-').slice(0, 120);
+
+/* ---------- extraction de texte ---------- */
+function cleanLines(t) { return t.replace(/\r\n?/g, '\n').split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n'); }
+async function extractText(file) {
+  const ext = file.name.split('.').pop().toLowerCase();
+  if (ext === 'docx') return docxExtract(await file.arrayBuffer());
+  if (ext === 'md') return mdExtract(await file.text());
+  if (ext === 'txt') return txtExtract(await file.text());
+  if (['srt', 'vtt', 'json', 'tsv'].includes(ext)) return transcriptExtract(await file.text(), ext);
+  if (ext === 'pdf') return extractPdf(file);
+  throw new Error('format non pris en charge (.' + ext + ')');
+}
+async function docxExtract(buf) {
+  const r = await mammoth.convertToHtml({ arrayBuffer: buf });
+  const root = new DOMParser().parseFromString('<div id="r">' + r.value + '</div>', 'text/html').getElementById('r');
+  const paras = [], marks = [], ptypes = {}; let off = 0;
+  let cur = null;
+  const begin = type => { cur = { text: '', marks: [], type }; };
+  const end = () => {
+    if (!cur) return; const raw = cur.text; const t = raw.replace(/\s+$/, '');
+    if (t.trim()) {
+      const lead = t.length - t.replace(/^\s+/, '').length; const tt = t.slice(lead);
+      for (const m of cur.marks) { const s = Math.max(0, m.s - lead), e = Math.min(tt.length, m.e - lead); if (e > s) marks.push({ s: off + s, e: off + e, t: m.t }); }
+      if (cur.type) ptypes[paras.length] = cur.type;
+      paras.push(tt); off += tt.length + 1;
+    }
+    cur = null;
+  };
+  const inline = (node, fmt) => {
+    for (const n of node.childNodes) {
+      if (n.nodeType === 3) {
+        let s = n.textContent.replace(/[\s​]+/g, m => / /.test(m) && m.length === 1 ? ' ' : ' ');
+        if (!cur.text || /\s$/.test(cur.text)) s = s.replace(/^ /, '');
+        if (!s) continue; const a = cur.text.length; cur.text += s;
+        for (const t of fmt) cur.marks.push({ s: a, e: cur.text.length, t });
+      } else if (n.nodeType === 1) {
+        const tag = n.tagName;
+        if (tag === 'BR') { if (!/\s$/.test(cur.text)) cur.text += ' '; continue; }
+        if (tag === 'A' && /^#(footnote|endnote)-ref/.test(n.getAttribute('href') || '')) continue;
+        const f = [...fmt];
+        if (tag === 'STRONG' || tag === 'B') f.push('b');
+        if (tag === 'EM' || tag === 'I') f.push('i');
+        if (tag === 'U') f.push('u');
+        if (tag === 'SUP') f.push('sup');
+        if (tag === 'S' || tag === 'DEL') f.push('s');
+        inline(n, f);
+      }
+    }
+  };
+  const block = (el, ctx = {}) => {
+    for (const n of el.childNodes) {
+      if (n.nodeType === 3) { if (n.textContent.trim()) { if (!cur) begin(ctx.type || ''); inline({ childNodes: [n] }, []); } continue; }
+      if (n.nodeType !== 1) continue;
+      const tag = n.tagName;
+      if (/^H[1-6]$/.test(tag)) { end(); begin('h' + Math.min(3, +tag[1])); inline(n, []); end(); }
+      else if (tag === 'P') { end(); begin(ctx.type || ''); if (ctx.prefix) { cur.text += ctx.prefix; ctx.prefix = ''; } inline(n, []); end(); }
+      else if (tag === 'UL' || tag === 'OL') { end(); let k = 0; for (const li of n.children) { k++; const id = li.id || ''; const fn = /^(footnote|endnote)-(\d+)/.exec(id); const c2 = fn ? { type: 'fn', prefix: `[${fn[2]}] ` } : { type: 'li', prefix: tag === 'OL' ? `${k}. ` : '• ' }; if ([...li.children].some(x => /^(P|UL|OL|TABLE|H\d)$/.test(x.tagName))) block(li, c2); else { begin(c2.type); cur.text += c2.prefix; inline(li, []); end(); } } }
+      else if (tag === 'TABLE') { end(); for (const tr of n.querySelectorAll('tr')) { begin('tr'); [...tr.children].forEach((td, i) => { if (i) cur.text += ' | '; inline(td, []); }); end(); } }
+      else if (tag === 'BLOCKQUOTE' || tag === 'DIV') { end(); block(n, ctx); }
+      else { if (!cur) begin(ctx.type || ''); inline({ childNodes: [n] }, []); }
+    }
+    end();
+  };
+  block(root);
+  return { kind: 'docx', text: paras.join('\n'), marks, ptypes, warn: r.messages?.some(m => m.type === 'error') ? 'certains éléments du fichier Word n’ont pas pu être lus' : '' };
+}
+function mdExtract(src) {
+  src = src.replace(/\r\n?/g, '\n').replace(/^---\n[\s\S]*?\n---\n/, '');
+  const paras = [], marks = [], ptypes = {}; let off = 0, inCode = false;
+  for (let line of src.split('\n')) {
+    if (/^```/.test(line)) { inCode = !inCode; continue; }
+    line = line.trim(); if (!line) continue;
+    let type = '';
+    const h = line.match(/^(#{1,6})\s+(.*)$/); if (h) { type = 'h' + Math.min(3, h[1].length); line = h[2]; }
+    else if (/^>\s?/.test(line)) { line = line.replace(/^>\s?/, ''); type = 'q'; }
+    else if (/^[-*+]\s+/.test(line)) { line = '• ' + line.replace(/^[-*+]\s+/, ''); type = 'li'; }
+    line = line.replace(/!\[\[[^\]]*\]\]/g, '').replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2').replace(/\[\[([^\]]+)\]\]/g, '$1').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
+    let out = '', m; const re = /(\*\*|__)(.+?)\1|(\*|_)(.+?)\3|`([^`]+)`|==(.+?)==/g; let last = 0;
+    while ((m = re.exec(line))) {
+      out += line.slice(last, m.index); const a = out.length;
+      const inner = m[2] ?? m[4] ?? m[5] ?? m[6]; out += inner;
+      marks.push({ s: off + a, e: off + out.length, t: m[2] ? 'b' : m[4] ? 'i' : m[5] ? 'code' : 'mark' });
+      last = m.index + m[0].length;
+    }
+    out += line.slice(last);
+    if (!out.trim()) continue;
+    if (type) ptypes[paras.length] = type;
+    paras.push(out); off += out.length + 1;
+  }
+  return { kind: 'md', text: paras.join('\n'), marks, ptypes };
+}
+async function extractPdf(file) {
+  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  const outParas = [], pageStarts = []; let off = 0;
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const page = await pdf.getPage(i); const tc = await page.getTextContent();
+    const lines = []; let cur = '', y0 = null;
+    for (const it of tc.items) {
+      if (cur === '' && it.transform) y0 = it.transform[5];
+      cur += it.str;
+      if (it.hasEOL) { lines.push({ t: cur, y: y0 }); cur = ''; }
+    }
+    if (cur) lines.push({ t: cur, y: y0 });
+    const gaps = []; for (let k = 1; k < lines.length; k++) { const g = Math.abs(lines[k - 1].y - lines[k].y); if (lines[k].t.trim() && lines[k - 1].t.trim() && g > 0) gaps.push(g); }
+    gaps.sort((a, b) => a - b); const lh = gaps.length ? gaps[Math.floor(gaps.length / 2)] : 0;
+    const ps = []; let p = '';
+    const flush = () => { if (p.trim()) ps.push(p.replace(/\s+/g, ' ').trim()); p = ''; };
+    lines.forEach((ln, k) => {
+      const line = ln.t.trim();
+      if (!line) { flush(); return; }
+      const bigGap = k > 0 && lh && Math.abs(lines[k - 1].y - ln.y) > lh * 1.35;
+      if (!p) p = line;
+      else if (bigGap) { flush(); p = line; }
+      else if (/[A-Za-zÀ-ÿ]-$/.test(p) && /^[a-zà-ÿ]/.test(line)) p = p.slice(0, -1) + line;
+      else if (/[.!?:»"…)]$/.test(p) && /^(M\.|MM\.|Mme |Art|[«—–•\d])/.test(line)) { flush(); p = line; }
+      else p += ' ' + line;
+    });
+    flush();
+    pageStarts.push(off);
+    if (!ps.length) ps.push(`[page ${i} sans texte]`);
+    for (const x of ps) { outParas.push(x); off += x.length + 1; }
+  }
+  const text = outParas.join('\n');
+  const empty = outParas.every(x => /^\[page \d+ sans texte\]$/.test(x));
+  return { kind: 'pdf', text, pageStarts, marks: [], ptypes: {}, empty, warn: empty && !NATIVE ? 'ce PDF ne contient pas de texte (scan) : une reconnaissance de caractères (OCR) préalable est nécessaire — elle est intégrée à l’application Mac' : '' };
+}
+/* reconnaissance de texte (application Mac) : rendu de chaque page puis OCR local */
+async function ocrPdf(file, progress) {
+  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  const outParas = [], pageStarts = []; let off = 0, conf = 0;
+  for (let i = 1; i <= pdf.numPages; i++) {
+    progress?.(`Reconnaissance de texte : page ${i} / ${pdf.numPages}…`);
+    const page = await pdf.getPage(i); const vp = page.getViewport({ scale: 2.2 });
+    const cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height;
+    await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+    const r = await NATIVE.ocrImage(cv.toDataURL('image/png'), P.settings.ocrLang || 'fra'); conf += r.confidence || 0;
+    const ps = r.text.replace(/\r/g, '').split(/\n\s*\n/).map(b => b.split('\n').map(l => l.trim()).filter(Boolean).reduce((acc, l) => /[A-Za-zÀ-ÿ]-$/.test(acc) && /^[a-zà-ÿ]/.test(l) ? acc.slice(0, -1) + l : (acc ? acc + ' ' + l : l), '')).filter(x => x.trim());
+    pageStarts.push(off);
+    if (!ps.length) ps.push(`[page ${i} illisible]`);
+    for (const x of ps) { outParas.push(x); off += x.length + 1; }
+  }
+  return { kind: 'pdf', text: outParas.join('\n'), pageStarts, marks: [], ptypes: {}, ocr: true, confidence: Math.round(conf / Math.max(1, pdf.numPages)) };
+}
+function guessType(name, kind) {
+  const n = name.toLowerCase(); const opts = P.attributes.find(a => a.id === 'a_type')?.options || [];
+  const pick = w => opts.find(o => norm(o).startsWith(w)) || '';
+  if (/entretien|interview|retranscri|transcri/.test(n)) return pick('entretien');
+  if (kind === 'md') return pick('note');
+  if (kind === 'pdf') return pick('archive');
+  return '';
+}
+async function importFile(file, path, progress) {
+  let r = await extractText(file);
+  if (r.empty && NATIVE && await askConfirm('PDF scanné', `« ${file.name} » ne contient pas de texte (document numérisé). Lancer la reconnaissance de texte (OCR) ? Elle se fait sur votre Mac et peut prendre quelques secondes par page.`, { ok: 'Lancer l’OCR' })) r = await ocrPdf(file, progress);
+  const name = file.name.replace(/\.(docx|pdf|md|txt|srt|vtt|json|tsv)$/i, '');
+  const doc = {
+    id: 'd_' + uid(), name, path: path || null, kind: r.kind, text: r.text, marks: r.marks || [], ptypes: r.ptypes || {}, memo: '',
+    attrs: { a_type: guessType(file.name, r.kind) }, caseIds: [], privacy: 'normal', pseudonym: '', citekey: '', ...(P.settings.aiNewExclude ? { aiExclude: true } : {}),
+    importedAt: Date.now(), sourceModified: file.lastModified || null,
+  };
+  if (r.pageStarts) doc.pageStarts = r.pageStarts;
+  if (r.ocr) { doc.ocr = { date: Date.now(), confidence: r.confidence }; }
+  if (r.transcript) { doc.transcript = r.transcript; if (!doc.attrs.a_type) doc.attrs.a_type = guessType('entretien', 'txt'); }
+  if (path && FS.mode === 'fs') await findSiblingAudio(doc, path);
+  doc.speakers = detectSpeakers(doc, {});
+  P.documents.push(doc);
+  log(`Source importée : « ${name} » (${r.kind}${Object.keys(doc.speakers).length ? ', ' + Object.keys(doc.speakers).length + ' locuteurs détectés' : ''})`);
+  if (r.warn) toast(name + ' : ' + r.warn, 'err', 7000);
+  return doc;
+}
+function reanchor(list, docId, old, text) {
+  let lost = 0, kept = 0;
+  for (const x of list.filter(x => x.docId === docId)) {
+    const frag = x.orphan ? x.orphanText : old.slice(x.start, x.end);
+    const pos = nearestIndexOf(text, frag, x.start);
+    if (pos >= 0) { x.start = pos; x.end = pos + frag.length; delete x.orphan; delete x.orphanText; kept++; }
+    else { x.orphan = true; x.orphanText = frag; lost++; }
+  }
+  return { kept, lost };
+}
+async function reimportDoc(doc, opts = {}) {
+  const fh = await fileHandleAt(doc.path); if (!fh) { toast('Fichier source introuvable dans le dossier du projet', 'err'); return; }
+  if (doc.edited && !opts.force && !(await askConfirm('Le texte a été modifié dans Glose', `Vous avez modifié le texte de « ${doc.name} » dans Glose (${doc.edited.n} modification(s), la dernière le ${fmtDate(doc.edited.last)}). Relire le fichier source remplacera ces modifications par le texte du fichier. Une sauvegarde est faite avant.`, { ok: 'Relire quand même', danger: true }))) return;
+  const file = await fh.getFile(); const r = opts.ocr ? await ocrPdf(file, m => toast(m, '', 60000)) : await extractText(file);
+  if (r.ocr) doc.ocr = { date: Date.now(), confidence: r.confidence };
+  await backup('avant-relecture');
+  pushUndo();
+  const old = doc.text;
+  const a = reanchor(P.refs, doc.id, old, r.text); const b = reanchor(P.caseLinks, doc.id, old, r.text); reanchor(P.restricted, doc.id, old, r.text);
+  Object.assign(doc, { text: r.text, kind: r.kind, marks: r.marks || [], ptypes: r.ptypes || {}, sourceModified: file.lastModified }); delete doc.edited; resetDocCaches(doc);
+  if (r.pageStarts) doc.pageStarts = r.pageStarts; else delete doc.pageStarts;
+  doc.speakers = detectSpeakers(doc, doc.speakers || {});
+  changedDocs.delete(doc.id);
+  log(`Source relue après modification : « ${doc.name} » — ${a.kept + b.kept} rattachement(s) conservé(s), ${a.lost + b.lost} à reprendre.`);
+  touch(); renderAll();
+  toast(`Source mise à jour : ${a.kept} codage(s) conservé(s)` + (a.lost ? `, ${a.lost} à recoder (voir l’inspecteur)` : ''), a.lost ? 'err' : '');
+}
+function nearestIndexOf(text, frag, near) {
+  if (!frag) return -1; let best = -1, bd = Infinity, i = text.indexOf(frag);
+  while (i >= 0) { const d = Math.abs(i - near); if (d < bd) { bd = d; best = i; } i = text.indexOf(frag, i + 1); }
+  return best;
+}
+async function fileHandleAt(path) {
+  if (!FS.dir || !path) return null;
+  try {
+    const parts = path.split('/'); let d = FS.dir;
+    for (const p of parts.slice(0, -1)) d = await d.getDirectoryHandle(p);
+    return await d.getFileHandle(parts[parts.length - 1]);
+  } catch { return null; }
+}
+async function scanFolder(dir = FS.dir, prefix = '', out = []) {
+  for await (const [name, h] of dir.entries()) {
+    if (name.startsWith('.') || name.startsWith('~$') || name === BACKUP_DIR || name === MEDIA_DIR || name === 'node_modules') continue;
+    if (h.kind === 'directory') { if (prefix.split('/').length < 6) await scanFolder(h, prefix + name + '/', out); }
+    else { const ext = name.split('.').pop().toLowerCase(); if (SUPPORTED.includes(ext) && !['json', 'tsv'].includes(ext) && name !== PROJECT_FILE) out.push({ path: prefix + name, handle: h }); }
+  }
+  return out.sort((a, b) => collator.compare(a.path, b.path));
+}
+async function checkSourceChanges() {
+  changedDocs.clear(); if (FS.mode !== 'fs') return;
+  for (const d of P.documents) {
+    if (!d.path) continue;
+    const fh = await fileHandleAt(d.path); if (!fh) continue;
+    try { const f = await fh.getFile(); if (d.sourceModified && f.lastModified > d.sourceModified + 1000) changedDocs.add(d.id); } catch { }
+  }
+}
+
+/* ---------- médias ---------- */
+async function attachMedia(doc, file) {
+  if (FS.mode === 'fs' && FS.dir?.native && NATIVE.pathForFile(file)) {
+    const name = safeName(doc.id + '-' + file.name);
+    await NATIVE.mkdir(pjoin(FS.dir.path, MEDIA_DIR));
+    await NATIVE.copyFile(NATIVE.pathForFile(file), pjoin(pjoin(FS.dir.path, MEDIA_DIR), name));
+    doc.media = { path: MEDIA_DIR + '/' + name, name: file.name, type: file.type };
+  } else if (FS.mode === 'fs') {
+    const md = await FS.dir.getDirectoryHandle(MEDIA_DIR, { create: true });
+    const name = safeName(doc.id + '-' + file.name);
+    const fh = await md.getFileHandle(name, { create: true }); const w = await fh.createWritable(); await w.write(file); await w.close();
+    doc.media = { path: MEDIA_DIR + '/' + name, name: file.name, type: file.type };
+  } else {
+    await idbSet('media:' + doc.id, file, 'blobs');
+    doc.media = { idb: true, name: file.name, type: file.type };
+  }
+  mediaURLs.delete(doc.id); log(`Média associé à « ${doc.name} » : ${file.name}`); touch();
+}
+async function mediaURL(doc) {
+  if (!doc.media) return null;
+  if (mediaURLs.has(doc.id)) return mediaURLs.get(doc.id);
+  if (doc.media.path && FS.dir?.native) { const u = 'file://' + encodeURI(pjoin(FS.dir.path, doc.media.path)).replace(/#/g, '%23').replace(/\?/g, '%3F'); mediaURLs.set(doc.id, u); return u; }
+  let blob = null;
+  try {
+    if (doc.media.path) { const fh = await fileHandleAt(doc.media.path); blob = fh ? await fh.getFile() : null; }
+    else if (doc.media.idb) blob = await idbGet('media:' + doc.id, 'blobs');
+  } catch { }
+  if (!blob) return null;
+  const u = URL.createObjectURL(blob); mediaURLs.set(doc.id, u); return u;
+}
+const TS_RE = /[\[(]?\b((?:\d{1,2}:)?\d{1,2}:\d{2})\b[\])]?/g;
+function tsToSec(s) { return s.split(':').map(Number).reduce((a, b) => a * 60 + b, 0); }
+
+/* ---------- transcriptions (Whisper : .txt, .srt, .vtt, .json, .tsv) ---------- */
+const fmtTs = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60, p = n => String(n).padStart(2, '0'); return `${p(h)}:${p(m)}:${p(x)}`; };
+const tsSec = t => { const m = String(t).trim().replace(',', '.').split(':').map(Number); return m.length === 3 ? m[0] * 3600 + m[1] * 60 + m[2] : m.length === 2 ? m[0] * 60 + m[1] : +m[0]; };
+function speakerName(raw) { const m = /^SPEAKER[_ ]?(\d+)$/i.exec(raw.trim()); return m ? 'Locuteur ' + (+m[1] + 1) : raw.trim(); }
+function splitSpeaker(t) {
+  let m = t.match(/^\s*\[(SPEAKER[_ ]?\d+|[^\]]{1,30})\]\s*:?\s*/i); if (m) return [speakerName(m[1]), t.slice(m[0].length)];
+  m = t.match(/^\s*(SPEAKER[_ ]?\d+)\s*:\s*/i); if (m) return [speakerName(m[1]), t.slice(m[0].length)];
+  m = t.match(/^\s*<v\s+([^>]+)>/i); if (m) return [speakerName(m[1]), t.slice(m[0].length).replace(/<\/v>/gi, '')];
+  return [null, t];
+}
+function parseCues(src) {
+  const segs = [];
+  for (const block of src.replace(/\r/g, '').split(/\n\s*\n/)) {
+    const lines = block.split('\n').filter(l => l.trim() && !/^WEBVTT|^NOTE\b|^STYLE\b/.test(l));
+    const ti = lines.findIndex(l => l.includes('-->')); if (ti < 0) continue;
+    const [a, b] = lines[ti].split('-->').map(x => x.trim().split(/\s+/)[0]);
+    const raw = lines.slice(ti + 1).join(' ').replace(/<[^>v][^>]*>/g, '').trim(); if (!raw) continue;
+    const [spk, text] = splitSpeaker(raw);
+    segs.push({ start: tsSec(a), end: tsSec(b), text: text.replace(/<\/?v[^>]*>/g, '').trim(), speaker: spk });
+  }
+  return segs;
+}
+function groupSegments(segs, o = {}) {
+  const pause = o.pause ?? 2.0, minLen = 140, maxLen = 700; const paras = []; let cur = null;
+  const flush = () => { if (cur && cur.text.trim()) paras.push(cur); cur = null; };
+  for (const s of segs) {
+    if (!s.text) continue;
+    const gap = cur && s.start != null && cur.end != null ? s.start - cur.end : 0;
+    const brk = !cur || (s.speaker && s.speaker !== cur.speaker) || (gap > pause && cur.text.length > minLen) || (cur.text.length > maxLen && /[.!?…]["»]?$/.test(cur.text));
+    if (brk) { flush(); cur = { speaker: s.speaker || cur?.speaker || null, start: s.start, end: s.end, text: s.text.trim() }; }
+    else { cur.text += (/^[,.;:!?)]/.test(s.text) ? '' : ' ') + s.text.trim(); cur.end = s.end; }
+  }
+  flush();
+  const timed = segs.some(s => s.start != null);
+  return paras.map(p => (p.speaker ? p.speaker + ' : ' : '') + (timed && p.start != null ? `[${fmtTs(p.start)}] ` : '') + p.text.replace(/\s+/g, ' ')).join('\n');
+}
+function transcriptExtract(src, ext) {
+  let segs = [];
+  if (ext === 'srt' || ext === 'vtt') segs = parseCues(src);
+  else if (ext === 'json') {
+    let o; try { o = JSON.parse(src); } catch { throw new Error('fichier JSON illisible'); }
+    const arr = Array.isArray(o) ? o : o.segments || o.transcription || o.results;
+    if (!Array.isArray(arr) || !arr.length || typeof (arr[0].text ?? arr[0].transcript) !== 'string') throw new Error('ce fichier JSON n’est pas une transcription Whisper reconnue');
+    segs = arr.map(s => { const [spk, t] = splitSpeaker(String(s.text ?? s.transcript)); return { start: s.start ?? (s.offsets ? s.offsets.from / 1000 : null), end: s.end ?? (s.offsets ? s.offsets.to / 1000 : null), text: t.trim(), speaker: s.speaker ? speakerName(String(s.speaker)) : spk }; });
+  } else if (ext === 'tsv') {
+    const rows = src.replace(/\r/g, '').split('\n').filter(Boolean); const head = rows[0].split('\t').map(h => h.trim().toLowerCase());
+    const iS = head.indexOf('start'), iE = head.indexOf('end'), iT = head.indexOf('text'); if (iT < 0) throw new Error('fichier TSV non reconnu (colonne « text » absente)');
+    segs = rows.slice(1).map(r => { const c = r.split('\t'); const ms = v => v == null ? null : (+v > 1000 ? +v / 1000 : +v); const [spk, t] = splitSpeaker(c[iT] || ''); return { start: ms(c[iS]), end: ms(c[iE]), text: t.trim(), speaker: spk }; });
+  }
+  if (!segs.length) throw new Error('aucun segment de transcription trouvé');
+  const text = cleanLines(groupSegments(segs));
+  return { kind: 'txt', text, marks: [], ptypes: {}, transcript: { format: ext, segments: segs.length, timed: segs.some(s => s.start != null) } };
+}
+function txtExtract(src) {
+  const raw = src.replace(/\r\n?/g, '\n');
+  // sortie Whisper avec horodatages en tête de ligne : [00:01.000 --> 00:04.000] texte
+  const tl = raw.split('\n').filter(l => l.trim());
+  const tsLine = /^\s*\[?\s*((?:\d+:)?\d{1,2}:\d{2}(?:[.,]\d+)?)\s*-->\s*((?:\d+:)?\d{1,2}:\d{2}(?:[.,]\d+)?)\s*\]?\s*(.*)$/;
+  if (tl.length > 3 && tl.filter(l => tsLine.test(l)).length / tl.length > 0.6) {
+    const segs = tl.map(l => tsLine.exec(l)).filter(Boolean).map(m => { const [spk, t] = splitSpeaker(m[3]); return { start: tsSec(m[1]), end: tsSec(m[2]), text: t.trim(), speaker: spk }; });
+    return { kind: 'txt', text: cleanLines(groupSegments(segs)), marks: [], ptypes: {}, transcript: { format: 'txt', segments: segs.length, timed: true } };
+  }
+  // transcription « brute » : beaucoup de lignes courtes sans ligne vide → regroupement en paragraphes
+  const lens = tl.map(l => l.trim().length).sort((a, b) => a - b); const med = lens[Math.floor(lens.length / 2)] || 0;
+  const blank = (raw.match(/\n\s*\n/g) || []).length;
+  if (tl.length > 15 && med < 110 && blank < tl.length / 8) {
+    const segs = tl.map(l => { const [spk, t] = splitSpeaker(l); return { start: null, end: null, text: t.trim(), speaker: spk }; });
+    return { kind: 'txt', text: cleanLines(groupSegments(segs, { pause: 0 })), marks: [], ptypes: {}, transcript: { format: 'txt', segments: segs.length, timed: false } };
+  }
+  // texte ordinaire : un paragraphe par bloc séparé d'une ligne vide, ou par ligne
+  const blocks = blank ? raw.split(/\n\s*\n/).map(b => b.replace(/\s*\n\s*/g, ' ')) : raw.split('\n');
+  return { kind: 'txt', text: cleanLines(blocks.join('\n')), marks: [], ptypes: {} };
+}
+async function findSiblingAudio(doc, path) {
+  try {
+    const base = path.replace(/\.[^.\/]+$/, ''); const dirPath = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
+    let d = FS.dir; for (const p of dirPath.split('/').filter(Boolean)) d = await d.getDirectoryHandle(p);
+    const stem = norm(base.split('/').pop());
+    for await (const [n, h] of d.entries()) {
+      if (h.kind !== 'file') continue; const ext = n.split('.').pop().toLowerCase();
+      if (AUDIO_EXT.includes(ext) && norm(n.replace(/\.[^.]+$/, '')) === stem) {
+        doc.media = { path: (dirPath ? dirPath + '/' : '') + n, name: n, type: (['mp4', 'mov', 'm4v', 'webm'].includes(ext) ? 'video/' : 'audio/') + (ext === 'm4a' ? 'mp4' : ext === 'mp3' ? 'mpeg' : ext) };
+        log(`Enregistrement associé automatiquement à « ${doc.name} » : ${n}`); return;
+      }
+    }
+  } catch (e) { console.warn('audio', e); }
+}
+
+/* ---------- édition du texte dans Glose (exceptionnelle) : recalage de tout ce qui est ancré ---------- */
+function resetDocCaches(d) { for (const k of ['_parasLen', '_spkLen']) if (k in d) d[k] = -1; for (const k of Object.getOwnPropertyNames(d)) if (/^_f\d\d$/.test(k)) delete d[k]; }
+function applyTextEdit(doc, s, e, ins, label) {
+  const delta = ins.length - (e - s);
+  const map = (p, side) => p < s ? p : p > e ? p + delta : (p === s && p === e) ? (side === 'start' ? p + delta : p) : p === s ? s : p === e ? s + ins.length : (side === 'start' ? s : s + ins.length);
+  const old = doc.text.slice(s, e);
+  for (const list of [P.refs, P.caseLinks, P.restricted]) {
+    for (const x of list) {
+      if (x.docId !== doc.id || x.orphan) continue;
+      const a = map(x.start, 'start'), b = map(x.end, 'end');
+      if (b <= a || (e > s && x.start >= s && x.end <= e)) { x.orphan = true; x.orphanText = doc.text.slice(x.start, x.end); } else { x.start = a; x.end = b; }
+    }
+  }
+  doc.marks = (doc.marks || []).map(m => ({ ...m, s: map(m.s, 'start'), e: map(m.e, 'end') })).filter(m => m.e > m.s);
+  if (doc.pageStarts) doc.pageStarts = doc.pageStarts.map(p => map(p, 'start'));
+  // types de paragraphes : recalés sur l'index du paragraphe
+  const oldParas = paras(doc).map(p => p.start);
+  doc.text = doc.text.slice(0, s) + ins + doc.text.slice(e);
+  resetDocCaches(doc);
+  if (doc.ptypes && Object.keys(doc.ptypes).length) { const np = {}; for (const [i, t] of Object.entries(doc.ptypes)) { const pos = map(oldParas[+i] ?? 0, 'start'); np[paraIndexAt(doc, pos)] = t; } doc.ptypes = np; }
+  if (label !== false) doc.edited = { n: (doc.edited?.n || 0) + 1, last: Date.now() };
+  if (label !== false) log(`Texte modifié dans Glose — « ${doc.name} » : « ${old.slice(0, 80).replace(/\n/g, ' ¶ ')}${old.length > 80 ? '…' : ''} » → « ${ins.slice(0, 80).replace(/\n/g, ' ¶ ')}${ins.length > 80 ? '…' : ''} »${label ? ' (' + label + ')' : ''}`);
+  return delta;
+}
+/* modification minimale : on ne remplace que la partie réellement changée */
+function replaceRangeMinimal(doc, s, e, neu) {
+  const old = doc.text.slice(s, e); let a = 0; while (a < old.length && a < neu.length && old[a] === neu[a]) a++;
+  let b = 0; while (b < old.length - a && b < neu.length - a && old[old.length - 1 - b] === neu[neu.length - 1 - b]) b++;
+  if (a === old.length && a === neu.length) return 0;
+  return applyTextEdit(doc, s + a, e - b, neu.slice(a, neu.length - b));
+}

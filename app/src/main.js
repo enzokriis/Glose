@@ -1,0 +1,485 @@
+/* ===================== Démarrage, projet, événements (v3) ===================== */
+
+const HAS_FS = 'showDirectoryPicker' in window && !window.__GLOSE_NOFS;
+if (NATIVE) document.documentElement.classList.add('native', 'plat-' + NATIVE.platform);
+
+function renderTop() {
+  $('#pname').textContent = P ? P.name : '';
+  $$('#nav button').forEach(b => b.classList.toggle('on', b.dataset.view === UI.view));
+  $('#modeinfo').textContent = FS.mode === 'fs' ? (FS.dir?.name || '') : FS.mode === 'idb' ? 'stocké dans le navigateur' : FS.mode === 'demo' ? 'projet d’exemple' : '';
+  $('#modeinfo').title = FS.dir?.path || '';
+  document.body.classList.toggle('demo', FS.mode === 'demo');
+  renderNavBtns(); aiRender();
+}
+function renderCenter() {
+  ({ code: renderViewer, search: renderSearch, ana: renderAnalyses, cases: renderCases, method: renderMethod, export: renderExport }[UI.view] || renderViewer)();
+}
+function renderAll() { if (!P) return; renderTop(); applyInspVisibility(); renderLeft(); renderCenter(); renderInspector(); }
+function setView(v) { if (UI.view === v) return; navPush(); UI.view = v; if (v === 'code' && UI.docId && !UI.insp) UI.insp = { type: 'doc', id: UI.docId }; renderAll(); }
+
+/* ---------- écran d'accueil ---------- */
+async function showStart() {
+  P = null; const S = $('#start'); S.style.display = 'flex';
+  document.title = 'Glose'; NATIVE?.setTitle('Glose');
+  const last = HAS_FS && !NATIVE ? await idbGet('lastDir') : null;
+  const local = !HAS_FS ? await idbGet('project') : null;
+  let localName = ''; try { localName = local ? JSON.parse(local).name : ''; } catch { }
+  const recents = NATIVE ? recentList() : [];
+  if (NATIVE) NATIVE.setRecentMenu(recents);
+  S.innerHTML = `<div class="sbox">
+    <div class="brand-big">Glose<span>.</span></div>
+    <p class="tagline">Analyse qualitative de données textuelles — entretiens, archives, notes.<br>Vos données restent sur votre ordinateur.</p>
+    ${NATIVE ? `
+      ${recents.length ? `<div class="recents"><h4>Projets récents</h4>${recents.slice(0, 6).map((r, i) => `<button class="recent" data-recent="${i}"><b>${esc(r.name)}</b><span>${esc(r.path)}</span><em>${fmtDate(r.t)}</em></button>`).join('')}</div>` : ''}
+      <div class="srow"><button class="btn ${recents.length ? '' : 'primary'} big" id="newNative">Nouveau projet…</button><button class="btn big" id="openNative">Ouvrir un projet…</button></div>
+      <p class="muted small">Un projet est un dossier : celui de vos sources, par exemple. Glose y enregistre en continu <code>${PROJECT_FILE}</code> et des sauvegardes horodatées.</p>`
+    : HAS_FS ? `
+      ${last ? `<button class="btn primary big" id="reopen">Rouvrir « ${esc(last.name)} »</button>` : ''}
+      <button class="btn ${last ? '' : 'primary'} big" id="openDir">Ouvrir ou créer un projet (choisir un dossier)…</button>
+      <p class="muted small">Choisissez le dossier qui contient (ou contiendra) vos sources. Glose y enregistre en continu <code>${PROJECT_FILE}</code> et des sauvegardes horodatées dans <code>${BACKUP_DIR}/</code>.</p>`
+    : `<div class="warnbox"><b>Mode navigateur.</b> Ce navigateur ne permet pas de travailler dans un dossier (Safari, Firefox). Le projet est conservé dans le navigateur ; téléchargez régulièrement une sauvegarde. L’application Mac ou Chrome/Edge/Brave/Arc permettent de travailler dans un dossier.</div>
+      ${local ? `<button class="btn primary big" id="resume">Reprendre « ${esc(localName || 'le projet')} »</button>` : ''}
+      <button class="btn big" id="newLocal">Nouveau projet</button>`}
+    <div class="srow"><label class="btn ghost">Ouvrir une sauvegarde (.json)…<input type="file" id="openJson" accept=".json" hidden></label>
+    <button class="btn ghost" id="demo">Découvrir avec un projet d’exemple</button></div>
+    <p class="muted small ver">Glose ${APP_VERSION} · <a class="lnk" data-act="help">aide</a>${NATIVE ? ' · <a class="lnk" data-act="manual">mode d’emploi</a>' : ''}</p>
+  </div>`;
+  const go = () => { S.style.display = 'none'; renderAll(); if (!localStorage.getItem('glose:toured') && FS.mode !== 'demo') setTimeout(() => startTour(), 400); };
+  const openNative = async dir => { if (await openProject(dir)) go(); };
+  $$('[data-recent]').forEach(b => b.onclick = async () => {
+    const r = recents[+b.dataset.recent]; const st = await NATIVE.stat(r.path);
+    if (!st) { toast(`Dossier introuvable : ${r.path}`, 'err', 6000); localStorage.setItem('glose:recent', JSON.stringify(recents.filter(x => x !== r))); return showStart(); }
+    openNative(new NDir(r.path));
+  });
+  if ($('#newNative')) $('#newNative').onclick = async () => { try { const d = await showDirectoryPicker(); openNative(d); } catch (e) { if (e.name !== 'AbortError') toast(e.message, 'err'); } };
+  if ($('#openNative')) $('#openNative').onclick = $('#newNative').onclick;
+  if ($('#reopen')) $('#reopen').onclick = async () => {
+    try { if ((await last.requestPermission({ mode: 'readwrite' })) !== 'granted') return toast('Accès au dossier refusé'); if (await openProject(last)) go(); }
+    catch (e) { toast('Impossible de rouvrir : ' + e.message, 'err'); }
+  };
+  if ($('#openDir')) $('#openDir').onclick = async () => {
+    try { const d = await showDirectoryPicker({ mode: 'readwrite', id: 'glose' }); if (await openProject(d)) go(); }
+    catch (e) { if (e.name !== 'AbortError') toast(e.message, 'err'); }
+  };
+  if ($('#resume')) $('#resume').onclick = async () => { const o = migrate(JSON.parse(local)); if (!(await lockOrWarn(o))) return; P = o; FS.mode = 'idb'; afterOpen(); go(); };
+  if ($('#newLocal')) $('#newLocal').onclick = async () => {
+    if (local && !(await askConfirm('Remplacer le projet du navigateur ?', `Le projet « ${localName} » est déjà stocké dans ce navigateur. Téléchargez-en d’abord une sauvegarde si besoin.`, { ok: 'Remplacer', danger: true }))) return;
+    newProjectDialog('Mon projet', async p => { P = p; FS.mode = 'idb'; await lockOrWarn(P); afterOpen(); await save(true); go(); importDialog(); });
+  };
+  $('#demo').onclick = () => { FS.mode = 'demo'; FS.dir = null; P = buildDemo(); afterOpen(); UI.docId = P.documents[0].id; UI.insp = { type: 'doc', id: UI.docId }; go(); toast('Projet d’exemple : explorez librement, rien n’est enregistré', '', 5000); };
+  $('#openJson').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const o = JSON.parse(await f.text()); if (o.app !== 'glose') throw new Error('ce fichier n’est pas un projet Glose');
+      migrate(o);
+      if (HAS_FS) {
+        toast('Choisissez maintenant le dossier où travailler sur ce projet', '', 5000);
+        const d = await showDirectoryPicker({ mode: 'readwrite', id: 'glose' });
+        let exists = false; try { await d.getFileHandle(PROJECT_FILE); exists = true; } catch { }
+        if (exists && !(await askConfirm('Remplacer le projet de ce dossier ?', 'Ce dossier contient déjà un projet Glose : il sera mis de côté dans les sauvegardes et remplacé par la sauvegarde choisie.', { ok: 'Remplacer', danger: true }))) return;
+        FS.dir = d; FS.mode = 'fs'; rememberDir(d);
+        if (exists) { const cur = await (await d.getFileHandle(PROJECT_FILE)).getFile(); P = o; await backup('remplace-par-restauration', await cur.text()); }
+        await holdFolderLock(d);
+      } else FS.mode = 'idb';
+      if (!(await lockOrWarn(o))) return;
+      P = o; log(`Projet restauré depuis la sauvegarde « ${f.name} »`); afterOpen(); await save(true); await checkSourceChanges(); go();
+    } catch (err) { if (err.name !== 'AbortError') toast('Sauvegarde illisible : ' + err.message, 'err'); }
+  };
+}
+function rememberDir(d) { if (d.native) rememberRecent(d); else idbSet('lastDir', d).catch(() => { }); }
+function newProjectDialog(defName, cb, onCancel) {
+  let done = false;
+  openModal('Nouveau projet', `<label class="row">Nom du projet <input id="npName" value="${esc(defName)}"></label>
+    <h4>Modèle d’attributs des sources</h4>
+    <div class="tpls">${Object.entries(TEMPLATES).map(([k, t]) => `<label class="tpl"><input type="radio" name="tpl" value="${k}"${k === 'mixte' ? ' checked' : ''}><b>${esc(t.label)}</b><span class="muted small">${t.attrs.map(a => a[0]).join(', ')}</span></label>`).join('')}</div>
+    <p class="muted small">Tout reste modifiable ensuite (bouton « gérer… » des attributs).</p>
+    <div class="btnrow"><button class="btn primary" id="npGo">Créer le projet</button></div>`, m => {
+    $('#npName', m).focus(); $('#npName', m).select();
+    $('#npGo', m).onclick = () => { done = true; const k = $('input[name=tpl]:checked', m).value; const p = newProject($('#npName', m).value.trim() || defName, k); log(`Projet créé (modèle « ${TEMPLATES[k].label} »)`); closeModal(); cb(p); };
+  }, () => { if (!done && onCancel) onCancel(); });
+}
+async function lockOrWarn(o) {
+  if (await acquireLock(o.id)) return true;
+  return askConfirm('Projet déjà ouvert', 'Ce projet semble déjà ouvert dans une autre fenêtre. Travailler dans deux fenêtres en même temps ferait perdre des modifications. Fermez l’autre fenêtre puis réessayez.', { ok: 'Ouvrir quand même (déconseillé)', danger: true });
+}
+async function openProject(dir) {
+  if (P && FS.mode !== 'demo') await closeProject(true);
+  if (!(await checkFolderLock(dir))) return false;
+  const ok = await loadDir(dir);
+  if (ok) { await holdFolderLock(dir); rememberDir(dir); NATIVE?.setRecentMenu(recentList()); }
+  return ok;
+}
+async function loadDir(dir) {
+  let text = null, o = null;
+  try { const fh = await dir.getFileHandle(PROJECT_FILE); const f = await fh.getFile(); text = await f.text(); if (!text.trim()) { const e = new Error('vide'); e.name = 'NotFoundError'; throw e; } o = JSON.parse(text); SAVE.fileMod = f.lastModified; }
+  catch (e) {
+    if (e.name === 'NotFoundError') {
+      FS.dir = dir; FS.mode = 'fs';
+      return new Promise(res => newProjectDialog(dir.name, async p => { P = p; if (!(await lockOrWarn(P))) return res(false); afterOpen(); SAVE.fileMod = 0; await save(true); await backup('creation'); res(true); importDialog(); }, () => res(false)));
+    }
+    if (e instanceof SyntaxError) {
+      toast('Le fichier du projet est illisible (endommagé). Restaurez une sauvegarde : Glose en garde dans « ' + BACKUP_DIR + ' ».', 'err', 12000);
+      FS.dir = dir; FS.mode = 'fs'; showBackups(true); return false;
+    }
+    throw e;
+  }
+  try { migrate(o); } catch (e) { if (e.name === 'VersionError') { askConfirm('Version de Glose trop ancienne', 'Impossible d’ouvrir « ' + (o.name || dir.name) + ' » : ' + e.message, { ok: 'Compris', cancel: null }); return false; } throw e; }
+  const mir = await idbGet('mirror:' + o.id);
+  if (mir && mir.modified > (o.modified || 0) + 1000) {
+    if (await askConfirm('Reprendre la version la plus récente ?', `Une version plus récente de « ${o.name} » (${fmtDate(mir.modified)}) a été gardée par Glose : la dernière session s’est probablement fermée avant l’enregistrement dans le dossier. La version du dossier sera conservée dans les sauvegardes.`, { ok: 'Reprendre la version récente' })) {
+      FS.dir = dir; FS.mode = 'fs'; await backup('avant-reprise', text); o = migrate(JSON.parse(mir.data));
+      o.journal.push({ t: Date.now(), kind: 'auto', text: 'Reprise automatique de la version la plus récente gardée par Glose.' });
+    }
+  }
+  if (!(await lockOrWarn(o))) return false;
+  FS.dir = dir; FS.mode = 'fs';
+  P = o; afterOpen();
+  await backup('ouverture', text);
+  await checkSourceChanges();
+  if (changedDocs.size) toast(`${changedDocs.size} source(s) modifiée(s) depuis leur import — point orange dans la liste`, 'err', 6000);
+  await save(true);
+  return true;
+}
+function afterOpen() {
+  UI.docId = null; UI.docId2 = null; UI.codeId = null; UI.caseId = null; UI.insp = null; UI.view = 'code'; undoStack = []; redoStack = []; EX.sel = null; A.net = null;
+  UI.search.results = []; mediaURLs.clear(); SAVE.lastBackup = Date.now(); HIST.back = []; HIST.fwd = [];
+  document.title = P.name + ' — Glose'; NATIVE?.setTitle(P.name + ' — Glose');
+  setStatus(FS.mode === 'demo' ? 'Démonstration — rien n’est enregistré' : 'Ouvert', FS.mode === 'demo' ? 'pending' : 'ok');
+  emit('open');
+}
+async function closeProject(silent) {
+  if (P && FS.mode !== 'demo') { await save(true); }
+  await Promise.all((EVT.close || []).map(fn => Promise.resolve().then(fn).catch(e => console.error('close', e))));
+  await releaseFolderLock(); releaseLock(); closePop(); if ($('#modal').style.display === 'flex') closeModal();
+  P = null; FS.dir = null; FS.mode = null;
+  if (!silent) showStart();
+}
+
+/* ---------- import ---------- */
+async function importDialog() {
+  if (FS.mode === 'demo') { toast('Le projet d’exemple ne permet pas d’importer : créez votre propre projet'); return; }
+  let found = [];
+  if (FS.mode === 'fs') { try { found = await scanFolder(); } catch (e) { console.warn(e); } }
+  const have = new Set(P.documents.map(d => d.path).filter(Boolean));
+  const fresh = found.filter(f => !have.has(f.path));
+  openModal('Importer des sources', `
+    ${FS.mode === 'fs' ? `<h4>Dans le dossier du projet</h4>
+      ${fresh.length ? `<p class="muted"><button class="lnk" id="iall">tout cocher</button> / <button class="lnk" id="inone">rien</button></p>
+      <div class="ilist">${fresh.map((f, i) => `<label class="chk"><input type="checkbox" data-fi="${i}"${dupOf(f, fresh) ? '' : ' checked'}><span class="kind ${f.path.split('.').pop()}">${f.path.split('.').pop()}</span>${esc(f.path)}</label>`).join('')}</div>
+      <button class="btn primary" id="idoit">Importer la sélection</button>` : `<p class="muted">Toutes les sources du dossier sont déjà importées${found.length ? '' : ' (aucun fichier .docx, .pdf, .md, .txt, .srt ou .vtt trouvé)'}.</p>`}
+      <h4>D’ailleurs</h4>` : ''}
+    <p class="muted">Fichiers situés hors du dossier du projet (par exemple des notes d’un coffre Obsidian) : ils sont copiés dans le projet${FS.mode === 'fs' ? ' et ne seront pas suivis s’ils changent' : ''}.</p>
+    <label class="btn">Choisir des fichiers…<input type="file" id="ifiles" multiple accept=".docx,.pdf,.md,.txt,.srt,.vtt,.json,.tsv" hidden></label>
+    <p class="muted small">Word (.docx, mise en forme et notes conservées), PDF (.pdf${NATIVE ? ', les PDF scannés sont lus par reconnaissance de caractères' : ''}), Markdown (.md), texte (.txt). Transcriptions Whisper (Huma-Num ShareDocs ou autre) : .txt, .srt, .vtt, .json, .tsv — l’enregistrement de même nom placé à côté est associé automatiquement. Projet NVivo/ATLAS.ti/MAXQDA : <button class="lnk" data-act="importQdpx">importer un fichier REFI-QDA (.qdpx)</button>.</p>
+    <div id="iprog" class="muted"></div>`, m => {
+    const run = async items => {
+      const pr = $('#iprog', m); let n = 0, ok = 0, last = null;
+      for (const it of items) {
+        pr.textContent = `Lecture de ${it.name}… (${++n}/${items.length})`;
+        try { last = await importFile(await it.get(), it.path, msg => pr.textContent = `${it.name} — ${msg}`); ok++; } catch (e) { toast(`${it.name} : ${e.message}`, 'err', 6000); }
+      }
+      touch(); closeModal(); if (last) { UI.docId = last.id; UI.insp = { type: 'doc', id: last.id }; UI.view = 'code'; }
+      renderAll(); toast(`${ok} source(s) importée(s)`);
+    };
+    if ($('#iall', m)) { $('#iall', m).onclick = () => $$('[data-fi]', m).forEach(c => c.checked = true); $('#inone', m).onclick = () => $$('[data-fi]', m).forEach(c => c.checked = false); }
+    if ($('#idoit', m)) $('#idoit', m).onclick = () => run($$('[data-fi]:checked', m).map(c => { const f = fresh[+c.dataset.fi]; return { name: f.path, path: f.path, get: () => f.handle.getFile() }; }));
+    $('#ifiles', m).onchange = e => run([...e.target.files].map(f => ({ name: f.name, path: null, get: async () => f })));
+  });
+}
+
+/* ---------- sauvegardes, réglages, aide ---------- */
+async function showBackups(fromBroken) {
+  const list = await listBackups();
+  openModal('Enregistrement et sauvegardes', `
+    ${P ? `<p>${FS.mode === 'fs' ? `Le projet est enregistré en continu dans <code>${esc(FS.dir?.path || FS.dir?.name)}/${PROJECT_FILE}</code> (écriture atomique et vérifiée), avec une copie de secours gardée par Glose.` : FS.mode === 'demo' ? 'Projet d’exemple : rien n’est enregistré.' : 'Le projet est enregistré dans ce navigateur. Téléchargez régulièrement une sauvegarde.'}
+      ${SAVE.lastOk ? `Dernier enregistrement : ${fmtDate(SAVE.lastOk)}.` : ''}</p>
+      <div class="btnrow"><button class="btn sm" id="bkNow">Enregistrer et créer une sauvegarde maintenant</button><button class="btn sm" data-act="backup">Exporter une sauvegarde (.json)…</button>${FS.dir?.native ? '<button class="btn sm" id="bkReveal">Ouvrir le dossier des sauvegardes</button>' : ''}</div>` : ''}
+    <h4>Sauvegardes horodatées (${list.length})</h4>
+    <p class="muted small">Créées à l’ouverture, toutes les ${P?.settings.backupMin || 15} minutes de travail, et avant chaque opération risquée (fusion, suppression, relecture d’une source, import). Les 60 plus récentes sont gardées.</p>
+    <div class="ilist bk">${list.map((b, i) => `<div class="bkrow"><span>${esc(b.name.replace(/^projet-/, '').replace(/\.json$/, ''))}</span>${b.size ? `<span class="muted small">${(b.size / 1024).toFixed(0)} Ko</span>` : ''}<button class="btn sm" data-bk="${i}">Restaurer</button></div>`).join('') || '<p class="muted">Aucune sauvegarde pour l’instant.</p>'}</div>`, m => {
+    const now = $('#bkNow', m); if (now) now.onclick = async () => { await save(true); await backup('manuelle'); closeModal(); toast('Projet enregistré et sauvegarde créée'); };
+    const rv = $('#bkReveal', m); if (rv) rv.onclick = () => NATIVE.openPath(pjoin(FS.dir.path, BACKUP_DIR));
+    $$('[data-bk]', m).forEach(b => b.onclick = async () => {
+      const it = list[+b.dataset.bk];
+      if (!(await askConfirm('Restaurer cette sauvegarde ?', `« ${it.name} » remplacera le projet actuel, qui sera lui-même sauvegardé avant.`, { ok: 'Restaurer' }))) return;
+      try {
+        const o = migrate(JSON.parse(await it.get()));
+        if (P) await backup('avant-restauration');
+        P = o; log(`Restauration de la sauvegarde « ${it.name} »`); afterOpen(); await save(true);
+        if (fromBroken) { await acquireLock(P.id); await holdFolderLock(FS.dir); rememberDir(FS.dir); $('#start').style.display = 'none'; }
+        closeModal(); renderAll(); toast('Sauvegarde restaurée');
+      } catch (e) { toast('Restauration impossible : ' + e.message, 'err'); }
+    });
+  });
+}
+function showSettings() {
+  if (!P) return;
+  const s = P.settings; const th = localStorage.getItem('glose:theme') || 'auto'; const pr = prefs();
+  const set = (k, v, rerender) => { s[k] = v; savePref(k, v); touch(); if (rerender && UI.view === 'code') rerenderViewerKeep(); };
+  openModal('Réglages', `
+    <h4 class="sthead">Vos préférences <span class="muted small">— valent pour tous vos projets, sur ce Mac</span></h4>
+    <div class="attrs">
+      <label><span>Thème</span><select id="stTheme">${optList([['auto', 'automatique (comme macOS)'], ['light', 'clair'], ['dark', 'sombre']], th)}</select></label>
+      <label><span>Taille du texte</span><input type="range" id="stSize" min="13" max="22" step="0.5" value="${s.readSize}"></label>
+      <label><span>Largeur de lecture</span><input type="range" id="stWidth" min="560" max="1200" step="20" value="${s.readWidth}"></label>
+      <label><span>Alignement</span><label class="chk"><input type="checkbox" id="stJust"${s.justify ? ' checked' : ''}> texte justifié (avec césure)</label></label>
+      <label><span>Marge</span><select id="stMargin">${optList([['stripes', 'bandes de codage'], ['labels', 'étiquettes des codes']], s.margin || 'stripes')}</select></label>
+      <label><span>Sélection</span><label class="chk"><input type="checkbox" id="stSnap"${s.snapWords !== false ? ' checked' : ''}> ajuster au mot entier (Alt pour s’en dispenser)</label></label>
+      <label><span>Animations</span><select id="stAnim">${optList([['auto', 'comme macOS (Réduire les animations)'], ['on', 'activées'], ['off', 'désactivées']], pr.anim || 'auto')}</select></label>
+      ${NATIVE ? `<label><span>Mises à jour</span><label class="chk"><input type="checkbox" id="stUpd"${pr.updates !== false ? ' checked' : ''}> vérifier une fois par jour s’il existe une nouvelle version</label></label>` : ''}
+    </div>
+    <h4 class="sthead">Ce projet <span class="muted small">— enregistré avec le projet, partagé avec qui l’ouvre</span></h4>
+    <div class="attrs">
+      <label><span>Locuteurs</span><label class="chk"><input type="checkbox" id="stSpk"${s.speakers !== false ? ' checked' : ''}> détecter les tours de parole</label></label>
+      <label><span>OCR</span><select id="stOcr">${optList([['fra', 'français'], ['eng', 'anglais'], ['fra+eng', 'français + anglais']], s.ocrLang || 'fra')}</select></label>
+      <label><span>Sauvegardes</span><select id="stBk">${optList([[5, 'toutes les 5 min'], [15, 'toutes les 15 min'], [30, 'toutes les 30 min'], [60, 'toutes les heures']], s.backupMin)}</select></label>
+      ${NATIVE ? `<label><span>Claude</span><button class="btn sm" id="stAi">${s.ai ? 'Activé — réglages…' : 'Désactivé — réglages…'}</button></label>` : ''}
+    </div>`, m => {
+    $('#stTheme', m).onchange = e => { localStorage.setItem('glose:theme', e.target.value); applyTheme(); };
+    $('#stSize', m).oninput = e => set('readSize', +e.target.value, true);
+    $('#stWidth', m).oninput = e => set('readWidth', +e.target.value, true);
+    $('#stMargin', m).onchange = e => set('margin', e.target.value, true);
+    $('#stSnap', m).onchange = e => set('snapWords', e.target.checked);
+    $('#stJust', m).onchange = e => set('justify', e.target.checked, true);
+    $('#stAnim', m).onchange = e => { savePref('anim', e.target.value); applyMotion(); };
+    const u = $('#stUpd', m); if (u) u.onchange = e => savePref('updates', e.target.checked);
+    $('#stSpk', m).onchange = e => { s.speakers = e.target.checked; touch(); renderAll(); };
+    $('#stOcr', m).onchange = e => { s.ocrLang = e.target.value; touch(); };
+    $('#stBk', m).onchange = e => { s.backupMin = +e.target.value; touch(); };
+    const ai = $('#stAi', m); if (ai) ai.onclick = () => aiSettings();
+  });
+}
+const MOD = NATIVE?.platform === 'darwin' || /Mac/.test(navigator.platform) || localStorage.getItem('glose:macKeys') ? '⌘' : 'Ctrl';
+function showHelp() {
+  const k = s => s.split('+').map(x => `<kbd>${x === 'Mod' ? MOD : x}</kbd>`).join('+');
+  const rows = [['1 … 9', 'appliquer le code favori n° 1 à 9 à la sélection'], ['R', 'répéter le dernier code utilisé'], ['Mod+K', 'ouvrir la fenêtre de codage sur la sélection'], ['Alt (en sélectionnant)', 'ne pas ajuster la sélection au mot entier'], ['Mod+P', 'palette : aller à une source, un code, un cas, une action'], ['Mod+F', 'rechercher dans la source ouverte (↵ suivante, ⇧↵ précédente)'], ['Mod+Shift+F', 'rechercher dans tout le corpus'], ['Mod+Shift+C', 'citer la sélection (citation + note)'], ['Clic droit', 'menu : sur une source, un code, un passage ou une sélection'], ['Mod+[  /  Mod+]', 'retour / avancer'], ['Mod+1 … Mod+6', 'changer d’espace'], ['Mod+I', 'masquer / afficher l’inspecteur'], ['Mod+Z  /  Mod+Shift+Z', 'annuler / rétablir'], ['Mod+S', 'enregistrer immédiatement'], ['F2', 'renommer le code sélectionné'], ['↑ ↓ ← →', 'parcourir l’arbre des codes (après un clic dedans)'], ['Alt+clic', 'lire le média depuis le dernier horodatage'], ['Échap', 'fermer une fenêtre']];
+  openModal('Aide rapide', `<div class="help">
+    <h4>Coder</h4><p>Sélectionnez un passage : une fenêtre propose les codes (tapez pour filtrer, ↵ pour valider, un nom nouveau crée le code). <kbd>Tab</kbd> bascule vers « Rattacher à un cas ». Plus rapide : marquez vos codes les plus fréquents comme favoris (★ dans l’arbre) puis tapez leur numéro, ou glissez la sélection sur un code de l’arbre.</p>
+    <h4>Raccourcis</h4><table class="kb">${rows.map(([a, b]) => `<tr><td>${a.includes('Mod') || a.length < 4 ? a.split('  /  ').map(k).join(' / ') : esc(a)}</td><td>${b}</td></tr>`).join('')}</table>
+    <h4>Enregistrement</h4><p>Tout est enregistré automatiquement (indicateur en haut à droite ; cliquez-le pour voir et restaurer les sauvegardes).</p>
+    <div class="btnrow"><button class="btn sm" data-act="tour">Revoir la visite guidée</button>${NATIVE ? '<button class="btn sm" data-act="manual">Mode d’emploi (PDF)</button>' : ''}</div></div>`);
+}
+async function showAbout() { const i = NATIVE ? await NATIVE.info() : {}; openModal('À propos de Glose', `<div class="about"><div class="brand-big">Glose<span>.</span></div><p>Version ${APP_VERSION}${i.version ? ` (application ${i.version})` : ''} · format de projet ${SCHEMA}</p><p class="muted">Analyse qualitative de données textuelles. Fonctionne entièrement sur votre ordinateur : aucune donnée n’est transmise, sauf à Claude si vous l’activez pour un projet (et seulement ce que vous autorisez).</p><p class="muted small">Composants libres intégrés : Electron, PDF.js, Mammoth, docx, SheetJS, JSZip, Tesseract.js.</p></div>`); }
+function pickSplit() {
+  const others = P.documents.filter(d => d.id !== UI.docId);
+  if (!others.length) { toast('Il faut au moins deux sources'); return; }
+  openModal('Comparer avec…', `<div class="ilist">${others.map(d => `<button class="recent" data-split="${d.id}"><b>${esc(d.name)}</b><span>${esc(d.attrs?.a_type || '')}</span></button>`).join('')}</div>`, m => {
+    $$('[data-split]', m).forEach(b => b.onclick = () => { UI.docId2 = b.dataset.split; closeModal(); UI.view = 'code'; renderAll(); });
+  });
+}
+
+/* ---------- actions ---------- */
+function doAct(act, arg) {
+  const d = docById(UI.docId);
+  const A2 = {
+    import: importDialog, importQdpx: () => { closeModal(); pickQdpx(); }, newcode: () => newCodeInline(), subcode: () => newCodeInline(UI.insp?.id), delcode: () => deleteCode(UI.insp.id),
+    attrs: manageAttributes, settings: showSettings, help: showHelp, about: showAbout, tour: () => { closeModal(); startTour(); }, palette: openPalette, backups: () => P && showBackups(),
+    manual: async () => NATIVE && NATIVE.openPath(await NATIVE.manualPath()),
+    backup: () => saveBlob(new Blob([serialize()], { type: 'application/json' }), `${safeName(P.name)}-sauvegarde-${stamp()}.json`, 'Sauvegarde Glose', { 'application/json': ['.json'] }),
+    close: () => closeProject(), toggleinsp: toggleInspector, split: pickSplit, unsplit: () => { UI.docId2 = null; renderViewer(); },
+    margin: () => { P.settings.margin = P.settings.margin === 'labels' ? 'stripes' : 'labels'; touch(); rerenderViewerKeep(); },
+    foldall: () => { for (const c of P.codes) if (childrenOf(c.id).length) UI.collapsed.add(c.id); renderLeft(); },
+    unfoldall: () => { UI.collapsed.clear(); renderLeft(); },
+    reimport: () => d && reimportDoc(d).catch(err => toast(err.message, 'err')),
+    ocr: async () => { if (d && await askConfirm('Lire ce PDF par reconnaissance de caractères ?', 'Le texte sera remplacé par celui obtenu par OCR ; vos codages seront replacés lorsque c’est possible (sinon listés pour être recodés). Une sauvegarde est faite avant.', { ok: 'Lancer l’OCR' })) reimportDoc(d, { ocr: true }).catch(err => toast(err.message, 'err')); },
+    opensrc: () => d?.path && FS.dir?.native && NATIVE.openPath(pjoin(FS.dir.path, d.path)),
+    deldoc: async () => { if (!d) return; const n = P.refs.filter(r => r.docId === d.id).length; if (!(await askConfirm(`Retirer « ${d.name} » du projet ?`, `Ses ${n} codage(s) seront supprimés. Le fichier source n’est pas touché. Une sauvegarde est faite avant.`, { ok: 'Retirer', danger: true }))) return; backup('avant-retrait-source'); pushUndo(); log(`Source retirée du projet : « ${d.name} » (${n} codage(s))`); P.documents = P.documents.filter(x => x !== d); for (const k of ['refs', 'caseLinks', 'restricted']) P[k] = P[k].filter(r => r.docId !== d.id); if (UI.docId2 === d.id) UI.docId2 = null; UI.docId = null; UI.insp = null; touch(); renderAll(); },
+    redetect: () => { if (!d) return; d.noSpeakers = false; d.speakers = detectSpeakers(d, d.speakers || {}); touch(); renderAll(); toast(`${Object.keys(d.speakers).length} locuteur(s) détecté(s)`); },
+    unmedia: () => { if (!d) return; delete d.media; mediaURLs.delete(d.id); touch(); renderAll(); },
+    newcase: async () => { const n = await askText('Nouveau cas', '', 'Une personne, une institution, une affaire, un événement…', 'Nom du cas'); if (!n) return; const k = createCase(n, UI.caseType || null); UI.caseId = k.id; UI.leftTab = 'cases'; UI.insp = { type: 'case', id: k.id }; renderAll(); },
+    newcaserow: async () => { const n = await askText('Nouveau cas', '', '', 'Nom du cas'); if (!n) return; const k = createCase(n, UI.caseType); UI.caseId = k.id; UI.insp = { type: 'case', id: k.id }; renderAll(); },
+    newcasetype: async () => { const n = await askText('Nouveau type de cas', '', 'Par exemple : Personne, Sanction, Institution, Séance.'); if (!n) return; UI.caseType = ensureCaseType(n.trim()).id; renderAll(); },
+    casetypes: manageCaseTypes, delcase: () => deleteCase(UI.insp.id),
+    newmemo: () => { const m = newMemo('Nouveau mémo', []); UI.insp = { type: 'memo', id: m.id }; showInspector(); renderAll(); setTimeout(() => $('#memoTitle')?.select(), 30); },
+    memocode: () => { const c = codeById(UI.insp.id); const m = newMemo('Mémo — ' + c.name, [{ t: 'code', id: c.id }]); UI.insp = { type: 'memo', id: m.id }; renderAll(); },
+    memocase: () => { const k = caseById(UI.insp.id); const m = newMemo('Mémo — ' + k.name, [{ t: 'case', id: k.id }]); UI.insp = { type: 'memo', id: m.id }; renderAll(); },
+    delmemo: async () => { const m = memoById(UI.insp.id); pushUndo(); P.memos = P.memos.filter(x => x !== m); log(`Mémo supprimé : « ${m.title} »`); UI.insp = null; touch(); renderAll(); toastUndo(`Mémo « ${m.title} » supprimé`); },
+    cbdocx: () => exportCodebookDocx().catch(err => toast(err.message, 'err')), cbmd: exportCodebookMd, periods: managePeriods,
+    toggleDone: () => d && setDocStatus(d, d.status === 'done' ? null : 'done'), justify: toggleJustify, speakers: () => d && assignSpeakers(d), edittext: () => d && editWholeText(d),
+    cite: () => openCite(), findDoc: () => openFind(), deleteProject: () => deleteProjectDialog(),
+    report: reportProblem, checkUpdates: () => checkUpdates(true), viewexport: () => setView('export'),
+    aiToggle: () => aiToggle(), aiSuggestions: () => aiShowSuggestions(), aiPreview: () => aiPreview(), aiSettings: () => aiSettings(), aiInstall: () => aiInstall(),
+  };
+  if (A2[act]) A2[act](arg);
+}
+/* commandes des menus de l'application Mac */
+NATIVE?.onMenu(async (cmd, arg) => {
+  if ($('#dlg').style.display === 'flex') return;
+  const needP = !['report', 'checkUpdates', 'aiInstall', 'newProject', 'openProject', 'openRecent', 'clearRecent', 'about', 'help', 'tour', 'theme'].includes(cmd);
+  if (needP && !P) return;
+  switch (cmd) {
+    case 'newProject': case 'openProject': { try { const d = await showDirectoryPicker(); if (await openProject(d)) { $('#start').style.display = 'none'; renderAll(); } } catch (e) { if (e.name !== 'AbortError') toast(e.message, 'err'); } break; }
+    case 'openRecent': { const st = await NATIVE.stat(arg); if (!st) { toast('Dossier introuvable : ' + arg, 'err'); break; } if (await openProject(new NDir(arg))) { $('#start').style.display = 'none'; renderAll(); } break; }
+    case 'clearRecent': localStorage.setItem('glose:recent', '[]'); NATIVE.setRecentMenu([]); break;
+    case 'save': if (await save(true)) toast('Enregistré'); break;
+    case 'reveal': if (FS.dir?.native) NATIVE.showItem(pjoin(FS.dir.path, PROJECT_FILE)); break;
+    case 'closeProject': closeProject(); break;
+    case 'undo': if (document.activeElement?.closest('input, textarea')) document.execCommand('undo'); else undo(); break;
+    case 'redo': if (document.activeElement?.closest('input, textarea')) document.execCommand('redo'); else redo(); break;
+    case 'codeSel': { const s = currentSelectionOffsets(); if (s) openCodePopover(s); break; }
+    case 'find': setView('search'); setTimeout(() => $('#sq')?.focus(), 0); break;
+    case 'findDoc': openFind(); break;
+    case 'findNext': if (FIND.open) findStep(1); else openFind(); break;
+    case 'findPrev': if (FIND.open) findStep(-1); break;
+    case 'cite': openCite(); break;
+    case 'view': setView(arg); break;
+    case 'back': navBack(); break; case 'fwd': navFwd(); break;
+    case 'theme': localStorage.setItem('glose:theme', arg); applyTheme(); break;
+    case 'importQdpx': pickQdpx(); break;
+    default: doAct(cmd, arg);
+  }
+});
+NATIVE?.onCloseRequest(async () => {
+  let ok = true;
+  try { if (P && FS.mode !== 'demo') ok = await save(true); await releaseFolderLock(); await aiShutdown(); } catch { ok = false; }
+  NATIVE.closeReply(ok);
+});
+
+/* ---------- événements globaux ---------- */
+document.addEventListener('click', e => {
+  const t = e.target;
+  if (t.closest('#pop')) { const pi = t.closest('.pi[data-code], .pi[data-new], .pi[data-case], .pi[data-newcase], [data-pop], [data-pmode]'); if (pi) popAction(pi); return; }
+  if ($('#pop').style.display === 'block' && !t.closest('#pop')) closePop();
+  if (t.closest('[data-mclose]') || t.id === 'modal') return closeModal();
+  if (t.closest('#status')) { if (P) showBackups(); return; }
+  if (t.closest('#navBack')) return navBack(); if (t.closest('#navFwd')) return navFwd(); if (t.closest('#palBtn')) return openPalette();
+  const nav = t.closest('#nav button'); if (nav) { setView(nav.dataset.view); return; }
+  const lt = t.closest('[data-ltab]'); if (lt) { UI.leftTab = lt.dataset.ltab; renderLeft(); return; }
+  const act = t.closest('[data-act]')?.dataset.act;
+  if (act) { doAct(act); return; }
+  const ts = t.closest('span.ts[data-t]'); if (ts && getSelection().isCollapsed) { seekMedia(+ts.dataset.t, t.closest('.pane-doc')?.dataset.slot || 1); return; }
+  if (e.altKey && t.closest('.para') && $('.media')) { const p = t.closest('.para'); const art = p.closest('article.docview'); const d = docById(art.dataset.doc); const before = d.text.slice(0, +p.dataset.end); let m, last = null; TS_RE.lastIndex = 0; while ((m = TS_RE.exec(before))) last = m[1]; if (last) seekMedia(tsToSec(last), p.closest('.pane-doc')?.dataset.slot || 1); else toast('Aucun horodatage avant ce paragraphe'); return; }
+  const g = (sel, fn) => { const el = t.closest(sel); if (el) { fn(el); return true; } return false; };
+  if (g('[data-ctx]', el => { e.stopPropagation(); const card = el.closest('.ref'); const bq = card.querySelector('blockquote'); if (card.classList.toggle('ctxon')) { card._bq = bq.innerHTML; const [doc, s, en] = el.dataset.ctx.split('|'); bq.innerHTML = contextHtml(doc, +s, +en); el.textContent = '− contexte'; } else { bq.innerHTML = card._bq; el.textContent = '± contexte'; } })) return;
+  if (g('[data-fav]', el => { e.stopPropagation(); const c = codeById(el.dataset.fav); c.fav = !c.fav; if (c.fav) c.favOrder = Math.max(0, ...P.codes.filter(x => x.fav && x !== c).map(x => x.favOrder ?? 0)) + 1; if (P.codes.filter(x => x.fav).length > 9 && c.fav) toast('Seuls les 9 premiers favoris ont un numéro'); touch(); renderLeft(); })) return;
+  if (g('[data-delref]', el => deleteRef(el.dataset.delref))) return;
+  if (g('[data-dellink]', el => { pushUndo(); P.caseLinks = P.caseLinks.filter(l => l.id !== el.dataset.dellink); touch(); renderAll(); })) return;
+  if (g('[data-delrx]', el => { pushUndo(); P.restricted = P.restricted.filter(x => x.id !== el.dataset.delrx); log('Passage rendu citable'); touch(); renderAll(); })) return;
+  if (g('[data-delorphan]', el => { pushUndo(); P.refs = P.refs.filter(r => r.id !== el.dataset.delorphan); P.caseLinks = P.caseLinks.filter(r => r.id !== el.dataset.delorphan); touch(); renderAll(); })) return;
+  if (g('[data-extend]', el => { const r = P.refs.find(x => x.id === el.dataset.extend); const d = docById(r.docId); const [s, en] = turnRange(d, r.start); UI.activeRef = r.id; setRefBounds(r, Math.min(s, r.start), Math.max(en, r.end)); })) return;
+  if (g('[data-bd]', el => { e.stopPropagation(); boundAction(el.dataset.bd, e.shiftKey); })) return;
+  if (g('[data-cite]', el => { e.stopPropagation(); const r = P.refs.find(x => x.id === el.dataset.cite); if (r) openCite(r); })) return;
+  if (g('[data-dst]', el => { e.stopPropagation(); const d = docById(el.dataset.dst); setDocStatus(d, d.status === 'done' ? null : 'done'); })) return;
+  if (g('[data-dstf]', el => { UI.docStatus = el.dataset.dstf; renderLeft(); })) return;
+  if (g('[data-pin]', el => { e.stopPropagation(); const r = P.refs.find(x => x.id === el.dataset.pin); const c = codeById(UI.insp?.id) || codeById(r.codeId); c.exampleRefId = c.exampleRefId === r.id ? null : r.id; log(`Exemple type de « ${c.name} » ${c.exampleRefId ? 'défini' : 'retiré'}`); touch(); renderInspector(); })) return;
+  if (g('[data-stcode]', el => { const d = docById(el.closest('article.docview').dataset.doc); const p = el.closest('.para'); const ids = P.refs.filter(r => r.docId === d.id && r.codeId === el.dataset.stcode && !r.orphan && r.start < +p.dataset.end && r.end > +p.dataset.start).map(r => r.id); UI.insp = { type: 'refs', ids }; showInspector(); renderInspector(); })) return;
+  if (g('[data-lgcode]', el => { UI.codeId = el.dataset.lgcode; UI.hlMode = UI.hlMode === 'focus' ? 'all' : 'focus'; UI.insp = { type: 'code', id: UI.codeId }; renderLeft(); rerenderViewerKeep(); renderInspector(); })) return;
+  if (g('.ditem', el => { if (e.metaKey || e.ctrlKey) { if (el.dataset.doc !== UI.docId) { UI.docId2 = el.dataset.doc; UI.view = 'code'; renderAll(); } } else openDoc(el.dataset.doc); })) return;
+  if (g('a[data-doc]', el => openDoc(el.dataset.doc))) return;
+  const cnode = t.closest('.cnode');
+  if (cnode) {
+    const id = cnode.dataset.code;
+    if (t.closest('.car') && childrenOf(id).length) { UI.collapsed.has(id) ? UI.collapsed.delete(id) : UI.collapsed.add(id); renderLeft(); return; }
+    if (t.closest('input.rename')) return;
+    UI.codeId = id; UI.insp = { type: 'code', id };
+    renderLeft(); renderInspector(); $(`.cnode[data-code="${id}"]`)?.focus({ preventScroll: true }); if (UI.view === 'code' && UI.hlMode === 'focus') rerenderViewerKeep();
+    return;
+  }
+  if (g('.chip[data-ref]', el => { UI.insp = { type: 'refs', ids: [el.dataset.ref] }; showInspector(); renderInspector(); })) return;
+  if (g('.chip[data-link]', el => { UI.insp = { type: 'refs', links: [el.dataset.link] }; showInspector(); renderInspector(); })) return;
+  if (g('.chip[data-rx]', el => { UI.insp = { type: 'refs', rx: [el.dataset.rx] }; showInspector(); renderInspector(); })) return;
+  if (g('.kitem[data-case], .kpill[data-case]', el => { if (t.closest('.x')) return; UI.caseId = el.dataset.case; UI.insp = { type: 'case', id: el.dataset.case }; showInspector(); renderLeft(); renderInspector(); })) return;
+  if (g('.mitem[data-memo], .mpill[data-memo], .memocard[data-memo]', el => { UI.insp = { type: 'memo', id: el.dataset.memo }; showInspector(); renderLeft(); renderInspector(); })) return;
+  if (g('.cbar[data-code], .tag[data-code]', el => { UI.codeId = el.dataset.code; UI.leftTab = 'codes'; UI.insp = { type: 'code', id: el.dataset.code }; renderLeft(); renderInspector(); })) return;
+  if (g('[data-open]', el => { const r = P.refs.find(x => x.id === el.dataset.open); if (r) { const keep = UI.insp; openDoc(r.docId, r); if (['code', 'case', 'memo', 'list'].includes(keep?.type)) { UI.insp = keep; renderInspector(); } } })) return;
+  if (g('[data-goto-doc]', el => { const keep = UI.insp; openDoc(el.dataset.gotoDoc, { start: +el.dataset.s, end: +el.dataset.e }); if (['code', 'case', 'memo', 'list'].includes(keep?.type)) { UI.insp = keep; renderInspector(); } })) return;
+});
+document.addEventListener('dblclick', e => { const n = e.target.closest('.cnode'); if (n) { e.preventDefault(); startRename(n.dataset.code); } });
+document.addEventListener('mousedown', e => { UI._altSel = e.altKey; });
+document.addEventListener('mouseup', e => {
+  if (UI.view !== 'code' || e.target.closest('#pop') || !e.target.closest('.docscroll') || UI._hdlJust || e.button !== 0) return;
+  UI._altSel = e.altKey;
+  setTimeout(() => {
+    const sel = currentSelectionOffsets(e.altKey);
+    if (sel) { if (P.settings.popOnSelect !== false) openCodePopover(sel); return; }
+    const span = e.target.closest('.ptext span[data-s]');
+    if (span && getSelection().isCollapsed && (span.classList.contains('hl') || span.classList.contains('kl') || span.classList.contains('rx'))) {
+      const docId = span.closest('article.docview').dataset.doc;
+      const r = getSelection().rangeCount ? getSelection().getRangeAt(0) : null;
+      let off = r ? pointToOffset(r.startContainer, r.startOffset) : null; if (off == null) off = +span.dataset.s;
+      const ids = refsAtOffset(docId, off).map(x => x.id);
+      const links = P.caseLinks.filter(l => l.docId === docId && !l.orphan && l.start <= off && l.end > off).map(l => l.id);
+      const rx = P.restricted.filter(x => x.docId === docId && !x.orphan && x.start <= off && x.end > off).map(x => x.id);
+      if (ids.length || links.length || rx.length) { UI.insp = { type: 'refs', ids, links, rx }; showInspector(); renderInspector(); }
+    }
+  }, 0);
+});
+const MENU_KEYS = new Set(['z', 's', 'f', 'g', 'c', 'p', 'k', 'i', '[', ']', '1', '2', '3', '4', '5', '6', '/', ',', 'n', 'o']);
+document.addEventListener('keydown', e => {
+  if (!P || $('#dlg').style.display === 'flex' || $('#palette').style.display === 'flex') return;
+  const inField = e.target.closest('input, textarea, select, [contenteditable]');
+  const mod = e.metaKey || e.ctrlKey; const k = e.key.toLowerCase();
+  if (e.key === 'Escape') { closePop(); if ($('#modal').style.display === 'flex') closeModal(); else if (!inField && UI.codeId && document.activeElement?.closest('#ctree')) { UI.codeId = null; renderLeft(); } return; }
+  if (mod && !(NATIVE && MENU_KEYS.has(k))) {
+    if (k === 'z' && !inField) { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+    else if (k === 's') { e.preventDefault(); save(true).then(ok => ok && FS.mode !== 'demo' && toast('Enregistré')); }
+    else if (k === 'f') { e.preventDefault(); if (e.shiftKey) { setView('search'); setTimeout(() => $('#sq')?.focus(), 0); } else openFind(); }
+    else if (k === 'g') { e.preventDefault(); if (FIND.open) findStep(e.shiftKey ? -1 : 1); }
+    else if (k === 'c' && e.shiftKey) { e.preventDefault(); openCite(); }
+    else if (k === 'k' && UI.view === 'code') { const s = currentSelectionOffsets(); if (s) { e.preventDefault(); openCodePopover(s); } }
+    else if (k === 'p') { e.preventDefault(); openPalette(); }
+    else if (k === 'i') { e.preventDefault(); toggleInspector(); }
+    else if (k === '[') { e.preventDefault(); navBack(); } else if (k === ']') { e.preventDefault(); navFwd(); }
+    else if (/^[1-6]$/.test(k)) { e.preventDefault(); setView(['code', 'search', 'ana', 'cases', 'method', 'export'][+k - 1]); }
+    return;
+  }
+  if (inField || mod || $('#modal').style.display === 'flex' || $('#pop').style.display === 'block') return;
+  // codage au clavier : 1–9 favoris, R répéter
+  if (UI.view === 'code' && (/^[1-9]$/.test(e.key) || k === 'r')) {
+    const id = k === 'r' ? UI.recent[0] : quickCodes()[+e.key - 1];
+    if (id && currentSelectionOffsets()) { e.preventDefault(); codeSelectionWith(id); return; }
+  }
+  if (e.key === 'F2' && UI.codeId) { e.preventDefault(); startRename(UI.codeId); return; }
+  // navigation clavier dans l'arbre des codes
+  if (document.activeElement?.closest('#ctree') && ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Enter'].includes(e.key)) {
+    e.preventDefault(); const nodes = $$('#ctree .cnode'); let i = nodes.findIndex(n => n.dataset.code === UI.codeId);
+    const id = UI.codeId;
+    if (e.key === 'ArrowDown') i = Math.min(nodes.length - 1, i + 1); else if (e.key === 'ArrowUp') i = Math.max(0, i - 1);
+    else if (e.key === 'ArrowLeft' && id) { if (childrenOf(id).length && !UI.collapsed.has(id)) UI.collapsed.add(id); else if (codeById(id).parentId) UI.codeId = codeById(id).parentId; }
+    else if (e.key === 'ArrowRight' && id) UI.collapsed.delete(id);
+    else if (e.key === 'Enter' && id) { startRename(id); return; }
+    if (['ArrowDown', 'ArrowUp'].includes(e.key) && nodes[i]) UI.codeId = nodes[i].dataset.code;
+    UI.insp = UI.codeId ? { type: 'code', id: UI.codeId } : UI.insp; renderLeft(); renderInspector(); $(`.cnode[data-code="${UI.codeId}"]`)?.focus();
+  }
+});
+/* glisser-déposer : codes dans l'arbre, et passages sélectionnés vers un code */
+let dragSel = null;
+document.addEventListener('dragstart', e => {
+  const n = e.target.closest?.('.cnode');
+  if (n) { e.dataTransfer.setData('text/x-code', n.dataset.code); e.dataTransfer.effectAllowed = 'move'; document.body.classList.add('dragging'); return; }
+  if (e.target.nodeType === 3 || e.target.closest?.('article.docview')) { const s = currentSelectionOffsets(UI._altSel); if (s) { dragSel = s; e.dataTransfer.setData('text/x-glose-sel', '1'); e.dataTransfer.effectAllowed = 'copy'; document.body.classList.add('dragsel'); } }
+});
+document.addEventListener('dragend', () => { document.body.classList.remove('dragging', 'dragsel'); $$('.dropon, .dropbefore, .dropafter').forEach(x => x.classList.remove('dropon', 'dropbefore', 'dropafter')); setTimeout(() => { dragSel = null; }, 50); });
+document.addEventListener('dragover', e => {
+  const n = e.target.closest?.('.cnode, .rootdrop'); if (!n) return;
+  const isCode = e.dataTransfer.types.includes('text/x-code'), isSel = e.dataTransfer.types.includes('text/x-glose-sel');
+  if (!isCode && !isSel) return;
+  e.preventDefault(); $$('.dropon, .dropbefore, .dropafter').forEach(x => x.classList.remove('dropon', 'dropbefore', 'dropafter'));
+  if (isCode && n.classList.contains('cnode')) { const r = n.getBoundingClientRect(); const y = (e.clientY - r.top) / r.height; n.classList.add(y < .28 ? 'dropbefore' : y > .72 ? 'dropafter' : 'dropon'); }
+  else n.classList.add('dropon');
+});
+document.addEventListener('drop', e => {
+  const n = e.target.closest?.('.cnode, .rootdrop'); if (!n) return;
+  e.preventDefault(); document.body.classList.remove('dragging', 'dragsel');
+  if (e.dataTransfer.types.includes('text/x-glose-sel') && dragSel && n.classList.contains('cnode')) {
+    const s = dragSel; dragSel = null; const r = addRef(s.docId, n.dataset.code, s.start, s.end);
+    getSelection().removeAllRanges(); rerenderRange(s.docId, s.start, s.end); renderLeft(); if (r) toast('Codé sous « ' + codeById(n.dataset.code).name + ' »'); return;
+  }
+  const id = e.dataTransfer.getData('text/x-code'); if (!id) return;
+  if (n.classList.contains('rootdrop')) return moveCode(id, null);
+  const pos = n.classList.contains('dropbefore') ? 'before' : n.classList.contains('dropafter') ? 'after' : 'inside';
+  $$('.dropon, .dropbefore, .dropafter').forEach(x => x.classList.remove('dropon', 'dropbefore', 'dropafter'));
+  if (pos === 'inside') moveCode(id, n.dataset.code); else moveCode(id, codeById(n.dataset.code).parentId || null, n.dataset.code, pos);
+});
+/* enregistrement à la fermeture ou mise en arrière-plan */
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && P && SAVE.dirty) save(); });
+window.addEventListener('pagehide', () => { if (P && SAVE.dirty) save(); });
+if (!NATIVE) window.addEventListener('beforeunload', e => { if (P && FS.mode !== 'demo' && (SAVE.dirty || SAVE.saving)) { save(); e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('mouseup', e => { if (e.button === 3) navBack(); if (e.button === 4) navFwd(); });
+setInterval(() => { if (P && FS.mode !== 'demo' && Date.now() - SAVE.lastBackup > (P.settings.backupMin || 15) * 60000 && SAVE.lastOk > SAVE.lastBackup) backup('auto'); }, 60000);
+
+/* ---------- init ---------- */
+pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([window.__PDFW], { type: 'text/javascript' }));
+document.getElementById('pname').onclick = async () => { if (!P) return; const n = await askText('Nom du projet', P.name); if (n) { P.name = n.trim(); document.title = P.name + ' — Glose'; NATIVE?.setTitle(P.name + ' — Glose'); touch(); renderTop(); } };
+showStart();
+setTimeout(() => startup32().catch(e => console.warn('démarrage', e)), 1500);

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Glose — mode d’emploi</title>
+<style>
+@page{size:A4;margin:20mm 18mm 20mm 18mm}
+:root{--ink:#1e1c19;--ink2:#55504a;--mute:#8a837a;--line:#e4ded3;--acc:#2f486e;--paper:#f7f4ee}
+body{font:10.5pt/1.55 "Iowan Old Style","Charter",Georgia,serif;color:var(--ink);margin:0}
+h1,h2,h3,.sans{font-family:-apple-system,"Inter","Segoe UI",system-ui,sans-serif}
+h1{font:italic 600 44pt/1 Georgia,serif;letter-spacing:-1px;margin:0} h1 span{color:#c8553d}
+h2{font-size:17pt;margin:0 0 8pt;color:var(--acc);page-break-after:avoid;border-bottom:1.5pt solid var(--line);padding-bottom:4pt}
+h3{font-size:11.5pt;margin:14pt 0 4pt;page-break-after:avoid}
+p{margin:0 0 7pt;text-align:justify;hyphens:auto}
+section{page-break-before:always}
+.cover{height:250mm;display:flex;flex-direction:column;justify-content:center;page-break-before:auto}
+.cover .sub{font-size:15pt;color:var(--ink2);margin:14pt 0 30pt}
+.cover .meta{font:9.5pt -apple-system,"Inter",sans-serif;color:var(--mute)}
+figure{margin:8pt 0 12pt;page-break-inside:avoid;text-align:center}
+figure img{max-width:100%;max-height:108mm;border:0.75pt solid var(--line);border-radius:4pt}
+.two figure img{max-height:125mm}
+figure.half img{max-width:50%} figure.third img{max-width:46%}
+figcaption{font:8.5pt -apple-system,"Inter",sans-serif;color:var(--mute);margin-top:4pt}
+ul,ol{margin:0 0 8pt;padding-left:16pt} li{margin:2pt 0}
+.box{background:var(--paper);border-left:3pt solid var(--acc);padding:7pt 10pt;margin:8pt 0 10pt;font-size:10pt;page-break-inside:avoid}
+.box.warn{border-left-color:#c8553d}
+.box b:first-child{font-family:-apple-system,"Inter",sans-serif;font-size:9pt;text-transform:uppercase;letter-spacing:.05em;color:var(--acc);display:block;margin-bottom:2pt}
+.box.warn b:first-child{color:#c8553d}
+kbd{font:8.5pt "SF Mono",Menlo,monospace;border:0.75pt solid #ccc;border-bottom-width:1.5pt;border-radius:3pt;padding:0 3pt;background:#fff}
+code{font:8.8pt "SF Mono",Menlo,monospace;background:#f1ece3;padding:0 3pt;border-radius:2pt}
+table{border-collapse:collapse;width:100%;font-size:9.5pt;margin:6pt 0 10pt;page-break-inside:avoid}
+th,td{border-bottom:0.75pt solid var(--line);padding:4pt 6pt;text-align:left;vertical-align:top}
+th{font-family:-apple-system,"Inter",sans-serif;font-size:8.5pt;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.toc{columns:2;column-gap:24pt;font-size:10.5pt} .toc div{margin:2pt 0;break-inside:avoid} .toc b{color:var(--acc);font-family:-apple-system,"Inter",sans-serif;margin-right:6pt}
+.ui{font-family:-apple-system,"Inter",sans-serif;font-size:9.5pt;background:#ece6db;border-radius:3pt;padding:0 4pt;white-space:nowrap}
+.two{display:grid;grid-template-columns:40% 1fr;gap:14pt;align-items:start}
+.two.even{grid-template-columns:1fr 1fr}
+</style></head>

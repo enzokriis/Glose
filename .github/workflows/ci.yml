@@ -1,0 +1,47 @@
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+jobs:
+  unitaires:
+    name: Tests unitaires et construction
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+        working-directory: app
+      - run: npm test
+        working-directory: app
+      - run: npm run build
+        working-directory: app
+      - run: node --check claude-extension/server/index.js && node --check desktop/main.js && node --check desktop/preload.js
+  mac:
+    name: Application sur macOS (tests de bout en bout)
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci && npm run build
+        working-directory: app
+      - run: npm ci
+        working-directory: desktop
+      - run: node scripts/prepare-desktop.mjs
+      - run: npm install
+        working-directory: e2e
+        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' }
+      - name: Tests de bout en bout (cœur)
+        working-directory: e2e
+        run: node e2e.js
+        env: { GLOSE_APP: '${{ github.workspace }}/desktop', GLOSE_CORPUS: '${{ github.workspace }}/app/testcorpus', GLOSE_EXT: '${{ github.workspace }}/claude-extension/server/index.js', GLOSE_SHOTS: '${{ runner.temp }}/shots' }
+      - name: Tests de bout en bout (3.1 et suivantes)
+        working-directory: e2e
+        run: node e2e31.js
+        env: { GLOSE_APP: '${{ github.workspace }}/desktop', GLOSE_CORPUS: '${{ github.workspace }}/app/testcorpus', GLOSE_EXT: '${{ github.workspace }}/claude-extension/server/index.js', GLOSE_SHOTS: '${{ runner.temp }}/shots' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: captures-mac, path: '${{ runner.temp }}/shots', if-no-files-found: ignore }

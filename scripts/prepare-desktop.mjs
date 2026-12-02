@@ -1,0 +1,21 @@
+// Assemble l'application de bureau : interface, mode d'emploi, données OCR, extension Claude.
+// Prérequis : `npm ci` dans app/ et desktop/, puis `npm run build` dans app/.
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const D = p => path.join(ROOT, 'desktop', p);
+fs.mkdirSync(D('app'), { recursive: true }); fs.mkdirSync(D('tessdata'), { recursive: true }); fs.mkdirSync(D('extension'), { recursive: true });
+fs.copyFileSync(path.join(ROOT, 'app/dist/Glose.html'), D('app/index.html'));
+fs.copyFileSync(path.join(ROOT, 'docs/Glose-mode-emploi.pdf'), D('app/mode-emploi.pdf'));
+for (const l of ['fra', 'eng']) fs.copyFileSync(D(`node_modules/@tesseract.js-data/${l}/4.0.0/${l}.traineddata.gz`), D(`tessdata/${l}.traineddata.gz`));
+const mcpb = D('extension/glose-claude.mcpb'); fs.rmSync(mcpb, { force: true });
+execFileSync('zip', ['-qr', '-9', mcpb, 'manifest.json', 'server', 'icon.png', 'README.md'], { cwd: path.join(ROOT, 'claude-extension') });
+// la version de l'interface doit correspondre à celle de l'application
+const v = JSON.parse(fs.readFileSync(D('package.json'), 'utf8')).version;
+const core = fs.readFileSync(path.join(ROOT, 'app/src/core.js'), 'utf8');
+const av = /APP_VERSION = '([^']+)'/.exec(core)[1];
+if (!v.startsWith(av + '.')) throw new Error(`versions différentes : application ${v}, interface ${av}`);
+const ext = JSON.parse(fs.readFileSync(path.join(ROOT, 'claude-extension/manifest.json'), 'utf8')).version;
+if (ext !== v) console.warn(`attention : extension Claude en version ${ext}, application en ${v}`);
+console.log('application de bureau prête :', v);

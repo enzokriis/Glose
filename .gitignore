@@ -1,0 +1,9 @@
+node_modules
+app/dist/
+desktop/app/
+desktop/tessdata/
+desktop/extension/
+build/
+release/
+*.log
+.DS_Store

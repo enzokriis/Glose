@@ -1,0 +1,248 @@
+// Glose — processus principal (Electron)
+'use strict';
+const { app, BrowserWindow, ipcMain, dialog, Menu, shell, nativeTheme, clipboard, net } = require('electron');
+const fs = require('fs');
+const fsp = fs.promises;
+const path = require('path');
+const os = require('os');
+
+const isMac = process.platform === 'darwin';
+let win = null, allowClose = false, dirty = false, recent = [];
+app.setName('Glose');
+
+/* ---------- fenêtre ---------- */
+const stateFile = () => path.join(app.getPath('userData'), 'fenetre.json');
+function loadState() { try { return JSON.parse(fs.readFileSync(stateFile(), 'utf8')); } catch { return { width: 1440, height: 900 }; } }
+function saveState() { if (!win || win.isDestroyed()) return; try { fs.writeFileSync(stateFile(), JSON.stringify({ ...win.getNormalBounds(), max: win.isMaximized() })); } catch { } }
+function createWindow() {
+  const st = loadState();
+  win = new BrowserWindow({
+    width: st.width || 1440, height: st.height || 900, x: st.x, y: st.y, minWidth: 1000, minHeight: 640,
+    title: 'Glose', backgroundColor: nativeTheme.shouldUseDarkColors ? '#1c1b19' : '#f7f4ee', show: false,
+    titleBarStyle: isMac ? 'hiddenInset' : 'default', trafficLightPosition: { x: 14, y: 17 },
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: true, webSecurity: true },
+  });
+  if (st.max) win.maximize();
+  win.once('ready-to-show', () => win.show());
+  win.loadFile(path.join(__dirname, 'app', 'index.html'));
+  // liens externes (zotero://, http…) : hors de l'application
+  win.webContents.setWindowOpenHandler(({ url }) => { if (URL_OK.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+  win.webContents.on('will-navigate', (e, url) => { e.preventDefault(); if (URL_OK.test(url)) shell.openExternal(url); });
+  win.webContents.session.setPermissionRequestHandler((_wc, perm, cb) => cb(['clipboard-sanitized-write', 'clipboard-read'].includes(perm)));
+  // fermeture : on laisse l'interface enregistrer d'abord
+  win.on('close', e => {
+    saveState();
+    if (allowClose) return;
+    e.preventDefault();
+    let answered = false;
+    const t = setTimeout(async () => {
+      if (answered) return; answered = true;
+      const r = await dialog.showMessageBox(win, { type: 'warning', buttons: ['Attendre', 'Quitter quand même'], defaultId: 0, message: 'L’enregistrement ne répond pas.', detail: 'Une copie de secours reste disponible à la réouverture.' });
+      if (r.response === 1) { allowClose = true; win.close(); }
+    }, 8000);
+    ipcMain.once('close-reply', async (_e, ok) => {
+      if (answered) return; answered = true; clearTimeout(t);
+      if (ok) { allowClose = true; win.close(); return; }
+      const r = await dialog.showMessageBox(win, { type: 'warning', buttons: ['Annuler', 'Quitter sans enregistrer'], defaultId: 0, cancelId: 0, message: 'Le projet n’a pas pu être enregistré.', detail: 'Une copie de secours est gardée par Glose et vous sera proposée à la réouverture.' });
+      if (r.response === 1) { allowClose = true; win.close(); }
+    });
+    win.webContents.send('close-request');
+  });
+  win.on('closed', () => { win = null; allowClose = false; });
+}
+
+/* ---------- fichiers ---------- */
+async function writeAtomic(p, data) {
+  const buf = Buffer.isBuffer(data) ? data : typeof data === 'string' ? Buffer.from(data, 'utf8') : Buffer.from(data.buffer ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : data);
+  await fsp.mkdir(path.dirname(p), { recursive: true });
+  const tmp = path.join(path.dirname(p), `.${path.basename(p)}.${process.pid}.${Date.now()}.tmp`);
+  const fh = await fsp.open(tmp, 'w');
+  try { await fh.writeFile(buf); await fh.sync(); } finally { await fh.close(); }
+  const st = await fsp.stat(tmp);
+  if (st.size !== buf.length) { await fsp.rm(tmp, { force: true }); throw new Error(`écriture incomplète (${st.size}/${buf.length} octets)`); }
+  await fsp.rename(tmp, p);
+  try { const d = await fsp.open(path.dirname(p), 'r'); await d.sync().catch(() => { }); await d.close(); } catch { }
+  const f = await fsp.stat(p);
+  return { size: f.size, mtime: f.mtimeMs };
+}
+const safe = fn => async (_e, ...a) => fn(...a);
+/* ---------- sécurité : l'interface n'accède qu'aux dossiers que vous avez choisis ----------
+   Racines autorisées : dossier de réglages de Glose, dossiers et fichiers choisis dans les fenêtres
+   « Ouvrir » / « Enregistrer » ou glissés depuis le Finder. Elles sont mémorisées d'une session à l'autre. */
+const ROOTS_FILE = () => path.join(app.getPath('userData'), 'acces-autorises.json');
+let ROOTS = null;
+function roots() {
+  if (!ROOTS) { try { ROOTS = new Set(JSON.parse(fs.readFileSync(ROOTS_FILE(), 'utf8'))); } catch { ROOTS = new Set(); } }
+  return ROOTS;
+}
+function grant(p) {
+  if (!p) return; const r = path.resolve(p); const R = roots(); if (R.has(r)) return;
+  R.add(r); const list = [...R].slice(-400); ROOTS = new Set(list);
+  fsp.writeFile(ROOTS_FILE(), JSON.stringify(list)).catch(() => { });
+}
+function inside(p, root) { return p === root || p.startsWith(root.endsWith(path.sep) ? root : root + path.sep); }
+function check(p, mode = 'rw') {
+  if (typeof p !== 'string' || !p) throw new Error('chemin invalide');
+  const r = path.resolve(p);
+  const fixed = [app.getPath('userData')];
+  if (mode === 'r') fixed.push(__dirname);
+  if (fixed.some(x => inside(r, x)) || [...roots()].some(x => inside(r, x))) return r;
+  throw new Error('accès refusé : ce dossier n’a pas été ouvert dans Glose (' + r + ')');
+}
+const OPENABLE = /\.(docx?|pdf|md|txt|srt|vtt|json|tsv|csv|xlsx?|ods|odt|rtf|html?|mp3|m4a|wav|aac|ogg|opus|flac|webm|mp4|mov|m4v|png|jpe?g)$/i;
+const URL_OK = /^(https?:|mailto:|zotero:)/i;
+ipcMain.handle('info', safe(async () => ({ host: os.hostname(), version: app.getVersion(), platform: process.platform, arch: app.runningUnderARM64Translation ? 'arm64' : process.arch, osVersion: process.getSystemVersion?.() || os.release(), home: os.homedir() })));
+/* mises à jour : on lit seulement la fiche de la dernière version publiée sur GitHub (aucune donnée envoyée) */
+const UPDATE_URL = 'https://github.com/enzokriis/glose/releases/latest/download/latest.json';
+ipcMain.handle('checkUpdate', safe(async () => {
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 12000);
+  try {
+    const r = await net.fetch(UPDATE_URL, { cache: 'no-store', signal: ctl.signal, headers: { 'User-Agent': 'Glose/' + app.getVersion() } });
+    if (r.status === 404) return null;   // aucune version publiée
+    if (!r.ok) throw new Error('réponse ' + r.status);
+    const o = await r.json();
+    const ok = u => typeof u === 'string' && /^https:\/\/github\.com\/enzokriis\/glose\//.test(u);
+    return { version: String(o.version || ''), date: o.date, notes: Array.isArray(o.notes) ? o.notes.map(String).slice(0, 30) : [], url_arm64: ok(o.url_arm64) ? o.url_arm64 : null, url_x64: ok(o.url_x64) ? o.url_x64 : null, page: ok(o.page) ? o.page : 'https://github.com/enzokriis/glose/releases/latest' };
+  } catch (e) { throw new Error(e.name === 'AbortError' ? 'pas de réponse (connexion ?)' : e.message); } finally { clearTimeout(t); }
+}));
+ipcMain.handle('pickDir', safe(async (o = {}) => {
+  const r = await dialog.showOpenDialog(win, { title: o.title, buttonLabel: o.buttonLabel, properties: ['openDirectory', 'createDirectory', 'promptToCreate'] });
+  if (r.canceled) return null; grant(r.filePaths[0]); return r.filePaths[0];
+}));
+ipcMain.handle('pickSave', safe(async (name, filters) => {
+  const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('documents'), name), filters: filters && filters.length ? filters : undefined });
+  if (r.canceled) return null; grant(r.filePath); return r.filePath;
+}));
+ipcMain.handle('readFile', safe(async p => { p = check(p, 'r'); try { const [data, st] = await Promise.all([fsp.readFile(p), fsp.stat(p)]); return { data: new Uint8Array(data.buffer, data.byteOffset, data.byteLength), mtime: st.mtimeMs, size: st.size }; } catch (e) { if (e.code === 'ENOENT') return null; throw e; } }));
+ipcMain.handle('stat', safe(async p => { p = check(p, 'r'); try { const s = await fsp.stat(p); return { size: s.size, mtime: s.mtimeMs, isDir: s.isDirectory() }; } catch { return null; } }));
+ipcMain.handle('list', safe(async p => (await fsp.readdir(check(p, 'r'), { withFileTypes: true })).filter(d => d.isFile() || d.isDirectory()).map(d => ({ name: d.name, dir: d.isDirectory() }))));
+ipcMain.handle('mkdir', safe(async p => { await fsp.mkdir(check(p), { recursive: true }); }));
+ipcMain.handle('writeAtomic', safe((p, d) => writeAtomic(check(p), d)));
+ipcMain.handle('remove', safe(async p => { p = check(p); if (roots().has(p)) throw new Error('refus de supprimer un dossier racine'); await fsp.rm(p, { recursive: true, force: true }); }));
+ipcMain.handle('copyFile', safe(async (a, b) => { a = check(a, 'r'); b = check(b); await fsp.mkdir(path.dirname(b), { recursive: true }); const tmp = b + '.tmp'; await fsp.copyFile(a, tmp); await fsp.rename(tmp, b); }));
+ipcMain.handle('openExternal', safe(async u => { if (!URL_OK.test(String(u))) throw new Error('lien non autorisé'); return shell.openExternal(u); }));
+ipcMain.handle('grantDropped', safe(async p => { grant(p); }));
+ipcMain.handle('openPath', safe(async p => { p = check(p, 'r'); const st = await fsp.stat(p).catch(() => null); if (!st) throw new Error('introuvable'); if (!st.isDirectory() && !OPENABLE.test(p)) throw new Error('type de fichier non ouvert par Glose'); return shell.openPath(p); }));
+ipcMain.handle('showItem', safe(async p => shell.showItemInFolder(check(p, 'r'))));
+ipcMain.handle('addRecent', safe(async p => { app.addRecentDocument(p); }));
+ipcMain.handle('setRecentMenu', safe(async l => {
+  recent = l || [];
+  // passage à la 3.2 : les projets récents de la 3.1 deviennent des dossiers autorisés (une seule fois)
+  if (!fs.existsSync(ROOTS_FILE())) { for (const r of recent) if (r && typeof r.path === 'string' && path.isAbsolute(r.path)) grant(r.path); if (!roots().size) grant(app.getPath('userData')); }
+  buildMenu();
+}));
+ipcMain.handle('setTitle', safe(async t => { if (win) win.setTitle(t); }));
+ipcMain.handle('setDirty', safe(async d => { dirty = d; if (win && isMac) win.setDocumentEdited(!!d); }));
+ipcMain.handle('manualPath', safe(async () => path.join(__dirname, 'app', 'mode-emploi.pdf')));
+/* v3.1 : corbeille, presse-papiers riche, dossier d'échange avec Claude Desktop */
+ipcMain.handle('trash', safe(async p => { await shell.trashItem(check(p)); }));
+ipcMain.handle('clipWrite', safe(async o => {
+  const E = require('electron');
+  if (E.ClipboardItem) { const it = { 'text/plain': o.text || '' }; if (o.html) it['text/html'] = o.html; await clipboard.write([new E.ClipboardItem(it)]); }
+  else clipboard.write({ text: o.text || '', html: o.html || undefined });
+}));
+const bridgeDir = () => path.join(app.getPath('userData'), 'claude');
+ipcMain.handle('bridgeDir', safe(async () => { const d = bridgeDir(); await fsp.mkdir(path.join(d, 'suggestions'), { recursive: true }); return d; }));
+ipcMain.handle('extensionPath', safe(async () => path.join(__dirname, 'extension', 'glose-claude.mcpb')));
+ipcMain.handle('installExtension', safe(async () => {
+  // copie hors du paquet de l'application (lecture seule) puis ouverture par Claude Desktop
+  const src = path.join(__dirname, 'extension', 'glose-claude.mcpb');
+  const dst = path.join(app.getPath('downloads'), 'Glose pour Claude.mcpb');
+  await fsp.copyFile(src, dst);
+  const err = await shell.openPath(dst);
+  return { path: dst, err };
+}));
+
+/* ---------- reconnaissance de texte (OCR), entièrement locale ---------- */
+let ocrWorker = null, ocrLang = null;
+ipcMain.handle('ocrImage', safe(async (png, lang = 'fra') => {
+  const { createWorker } = require('tesseract.js');
+  if (!ocrWorker || ocrLang !== lang) {
+    if (ocrWorker) await ocrWorker.terminate();
+    ocrWorker = await createWorker(lang, 1, { langPath: path.join(__dirname, 'tessdata'), cachePath: path.join(app.getPath('userData'), 'tessdata-cache'), gzip: true });
+    ocrLang = lang;
+  }
+  const buf = Buffer.from(String(png).replace(/^data:image\/\w+;base64,/, ''), 'base64');
+  const { data } = await ocrWorker.recognize(buf);
+  return { text: data.text, confidence: data.confidence };
+}));
+
+/* ---------- menus ---------- */
+const send = (cmd, arg) => () => { if (!win) createWindow(); win.webContents.send('menu', cmd, arg); };
+function buildMenu() {
+  const T = [];
+  if (isMac) T.push({ label: 'Glose', submenu: [
+    { label: 'À propos de Glose', click: send('about') }, { label: 'Rechercher des mises à jour…', click: send('checkUpdates') }, { type: 'separator' },
+    { label: 'Réglages…', accelerator: 'Cmd+,', click: send('settings') }, { type: 'separator' },
+    { role: 'services', label: 'Services' }, { type: 'separator' },
+    { role: 'hide', label: 'Masquer Glose' }, { role: 'hideOthers', label: 'Masquer les autres' }, { role: 'unhide', label: 'Tout afficher' }, { type: 'separator' },
+    { role: 'quit', label: 'Quitter Glose' }] });
+  T.push({ label: 'Fichier', submenu: [
+    { label: 'Nouveau projet…', accelerator: 'CmdOrCtrl+N', click: send('newProject') },
+    { label: 'Ouvrir un projet…', accelerator: 'CmdOrCtrl+O', click: send('openProject') },
+    { label: 'Ouvrir récent', submenu: recent.length ? [...recent.map(r => ({ label: r.name + '  —  ' + r.path.replace(os.homedir(), '~'), click: send('openRecent', r.path) })), { type: 'separator' }, { label: 'Effacer la liste', click: send('clearRecent') }] : [{ label: 'Aucun projet récent', enabled: false }] },
+    { type: 'separator' },
+    { label: 'Importer des sources…', accelerator: 'CmdOrCtrl+Shift+I', click: send('import') },
+    { label: 'Importer un projet REFI-QDA (.qdpx)…', click: send('importQdpx') },
+    { type: 'separator' },
+    { label: 'Enregistrer', accelerator: 'CmdOrCtrl+S', click: send('save') },
+    { label: 'Sauvegardes…', click: send('backups') },
+    { label: 'Afficher le dossier du projet dans le Finder', click: send('reveal') },
+    { label: 'Supprimer le projet…', click: send('deleteProject') },
+    { type: 'separator' },
+    { label: 'Fermer le projet', accelerator: 'CmdOrCtrl+Shift+W', click: send('closeProject') },
+    ...(isMac ? [] : [{ type: 'separator' }, { role: 'quit', label: 'Quitter' }])] });
+  T.push({ label: 'Édition', submenu: [
+    { label: 'Annuler', accelerator: 'CmdOrCtrl+Z', click: send('undo') },
+    { label: 'Rétablir', accelerator: 'Shift+CmdOrCtrl+Z', click: send('redo') },
+    { type: 'separator' },
+    { role: 'cut', label: 'Couper' }, { role: 'copy', label: 'Copier' }, { role: 'paste', label: 'Coller' }, { role: 'selectAll', label: 'Tout sélectionner' },
+    { type: 'separator' },
+    { label: 'Coder la sélection…', accelerator: 'CmdOrCtrl+K', click: send('codeSel') },
+    { label: 'Citer la sélection…', accelerator: 'Shift+CmdOrCtrl+C', click: send('cite') },
+    { type: 'separator' },
+    { label: 'Rechercher dans la source', accelerator: 'CmdOrCtrl+F', click: send('findDoc') },
+    { label: 'Occurrence suivante', accelerator: 'CmdOrCtrl+G', click: send('findNext') },
+    { label: 'Occurrence précédente', accelerator: 'Shift+CmdOrCtrl+G', click: send('findPrev') },
+    { label: 'Rechercher dans tout le corpus', accelerator: 'Shift+CmdOrCtrl+F', click: send('find') },
+    { label: 'Palette de commandes', accelerator: 'CmdOrCtrl+P', click: send('palette') }] });
+  T.push({ label: 'Affichage', submenu: [
+    ...['Codage', 'Recherche', 'Analyses', 'Cas', 'Méthode', 'Exports'].map((l, i) => ({ label: l, accelerator: 'CmdOrCtrl+' + (i + 1), click: send('view', ['code', 'search', 'ana', 'cases', 'method', 'export'][i]) })),
+    { type: 'separator' },
+    { label: 'Retour', accelerator: 'CmdOrCtrl+[', click: send('back') }, { label: 'Avancer', accelerator: 'CmdOrCtrl+]', click: send('fwd') },
+    { type: 'separator' },
+    { label: 'Afficher / masquer l’inspecteur', accelerator: 'CmdOrCtrl+I', click: send('toggleinsp') },
+    { label: 'Comparer avec une autre source…', click: send('split') },
+    { label: 'Texte justifié', click: send('justify') },
+    { label: 'Thème', submenu: [['auto', 'Automatique'], ['light', 'Clair'], ['dark', 'Sombre']].map(([k, l]) => ({ label: l, click: send('theme', k) })) },
+    { type: 'separator' },
+    { role: 'resetZoom', label: 'Taille réelle' }, { role: 'zoomIn', label: 'Agrandir' }, { role: 'zoomOut', label: 'Réduire' },
+    { type: 'separator' }, { role: 'togglefullscreen', label: 'Plein écran' },
+    ...(app.isPackaged ? [] : [{ role: 'toggleDevTools' }])] });
+  T.push({ label: 'Claude', submenu: [
+    { label: 'Activer ou désactiver Claude pour ce projet…', click: send('aiToggle') },
+    { label: 'Suggestions de Claude…', click: send('aiSuggestions') },
+    { label: 'Ce que Claude peut voir…', click: send('aiPreview') },
+    { type: 'separator' },
+    { label: 'Réglages de confidentialité…', click: send('aiSettings') },
+    { label: 'Installer l’extension dans Claude Desktop…', click: send('aiInstall') }] });
+  T.push({ role: 'windowMenu', label: 'Fenêtre' });
+  T.push({ role: 'help', label: 'Aide', submenu: [
+    { label: 'Mode d’emploi (PDF)', click: () => shell.openPath(path.join(__dirname, 'app', 'mode-emploi.pdf')) },
+    { label: 'Aide rapide et raccourcis', accelerator: 'CmdOrCtrl+/', click: send('help') },
+    { label: 'Visite guidée', click: send('tour') }, { type: 'separator' },
+    { label: 'Signaler un problème ou une idée…', click: send('report') },
+    { label: 'Rechercher des mises à jour…', click: send('checkUpdates') }] });
+  Menu.setApplicationMenu(Menu.buildFromTemplate(T));
+}
+
+/* ---------- cycle de vie ---------- */
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) app.quit();
+else {
+  app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+  app.whenReady().then(() => { buildMenu(); createWindow(); });
+  app.on('activate', () => { if (!win) createWindow(); });
+  app.on('window-all-closed', () => { app.quit(); });
+  app.on('before-quit', () => { if (ocrWorker) ocrWorker.terminate().catch(() => { }); });
+}

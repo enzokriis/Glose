@@ -1,0 +1,22 @@
+#!/bin/bash
+# Fabrique les deux archives Mac (Apple Silicon et Intel) dans release/.
+# Sur un Mac : signature ad hoc (pas de compte développeur Apple). Ailleurs : archives non signées.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"; cd "$ROOT"
+V=$(node -p "require('./desktop/package.json').version")
+EXTRA=${ELECTRON_ZIP_DIR:+--electron-zip-dir=$ELECTRON_ZIP_DIR}
+rm -rf build && mkdir -p build release
+for ARCH in arm64 x64; do
+  (cd desktop && npx --no-install electron-packager . Glose --platform=darwin --arch=$ARCH $EXTRA \
+    --icon=build/Glose.icns --out="$ROOT/build" --app-bundle-id=fr.glose.app --app-version=$V --build-version=$V \
+    --app-copyright="Enzo Jadot" --app-category-type=public.app-category.education --no-asar --overwrite --quiet \
+    --ignore='^/node_modules/electron($|/)' --ignore='^/node_modules/@electron' --ignore='^/node_modules/\.bin' \
+    --ignore='^/node_modules/@tesseract\.js-data' --ignore='^/build($|/)' --ignore='\.map$')
+  APPDIR="build/Glose-darwin-$ARCH/Glose.app"
+  if command -v codesign >/dev/null; then codesign --force --deep --sign - "$APPDIR"; fi
+  NAME=$([ $ARCH = arm64 ] && echo AppleSilicon || echo Intel)
+  rm -rf build/stage && mkdir -p build/stage && cp -R "$APPDIR" build/stage/ && cp scripts/LISEZ-MOI.txt build/stage/
+  (cd build/stage && rm -f "$ROOT/release/Glose-$V-Mac-$NAME.zip" && zip -qry -9 "$ROOT/release/Glose-$V-Mac-$NAME.zip" Glose.app LISEZ-MOI.txt)
+done
+cp desktop/extension/glose-claude.mcpb release/Glose-pour-Claude.mcpb
+ls -la release

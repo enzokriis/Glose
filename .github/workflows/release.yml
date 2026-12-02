@@ -1,0 +1,36 @@
+name: Publication
+# Pousser une étiquette vX.Y.Z publie une version : archives Mac, extension Claude et fiche latest.json
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publier:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci && npm test && npm run build
+        working-directory: app
+      - run: npm ci
+        working-directory: desktop
+      - run: node scripts/prepare-desktop.mjs
+      - name: Vérifier que l'étiquette correspond à la version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: test "v$(node -p "require('./desktop/package.json').version")" = "${GITHUB_REF_NAME}"
+      - run: ./scripts/package-mac.sh
+      - run: node scripts/latest-json.mjs
+      - name: Notes de version
+        run: |
+          V=$(node -p "require('./desktop/package.json').version")
+          awk -v v="$V" '$0 ~ "^## \\[?"v {f=1; next} /^## / {f=0} f' CHANGELOG.md > release/notes.md
+          cat scripts/notes-install.md >> release/notes.md
+      - name: Publier la version
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          V=$(node -p "require('./desktop/package.json').version")
+          gh release create "v$V" --title "Glose $V" --notes-file release/notes.md \
+            release/Glose-$V-Mac-AppleSilicon.zip release/Glose-$V-Mac-Intel.zip release/Glose-pour-Claude.mcpb release/latest.json docs/Glose-mode-emploi.pdf

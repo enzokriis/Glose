@@ -1,0 +1,90 @@
+// Tests unitaires du cœur de Glose (npm test)
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+const SRC = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'src');
+// environnement minimal pour charger les modules sans navigateur
+const g = globalThis;
+g.window = g; g.localStorage = { getItem: () => null, setItem() { }, removeItem() { } };
+const el = () => ({ style: {}, setAttribute() { }, appendChild() { }, classList: { add() { }, remove() { }, toggle() { } }, set textContent(v) { }, set className(v) { }, appendChild() { }, remove() { } });
+g.document = { addEventListener() { }, getElementById: () => el(), querySelector: () => el(), querySelectorAll: () => [], createElement: () => ({ style: {} }), body: { classList: { toggle() { } } } };
+const code = ['core', 'search'].map(n => fs.readFileSync(path.join(SRC, n + '.js'), 'utf8')).join('\n');
+(0, eval)(code + `\n;globalThis.G = { txtExtract, transcriptExtract, applyTextEdit, replaceRangeMinimal, paras, citeRef, migrate, newProject, foldedText, foldStr, pushUndo, undo, setP: v => { P = v; }, getP: () => P, SCHEMA, FS, undoLen: () => undoStack.length };`);
+
+const G = g.G; function G0() { }
+G.FS.mode = 'demo';
+g.log = () => { }; g.toast = () => { }; g.renderAll = () => { };
+function project(text) {
+  const P = G.newProject('T', 'mixte'); const d = { id: 'd1', name: 'Doc', text, marks: [], ptypes: {}, attrs: {}, speakers: {} };
+  P.documents.push(d); G.setP(P); return { P, d };
+}
+
+test('SRT diarisé : regroupement par locuteur et horodatage', () => {
+  const srt = '1\n00:00:01,000 --> 00:00:03,000\n[SPEAKER_00]: Bonjour.\n\n2\n00:00:03,500 --> 00:00:05,000\n[SPEAKER_01]: Bonjour à vous,\n\n3\n00:00:05,100 --> 00:00:07,000\n[SPEAKER_01]: merci.\n';
+  const r = G.transcriptExtract(srt, 'srt');
+  assert.equal(r.text, 'Locuteur 1 : [00:00:01] Bonjour.\nLocuteur 2 : [00:00:03] Bonjour à vous, merci.');
+  assert.equal(r.transcript.segments, 3);
+});
+test('VTT avec balises de voix', () => {
+  const r = G.transcriptExtract('WEBVTT\n\n00:01.000 --> 00:02.000\n<v Président>Silence.</v>\n', 'vtt');
+  assert.equal(r.text, 'Président : [00:00:01] Silence.');
+});
+test('JSON Whisper', () => {
+  const r = G.transcriptExtract(JSON.stringify({ segments: [{ start: 0, end: 1, text: ' Un' }, { start: 1.2, end: 2, text: ' deux.' }] }), 'json');
+  assert.equal(r.text, '[00:00:00] Un deux.');
+  assert.throws(() => G.transcriptExtract('{"a":1}', 'json'));
+});
+test('TXT Whisper horodaté et TXT brut', () => {
+  const lines = Array.from({ length: 6 }, (_, i) => `[00:0${i}.000 --> 00:0${i}.900] phrase ${i}.`).join('\n');
+  assert.match(G.txtExtract(lines).text, /^\[00:00:00\] phrase 0\. phrase 1\./);
+  const raw = Array.from({ length: 30 }, (_, i) => 'ligne courte ' + i).join('\n');
+  assert.ok(G.txtExtract(raw).text.split('\n').length < 5);
+  assert.equal(G.txtExtract('Un\n\nDeux\nsuite').text, 'Un\nDeux suite');
+});
+test('édition du texte : recalage des codages', () => {
+  const { P, d } = project('Alpha beta gamma.\nDelta epsilon.');
+  P.refs.push({ id: 'a', docId: 'd1', codeId: 'c', start: 6, end: 10 },   // « beta »
+    { id: 'b', docId: 'd1', codeId: 'c', start: 18, end: 23 },              // « Delta »
+    { id: 'c', docId: 'd1', codeId: 'c', start: 11, end: 16 });             // « gamma »
+  G.replaceRangeMinimal(d, 0, 17, 'Alpha très beta gamma.');
+  const t = r => d.text.slice(r.start, r.end);
+  assert.equal(t(P.refs[0]), 'beta'); assert.equal(t(P.refs[1]), 'Delta'); assert.equal(t(P.refs[2]), 'gamma');
+  G.applyTextEdit(d, P.refs[2].start - 1, P.refs[2].end + 1, ' ');      // supprime « gamma. »… le codage devient orphelin
+  assert.equal(P.refs[2].orphan, true);
+  assert.equal(d.edited.n, 2);
+});
+test('édition : insertion au bord d’un codage', () => {
+  const { P, d } = project('abc def');
+  P.refs.push({ id: 'a', docId: 'd1', codeId: 'c', start: 4, end: 7 });
+  G.applyTextEdit(d, 4, 4, 'X');   // juste avant : le codage glisse
+  assert.equal(d.text.slice(P.refs[0].start, P.refs[0].end), 'def');
+  G.applyTextEdit(d, 8, 8, 'Y');   // juste après : il ne grandit pas
+  assert.equal(d.text.slice(P.refs[0].start, P.refs[0].end), 'def');
+});
+test('annulation d’une édition de texte', () => {
+  const { P, d } = project('Bonjour le monde.');
+  P.refs.push({ id: 'a', docId: 'd1', codeId: 'c', start: 11, end: 16 });
+  G.pushUndo(['d1']); G.applyTextEdit(d, 0, 7, 'Salut');
+  assert.equal(d.text, 'Salut le monde.'); G.undo();
+  const d2 = G.getP().documents[0]; assert.equal(d2.text, 'Bonjour le monde.'); assert.equal(d2.text.slice(G.getP().refs[0].start, G.getP().refs[0].end), 'monde');
+});
+test('note de bas de page : champs, date longue, champs vides', () => {
+  const { P, d } = project('x');
+  const A = n => P.attributes.find(a => a.name === n);
+  d.attrs[A('Enquêté / auteur').id] = 'Mme Dupont'; d.attrs[A('Date').id] = '2025-03-01';
+  assert.equal(G.citeRef({ docId: 'd1', start: 0 }, 'Entretien avec {Enquêté}, {Fonction}, {Date:long}.', false), 'Entretien avec Mme Dupont, 1er mars 2025.');
+});
+test('repli des accents : longueur identique', () => {
+  const { d } = project('Œuvre — déontologie « élue » İstanbul 😀 fin');
+  const f = G.foldedText(d, true, false); assert.equal(f.length, d.text.length);
+  assert.ok(f.includes('deontologie')); assert.ok(f.includes('elue'));
+});
+test('garde de version', () => {
+  assert.throws(() => G.migrate({ schema: G.SCHEMA + 1, documents: [], codes: [], refs: [] }), e => e.name === 'VersionError');
+});
+test('comparaison de versions (mises à jour)', () => {
+  const src = fs.readFileSync(path.join(SRC, 'v32.js'), 'utf8');
+  const cmpVer = (0, eval)('(' + /const cmpVer = (.+);\n/.exec(src)[1] + ')');
+  assert.ok(cmpVer('3.10.0', '3.9.9') > 0); assert.ok(cmpVer('3.2.0', '3.2.0') === 0); assert.ok(cmpVer('3.2', '3.2.1') < 0);
+});

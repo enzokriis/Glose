@@ -1,0 +1,374 @@
+<body>
+<div class="cover">
+  <img src="img/icon.png" style="width:90px;margin-bottom:18pt">
+  <h1>Glose<span>.</span></h1>
+  <div class="sub">Mode d’emploi — analyse qualitative de données textuelles<br>entretiens · archives · notes</div>
+  <div class="meta">Version 3.2 · application pour macOS · décembre 2026<br>Vos données restent sur votre ordinateur. Rien n’est transmis, sauf ce que vous choisissez de laisser lire à Claude<br>et, si vous l’acceptez, la vérification des mises à jour.</div>
+</div>
+
+<section>
+<h2>Sommaire</h2>
+<div class="toc">
+<div><b>1</b>Présentation</div><div><b>2</b>Installer l’application</div>
+<div><b>3</b>Projets</div><div><b>4</b>Enregistrement et sauvegardes</div>
+<div><b>5</b>Importer des sources (et OCR)</div><div><b>6</b>L’écran de travail</div>
+<div><b>7</b>Coder vite</div><div><b>8</b>Codes et livre de codes</div>
+<div><b>9</b>Locuteurs</div><div><b>10</b>Cas et données externes</div>
+<div><b>11</b>Mémos et journal</div><div><b>12</b>Audio et vidéo</div>
+<div><b>13</b>Confidentialité</div><div><b>14</b>Recherche</div>
+<div><b>15</b>Analyses et figures</div><div><b>16</b>Fiabilité intra-codeur</div>
+<div><b>17</b>Exports et interopérabilité</div><div><b>18</b>Raccourcis clavier</div>
+<div><b>19</b>Questions fréquentes et limites</div><div><b>20</b>Claude, assistant d’analyse</div>
+</div>
+<div class="box"><b>Nouveautés de la version 3.2</b>
+<ul style="margin:4pt 0 0">
+<li><b>Mises à jour</b> : Glose vérifie une fois par jour, si vous l’acceptez, qu’une nouvelle version existe (chapitre 2).</li>
+<li><b>« Annuler » plutôt que « Êtes-vous sûr ? »</b> : supprimer un code, un cas, un mémo ou un codage se fait tout de suite, et le message propose de l’annuler (chapitre 7).</li>
+<li><b>Réglages en deux parties</b> : vos préférences de lecture, valables pour tous vos projets, et les réglages du projet (chapitre 6).</li>
+<li><b>Modèles</b> pour la sociologie, l’histoire, la science politique et le droit ; <b>premiers pas</b> guidés dans un nouveau projet (chapitre 3).</li>
+<li><b>Animations</b> discrètes, qui suivent le réglage « Réduire les animations » de macOS.</li>
+<li><b>Signaler un problème</b> depuis le menu Aide (chapitre 19).</li>
+<li>Plus rapide sur les gros corpus ; sécurité renforcée (Glose n’accède qu’aux dossiers que vous avez ouverts).</li>
+</ul></div>
+<div class="box"><b>Rappel : nouveautés de la version 3.1</b>
+<ul style="margin:4pt 0 0">
+<li><b>Clic droit</b> sur une source, un code, un passage ou une sélection : les actions utiles au bon endroit (chapitre 6).</li>
+<li><b>Sources traitées</b> : coche verte ✓ dans la liste, statut « en cours », filtre « À traiter » (chapitre 6).</li>
+<li><b>⌘F cherche dans la source ouverte</b> ; <kbd>⇧⌘F</kbd> dans tout le corpus (chapitre 14).</li>
+<li><b>Texte justifié</b>, avec césure (Réglages, ou Affichage › Texte justifié).</li>
+<li><b>Étendre ou rétrécir un codage</b>, au mot près ou en faisant glisser ses poignées ; la vue ne bouge plus quand on modifie un codage (chapitre 7).</li>
+<li><b>Citer</b> un passage : citation entre guillemets, italique conservé, et note de bas de page prête à coller dans Word (<kbd>⇧⌘C</kbd>, chapitre 7).</li>
+<li><b>Transcriptions Whisper</b> (Huma-Num ShareDocs) : import des .txt, .srt, .vtt, .json et .tsv, enregistrement associé automatiquement, attribution des tours de parole au clavier (chapitres 5 et 9).</li>
+<li><b>Correction du texte</b> dans Glose, à titre exceptionnel, sans perdre les codages (chapitre 5).</li>
+<li><b>Supprimer un projet</b> (chapitre 3).</li>
+<li><b>Claude</b> : avec votre abonnement Claude, Claude Desktop peut lire une version filtrée du projet et vous proposer codages, définitions et mémos, que vous validez — désactivé par défaut (chapitre 20).</li>
+</ul></div>
+<h2 style="margin-top:20pt">1. Présentation</h2>
+<p>Glose est un logiciel d’analyse qualitative (CAQDAS) dans l’esprit de NVivo, ATLAS.ti ou MAXQDA, pensé pour les sciences humaines et sociales — en particulier le travail sur entretiens et sur archives. On y <b>code</b> des passages de textes, on les rattache à des <b>cas</b> (personnes, institutions, affaires…), on interroge le corpus ainsi structuré et on en exporte les résultats, jusqu’aux figures prêtes pour une publication.</p>
+<ul>
+<li><b>Vos données restent chez vous.</b> Pas de serveur, pas de compte : un projet est un dossier de votre Mac. Le seul échange possible — avec Claude — est désactivé par défaut et filtré (chapitre 20).</li>
+<li><b>Rien ne se perd.</b> Écriture atomique et vérifiée, copie de secours, sauvegardes horodatées, reprise après plantage (chapitre 4).</li>
+<li><b>Rien n’est captif.</b> Word, Markdown/Obsidian, CSV, HTML et le standard REFI-QDA, en export comme en import.</li>
+</ul>
+<table><tr><th style="width:22%">Terme</th><th>Sens dans Glose</th></tr>
+<tr><td>Source</td><td>Un document du corpus : transcription, archive, note…</td></tr>
+<tr><td>Code</td><td>Une catégorie analytique ; les codes forment un arbre.</td></tr>
+<tr><td>Passage codé</td><td>Un extrait de source auquel un code a été attribué.</td></tr>
+<tr><td>Cas</td><td>Une unité d’analyse (personne, sanction, institution…) décrite par des attributs.</td></tr>
+<tr><td>Locuteur</td><td>Une personne qui parle dans une source, avec un rôle : enquêteur, enquêté, autre.</td></tr>
+<tr><td>Portée</td><td>Le filtre commun (sources, rôle, cas) des recherches, analyses et exports.</td></tr></table>
+</section>
+
+<section>
+<h2>2. Installer l’application</h2>
+<p>Deux versions sont fournies : <b>Apple Silicon</b> (Mac M1, M2, M3, M4… — menu  › À propos de ce Mac : « Puce Apple ») et <b>Intel</b> (« Processeur Intel »). Décompressez l’archive puis glissez <b>Glose.app</b> dans le dossier <b>Applications</b>.</p>
+<h3>Première ouverture</h3>
+<p>L’application n’est pas signée par un compte développeur Apple. macOS la bloque donc à la première ouverture ; il suffit de l’autoriser une fois :</p>
+<ol>
+<li>Double-cliquez sur Glose. Un message indique que l’application ne peut pas être ouverte : cliquez <b>Terminé</b> (ou OK).</li>
+<li>Ouvrez <b>Réglages Système › Confidentialité et sécurité</b>. En bas, à côté de « Glose a été bloquée », cliquez <b>Ouvrir quand même</b>, puis confirmez.</li>
+</ol>
+<div class="box warn"><b>Si macOS dit « Glose est endommagé »</b>C’est le même blocage, sous une autre forme (fréquent sur les Mac Apple Silicon pour les applications téléchargées). Ouvrez l’application <b>Terminal</b> et tapez, puis validez :<br><code>xattr -cr /Applications/Glose.app</code><br>Cette commande retire seulement la marque « téléchargé depuis Internet » posée sur l’application. Glose s’ouvre ensuite normalement.</div>
+<p>Les réglages de fenêtre, le thème et les projets récents sont conservés d’une ouverture à l’autre. L’application fonctionne hors ligne, y compris la reconnaissance de texte.</p>
+<div class="two"><figure><img src="img/update.png"><figcaption>Une nouvelle version est disponible.</figcaption></figure>
+<div><h3>Mises à jour</h3><p>Au premier lancement, Glose demande s’il peut vérifier <b>une fois par jour</b> qu’une nouvelle version existe. Seule la question « quelle est la dernière version ? » est posée au site GitHub où Glose est publié : aucune donnée de vos projets, aucun identifiant. Vous pouvez changer d’avis dans <span class="ui">Réglages › Mises à jour</span>, et vérifier à tout moment par <span class="ui">Aide › Rechercher des mises à jour…</span>.</p>
+<p>Quand une version est disponible, une fenêtre présente les nouveautés : <span class="ui">Télécharger</span> récupère l’archive adaptée à votre Mac ; quittez Glose et remplacez l’application dans Applications. <b>Vos projets ne sont pas touchés</b> : ils sont dans vos dossiers. Au premier lancement de la nouvelle version, une fenêtre résume ce qui a changé.</p></div></div>
+<h3>Version navigateur</h3>
+<p>Le fichier <code>Glose.html</code> offre les mêmes fonctions dans Chrome, Edge, Brave ou Arc (sauf l’OCR et la resynchronisation des tableaux de cas). Il peut dépanner sur un autre ordinateur ; les projets sont compatibles.</p>
+</section>
+
+<section>
+<h2>3. Projets</h2>
+<div class="two"><figure><img src="img/start.png"><figcaption>Écran d’accueil.</figcaption></figure>
+<div><p>Un <b>projet est un dossier</b> : en général celui qui contient vos sources. <span class="ui">Nouveau projet…</span> ou <span class="ui">Ouvrir un projet…</span> (<kbd>⌘N</kbd>, <kbd>⌘O</kbd>) demandent de choisir ce dossier ; s’il ne contient pas encore de projet, Glose propose un nom et un <b>modèle d’attributs</b> (Entretiens, Archives et documents, Mixte, Vide).</p>
+<p>Les <b>projets récents</b> sont listés à l’accueil et dans <span class="ui">Fichier › Ouvrir récent</span>. <span class="ui">Fichier › Fermer le projet</span> (<kbd>⇧⌘W</kbd>) revient à l’accueil.</p>
+<p>Le <b>projet d’exemple</b>, entièrement fictif, permet d’explorer toutes les fonctions sans rien enregistrer.</p></div></div>
+<div class="two"><figure><img src="img/firststeps.png"><figcaption>Premiers pas dans un nouveau projet.</figcaption></figure>
+<div><h3>Modèles et premiers pas</h3><p>À la création, choisissez le <b>modèle</b> le plus proche de votre terrain : entretiens, archives, mixte, ou les modèles disciplinaires (sociologie — entretiens biographiques, histoire — fonds d’archives, science politique — acteurs et institutions, droit — débats, décisions, doctrine). Le modèle crée les attributs utiles (fonction, date, cote…) et le format de la note de bas de page ; tout reste modifiable.</p>
+<p>Dans un nouveau projet, l’inspecteur affiche les <b>premiers pas</b> : importer, coder un passage, marquer un favori, citer, exporter. Chaque étape se coche d’elle-même ; <span class="ui">masquer</span> les fait disparaître.</p></div></div>
+<div class="two"><figure><img src="img/delete.png"><figcaption>Supprimer un projet.</figcaption></figure>
+<div><h3>Supprimer un projet</h3><p><span class="ui">Fichier › Supprimer le projet…</span>, ou clic droit sur un projet récent de l’écran d’accueil. Par défaut, seul <b>le projet Glose</b> est supprimé (codages, cas, mémos, journal, sauvegardes, copies des enregistrements) : <b>vos fichiers sources restent dans le dossier</b>. Vous pouvez aussi mettre tout le dossier à la Corbeille. Tout passe par la <b>Corbeille du Mac</b> : on peut donc encore récupérer le projet tant qu’elle n’est pas vidée. Une sauvegarde complète (.json) peut être exportée juste avant.</p></div></div>
+<table><tr><th style="width:34%">Dans le dossier du projet</th><th>Contenu</th></tr>
+<tr><td><code>projet-glose.json</code></td><td>Le projet : textes, codes, passages, cas, mémos, journal, réglages.</td></tr>
+<tr><td><code>sauvegardes-glose/</code></td><td>Les 60 dernières sauvegardes horodatées.</td></tr>
+<tr><td><code>medias-glose/</code></td><td>Les copies des enregistrements audio et vidéo.</td></tr>
+<tr><td><code>.glose-verrou.json</code></td><td>Fichier caché indiquant que le projet est ouvert (et sur quel ordinateur).</td></tr></table>
+<p>Vos fichiers sources ne sont <b>jamais modifiés</b>. Le dossier peut être synchronisé (iCloud Drive, Dropbox, Nextcloud) : si le projet est déjà ouvert sur un autre ordinateur, Glose vous prévient avant d’ouvrir.</p>
+</section>
+
+<section>
+<h2>4. Enregistrement et sauvegardes</h2>
+<p>Vous n’avez jamais besoin d’enregistrer : chaque modification est écrite dans le dossier moins d’une seconde après. L’indicateur en haut à droite affiche l’état (<span class="ui">● Enregistré · 14:32</span>) ; le point rouge de fermeture de la fenêtre signale une modification en cours d’écriture.</p>
+<ol>
+<li><b>Écriture atomique, vérifiée et forcée sur le disque.</b> Le projet est écrit dans un fichier temporaire, forcé sur le disque (<i>fsync</i>), contrôlé, puis substitué d’un coup à l’ancien. Une panne pendant l’écriture ne peut pas laisser un fichier à moitié écrit.</li>
+<li><b>Copie de secours.</b> Avant chaque écriture, Glose garde aussi l’état du projet dans sa propre mémoire. Après un plantage ou une coupure, il propose à la réouverture de <b>reprendre la version la plus récente</b>.</li>
+<li><b>Fermeture sûre.</b> Quitter Glose (<kbd>⌘Q</kbd>) ou fermer la fenêtre déclenche d’abord un dernier enregistrement ; si celui-ci échouait, Glose vous le dirait avant de quitter.</li>
+<li><b>Sauvegardes horodatées</b> : à l’ouverture, toutes les 15 minutes de travail (réglable), et <b>avant chaque opération risquée</b> (fusion, suppression, relecture d’une source, OCR, import, resynchronisation, restauration).</li>
+<li><b>Verrous.</b> Glose ne s’ouvre qu’une fois par Mac et signale un projet ouvert sur un autre ordinateur. Un verrou laissé par une session interrompue sur le même Mac est ignoré.</li>
+<li><b>Modifications externes.</b> Si le fichier du projet a été remplacé par un autre programme (synchronisation), sa version est mise de côté dans les sauvegardes et un avertissement s’affiche.</li>
+<li><b>Annuler / rétablir</b> : <kbd>⌘Z</kbd> et <kbd>⇧⌘Z</kbd> pour les codes, passages, cas et mémos.</li>
+</ol>
+<div class="two"><figure><img src="img/backups.png"><figcaption>Cliquer l’indicateur d’enregistrement.</figcaption></figure>
+<div><h3>Restaurer</h3><p>Cliquez l’indicateur d’enregistrement (ou <span class="ui">Fichier › Sauvegardes…</span>) : la liste des sauvegardes horodatées s’affiche ; <span class="ui">Restaurer</span> remplace le projet par la sauvegarde choisie, après avoir sauvegardé l’état actuel. Si le fichier du projet était endommagé, Glose ouvre directement cette liste.</p>
+<div class="box warn"><b>Bonne pratique</b>Incluez le dossier du projet dans vos sauvegardes habituelles (Time Machine, disque externe) : il contient tout votre travail.</div></div></div>
+</section>
+
+<section>
+<h2>5. Importer des sources</h2>
+<p><span class="ui">＋</span> en face de « Sources » (ou <kbd>⇧⌘I</kbd>) liste les fichiers du dossier du projet non encore importés, et permet d’ajouter des fichiers situés ailleurs (par exemple des notes d’un coffre Obsidian, qui sont alors copiées).</p>
+<table><tr><th style="width:18%">Format</th><th>Ce qui est conservé</th></tr>
+<tr><td>Word (.docx)</td><td>Paragraphes, titres, italique, gras, souligné, exposants, listes, tableaux (une ligne par rangée), notes de bas de page.</td></tr>
+<tr><td>PDF (.pdf)</td><td>Texte et numéros de page, paragraphes reconstitués. <b>PDF scannés : reconnaissance de caractères (OCR) intégrée.</b></td></tr>
+<tr><td>Markdown (.md)</td><td>Titres, gras, italique, citations, listes ; les liens <code>[[…]]</code> deviennent du texte.</td></tr>
+<tr><td>Texte (.txt)</td><td>Texte brut, un paragraphe par ligne ou par bloc. Une transcription automatique en lignes courtes est regroupée en paragraphes.</td></tr>
+<tr><td>Whisper (.srt, .vtt, .json, .tsv, .txt)</td><td>Segments regroupés en tours de parole, horodatage <code>[00:12:34]</code> en tête de chaque tour, locuteurs (<code>SPEAKER_00</code> → « Locuteur 1 ») si la transcription les distingue.</td></tr>
+<tr><td>REFI-QDA (.qdpx)</td><td>Projet complet issu de NVivo, ATLAS.ti, MAXQDA… (chapitre 17).</td></tr></table>
+<h3>Transcriptions Whisper (Huma-Num ShareDocs)</h3>
+<div class="two"><figure><img src="img/whisper-import.png"><figcaption>Le .txt doublon du .srt est décoché.</figcaption></figure>
+<div><p>Déposez dans le dossier du projet les fichiers produits par Whisper, à côté de l’enregistrement. Glose :</p>
+<ul><li>préfère le format le plus riche quand une même transcription existe en plusieurs formats (.srt, puis .vtt, puis .txt) et décoche les doublons ;</li>
+<li><b>associe automatiquement l’enregistrement de même nom</b> (<code>Entretien 07.m4a</code> pour <code>Entretien 07.srt</code>) : les horodatages deviennent cliquables (chapitre 12) ;</li>
+<li>classe la source parmi les entretiens et, si les locuteurs ne sont pas distingués, propose de les <b>attribuer au clavier</b> (chapitre 9).</li></ul>
+<p>Les fichiers .json et .tsv ne sont pas proposés automatiquement (pour ne pas confondre avec d’autres fichiers) : ajoutez-les avec <span class="ui">Choisir des fichiers…</span>.</p></div></div>
+<h3>Reconnaissance de texte (OCR)</h3>
+<p>Quand un PDF ne contient que des images (annales numérisées, archives photographiées), Glose propose de lancer la reconnaissance de caractères. Elle s’effectue <b>sur votre Mac</b>, page par page (quelques secondes chacune), en français par défaut (réglable : anglais, ou les deux). Le taux de confiance est indiqué dans l’inspecteur. Pour un PDF dont le texte est mal lu, le bouton <span class="ui">Lire par OCR</span> de l’inspecteur refait la lecture ; vos codages sont replacés lorsque c’est possible.</p>
+<h3>Quand une source change</h3>
+<p>Si vous corrigez une transcription déjà importée, un point orange apparaît et <span class="ui">Source modifiée — mettre à jour</span> relit le fichier en <b>replaçant vos codages</b>. Les passages réécrits, introuvables, sont listés dans l’inspecteur pour être recodés.</p>
+<div class="two"><figure><img src="img/editpara.png"><figcaption>Corriger un paragraphe dans Glose.</figcaption></figure>
+<div><h3>Corriger le texte dans Glose (exceptionnel)</h3><p>Pour une coquille de transcription ou une erreur d’OCR, inutile de repasser par le fichier : clic droit sur le paragraphe › <span class="ui">Modifier ce paragraphe (exceptionnel)…</span>. Un retour à la ligne coupe le paragraphe (utile quand Whisper a réuni deux locuteurs) ; un paragraphe vidé est supprimé ; on peut aussi fusionner avec le suivant. Pour une source entière : clic droit dans la liste › <span class="ui">Modifier le texte…</span>.</p>
+<p>Les codages, cas, passages non citables et mises en forme sont <b>recalés</b> ; chaque modification est notée dans le journal et s’annule par <kbd>⌘Z</kbd>. Le texte de Glose ne correspond alors plus au fichier : Glose vous prévient avant toute relecture du fichier, qui effacerait ces corrections.</p></div></div>
+</section>
+
+<section>
+<h2>6. L’écran de travail</h2>
+<figure><img src="img/code.png"><figcaption>L’écran de codage (projet d’exemple).</figcaption></figure>
+<ul>
+<li><b>En haut</b> : <span class="ui">‹ ›</span> retour / avancer (<kbd>⌘[</kbd> <kbd>⌘]</kbd>, ou les boutons latéraux de la souris), nom du projet, les six espaces (<kbd>⌘1</kbd> à <kbd>⌘6</kbd>), l’indicateur d’enregistrement, <span class="ui">⌕ Aller à…</span> (<kbd>⌘P</kbd>), puis l’inspecteur ▥ (<kbd>⌘I</kbd>), les réglages ⚙, l’aide ? et la fermeture du projet.</li>
+<li><b>À gauche</b> : les sources, puis trois onglets — <b>Codes</b>, <b>Cas</b>, <b>Mémos</b>.</li>
+<li><b>Au centre</b> : la source. Sous son titre, la <b>légende</b> des codes présents ; dans la marge droite, les <b>bandes de codage</b> : une colonne par code, une barre en face de chaque paragraphe codé. Cliquer une barre affiche les passages ; cliquer un code de la légende ne surligne que lui. Le bouton ⦀ / ≡ bascule entre bandes et étiquettes.</li>
+<li><b>À droite</b> : l’<b>inspecteur</b>, qui s’adapte à chaque espace (masqué par défaut dans Méthode et Exports) ; ses sections se replient en cliquant leur titre.</li>
+</ul>
+<div class="two even"><figure><img src="img/stripes.png"><figcaption>Légende et bandes de codage.</figcaption></figure><figure><img src="img/palette.png"><figcaption>La palette ⌘P : aller n’importe où.</figcaption></figure></div>
+<h3>Comparer deux sources</h3>
+<p>◫ dans la barre de la source (ou <kbd>⌘</kbd>+clic sur une source de la liste) ouvre une deuxième source <b>côte à côte</b> — par exemple deux entretiens sur le même thème. On peut coder dans les deux. ✕ ferme la comparaison.</p>
+<figure><img src="img/split.png"><figcaption>Vue côte à côte.</figcaption></figure>
+<div class="two"><figure><img src="img/ctxdoc.png"><figcaption>Clic droit sur une source.</figcaption></figure>
+<div><h3>Clic droit</h3><p>Le clic droit (ou clic à deux doigts) ouvre un menu adapté :</p>
+<ul><li><b>sur une source</b> : ouvrir, comparer, rechercher dedans, marquer comme traitée ou en cours, attribuer les tours de parole, associer un enregistrement, exclure de Claude, afficher dans le Finder, modifier le texte, retirer du projet ;</li>
+<li><b>sur un code</b> : renommer, sous-code, favori, surligner ce code seul, mémo, supprimer ;</li>
+<li><b>dans le texte</b> : coder ou citer la sélection, citer ou ajuster un passage codé, modifier le paragraphe.</li></ul>
+<h3>Sources traitées</h3><p>Une <b>coche verte ✓</b> marque les sources dont le codage est terminé (clic sur l’emplacement de la coche, bouton ✓ au-dessus du texte, ou clic droit) ; une demi-pastille marque celles <b>en cours</b>. Dès qu’un statut est utilisé, un filtre <span class="ui">Toutes · À traiter · ✓</span> apparaît au-dessus de la liste. Les changements de statut sont notés dans le journal.</p>
+<h3>Texte justifié</h3><p>Le texte est justifié avec césure (<span class="ui">Réglages › Alignement</span> ou <span class="ui">Affichage › Texte justifié</span>).</p>
+<h3>Réglages (⌘,)</h3><p>Ils sont en deux parties. <b>Vos préférences</b> — thème, taille et largeur du texte, justification, marge, ajustement au mot, animations, mises à jour — valent pour tous vos projets sur ce Mac : un collègue qui ouvre votre projet garde les siennes. <b>Ce projet</b> — détection des locuteurs, langue de l’OCR, fréquence des sauvegardes, Claude — est enregistré avec le projet.</p></div></div>
+<p><b>Thème.</b> Glose suit le mode clair ou sombre de macOS ; <span class="ui">Affichage › Thème</span> ou les réglages permettent de l’imposer.</p>
+</section>
+
+<section>
+<h2>7. Coder vite</h2>
+<div class="two"><figure><img src="img/popover.png"><figcaption>La fenêtre de codage, avec les numéros des favoris.</figcaption></figure>
+<div><p><b>Sélectionnez un passage</b> : la sélection s’ajuste automatiquement au <b>mot entier</b> (maintenez <kbd>Alt</kbd> pour l’éviter), et la fenêtre de codage s’ouvre.</p>
+<ul><li>Tapez quelques lettres, <kbd>↑</kbd><kbd>↓</kbd>, <kbd>↵</kbd> ; un nom nouveau crée le code (à la racine ou sous le code sélectionné).</li>
+<li>Les chiffres affichés à droite sont ceux des <b>favoris</b> : tapez-les directement.</li>
+<li><span class="ui">Étendre</span> : phrase, paragraphe, tour de parole.</li>
+<li><kbd>Tab</kbd> : rattacher à un cas. <span class="ui">⊘ non citable</span>, <span class="ui">✎ mémo</span>.</li></ul></div></div>
+<h3>Sans ouvrir la fenêtre</h3>
+<table><tr><th style="width:30%">Geste</th><th>Effet</th></tr>
+<tr><td>Sélection puis <kbd>1</kbd> … <kbd>9</kbd></td><td>Code la sélection avec le favori n° 1 à 9. Marquez vos codes fréquents d’une étoile ★ dans l’arbre ; leur numéro s’affiche à côté.</td></tr>
+<tr><td>Sélection puis <kbd>R</kbd></td><td>Répète le dernier code utilisé.</td></tr>
+<tr><td>Glisser la sélection sur un code</td><td>Code le passage avec ce code de l’arbre.</td></tr>
+<tr><td><kbd>⌘K</kbd></td><td>Rouvre la fenêtre de codage sur la sélection.</td></tr></table>
+<div class="two"><figure><img src="img/refs.png"><figcaption>Cliquer un passage surligné.</figcaption></figure>
+<div><h3>Modifier un codage</h3><p>Cliquez un passage surligné : l’inspecteur montre tout ce qui s’y trouve (codes, cas, restriction). Vous pouvez y écrire une <b>annotation</b>, <b>déplacer</b> le passage vers un autre code, l’<b>étendre au tour de parole</b> ou le <b>décoder</b>.</p>
+<p>Dans toutes les listes de passages, <span class="ui">± contexte</span> affiche le paragraphe précédent et le suivant sans quitter la liste.</p></div></div>
+<div class="box"><b>Supprimer sans crainte</b>Décoder un passage, supprimer ou fusionner un code, supprimer un cas ou un mémo : l’action est faite tout de suite et le message en bas de la fenêtre propose <span class="ui">Annuler</span> pendant quelques secondes. Ensuite, <kbd>⌘Z</kbd> reste possible, et une sauvegarde horodatée est faite avant toute suppression de code comportant des passages. Seules les suppressions qui touchent à vos fichiers (retirer une source, supprimer un projet) demandent une confirmation.</div>
+<figure><img src="img/bounds.png"><figcaption>Ajuster les bornes d’un codage : poignées dans le texte, boutons dans l’inspecteur.</figcaption></figure>
+<h3>Étendre ou rétrécir un codage</h3>
+<p>Quand un passage codé est sélectionné, il est encadré et porte deux <b>poignées</b> : faites-les glisser pour déplacer le début ou la fin (au mot près ; <kbd>Alt</kbd> pour être précis au caractère). Dans l’inspecteur, <span class="ui">Début ◂ ▸</span> et <span class="ui">Fin ◂ ▸</span> déplacent chaque borne d’un mot (<kbd>Maj</kbd>-clic : d’une phrase) ; <span class="ui">phrase</span> étend aux phrases entières, <span class="ui">= sélection</span> remplace les bornes par ce que vous avez sélectionné, <span class="ui">↔ tour</span> étend au tour de parole. Deux passages du même code qui se rejoignent sont fusionnés.</p>
+<p>Modifier un codage (annotation, déplacement, bornes, suppression) ne fait plus bouger le texte : la vue reste sur le paragraphe que vous lisiez.</p>
+<div class="two"><figure><img src="img/cite.png"><figcaption>Citer : citation et note.</figcaption></figure>
+<div><h3>Citer un passage</h3><p>Sélectionnez le passage puis <kbd>⇧⌘C</kbd> (ou clic droit › <span class="ui">Citer…</span>, ou <span class="ui">❝ Citer</span> sur un passage codé). La fenêtre prépare :</p>
+<ul><li>la <b>citation</b>, entre guillemets français, italique et gras conservés, sans le nom du locuteur ni les horodatages : <span class="ui">Copier la citation</span> (ou <kbd>↵</kbd>) puis collez dans Word ;</li>
+<li>la <b>note de bas de page</b>, construite à partir des attributs de la source (par défaut « Entretien avec {Enquêté}, {Fonction}, {date en toutes lettres}. ») : insérez la note dans Word (<kbd>⌘⌥F</kbd>) et collez.</li></ul>
+<p>Le modèle de la note se choisit ou s’écrit sous <span class="ui">Modèle de la note</span> ; il est mémorisé pour le projet. Les champs vides disparaissent proprement. La case <span class="ui">pseudonymiser</span> applique la table de pseudonymisation et les pseudonymes ; elle est cochée d’office pour une source pseudonymisée. Une source « ne jamais citer » ou un passage non citable est signalé, et la copie demande une confirmation.</p></div></div>
+</section>
+
+<section>
+<h2>8. Codes et livre de codes</h2>
+<div class="two"><figure><img src="img/lefttree.png"><figcaption>L’arbre des codes.</figcaption></figure>
+<div><ul><li><b>Filtrer</b> l’arbre en tapant dans le champ ; ⊟ / ⊞ replient ou déplient tout.</li>
+<li><b>Ranger</b> : glissez un code au milieu d’un autre pour en faire un sous-code, sur son bord haut ou bas pour le placer avant ou après (ordre manuel).</li>
+<li>★ : favori (raccourcis 1–9). ◌ : code sans définition.</li>
+<li><b>Clavier</b> : après un clic dans l’arbre, <kbd>↑</kbd><kbd>↓</kbd> parcourent, <kbd>←</kbd><kbd>→</kbd> replient et déplient, <kbd>↵</kbd> ou <kbd>F2</kbd> renomment.</li></ul>
+<p>L’inspecteur d’un code réunit nom, couleur, <b>définition</b>, <b>critères d’inclusion et d’exclusion</b>, <b>exemple type</b> (☆ sur un passage), parent, fusion et la liste des passages, filtrable par rôle du locuteur.</p></div></div>
+<h3>Livre de codes et versions</h3>
+<p><span class="ui">Méthode › Livre de codes</span> présente tous les codes dans un tableau éditable et s’exporte en Word (paysage) ou Markdown. <span class="ui">Figer une version…</span> conserve un instantané daté de la grille (arbre, définitions, effectifs) ; <span class="ui">Comparer les versions</span> montre ce qui a été ajouté, supprimé, renommé, déplacé ou redéfini entre deux versions — de quoi documenter l’évolution de la grille dans le chapitre méthodologique.</p>
+<div class="two even"><figure><img src="img/m_codebook.png"><figcaption>Le livre de codes.</figcaption></figure><figure><img src="img/diff.png"><figcaption>Évolution entre deux versions.</figcaption></figure></div>
+</section>
+
+<section>
+<h2>9. Locuteurs</h2>
+<div class="two"><figure><img src="img/docinsp.png"><figcaption>Locuteurs et confidentialité d’une source.</figcaption></figure>
+<div><p>Glose reconnaît les tours de parole <code>Nom : texte</code> (entretiens) et <code>M. Nom. — texte</code> (comptes rendus de débats). Un paragraphe sans nom en tête prolonge le tour précédent.</p>
+<p>Chaque locuteur reçoit un <b>rôle</b> (enquêteur, enquêté, autre — deviné puis modifiable), éventuellement un <b>cas</b> (tout ce qu’il dit y est alors rattaché) et un <b>pseudonyme</b> pour les exports.</p>
+<p>Le rôle sert de filtre partout : vous pouvez limiter recherches, analyses et exports à la <b>parole des enquêtés</b>. <span class="ui">redétecter</span> relance la détection après correction d’une transcription.</p></div></div>
+<figure><img src="img/speakers.png"><figcaption>Attribuer les tours de parole d’une transcription automatique.</figcaption></figure>
+<h3>Attribuer les tours de parole</h3>
+<p>Une transcription Whisper sans distinction des voix arrive sans locuteurs. Clic droit sur la source › <span class="ui">Attribuer les tours de parole…</span> : cliquez un paragraphe, puis tapez <kbd>1</kbd>, <kbd>2</kbd>… pour l’attribuer — le paragraphe suivant est aussitôt sélectionné ; <kbd>0</kbd> signifie « suite du tour précédent ». <span class="ui">Alterner 1 / 2 à partir d’ici</span> pré-remplit un entretien en questions-réponses. Nommez les locuteurs et choisissez leur rôle à gauche : renommer « Locuteur 1 » en « Enquêteur » met à jour tout le texte. Glose écrit les noms en tête des paragraphes (<code>Enquêteur : …</code>), ce qui rend la transcription lisible partout, y compris dans les exports.</p>
+
+<h2 style="margin-top:16pt">10. Cas et données externes</h2>
+<p>Un <b>cas</b> est une unité d’analyse — personne, institution, sanction, affaire, séance… Chaque type de cas a ses attributs (date, parti, type…). Les cas relient le corpus à vos <b>données structurées</b>.</p>
+<ul><li><b>Importer un tableau</b> (CSV ou Excel) : choisissez la feuille, la colonne du nom, les colonnes à importer ; Glose devine les types (texte, liste, date, nombre).</li>
+<li><b>⟳ Resynchroniser</b> : Glose mémorise le fichier importé. Après avoir enrichi votre tableau dans Excel, un clic met à jour les cas (nouveaux cas créés, attributs mis à jour ; rien n’est supprimé).</li>
+<li><b>Doublons…</b> détecte les cas aux noms voisins (« Vaillant-Couturier », « M. Vaillant Couturier ») et les fusionne en conservant tous les rattachements.</li>
+<li><b>Rattacher</b> un cas à une source entière, à un locuteur, ou à un passage (fenêtre de codage, <kbd>Tab</kbd>).</li></ul>
+<figure><img src="img/cases.png"><figcaption>L’espace Cas : un tableau éditable par type de cas.</figcaption></figure>
+</section>
+
+<section>
+<div class="two"><figure><img src="img/caseinsp.png"><figcaption>L’inspecteur d’un cas.</figcaption></figure>
+<div><p>Les attributs des cas deviennent des <b>colonnes</b> et des <b>filtres</b> dans les analyses (codes × parti, codes × type de sanction…), et leurs dates placent les passages sur la <b>frise</b>.</p>
+<div class="box"><b>Exemple</b>Une base de sanctions (député, date, parti, positionnement, type) importée comme cas « Sanction ». Chaque extrait d’annales relatant une sanction est rattaché au cas correspondant. La matrice « codes × cas · Sanction · Parti », en % de la colonne, compare les thèmes selon le parti des sanctionnés ; la frise les situe dans le temps.</div></div></div>
+<h2 style="margin-top:14pt">11. Mémos et journal</h2>
+<div class="two"><figure><img src="img/memo.png"><figcaption>Un mémo et ses liens.</figcaption></figure>
+<div><p>Les <b>mémos</b> accueillent la réflexion analytique. On les crée depuis l’onglet Mémos, un code, un cas ou un passage sélectionné ; ils se lient à des sources, passages, codes et cas, et deviennent des notes liées dans l’export Obsidian.</p>
+<p>Le <b>journal</b> (<span class="ui">Méthode › Journal</span>) garde la trace datée des décisions — créations, fusions, redéfinitions, imports, OCR, tests de fiabilité, restaurations — et accueille vos notes réflexives datées. Il s’exporte en Markdown.</p></div></div>
+<figure><img src="img/m_journal.png"><figcaption>Le journal de codage.</figcaption></figure>
+</section>
+
+<section>
+<h2>12. Audio et vidéo</h2>
+<p>Dans l’inspecteur d’une source, <span class="ui">Associer un fichier audio/vidéo</span> copie l’enregistrement dans <code>medias-glose/</code> ; un lecteur apparaît au-dessus du texte (vitesse ×0,75 à ×2). Les <b>horodatages</b> de la transcription — <code>[00:12:34]</code>, <code>(12:34)</code> — deviennent cliquables ; <kbd>Alt</kbd>+clic sur un paragraphe lit depuis le dernier horodatage qui le précède.</p>
+<h2 style="margin-top:16pt">13. Confidentialité</h2>
+<table><tr><th style="width:28%">Niveau</th><th>Effet dans les exports (option « respecter la confidentialité », cochée par défaut)</th></tr>
+<tr><td>Source pseudonymisée</td><td>Nom de la source et attributs nominatifs remplacés par le pseudonyme.</td></tr>
+<tr><td>Source « ne jamais citer »</td><td>Codable et analysable, jamais citée.</td></tr>
+<tr><td>Passage non citable</td><td>Hachuré en rouge, exclu des citations (motif à noter : propos <i>off</i>, demande de l’enquêté…).</td></tr>
+<tr><td>Pseudonyme d’un locuteur</td><td>Remplace son nom dans les citations.</td></tr>
+<tr><td>Table de pseudonymisation</td><td>(Exports) Remplacements « nom réel → pseudonyme » appliqués à tout texte exporté.</td></tr></table>
+<div class="box warn"><b>Attention</b>Le dossier du projet contient les textes complets et les noms réels : protégez-le comme vos transcriptions (FileVault, partage restreint) et ne diffusez que des exports pseudonymisés.</div>
+<h2 style="margin-top:16pt">14. Recherche</h2>
+<div class="two"><figure><img src="img/find.png"><figcaption>Rechercher dans la source ouverte.</figcaption></figure>
+<div><h3>Dans la source ouverte</h3><p><kbd>⌘F</kbd> ouvre une barre de recherche au-dessus du texte : les occurrences sont surlignées, <kbd>↵</kbd> / <kbd>⇧↵</kbd> (ou <kbd>⌘G</kbd> / <kbd>⇧⌘G</kbd>) passent à la suivante ou à la précédente ; accents et apostrophes sont ignorés, <span class="ui">Aa</span> respecte la casse. <kbd>Échap</kbd> ferme la barre ; <span class="ui">dans tout le corpus</span> relance la même recherche partout.</p></div></div>
+<h3>Dans tout le corpus</h3>
+<p><kbd>⇧⌘F</kbd> cherche un mot ou une expression dans tout le corpus, avec ses contextes : accents et apostrophes ignorés, casse, mot entier, expressions régulières, et portée (sources, parole des enquêtés, cas). Cochez les occurrences pertinentes et codez-les d’un coup, à l’échelle de l’occurrence, de la phrase, du paragraphe ou du tour de parole.</p>
+<figure><img src="img/search.png"><figcaption>Recherche dans le corpus.</figcaption></figure>
+</section>
+
+<section>
+<h2>15. Analyses et figures</h2>
+<p>Tous les outils respectent la <b>portée</b> — repliée en une ligne (« tout le corpus · filtrer ▾ ») tant qu’aucun filtre n’est actif. Tout chiffre est cliquable : les passages correspondants s’affichent dans l’inspecteur, et chacun s’ouvre dans sa source ; <kbd>⌘[</kbd> ramène à l’analyse.</p>
+<figure><img src="img/matrix.png"><figcaption>Matrice codes × groupe politique, en % de la colonne ; les passages d’une case dans l’inspecteur.</figcaption></figure>
+<h3>Matrice</h3>
+<p>Codes (lignes) × chaque source, un attribut des sources, le rôle du locuteur, chaque cas ou un attribut des cas. Mesure : passages, sources ou mots codés ; affichage en effectifs, <b>% de la ligne</b> ou <b>% de la colonne</b> — indispensable pour comparer des ensembles de tailles différentes (par exemple deux institutions inégalement représentées). Une seule échelle de couleur permet de comparer toutes les cases entre elles.</p>
+<h3>Figures pour la thèse</h3>
+<p><span class="ui">Figure SVG</span> et <span class="ui">PNG</span> (matrice, co-occurrences, frise, réseau) produisent une figure sobre, en Times, avec titre, note de lecture et source — le SVG s’insère dans Word ou LaTeX sans perte, le PNG est en haute définition.</p>
+<figure class="half"><img src="img/fig-frise.png"><figcaption>Figure exportée depuis la frise.</figcaption></figure>
+</section>
+
+<section>
+<h3>Co-occurrences et réseau</h3>
+<p>Quels codes apparaissent ensemble (passages qui se chevauchent, même paragraphe, même tour de parole) ? En tableau ou en graphe (taille des nœuds : passages ; épaisseur des liens : co-occurrences ; nœuds déplaçables).</p>
+<div class="two even"><figure><img src="img/cooc.png"><figcaption>Co-occurrences.</figcaption></figure><figure><img src="img/net.png"><figcaption>Réseau des codes.</figcaption></figure></div>
+<h3>Requête</h3>
+<p>Combinez des codes avec ET, OU, SAUF, par paragraphe (± 1 à 3 paragraphes), tour de parole ou source ; enregistrez le résultat comme nouveau code.</p>
+<h3>Frise</h3>
+<p>Les passages dans le temps, d’après une date des sources ou des cas, par année, décennie, mois ou selon <b>vos périodes</b> (législatures, Républiques…) ; vos <b>événements</b> (crises, réformes) sont signalés au-dessus.</p>
+<div class="two even"><figure><img src="img/query.png"><figcaption>Requête ET.</figcaption></figure><figure><img src="img/time.png"><figcaption>Frise par périodes.</figcaption></figure></div>
+<h3>Lexique et synthèse</h3>
+<p>Le <b>lexique</b> donne les fréquences des mots (mots outils retirés, noms des locuteurs ignorés) ; un clic sur un mot lance sa recherche. La <b>synthèse</b> est une matrice sources (ou cas) × codes où vous rédigez, case par case, ce que dit chaque thème ; export Word.</p>
+</section>
+
+<section>
+<h2>16. Fiabilité intra-codeur</h2>
+<p><span class="ui">Méthode › Fiabilité</span> tire au hasard des paragraphes (pour moitié déjà codés avec les codes testés) et vous les fait <b>recoder à l’aveugle</b>, sans surlignage. Glose calcule ensuite pour chaque code le <b>kappa de Cohen</b> et l’accord brut, et liste les <b>désaccords</b> à examiner — souvent le meilleur indice des critères à préciser. Idéalement, laissez passer quelques semaines entre le codage et le test.</p>
+<div class="two even"><figure><img src="img/m_relrun.png"><figcaption>Recodage à l’aveugle.</figcaption></figure><figure><img src="img/m_relres.png"><figcaption>Résultats.</figcaption></figure></div>
+<table><tr><th style="width:24%">Kappa</th><th>Lecture usuelle (Landis et Koch)</th></tr>
+<tr><td>&lt; 0,20</td><td>très faible — définition à revoir</td></tr><tr><td>0,21 – 0,40</td><td>faible</td></tr><tr><td>0,41 – 0,60</td><td>modéré</td></tr><tr><td>0,61 – 0,80</td><td>fort</td></tr><tr><td>&gt; 0,80</td><td>presque parfait</td></tr></table>
+
+<h2 style="margin-top:16pt">17. Exports et interopérabilité</h2>
+<p>Tous les exports passent par la fenêtre d’enregistrement de macOS : vous choisissez l’emplacement.</p>
+<ul>
+<li><b>Banque de citations</b> (Word, Markdown) : par code, avec la mise en forme d’origine (italique, gras), la référence selon un modèle (<code>{document}</code>, <code>{§}</code>, <code>{page}</code>, <code>{locuteur}</code>, <code>{citekey}</code>, tout attribut), et la confidentialité. Le modèle « Pandoc / Zotero » produit <code>[@citekey, § 12]</code>.</li>
+<li><b>Rapport HTML</b> : une page autonome à envoyer (par exemple à votre directeur) — sources, tableau codes × sources, livre de codes et citations.</li>
+<li><b>Obsidian</b> : une note par code, source, cas et mémo, reliées par des liens, avec propriétés YAML et note d’index, écrites directement dans votre coffre.</li>
+<li><b>Zotero</b> : clé de citation par source (inspecteur), lien ↗ vers la notice.</li>
+<li><b>Données</b> : passages codés (CSV : code, source, attributs, locuteur, rôle, cas, texte…), cas, matrices, lexique, journal.</li>
+<li><b>REFI-QDA (.qdpx)</b>, standard d’échange de NVivo, ATLAS.ti, MAXQDA, QDA Miner : <b>export</b> (sources, codes, passages, attributs, cas, mémos) et <b>import</b> (<span class="ui">Fichier › Importer un projet REFI-QDA</span>), qui ajoute un projet existant au projet courant.</li>
+</ul>
+<figure><img src="img/export.png"><figcaption>L’espace Exports.</figcaption></figure>
+</section>
+
+<section>
+<h2>18. Raccourcis clavier</h2>
+<table><tr><th style="width:34%">Raccourci</th><th>Action</th></tr>
+<tr><td><kbd>1</kbd> … <kbd>9</kbd></td><td>Coder la sélection avec le favori n°</td></tr>
+<tr><td><kbd>R</kbd></td><td>Répéter le dernier code</td></tr>
+<tr><td><kbd>⌘K</kbd></td><td>Fenêtre de codage sur la sélection</td></tr>
+<tr><td><kbd>Alt</kbd> en sélectionnant</td><td>Ne pas ajuster au mot entier</td></tr>
+<tr><td><kbd>⌘P</kbd></td><td>Palette : aller à une source, un code, un cas, une action</td></tr>
+<tr><td><kbd>⌘F</kbd> · <kbd>⌘G</kbd> / <kbd>⇧⌘G</kbd></td><td>Rechercher dans la source ouverte · occurrence suivante / précédente</td></tr>
+<tr><td><kbd>⇧⌘F</kbd></td><td>Rechercher dans tout le corpus</td></tr>
+<tr><td><kbd>⇧⌘C</kbd></td><td>Citer la sélection (citation + note de bas de page)</td></tr>
+<tr><td>Clic droit</td><td>Menu d’une source, d’un code, d’un passage ou d’une sélection</td></tr>
+<tr><td><kbd>⌘[</kbd> / <kbd>⌘]</kbd></td><td>Retour / avancer</td></tr>
+<tr><td><kbd>⌘1</kbd> … <kbd>⌘6</kbd></td><td>Codage, Recherche, Analyses, Cas, Méthode, Exports</td></tr>
+<tr><td><kbd>⌘I</kbd></td><td>Masquer / afficher l’inspecteur</td></tr>
+<tr><td><kbd>⌘Z</kbd> / <kbd>⇧⌘Z</kbd></td><td>Annuler / rétablir</td></tr>
+<tr><td><kbd>⌘S</kbd></td><td>Enregistrer immédiatement</td></tr>
+<tr><td><kbd>⌘N</kbd> / <kbd>⌘O</kbd> / <kbd>⇧⌘W</kbd></td><td>Nouveau projet / ouvrir / fermer le projet</td></tr>
+<tr><td><kbd>⇧⌘I</kbd></td><td>Importer des sources</td></tr>
+<tr><td><kbd>⌘,</kbd> / <kbd>⌘/</kbd></td><td>Réglages / aide rapide</td></tr>
+<tr><td><kbd>⌘Z</kbd> ou « Annuler » dans le message</td><td>Revenir sur une suppression</td></tr>
+<tr><td><kbd>F2</kbd>, <kbd>↑↓←→</kbd></td><td>Renommer, parcourir l’arbre des codes</td></tr>
+<tr><td><kbd>Tab</kbd></td><td>Fenêtre de codage : basculer vers les cas</td></tr>
+<tr><td><kbd>Alt</kbd>+clic</td><td>Lire le média depuis le dernier horodatage</td></tr></table>
+<h2 style="margin-top:16pt">19. Questions fréquentes et limites</h2>
+<h3>Plusieurs ordinateurs ?</h3><p>Oui, avec un dossier synchronisé — jamais ouvert sur deux ordinateurs en même temps (Glose vous prévient).</p>
+<h3>Pourquoi un fichier JSON plutôt qu’une base de données ?</h3><p>À l’échelle d’une thèse (des dizaines d’entretiens, des milliers de pages), un fichier unique, lisible et écrit de façon atomique est plus sûr et plus pérenne : il se sauvegarde, se synchronise et se relit sans logiciel particulier. Une base de données n’apporterait pas de gain à cette échelle et rendrait les sauvegardes plus fragiles.</p>
+<h3>Signaler un problème ou proposer une idée</h3>
+<p><span class="ui">Aide › Signaler un problème ou une idée…</span> prépare un message : décrivez ce que vous faisiez, joignez si possible une capture d’écran. Les <b>informations techniques</b> (version, macOS, dernières erreurs) sont jointes si vous le souhaitez, mais <b>jamais le contenu de vos projets</b>. Envoi par e-mail (enzokriis@gmail.com) ou sur GitHub (compte nécessaire).</p>
+<h3>Sécurité</h3>
+<p>Glose n’accède qu’aux dossiers que vous avez ouverts ou créés avec lui et aux fichiers que vous avez choisis ou glissés ; il n’ouvre que des liens web et ne charge aucun contenu extérieur. Après une mise à jour depuis la 3.1, vos projets récents restent accessibles ; un tableau de cas lié à un fichier Excel situé ailleurs peut demander d’être réimporté une fois.</p>
+<h3>Limites actuelles</h3>
+<ul><li>Glose ne transcrit pas l’audio lui-même : il importe les transcriptions de Whisper (Huma-Num ShareDocs ou autre).</li>
+<li>L’OCR des documents très dégradés ou manuscrits reste imparfait : vérifiez les passages importants.</li>
+<li>Le texte se corrige dans Glose à titre exceptionnel (paragraphe par paragraphe) ; pour des changements importants, corrigez le fichier puis mettez la source à jour.</li>
+<li>Claude passe par Claude Desktop : il n’y a pas de fenêtre de discussion dans Glose (chapitre 20).</li>
+<li>Images et mises en page complexes des documents Word ne sont pas reproduites.</li>
+<li>Pas de travail collaboratif en temps réel ; l’application n’est pas signée par Apple (chapitre 2).</li></ul>
+<div class="box"><b>Données locales</b>Glose ne transmet rien sur Internet : ni texte, ni code, ni statistique d’usage. Toutes les bibliothèques (Word, PDF, Excel, OCR) sont intégrées. Deux exceptions, à votre initiative : la lecture par Claude d’un projet pour lequel vous l’avez activé (chapitre 20), et la vérification quotidienne des mises à jour si vous l’avez acceptée (chapitre 2).</div>
+</section>
+
+<section>
+<h2>20. Claude, assistant d’analyse</h2>
+<p>Glose peut travailler avec <b>Claude</b>, l’assistant d’Anthropic, au moyen de <b>Claude Desktop</b> (l’application Claude pour Mac, comprise dans l’abonnement Claude Pro). Vous discutez avec Claude dans Claude Desktop ; Glose lui donne accès, <b>si vous l’autorisez, projet par projet</b>, à une version filtrée du projet ouvert. Claude peut lire, chercher, résumer, comparer — et vous <b>proposer</b> des codages, des définitions de codes et des mémos. Il ne modifie jamais rien : chaque proposition attend votre décision dans Glose.</p>
+<div class="box warn"><b>Pourquoi pas une connexion directe dans Glose, comme dans Word ?</b>L’abonnement Pro ne donne pas accès à l’interface de programmation de Claude, réservée aux développeurs et facturée à part. La seule voie qui utilise votre abonnement est une <b>extension</b> de Claude Desktop : c’est ce que fournit Glose.</div>
+<h3>Installer (une fois)</h3>
+<ol><li>Installez Claude Desktop (claude.ai/download) et connectez-vous avec votre compte Pro.</li>
+<li>Dans Glose : menu <span class="ui">Claude › Installer l’extension dans Claude Desktop…</span>. Le fichier <code>Glose pour Claude.mcpb</code> est copié dans Téléchargements et ouvert par Claude Desktop, qui propose de l’installer : acceptez. (À défaut : Claude Desktop › Réglages › Extensions › Paramètres avancés › Installer l’extension…, et choisissez ce fichier.)</li>
+<li>Dans Glose, activez Claude pour le projet : bouton <span class="ui">Claude</span> en haut à droite › <span class="ui">Activer Claude pour ce projet…</span>.</li></ol>
+<div class="two"><figure><img src="img/aiset.png"><figcaption>Réglages et confidentialité.</figcaption></figure>
+<div><h3>L’interrupteur et la confidentialité</h3>
+<p>Claude est <b>désactivé par défaut</b>, pour chaque projet. Le bouton <span class="ui">Claude</span> de l’en-tête indique l’état (pastille orange : activé) et ouvre les réglages. Désactiver efface aussitôt les données mises à disposition.</p>
+<p>Ne sont <b>jamais</b> transmis :</p>
+<ul><li>les sources marquées « Ne jamais citer » ;</li>
+<li>les sources que vous excluez (case <span class="ui">Claude peut lire cette source</span> de l’inspecteur, clic droit › <span class="ui">Exclure de Claude</span>, ou liste des réglages) ; vous pouvez exclure d’office les sources importées à l’avenir ;</li>
+<li>les passages non citables, remplacés par « [passage non communiqué] » ;</li>
+<li>le journal, les sauvegardes, les chemins de vos fichiers ; les mémos et les cas, sauf si vous cochez leur partage.</li></ul>
+<p>La <b>pseudonymisation</b> est appliquée : table de pseudonymisation, pseudonymes des locuteurs et des sources pseudonymisées (nom de l’enquêté remplacé).</p>
+<p><span class="ui">Ce que Claude peut lire…</span> montre exactement ce qui est accessible, source par source.</p></div></div>
+<div class="box"><b>Ce qui se passe réellement</b>Glose écrit sur votre Mac, dans son dossier de réglages, la version filtrée du projet ouvert ; l’extension ne lit que ce fichier, jamais le dossier du projet. Quand vous demandez quelque chose à Claude, les passages qu’il lit sont envoyés à Anthropic pour produire la réponse, selon les conditions de votre compte Claude. Claude Desktop vous demande d’autoriser chaque outil de Glose ; chaque lecture est inscrite au <b>journal du projet</b> (« Claude a lu “Entretien 07”, § 1–40 »).</div>
+<h3>Que demander ?</h3>
+<p>Dans Claude Desktop, par exemple :</p>
+<ul><li>« Regarde ma sélection dans Glose et propose des codes » — Claude lit le passage sélectionné et la source ouverte ;</li>
+<li>« Résume l’entretien avec l’enquêté B, avec les paragraphes » ;</li>
+<li>« Quels passages illustrent le code Durcissement ? Lesquels sont ambigus au regard de sa définition ? » ;</li>
+<li>« Propose une définition opératoire du code Stigmate et tribune, avec critères d’inclusion et d’exclusion » ;</li>
+<li>« Rédige un mémo comparant les entretiens 3 et 7 sur la publicité des sanctions ».</li></ul>
+<p>Deux invites toutes prêtes sont fournies par l’extension (menu « + » de Claude Desktop) : <i>analyser-selection</i> et <i>resumer-source</i>.</p>
+<figure><img src="img/aisug.png"><figcaption>Les propositions de Claude, à accepter ou refuser.</figcaption></figure>
+<h3>Valider les propositions</h3>
+<p>Les propositions arrivent dans Glose : le bouton <span class="ui">Claude</span> affiche leur nombre. Pour un codage, Glose retrouve la citation dans le texte (même pseudonymisée) ; <span class="ui">Voir dans le texte</span> l’ouvre, <span class="ui">Accepter</span> crée le codage (et le code s’il est nouveau), <span class="ui">Refuser</span> l’écarte. Les codages acceptés portent la justification de Claude en annotation (✳) ; tout est noté au journal, ce qui documente l’usage de l’IA dans votre méthodologie. Une définition proposée peut remplacer la définition actuelle ou s’y ajouter.</p>
+<div class="box warn"><b>Bon usage en recherche</b>Claude est un interlocuteur, pas un codeur. Ses propositions s’appuient sur vos définitions : relisez chaque passage dans son contexte avant d’accepter, et mentionnez dans la méthodologie l’usage qui en a été fait — le journal du projet en garde la trace.</div>
+</section>
+</body></html>

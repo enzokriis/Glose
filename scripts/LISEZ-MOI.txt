@@ -1,0 +1,23 @@
+GLOSE — application pour macOS
+==============================
+
+INSTALLATION
+1. Décompressez l'archive (double-clic), puis glissez « Glose.app » dans le dossier Applications
+   (en remplaçant l'ancienne version si vous en aviez une : vos projets ne bougent pas).
+2. Première ouverture : double-cliquez sur Glose. macOS indique qu'elle ne peut pas être ouverte
+   (application non signée par un compte développeur Apple) : cliquez « Terminé ».
+3. Ouvrez Réglages Système › Confidentialité et sécurité, puis, en bas, « Ouvrir quand même ».
+
+Si macOS affiche « Glose est endommagé » : ouvrez l'application Terminal et tapez
+    xattr -cr /Applications/Glose.app
+puis validez. Cela retire seulement la marque « téléchargé depuis Internet ».
+
+MISES À JOUR
+Glose peut vérifier une fois par jour s'il existe une nouvelle version (vous choisissez au premier
+lancement ; réglable ensuite). Menu Aide › Rechercher des mises à jour.
+
+AIDE
+Mode d'emploi : menu Aide › Mode d'emploi (PDF).
+Un problème, une idée : menu Aide › Signaler un problème, ou enzokriis@gmail.com.
+Vos données restent sur votre Mac. Rien n'est transmis, sauf ce que vous laissez lire à Claude
+(désactivé par défaut) et la vérification des mises à jour si vous l'acceptez.
