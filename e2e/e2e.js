@@ -122,7 +122,7 @@ const dlgOk = async win => { await win.waitForSelector('#dlg [data-dok], #dlg [d
   await win.evaluate(() => { createCode('Code avant plantage'); });
   await win.waitForTimeout(150); // le miroir est écrit, le fichier pas encore
   await win.evaluate(async () => { const o = JSON.parse(serialize()); await idbSet('mirror:' + P.id, { modified: P.modified, name: P.name, data: JSON.stringify(o) }); });
-  const pid = app.process().pid; process.kill(pid, 'SIGKILL'); await new Promise(r => setTimeout(r, 1000));
+  const pid = app.process().pid; if (WIN) spawnSync('taskkill', ['/F', '/T', '/PID', String(pid)]); else process.kill(pid, 'SIGKILL'); await new Promise(r => setTimeout(r, WIN ? 3000 : 1000));
   ({ app, win, errs } = await launch(UD));
   await win.click('.recent >> nth=0');
   let prompts = [];

@@ -187,7 +187,7 @@ const tool = (name, args = {}) => ({ method: 'tools/call', params: { name, argum
   await win.evaluate(() => setView('export')); await win.waitForTimeout(200);
   await win.click('#xpseudo'); await dlgOk(win); await win.waitForTimeout(1200);
   const px = fs.readdirSync(ROOT).find(f => /pseudonymes.*\.xlsx$/.test(f)); log('table : ' + px);
-  const py = px ? spawnSync(PY, ['-c', `import openpyxl,sys; wb=openpyxl.load_workbook(sys.argv[1]); print(wb.sheetnames, wb.worksheets[0]['A1'].value)`, ROOT + '/' + px]).stdout.toString() : '';
+  const py = px ? spawnSync(PY, ['-c', `import openpyxl,sys; wb=openpyxl.load_workbook(sys.argv[1]); print(wb.sheetnames, wb.worksheets[0]['A1'].value)`, ROOT + '/' + px], { env: { ...process.env, PYTHONIOENCODING: 'utf-8' } }).stdout.toString() : '';
   log(py.trim());
   assert(/CONFIDENTIEL/.test(px || '') && /Enquêtés/.test(py) && /CONFIDENTIEL/.test(py), 'table des enquêtés et pseudonymes (.xlsx) avec avertissement');
 
