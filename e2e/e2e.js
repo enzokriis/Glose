@@ -1,7 +1,7 @@
 // Tests de bout en bout de l'application Electron (Linux sous xvfb ou macOS)
 const { _electron: electron } = require('playwright');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const APP = process.env.GLOSE_APP || '/home/claude/glose-app', CORPUS = process.env.GLOSE_CORPUS || '/home/claude/qda/testcorpus', EXT = process.env.GLOSE_EXT || EXT, ELECTRON = require(require.resolve('electron', { paths: [APP] })), ROOT = '/tmp/gt', PROJ = ROOT + '/proj', OUT = ROOT + '/exports', SHOTS = process.env.GLOSE_SHOTS || '/home/claude/etest/shots';
+const APP = process.env.GLOSE_APP || '/home/claude/glose-app', CORPUS = process.env.GLOSE_CORPUS || '/home/claude/qda/testcorpus', EXT = process.env.GLOSE_EXT || '/home/claude/glose-ext/server/index.js', ELECTRON = require(require.resolve('electron', { paths: [APP] })), ROOT = '/tmp/gt', PROJ = ROOT + '/proj', OUT = ROOT + '/exports', SHOTS = process.env.GLOSE_SHOTS || '/home/claude/etest/shots';
 const log = (...a) => console.log('•', ...a);
 const assert = (c, m) => { if (!c) { console.log('✗ ÉCHEC :', m); process.exitCode = 1; } else console.log('✓', m); };
 async function launch(userData) {
