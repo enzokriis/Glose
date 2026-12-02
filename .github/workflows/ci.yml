@@ -32,6 +32,7 @@ jobs:
       - run: npm ci
         working-directory: desktop
       - run: node scripts/prepare-desktop.mjs
+      - run: python3 -m pip install --break-system-packages openpyxl || python3 -m pip install openpyxl
       - run: npm install
         working-directory: e2e
         env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' }

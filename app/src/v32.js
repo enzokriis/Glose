@@ -122,7 +122,10 @@ function whatsNew() {
   openModal(`Nouveautés de Glose ${APP_VERSION}`, `<ul>${WHATSNEW[APP_VERSION].map(x => `<li>${esc(x)}</li>`).join('')}</ul><p class="small muted">Le détail est dans le mode d’emploi (menu Aide).</p><div class="btnrow"><button class="btn primary" data-mclose>Continuer</button></div>`);
   return true;
 }
-async function startup32() {
+/* n'ouvre une fenêtre d'information que si aucune autre n'est affichée (sinon elle la remplacerait) */
+const busyUI = () => ['#modal', '#dlg', '#palette'].some(s => $(s)?.style.display === 'flex') || !['', 'none'].includes($('#tour')?.style.display || '');
+async function startup32(tries = 0) {
+  if (busyUI()) { if (tries < 60) setTimeout(() => startup32(tries + 1), 2000); return; }
   if (whatsNew()) return;
   if (!NATIVE) return;
   if (prefs().updates === undefined) { if (localStorage.getItem('glose:toured') || localStorage.getItem('glose:recent')) { if (await askUpdateConsent()) checkUpdates(); } return; }

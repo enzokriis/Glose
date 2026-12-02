@@ -7,7 +7,7 @@ const log = (...a) => console.log('•', ...a);
 const assert = (c, m) => { if (!c) { console.log('✗ ÉCHEC :', m); process.exitCode = 1; } else console.log('✓', m); };
 async function launch() {
   const app = await electron.launch({ timeout: 90000, executablePath: ELECTRON, args: [APP, '--no-sandbox', `--user-data-dir=${UD}`], env: { ...process.env, ELECTRON_DISABLE_SECURITY_WARNINGS: '1' } });
-  console.log('• lancement'); const win = await app.firstWindow({ timeout: 60000 }); win.setDefaultTimeout(60000); console.log('• fenêtre ouverte'); const errs = [];
+  console.log('• lancement'); const win = await app.firstWindow({ timeout: 60000 }); win.setDefaultTimeout(60000); console.log('• fenêtre ouverte'); await win.waitForLoadState('domcontentloaded'); await win.evaluate(() => localStorage.setItem('glose:prefs', JSON.stringify({ updates: false }))); const errs = [];
   win.on('pageerror', e => errs.push(String(e))); win.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   await win.setViewportSize({ width: 1440, height: 900 }).catch(() => { });
   await app.evaluate(({ dialog, shell }, o) => {
@@ -164,4 +164,4 @@ const tool = (name, args = {}) => ({ method: 'tools/call', params: { name, argum
   log('erreurs JS : ' + JSON.stringify(errs));
   assert(errs.length === 0, 'aucune erreur JavaScript');
   await app.close();
-})().catch(e => { console.error(e); process.exitCode = 1; });
+})().catch(e => { console.error(e); process.exitCode = 1; }).finally(() => setTimeout(() => process.exit(), 500));
