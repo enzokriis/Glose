@@ -19,6 +19,7 @@ function paneCtx(doc) {
     marks: [...(doc.marks || [])].sort((a, b) => a.s - b.s), turns: speakerTurns(doc), ps: paras(doc),
     pages: new Map((doc.pageStarts || []).map((s, i) => [s, i + 1])), media: !!doc.media, mm: posMemos(doc.id),
     cols: P.settings.margin === 'labels' ? null : stripeCols(doc),
+    lanes: P.settings.margin === 'labels' ? null : stripeLanes(doc, show),
   };
 }
 function paraHtml(ctx, i) {
@@ -69,8 +70,7 @@ function paraHtml(ctx, i) {
   for (const x of eP.filter(x => x.start >= p.start)) { const l = (P.xlinks || []).find(k => k.id === x.linkId); const o = xlOther(x); if (l && o) extra.push(`<button class="chip xlchip" data-xend="${x.id}" style="--c:${xlType(l.type)[2]}" title="${esc(xlType(l.type)[1])} — ${esc(docById(o.docId)?.name || '')}, § ${paraIndexAt(docById(o.docId), o.start) + 1}${l.note ? ' — ' + esc(l.note) : ''}">⇄ ${esc(xlType(l.type)[1])}</button>`); }
   for (const x of xP.filter(x => x.start >= p.start)) extra.push(`<button class="chip xchip" data-rx="${x.id}" title="${esc(x.note || 'Passage non citable')}">⊘ non citable</button>`);
   if (ctx.cols) {
-    const shown = ctx.cols.slice(0, 14);
-    const cells = shown.map(id => stripeCell(id, inP)).join('');
+    const cells = laneCells(ctx, inP);
     margin = `<div class="stripes">${cells}</div><div class="mextra">${extra.join('')}</div>`;
   } else {
     const chips = inP.filter(r => r.start >= p.start).map(r => { const c = codeById(r.codeId); return c ? `<button class="chip" data-ref="${r.id}" title="${esc(codePath(c.id))}${r.comment ? ' — ' + esc(r.comment) : ''}"><i style="background:${c.color}"></i>${esc(c.name)}${r.comment ? ' ✎' : ''}</button>` : ''; });
@@ -81,7 +81,7 @@ function paraHtml(ctx, i) {
   return html + `<div class="para ${pt ? 'pt-' + pt : ''}" data-i="${i}" data-start="${p.start}" data-end="${p.end}"><span class="pn${role ? ' role-' + role : ''}" title="${turn ? esc(turn.label) + (role ? ' · ' + ROLES[role] : '') : ''}">${i + 1}</span><p class="ptext">${inner || '&nbsp;'}</p><div class="margin">${margin}</div></div>`;
 }
 function paneHtml(doc, slot) {
-  const ctx = paneCtx(doc); doc._cols = ctx.cols ? ctx.cols.join(',') : null;
+  const ctx = paneCtx(doc); doc._cols = ctx.cols ? ctx.cols.join(',') + '|' + ctx.lanes.sig : null;
   let body = ''; for (let i = 0; i < ctx.ps.length; i++) body += paraHtml(ctx, i);
   const changed = changedDocs.has(doc.id);
   const privacyBadge = doc.privacy === 'pseudo' ? '<span class="badge">pseudonymisée</span>' : doc.privacy === 'nocite' ? '<span class="badge red">non citable</span>' : '';
@@ -135,7 +135,7 @@ function renderViewer() {
 /* rendu incrémental : seuls les paragraphes touchés sont redessinés */
 function rerenderRange(docId, start, end) {
   const d = docById(docId); if (!d) return;
-  const cols = P.settings.margin === 'labels' ? null : stripeCols(d).join(',');
+  const cols = P.settings.margin === 'labels' ? null : stripeCols(d).join(',') + '|' + stripeLanes(d, activeCodeFilter()).sig;
   if (cols !== d._cols) { rerenderViewerKeep(); return; }
   const ctx = paneCtx(d); const a = paraIndexAt(d, start), b = paraIndexAt(d, Math.max(start, end - 1));
   for (const art of $$(`article.docview[data-doc="${docId}"]`)) {

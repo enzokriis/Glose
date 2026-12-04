@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 3.4.1
+
+- Correction : au-delà de quatorze codes dans une source, certains passages n’avaient pas de barre dans la marge. Désormais chaque passage a sa barre, de la couleur de son code ; les passages qui se chevauchent se placent côte à côte, en un minimum de colonnes
+- La légende indique combien de codes sont repliés derrière « +N », et leurs noms au survol
+
 ## 3.4.0
 
 - Nouveau logo, en léger relief

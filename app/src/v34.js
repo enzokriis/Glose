@@ -39,7 +39,7 @@ function fitLegends() {
     if (l.classList.contains('open')) { more.hidden = false; more.textContent = 'Moins'; continue; }
     more.hidden = true; const chips = $$('.lg:not(.more)', l); if (!chips.length) continue;
     const top0 = chips[0].offsetTop; const hidden = chips.filter(c => c.offsetTop > top0 + 4);
-    if (hidden.length) { more.hidden = false; more.textContent = '+' + hidden.length; if (more.offsetTop > top0 + 4) { more.textContent = '+' + (hidden.length + 1); } }
+    if (hidden.length) { more.hidden = false; const h2 = chips.filter(c => c.offsetTop > top0 + 4); more.textContent = '+' + h2.length; more.title = h2.map(c => c.querySelector('.lgn')?.textContent).join(', '); }
   }
 }
 { let t; window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(fitLegends, 120); }); }

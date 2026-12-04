@@ -66,6 +66,24 @@ function observeParas() { if (!FIT_IO) return; for (const p of $$('article.docvi
 { const rv = renderViewer; renderViewer = function () { const r = rv.apply(this, arguments); observeParas(); return r; }; }
 { const rr = rerenderRange; rerenderRange = function () { const r = rr.apply(this, arguments); observeParas(); return r; }; }
 { let t; window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { for (const p of $$('article.docview .para[data-fit]')) { delete p.dataset.fit; } for (const p of $$('article.docview .para')) { const r = p.getBoundingClientRect(); if (r.bottom > 0 && r.top < innerHeight + 400) fitStripes(p); } }, 150); }); }
+/* Bandes de codage : chaque passage a sa barre, de la couleur de son code. Les passages qui se
+   chevauchent prennent des colonnes voisines (attribution gloutonne par début croissant) ; un passage
+   garde la même colonne d'un paragraphe à l'autre. Aucun plafond de nombre de codes. */
+function stripeLanes(doc, show) {
+  const refs = P.refs.filter(r => r.docId === doc.id && !r.orphan && (!show || show(r.codeId)) && codeById(r.codeId)).sort((a, b) => a.start - b.start || b.end - a.end);
+  const ends = [], lane = new Map();
+  for (const r of refs) { let k = ends.findIndex(e => e <= r.start); if (k < 0) { k = ends.length; ends.push(0); } ends[k] = r.end; lane.set(r.id, k); }
+  return { lane, n: ends.length, sig: ends.length + ':' + refs.map(r => r.id + lane.get(r.id)).join(',') };
+}
+function laneCells(ctx, inP) {
+  const L = ctx.lanes; if (!L || !L.n) return '';
+  const cells = [];
+  for (let k = 0; k < L.n; k++) {
+    const mine = inP.filter(r => L.lane.get(r.id) === k);
+    cells.push(mine.length ? `<span class="st on">${mine.map(r => { const c = codeById(r.codeId); return `<i class="seg" data-s="${r.start}" data-e="${r.end}" data-stcode="${c.id}" title="${esc(codePath(c.id))}" style="background:${c.color}"></i>`; }).join('')}</span>` : '<span class="st"></span>');
+  }
+  return cells.join('');
+}
 function stripeCell(id, inP) {
   const c = codeById(id); const mine = inP.filter(r => r.codeId === id);
   if (!mine.length) return '<span class="st"></span>';

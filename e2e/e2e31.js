@@ -212,6 +212,9 @@ const tool = (name, args = {}) => ({ method: 'tools/call', params: { name, argum
   await win.hover('.plitem .ref'); await win.click('.plitem [data-pla="move"]'); await win.waitForSelector('.cpk'); await win.fill('.cpk-q', 'Recodé'); await win.keyboard.press('Enter'); await win.waitForTimeout(300);
   assert(await win.evaluate(() => P.refs.some(r => codeById(r.codeId)?.name === 'Recodé') && !P.refs.some(r => codeById(r.codeId)?.name === 'Continu') && !!document.querySelector('.plfrom')), '3.4 : passage déplacé vers un nouveau code depuis la liste');
   await win.evaluate(() => setView('code'));
+  const many = await win.evaluate(async () => { const d = docById(UI.docId); const ps = paras(d); for (let k = 0; k < 18; k++) { const c = createCode('Nombreux ' + k, null, true); const p = ps[k % ps.length]; addRef(d.id, c.id, p.start, p.end, { noUndo: true }); } renderViewer(); await new Promise(r => setTimeout(r, 300)); document.querySelectorAll('#doc .para').forEach(p => fitStripes(p));
+    return P.refs.filter(r => r.docId === d.id && !r.orphan).filter(r => !document.querySelector(`#doc .seg[data-s="${r.start}"][data-e="${r.end}"][data-stcode="${r.codeId}"]`)).length; });
+  assert(many === 0, '3.4.1 : chaque passage a sa barre, même avec plus de quatorze codes');
 
   // garde de version
   mk(ROOT + '/futur'); fs.writeFileSync(ROOT + '/futur/projet-glose.json', JSON.stringify({ app: 'glose', schema: 99, id: 'zz', name: 'Futur', documents: [], codes: [], refs: [] }));
