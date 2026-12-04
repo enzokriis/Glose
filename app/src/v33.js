@@ -46,11 +46,18 @@ function rangeInPara(spans, s, e) {
 function fitStripes(para) {
   const segs = para.querySelectorAll('.st .seg'); if (!segs.length) { para.dataset.fit = '1'; return; }
   const spans = [...para.querySelectorAll('.ptext span[data-s]')]; const box = para.querySelector('.stripes'); if (!box) return;
-  const top0 = box.getBoundingClientRect().top;
+  const top0 = box.getBoundingClientRect().top; const pr = para.getBoundingClientRect();
+  const ps = +para.dataset.start, pe = +para.dataset.end;
   for (const g of segs) {
-    const r = rangeInPara(spans, +g.dataset.s, +g.dataset.e); if (!r) continue;
+    const s = +g.dataset.s, e = +g.dataset.e;
+    const r = rangeInPara(spans, s, e); if (!r) continue;
     let t = Infinity, b = -Infinity; for (const x of r.getClientRects()) { if (!x.height) continue; t = Math.min(t, x.top); b = Math.max(b, x.bottom); }
-    if (t < b) { g.style.top = (t - top0) + 'px'; g.style.height = (b - t) + 'px'; g.style.bottom = 'auto'; }
+    if (!(t < b)) continue;
+    // un même passage qui se poursuit au paragraphe voisin : la barre franchit le saut de ligne
+    const up = s < ps, down = e > pe;
+    if (up) t = pr.top; if (down) b = pr.bottom;
+    g.classList.toggle('cu', up); g.classList.toggle('cd', down);
+    g.style.top = (t - top0) + 'px'; g.style.height = (b - t) + 'px'; g.style.bottom = 'auto';
   }
   para.dataset.fit = '1';
 }

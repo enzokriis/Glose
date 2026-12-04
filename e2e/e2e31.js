@@ -191,6 +191,28 @@ const tool = (name, args = {}) => ({ method: 'tools/call', params: { name, argum
   log(py.trim());
   assert(/CONFIDENTIEL/.test(px || '') && /Enquêtés/.test(py) && /CONFIDENTIEL/.test(py), 'table des enquêtés et pseudonymes (.xlsx) avec avertissement');
 
+  // 3.4 : lecteur, mémos en marge, retour à la source, barres continues, recodage depuis une liste
+  await win.evaluate(() => { setView('code'); openDoc(P.documents.find(x => x.name === 'Entretien 01').id); }); await win.waitForTimeout(500);
+  assert(!(await win.$('#dstBtn')) && !!(await win.$('.mbar .mb-play')), '3.4 : lecteur en bas du texte, plus de coche dans l’en-tête');
+  await win.click('.mb-full [data-mb="play"]'); await win.waitForTimeout(1200);
+  const pl = await win.evaluate(() => { const m = MEDIA.get(UI.docId); return [m.currentTime, [...document.querySelectorAll('.mbar')].map(b => b.dataset.doc === UI.docId ? 'ok:' + b.querySelector('.mb-cur').textContent : 'autre')]; }); log(JSON.stringify(pl));
+  assert(pl[0] > 0.3, '3.4 : lecture depuis la barre');
+  await win.evaluate(() => MEDIA.get(UI.docId).pause());
+  const mm = await win.evaluate(() => { const d = docById(UI.docId); const ps = paras(d); const a = createCode('Continu', null, true); addRef(d.id, a.id, ps[1].start, ps[2].end); newMemo('Mémo de test', [{ t: 'pos', id: d.id, start: ps[1].start, end: ps[1].end }]).text = 'Texte'; touch(); return a.id; });
+  await win.waitForTimeout(500);
+  const seg = await win.evaluate(id => [...document.querySelectorAll(`#doc .seg[data-stcode="${id}"]`)].map(g => (g.classList.contains('cu') ? 'u' : '') + (g.classList.contains('cd') ? 'd' : '')).join(','), mm);
+  log('barres : ' + seg); assert(seg === 'd,u', '3.4 : un passage sur deux paragraphes garde une barre continue');
+  await win.click('.mmchip'); await win.waitForSelector('#mmpop.on'); await win.click('#mmpop .mm-text'); await win.keyboard.press('End'); await win.keyboard.type(' modifié'); await win.waitForTimeout(700); await win.keyboard.press('Escape');
+  assert(await win.evaluate(() => P.memos.some(m => m.text === 'Texte modifié')), '3.4 : mémo ouvert et modifié depuis la marge');
+  await win.evaluate(() => { const r = P.refs.find(x => codeById(x.codeId)?.name === 'Continu'); UI.insp = { type: 'refs', ids: [r.id] }; showInspector(); renderInspector(); }); await win.waitForTimeout(200);
+  const pt = await win.evaluate(() => { const s = [...document.querySelectorAll('#doc .ptext span[data-s]')].find(x => !x.className.includes('hl') && !x.className.includes('ts') && !x.className.includes('spk') && x.textContent.trim().length > 6); const r = s.getBoundingClientRect(); return [r.left + 4, r.top + r.height / 2]; });
+  await win.mouse.click(pt[0], pt[1]); await win.waitForTimeout(300);
+  assert(await win.evaluate(() => UI.insp?.type === 'doc' && !UI.activeRef && !document.querySelector('.hdl')), '3.4 : clic dans le texte → volet sur la source, poignées retirées');
+  await win.evaluate(id => { setView('ana'); showList('Continu', P.refs.filter(r => r.codeId === id)); }, mm); await win.waitForTimeout(300);
+  await win.hover('.plitem .ref'); await win.click('.plitem [data-pla="move"]'); await win.waitForSelector('.cpk'); await win.fill('.cpk-q', 'Recodé'); await win.keyboard.press('Enter'); await win.waitForTimeout(300);
+  assert(await win.evaluate(() => P.refs.some(r => codeById(r.codeId)?.name === 'Recodé') && !P.refs.some(r => codeById(r.codeId)?.name === 'Continu') && !!document.querySelector('.plfrom')), '3.4 : passage déplacé vers un nouveau code depuis la liste');
+  await win.evaluate(() => setView('code'));
+
   // garde de version
   mk(ROOT + '/futur'); fs.writeFileSync(ROOT + '/futur/projet-glose.json', JSON.stringify({ app: 'glose', schema: 99, id: 'zz', name: 'Futur', documents: [], codes: [], refs: [] }));
   await win.evaluate(() => closeProject()); await win.waitForTimeout(400);

@@ -162,7 +162,7 @@ function renderInspector0() {
   if (I.type === 'refs') return renderRefsInspector(R, I);
   if (I.type === 'case') return renderCaseInspector(R, caseById(I.id));
   if (I.type === 'memo') return renderMemoInspector(R, memoById(I.id));
-  if (I.type === 'list') { R.innerHTML = `<div class="ihead"><span class="eyebrow">Passages</span><h2>${esc(I.title)}</h2><p class="muted">${I.items.length} passage(s) · cliquez pour ouvrir dans la source (${MOD}[ pour revenir)</p></div><div class="isec"><div class="reflist">${I.items.slice(0, 400).map(x => x.codeId ? refCard(x) : passageCard(x, x.extra || '')).join('')}${I.items.length > 400 ? '<p class="muted">… passages suivants non affichés</p>' : ''}</div></div>`; return; }
+  if (I.type === 'list') return renderPassageList(R, I);
 }
 function attrInput(a, v, data = 'attr') {
   if (a.type === 'choice') { const opts = [...a.options]; if (v && !opts.includes(v)) opts.push(v); return `<select data-${data}="${a.id}"><option value=""></option>${opts.map(o => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}<option value="__new">＋ autre valeur…</option></select>`; }

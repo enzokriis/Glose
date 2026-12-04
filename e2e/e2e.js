@@ -59,8 +59,8 @@ const dlgOk = async win => { await win.waitForSelector('#dlg [data-dok], #dlg [d
   // média
   await win.setInputFiles('#docMedia', CORPUS + '/audio.wav'); await win.waitForTimeout(1500);
   assert(fs.existsSync(PROJ + '/medias-glose') && fs.readdirSync(PROJ + '/medias-glose').length === 1, 'média copié dans le dossier du projet');
-  await win.waitForSelector('.media', { timeout: 5000 }); await win.click('span.ts >> nth=1'); await win.waitForTimeout(500);
-  assert(await win.evaluate(() => document.querySelector('.media').currentTime > 0), 'lecture du média depuis un horodatage');
+  await win.waitForSelector('.mbar', { timeout: 5000 }); await win.click('span.ts >> nth=1'); await win.waitForTimeout(500);
+  assert(await win.evaluate(() => [...MEDIA.values()].some(m => m.currentTime > 0)), 'lecture du média depuis un horodatage');
   // vue double
   await win.evaluate(() => { UI.docId2 = P.documents.find(d => d.name.includes('Séance AN')).id; renderAll(); }); await win.waitForTimeout(300);
   await win.screenshot({ path: SHOTS + '/11-split.png' });

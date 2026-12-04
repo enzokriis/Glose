@@ -1,7 +1,7 @@
 /* ===================== Glose — noyau (v2) ===================== */
 'use strict';
 
-const APP_VERSION = '3.3';
+const APP_VERSION = '3.4';
 const SCHEMA = 4;
 const PROJECT_FILE = 'projet-glose.json';
 const BACKUP_DIR = 'sauvegardes-glose';

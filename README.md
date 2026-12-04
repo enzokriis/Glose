@@ -21,6 +21,7 @@ Glose vérifie ensuite une fois par jour, si vous l’acceptez, qu’une nouvell
 - **Sources** : Word, PDF (y compris scannés, avec reconnaissance de texte intégrée), Markdown/Obsidian, texte, **transcriptions Whisper** (Huma-Num ShareDocs) avec horodatages et locuteurs.
 - **Codage** rapide : fenêtre de codage au clavier, favoris sur les touches 1 à 9, arbre de codes avec définitions, critères d’inclusion et d’exclusion.
 - **Cas** et attributs (import Excel), **locuteurs** et rôles (enquêteur, enquêté…).
+- **Lecteur audio et vidéo** synchronisé avec la transcription, **mémos dans la marge**, recodage depuis les analyses.
 - **Sources rangées en dossiers** (une source peut être dans plusieurs) et **fiche de l’entretien** (date, durée, conditions).
 - **Recherche** dans une source ou tout le corpus ; **analyses** : matrices, co-occurrences, réseau, requêtes, frise ; figures exportables.
 - **Comparer les entretiens** : correspondances entre passages (confirme, contredit, précise…), tableau comparatif par thème, proximité, convergences et silences.

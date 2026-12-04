@@ -1,5 +1,16 @@
 # Journal des versions
 
+## 3.4.0
+
+- Nouveau logo, en léger relief
+- Lecteur audio en bas du texte (lecture, ± 5 s, progression, vitesse, réduction en pastille) ; vidéo dans une fenêtre flottante déplaçable ; paragraphe en cours signalé et suivi du texte ; ⌥ Espace (Windows : Ctrl+Espace) et ⌥←/→
+- Mémos liés à un passage affichés dans la marge, ouverts dans une bulle et modifiables sur place
+- Analyses : dans la liste des passages, déplacer vers un autre code, ajouter un code ou retirer, pour un passage ou une sélection
+- Légende des codes avec le nombre de passages ; un clic isole un code
+- Un passage codé sur plusieurs paragraphes garde une barre continue dans la marge
+- Un clic dans le texte ramène l’inspecteur sur la source et termine l’ajustement des bornes (Échap aussi)
+- La coche « traitée » quitte l’en-tête (elle reste dans la liste, l’inspecteur et le clic droit)
+- Mode d’emploi entièrement refait : nouvelle maquette, sommaire paginé et cliquable, signets, premiers pas en dix minutes, méthodes de travail
 ## 3.3.0
 
 - Version Windows (10 et 11, 64 bits), en plus de la version Mac

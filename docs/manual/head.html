@@ -1,35 +1,137 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><title>Glose — mode d’emploi</title>
 <style>
-@page{size:A4;margin:20mm 18mm 20mm 18mm}
-:root{--ink:#1e1c19;--ink2:#55504a;--mute:#8a837a;--line:#e4ded3;--acc:#2f486e;--paper:#f7f4ee}
-body{font:10.5pt/1.55 "Iowan Old Style","Charter",Georgia,serif;color:var(--ink);margin:0}
-h1,h2,h3,.sans{font-family:-apple-system,"Inter","Segoe UI",system-ui,sans-serif}
-h1{font:italic 600 44pt/1 Georgia,serif;letter-spacing:-1px;margin:0} h1 span{color:#c8553d}
-h2{font-size:17pt;margin:0 0 8pt;color:var(--acc);page-break-after:avoid;border-bottom:1.5pt solid var(--line);padding-bottom:4pt}
-h3{font-size:11.5pt;margin:14pt 0 4pt;page-break-after:avoid}
-p{margin:0 0 7pt;text-align:justify;hyphens:auto}
-section{page-break-before:always}
-.cover{height:250mm;display:flex;flex-direction:column;justify-content:center;page-break-before:auto}
-.cover .sub{font-size:15pt;color:var(--ink2);margin:14pt 0 30pt}
-.cover .meta{font:9.5pt -apple-system,"Inter",sans-serif;color:var(--mute)}
-figure{margin:8pt 0 12pt;page-break-inside:avoid;text-align:center}
-figure img{max-width:100%;max-height:108mm;border:0.75pt solid var(--line);border-radius:4pt}
-.two figure img{max-height:125mm}
-figure.half img{max-width:50%} figure.third img{max-width:46%}
-figcaption{font:8.5pt -apple-system,"Inter",sans-serif;color:var(--mute);margin-top:4pt}
-ul,ol{margin:0 0 8pt;padding-left:16pt} li{margin:2pt 0}
-.box{background:var(--paper);border-left:3pt solid var(--acc);padding:7pt 10pt;margin:8pt 0 10pt;font-size:10pt;page-break-inside:avoid}
-.box.warn{border-left-color:#c8553d}
-.box b:first-child{font-family:-apple-system,"Inter",sans-serif;font-size:9pt;text-transform:uppercase;letter-spacing:.05em;color:var(--acc);display:block;margin-bottom:2pt}
-.box.warn b:first-child{color:#c8553d}
-kbd{font:8.5pt "SF Mono",Menlo,monospace;border:0.75pt solid #ccc;border-bottom-width:1.5pt;border-radius:3pt;padding:0 3pt;background:#fff}
-code{font:8.8pt "SF Mono",Menlo,monospace;background:#f1ece3;padding:0 3pt;border-radius:2pt}
-table{border-collapse:collapse;width:100%;font-size:9.5pt;margin:6pt 0 10pt;page-break-inside:avoid}
-th,td{border-bottom:0.75pt solid var(--line);padding:4pt 6pt;text-align:left;vertical-align:top}
-th{font-family:-apple-system,"Inter",sans-serif;font-size:8.5pt;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
-.toc{columns:2;column-gap:24pt;font-size:10.5pt} .toc div{margin:2pt 0;break-inside:avoid} .toc b{color:var(--acc);font-family:-apple-system,"Inter",sans-serif;margin-right:6pt}
-.ui{font-family:-apple-system,"Inter",sans-serif;font-size:9.5pt;background:#ece6db;border-radius:3pt;padding:0 4pt;white-space:nowrap}
-.two{display:grid;grid-template-columns:40% 1fr;gap:14pt;align-items:start}
+/* ---------- Glose · mode d’emploi : maquette ---------- */
+@font-face{font-family:"Inter Glose";font-style:normal;font-weight:400;src:url(fonts/inter-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Inter Glose";font-style:normal;font-weight:500;src:url(fonts/inter-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Inter Glose";font-style:normal;font-weight:600;src:url(fonts/inter-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Inter Glose";font-style:normal;font-weight:700;src:url(fonts/inter-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"Source Serif 4";font-style:normal;font-weight:400;src:url(fonts/source-serif-4-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Source Serif 4";font-style:italic;font-weight:400;src:url(fonts/source-serif-4-latin-400-italic.woff2) format("woff2")}
+@font-face{font-family:"Source Serif 4";font-style:normal;font-weight:600;src:url(fonts/source-serif-4-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Source Serif 4";font-style:italic;font-weight:600;src:url(fonts/source-serif-4-latin-600-italic.woff2) format("woff2")}
+@font-face{font-family:"Source Serif 4";font-style:normal;font-weight:700;src:url(fonts/source-serif-4-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"Source Serif 4";font-style:italic;font-weight:700;src:url(fonts/source-serif-4-latin-700-italic.woff2) format("woff2")}
+@page{size:A4;margin:19mm 19mm 21mm 19mm;
+  @bottom-left{content:"GLOSE · MODE D’EMPLOI";font:600 6.8pt "Inter Glose",Inter,sans-serif;letter-spacing:.08em;color:#a39b8f;vertical-align:top;padding-top:6mm}
+  @bottom-right{content:counter(page);font:600 7.5pt "Inter Glose",Inter,sans-serif;color:#7d756a;vertical-align:top;padding-top:6mm}}
+@page cover{margin:0;@bottom-left{content:none}@bottom-right{content:none}}
+:root{
+  --ink:#1e1c19;--ink2:#4d4842;--mute:#8a837a;--line:#e6dfd3;--line2:#d8cfc0;
+  --acc:#2f486e;--acc2:#e9eef6;--red:#c8553d;--paper:#f7f3ec;--paper2:#efe8dc;--ok:#3a7d44;--memo:#9a6a14;
+  --serif:"Source Serif 4","Iowan Old Style",Georgia,serif;
+  --sans:"Inter Glose","Inter",-apple-system,"Segoe UI",system-ui,sans-serif;
+  --mono:"DejaVu Sans Mono","SF Mono",Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{font:10pt/1.58 var(--serif);font-optical-sizing:auto;color:var(--ink);margin:0;font-kerning:normal;font-variant-ligatures:common-ligatures}
+p{margin:0 0 6.5pt;text-align:justify;hyphens:auto;orphans:3;widows:3}
+b,strong{font-weight:700}
+a{color:inherit;text-decoration:none}
+h2,h3,h4{font-family:var(--sans);break-after:avoid;color:var(--ink)}
+h3{font-size:11pt;font-weight:650;margin:15pt 0 4pt;letter-spacing:-.1pt}
+h3::before{content:"";display:inline-block;width:5pt;height:5pt;border-radius:1.2pt;background:var(--red);margin:0 6pt 1.3pt 0}
+ul,ol{margin:0 0 7pt;padding-left:15pt} li{margin:1.8pt 0} li::marker{color:var(--mute)}
+section{break-before:auto} section.newpage{break-before:page}
+.small{font-size:9pt} .muted{color:var(--mute)}
+
+/* ---------- couverture ---------- */
+.cover{page:cover;height:297mm;width:210mm;position:relative;overflow:hidden;background:radial-gradient(120% 80% at 85% 0%,#fbf8f2 0%,var(--paper) 55%,var(--paper2) 100%);break-after:page}
+.cover .band{position:absolute;left:0;top:0;bottom:0;width:7mm;background:linear-gradient(var(--red) 0 20%,#d99b2b 20% 38%,var(--acc) 38% 100%)}
+.cover .inner{position:absolute;left:25mm;right:20mm;top:26mm}
+.cover .eyebrow{font:600 8.5pt var(--sans);letter-spacing:.18em;text-transform:uppercase;color:var(--mute)}
+.cover .logo{width:30mm;height:30mm;margin:16mm 0 7mm -2mm;display:block;filter:drop-shadow(0 3mm 4mm rgba(60,40,20,.16))}
+.cover h1{font:italic 700 66pt/0.95 var(--serif);letter-spacing:-2pt;margin:0} .cover h1 span{color:var(--red)}
+.cover .sub{font:400 17pt/1.3 var(--serif);color:var(--ink2);margin:7mm 0 0;max-width:140mm}
+.cover .tags{font:500 9.5pt var(--sans);color:var(--ink2);margin-top:5mm;display:flex;gap:2.5mm}
+.cover .tags span{border:0.6pt solid var(--line2);border-radius:20pt;padding:1.2mm 3.2mm;background:rgba(255,255,255,.55)}
+.cover .shot{position:absolute;left:25mm;right:-18mm;top:140mm;height:128mm;border-radius:3.5mm;overflow:hidden;box-shadow:0 6mm 16mm rgba(40,30,20,.22),0 0 0 0.6pt rgba(40,30,20,.12)}
+.cover .shot img{display:block;width:100%}
+.cover .meta{position:absolute;left:25mm;bottom:12mm;font:500 8.5pt var(--sans);color:var(--mute)}
+.cover .meta b{color:var(--ink)}
+
+/* ---------- guide, sommaire ---------- */
+.kicker{font:600 8pt var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--red);margin:0 0 2.5mm}
+.pagetitle{font:700 24pt/1.1 var(--sans);letter-spacing:-.6pt;margin:0 0 5mm}
+.intro{font-size:11pt;line-height:1.6;color:var(--ink2);max-width:150mm}
+.reading{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm;margin:5mm 0 4mm}
+.reading div{border-top:1.5pt solid var(--ink);padding-top:2mm;font-size:9.4pt;line-height:1.45;color:var(--ink2)}
+.reading b{display:block;font:600 9.5pt var(--sans);color:var(--ink);margin-bottom:1mm}
+.toc{margin-top:2mm}
+.toc .tp{font:600 7.6pt var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--acc);margin:3.6mm 0 1mm;padding-bottom:1.2mm;border-bottom:0.6pt solid var(--line2);display:flex;gap:2.5mm}
+.toc .tp i{font-style:normal;color:var(--mute)}
+.toc a{display:flex;align-items:baseline;gap:2.5mm;padding:.55mm 0;font-size:10pt;line-height:1.4}
+.toc a .n{font:600 9pt var(--sans);color:var(--mute);width:6mm;text-align:right;flex:none}
+.toc a .t{flex:none;max-width:120mm}
+.toc a .d{flex:1;border-bottom:0.8pt dotted var(--line2);transform:translateY(-1.2mm);min-width:6mm}
+.toc a .p{font:600 9.5pt var(--sans);color:var(--ink);width:8mm;text-align:right;flex:none}
+.toc a.x .t{font-style:italic}
+
+/* ---------- nouveautés ---------- */
+.news{display:grid;grid-template-columns:1fr 1fr;gap:3.5mm;margin:4mm 0 6mm}
+.news .card{background:var(--paper);border-radius:2.5mm;padding:3.6mm 4mm 3.2mm;break-inside:avoid}
+.news .card h4{font:600 10pt/1.3 var(--sans);margin:0 0 1.2mm} .news .card p{font-size:9.3pt;line-height:1.45;margin:0;text-align:left;color:var(--ink2)}
+.news .card .ch{font:600 7.5pt var(--sans);color:var(--acc);letter-spacing:.06em;text-transform:uppercase;margin-top:1.8mm;display:block}
+.news.past .card{background:none;border:0.6pt solid var(--line);padding:2.8mm 3.4mm}
+.news.past .card h4{font-size:9.2pt} .news.past .card p{font-size:8.8pt}
+
+/* ---------- parties et chapitres ---------- */
+.part{break-before:page;margin:-1mm 0 9mm;padding:7mm 0 0;border-top:2.5pt solid var(--ink);display:grid;grid-template-columns:30mm 1fr;gap:5mm}
+.part .pn{font:italic 700 46pt/0.9 var(--serif);color:var(--red)}
+.part .pk{font:600 8pt var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--mute)}
+.part h1{font:700 22pt/1.15 var(--sans);letter-spacing:-.5pt;margin:1mm 0 2.5mm}
+.part p{font-size:10.3pt;color:var(--ink2);margin:0;text-align:left}
+.part ol{list-style:none;padding:0;margin:3mm 0 0;display:flex;flex-wrap:wrap;gap:1.5mm}
+.part ol li{font:500 8.6pt var(--sans);color:var(--ink2);background:var(--paper);border-radius:10pt;padding:.8mm 2.6mm;margin:0}
+.part ol li b{color:var(--acc);margin-right:1.2mm}
+.chap{display:grid;grid-template-columns:17mm 1fr;gap:4mm;align-items:start;margin:12mm 0 6mm;padding-top:6mm;border-top:0.8pt solid var(--line2);break-after:avoid;break-inside:avoid}
+.part+.chap,section.newpage>.chap:first-child{margin-top:0;padding-top:0;border-top:0}
+.chap .chn{font:italic 700 34pt/0.9 var(--serif);color:var(--acc);text-align:right;padding-top:1mm}
+.chap h2{font:700 19pt/1.15 var(--sans);letter-spacing:-.4pt;margin:0}
+.chap .lede{font:italic 400 11.4pt/1.45 var(--serif);color:var(--ink2);margin:1.8mm 0 0;text-align:left}
+
+/* ---------- figures ---------- */
+body{counter-reset:fig}
+figure{margin:4mm 0 5mm;break-inside:avoid;text-align:center;counter-increment:fig}
+figure img{max-width:100%;max-height:105mm;border-radius:2mm;box-shadow:0 1.2mm 3.5mm rgba(40,30,20,.13),0 0 0 0.5pt rgba(40,30,20,.14);vertical-align:top}
+figcaption{font:400 8.2pt/1.4 var(--sans);color:var(--mute);margin-top:2.2mm;text-align:center}
+figcaption::before{content:"Figure " counter(fig) " · ";font-weight:650;color:var(--ink2)}
+figure.half img{max-width:55%}
+.two p,.two li{text-align:left;hyphens:manual}
+.two{display:grid;grid-template-columns:42% 1fr;gap:6mm;align-items:start;margin:2mm 0}
 .two.even{grid-template-columns:1fr 1fr}
+.two>figure{margin-top:1mm}
+.two figure img{max-height:118mm}
+.two>div>h3:first-child{margin-top:1mm}
+
+/* ---------- encadrés ---------- */
+.box{background:var(--paper);border-radius:2mm;padding:3.2mm 4mm 3mm 4mm;margin:4mm 0;font-size:9.6pt;line-height:1.5;break-inside:avoid;position:relative;border-left:2.2pt solid var(--acc)}
+.box>b:first-child{display:block;font:600 8pt var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--acc);margin-bottom:1mm}
+.box.warn{border-left-color:var(--red);background:#fbf1ec} .box.warn>b:first-child{color:var(--red)}
+.box.tip{border-left-color:var(--ok);background:#f0f5ee} .box.tip>b:first-child{color:var(--ok)}
+.box p:last-child{margin-bottom:0}
+
+/* ---------- texte d’interface, clavier, code, tableaux ---------- */
+.ui{font:500 8.6pt var(--sans);background:#ece5d8;color:#2b2824;border-radius:1mm;padding:.15mm 1.3mm;white-space:nowrap}
+kbd{font:600 7.8pt var(--sans);border:0.6pt solid #cfc6b8;border-bottom-width:1.4pt;border-radius:1mm;padding:0 1.2mm;background:#fff;color:var(--ink);white-space:nowrap}
+code{font:8.2pt var(--mono);background:#efe9de;padding:0 1mm;border-radius:.8mm}
+table{border-collapse:collapse;width:100%;font-size:9.3pt;line-height:1.45;margin:3mm 0 5mm} tr{break-inside:avoid} thead{display:table-header-group}
+th,td{border-bottom:0.6pt solid var(--line);padding:1.6mm 2mm;text-align:left;vertical-align:top}
+th{font:600 7.6pt var(--sans);color:var(--mute);text-transform:uppercase;letter-spacing:.08em;border-bottom:1pt solid var(--ink)}
+tr:last-child td{border-bottom:0}
+
+/* ---------- prise en main, méthodes ---------- */
+.steps{counter-reset:st;display:grid;grid-template-columns:1fr 1fr;gap:3mm 7mm;margin:4mm 0}
+.steps>div{counter-increment:st;position:relative;padding:0 0 0 11mm;break-inside:avoid}
+.steps>div::before{content:counter(st);position:absolute;left:0;top:-.5mm;width:7.5mm;height:7.5mm;border-radius:50%;background:var(--ink);color:#fff;font:700 10pt/7.5mm var(--sans);text-align:center}
+.steps h4{font:600 10.4pt var(--sans);margin:0 0 1mm} .steps p{font-size:9.5pt;line-height:1.5;text-align:left;margin:0 0 1.5mm}
+.steps figure{margin:2mm 0 0;text-align:left} .steps figure img{max-height:33mm;max-width:100%} .steps figcaption{text-align:left}
+.recipe{border:0.6pt solid var(--line2);border-radius:2.5mm;padding:4.5mm 5mm 3mm;margin:0 0 5mm;break-inside:avoid}
+.recipe h3{margin-top:0;font-size:12pt} .recipe h3::before{display:none}
+.recipe .for{font:500 8.6pt var(--sans);color:var(--mute);margin:-1mm 0 3mm}
+.recipe ol{counter-reset:r;list-style:none;padding:0;margin:0}
+.recipe ol li{counter-increment:r;position:relative;padding:0 0 1.6mm 9mm;font-size:9.8pt}
+.recipe ol li::before{content:counter(r);position:absolute;left:0;top:.1mm;font:700 8.4pt var(--sans);color:var(--acc);background:var(--acc2);border-radius:50%;width:5.6mm;height:5.6mm;text-align:center;line-height:5.6mm}
+.recipe .ref{font:500 8pt var(--sans);color:var(--acc);white-space:nowrap}
 </style></head>

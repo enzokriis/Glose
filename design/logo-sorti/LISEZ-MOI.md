@@ -1,4 +1,4 @@
-# Logo « sorti » — retenu pour la prochaine version
+# Logo « sorti » — logo officiel depuis la version 3.4
 
 Variante du logo avec un relief léger : le G, le point et les barres sont posés sur la plaque
 (ombre portée douce, reflet en haut), lumière venant du haut. Choisie le 3 décembre 2026,
@@ -11,4 +11,4 @@ Variante du logo avec un relief léger : le G, le point et les barres sont posé
 À faire au moment de l'intégration : redessiner les effets proprement à partir du dessin
 vectoriel, prévoir une version sans relief pour les tailles 16 et 32 px, puis régénérer
 `desktop/icons/Glose.icns` et `Glose.ico` (et vérifier l'icône dans les archives publiées).
-L'icône actuelle de l'application n'est pas modifiée.
+Intégré en 3.4 : `desktop/icons/Glose.icns` et `Glose.ico` (logo plat pour 16 et 32 px), `claude-extension/icon.png`, `docs/manual/img/icon.png`.

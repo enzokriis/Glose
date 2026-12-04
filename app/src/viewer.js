@@ -17,7 +17,7 @@ function paneCtx(doc) {
     doc, show, refs: P.refs.filter(r => r.docId === doc.id && !r.orphan).sort((a, b) => a.start - b.start),
     links: P.caseLinks.filter(l => l.docId === doc.id && !l.orphan), rx: P.restricted.filter(x => x.docId === doc.id && !x.orphan), xe: (P.xends || []).filter(x => x.docId === doc.id && !x.orphan),
     marks: [...(doc.marks || [])].sort((a, b) => a.s - b.s), turns: speakerTurns(doc), ps: paras(doc),
-    pages: new Map((doc.pageStarts || []).map((s, i) => [s, i + 1])), media: !!doc.media,
+    pages: new Map((doc.pageStarts || []).map((s, i) => [s, i + 1])), media: !!doc.media, mm: posMemos(doc.id),
     cols: P.settings.margin === 'labels' ? null : stripeCols(doc),
   };
 }
@@ -64,6 +64,7 @@ function paraHtml(ctx, i) {
   }
   let margin = '';
   const extra = [];
+  for (const m of (ctx.mm || []).filter(m => m.start >= p.start && m.start < p.end)) extra.push(memoChipHtml(m));
   for (const l of lP.filter(l => l.start >= p.start)) { const k = caseById(l.caseId); if (k) extra.push(`<button class="chip kchip" data-link="${l.id}" title="Cas : ${esc(k.name)}">◆ ${esc(k.name)}</button>`); }
   for (const x of eP.filter(x => x.start >= p.start)) { const l = (P.xlinks || []).find(k => k.id === x.linkId); const o = xlOther(x); if (l && o) extra.push(`<button class="chip xlchip" data-xend="${x.id}" style="--c:${xlType(l.type)[2]}" title="${esc(xlType(l.type)[1])} — ${esc(docById(o.docId)?.name || '')}, § ${paraIndexAt(docById(o.docId), o.start) + 1}${l.note ? ' — ' + esc(l.note) : ''}">⇄ ${esc(xlType(l.type)[1])}</button>`); }
   for (const x of xP.filter(x => x.start >= p.start)) extra.push(`<button class="chip xchip" data-rx="${x.id}" title="${esc(x.note || 'Passage non citable')}">⊘ non citable</button>`);
@@ -84,21 +85,18 @@ function paneHtml(doc, slot) {
   let body = ''; for (let i = 0; i < ctx.ps.length; i++) body += paraHtml(ctx, i);
   const changed = changedDocs.has(doc.id);
   const privacyBadge = doc.privacy === 'pseudo' ? '<span class="badge">pseudonymisée</span>' : doc.privacy === 'nocite' ? '<span class="badge red">non citable</span>' : '';
-  const legend = ctx.cols && ctx.cols.length ? `<div class="legend">${ctx.cols.slice(0, 14).map(id => `<button class="lg" data-lgcode="${id}" title="${esc(codePath(id))}"><i style="background:${codeById(id).color}"></i>${esc(codeById(id).name)}</button>`).join('')}${ctx.cols.length > 14 ? `<span class="muted small">+${ctx.cols.length - 14}</span>` : ''}</div>` : '';
+  const legend = legendHtml(ctx, slot);
   return `<div class="pane-doc" data-slot="${slot}">
     <div class="docbar">
       <div class="docttl"><span class="kind ${doc.kind}">${doc.kind}</span><h1 title="${esc(doc.name)}">${esc(doc.name)}</h1>${privacyBadge}</div>
       <div class="docbar-r">
         ${changed && slot === 1 ? '<button class="btn warn sm" data-act="reimport">Source modifiée — mettre à jour</button>' : ''}
-        ${slot === 1 ? `<button class="icon dstb${doc.status === 'done' ? ' on' : ''}" id="dstBtn" data-act="toggleDone" title="${doc.status === 'done' ? 'Source traitée — cliquer pour retirer' : 'Marquer la source comme traitée'}">✓</button>` : ''}
         ${slot === 1 ? `<label class="seg">Surlignage <select id="hlMode">${optList([['all', 'tous les codes'], ['focus', 'code sélectionné' + (UI.codeId && codeById(UI.codeId) ? ' (' + codeById(UI.codeId).name + ')' : '')], ['none', 'aucun']], UI.hlMode)}</select></label>
           <button class="icon" data-act="margin" title="Marge : bandes de codage ou étiquettes">${P.settings.margin === 'labels' ? '≡' : '⦀'}</button>
           ${UI.docId2 ? '' : '<button class="icon" data-act="split" title="Comparer avec une autre source">◫</button>'}` : '<button class="icon" data-act="unsplit" title="Fermer la comparaison">✕</button>'}
       </div>
     </div>
     ${legend}
-    ${doc.media ? `<div class="player" data-slot="${slot}"><span class="pl-name">♪ ${esc(doc.media.name)}</span><span class="plHost muted">chargement…</span>
-      <select class="plRate" title="Vitesse">${[0.75, 1, 1.25, 1.5, 2].map(r => `<option value="${r}"${r === (UI.rate || 1) ? ' selected' : ''}>×${r}</option>`).join('')}</select></div>` : ''}
     ${slot === 1 && FIND.open ? findBarHtml() : ''}
     <div class="docscroll" id="${slot === 1 ? 'docscroll' : 'docscroll2'}"><article class="docview ${doc.kind}${P.settings.justify ? ' just' : ''}" lang="fr" id="${slot === 1 ? 'doc' : 'doc2'}" data-doc="${doc.id}" style="--rs:${P.settings.readSize}px;--rw:${P.settings.readWidth}px">${body}</article>
     ${slot === 1 ? '<div class="hint">Sélectionnez un passage pour le coder (touches 1–9 : favoris, R : répéter) · glissez une sélection sur un code · cliquez un passage surligné pour le modifier</div>' : ''}</div></div>`;
@@ -121,17 +119,6 @@ function renderViewer() {
   const h1 = same1 ? paraHeights($('#doc')) : null, h2 = same2 ? paraHeights($('#doc2')) : null;
   c.innerHTML = `<div class="panes${doc2 ? ' split' : ''}">${paneHtml(doc, 1)}${doc2 ? paneHtml(doc2, 2) : ''}</div>`;
   if (h1) applyParaHeights($('#doc'), h1); if (h2) applyParaHeights($('#doc2'), h2);
-  for (const [d, slot] of [[doc, 1], [doc2, 2]]) {
-    if (!d || !d.media) continue;
-    mediaURL(d).then(u => {
-      const pl = $(`.player[data-slot="${slot}"]`); if (!pl) return; const h = $('.plHost', pl);
-      if (!u) { h.textContent = 'fichier média introuvable'; return; }
-      const tag = (d.media.type || '').startsWith('video') ? 'video' : 'audio';
-      h.outerHTML = `<${tag} class="media" data-slot="${slot}" controls src="${u}" preload="metadata"></${tag}>`;
-      $('.media', pl).playbackRate = UI.rate || 1;
-    });
-  }
-  $$('.plRate').forEach(s => s.onchange = () => { UI.rate = +s.value; $$('.media').forEach(m => m.playbackRate = UI.rate); });
   const sc = $('#docscroll'), sc2 = $('#docscroll2');
   if (UI.flash) {
     const f = UI.flash; UI.flash = null;
