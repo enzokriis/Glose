@@ -4,11 +4,15 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      machine:
+        description: Machine macOS (macos-15-intel si les Mac Apple Silicon de GitHub sont saturés)
+        default: macos-latest
 permissions:
   contents: write
 jobs:
   publier:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.machine || 'macos-latest' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
