@@ -215,6 +215,16 @@ const tool = (name, args = {}) => ({ method: 'tools/call', params: { name, argum
   const many = await win.evaluate(async () => { const d = docById(UI.docId); const ps = paras(d); for (let k = 0; k < 18; k++) { const c = createCode('Nombreux ' + k, null, true); const p = ps[k % ps.length]; addRef(d.id, c.id, p.start, p.end, { noUndo: true }); } renderViewer(); await new Promise(r => setTimeout(r, 300)); document.querySelectorAll('#doc .para').forEach(p => fitStripes(p));
     return P.refs.filter(r => r.docId === d.id && !r.orphan).filter(r => !document.querySelector(`#doc .seg[data-s="${r.start}"][data-e="${r.end}"][data-stcode="${r.codeId}"]`)).length; });
   assert(many === 0, '3.4.1 : chaque passage a sa barre, même avec plus de quatorze codes');
+  // 3.4.2 : saisir une date au clavier sans perdre le champ
+  await win.evaluate(() => { UI.insp = { type: 'doc', id: UI.docId }; showInspector(); renderInspector(); }); await win.waitForTimeout(200);
+  const dIn = await win.$('#right input[type="date"]');
+  if (dIn) {
+    await dIn.click({ position: { x: 12, y: 10 } }); for (const k of '12032024') { await win.keyboard.type(k); await win.waitForTimeout(40); }
+    const still = await win.evaluate(() => document.activeElement?.type === 'date'); await win.keyboard.press('Tab'); await win.waitForTimeout(200);
+    const dv = await win.evaluate(() => { const a = P.attributes.find(x => x.type === 'date'); return docById(UI.docId).attrs?.[a.id] || ''; }); log('date : ' + dv);
+    assert(still && /^2024-/.test(dv), '3.4.2 : une date se saisit au clavier jusqu’au bout, puis s’enregistre');
+  } else log('pas d’attribut date dans ce projet');
+  assert(await win.evaluate(() => document.querySelectorAll('.gi').length > 5 && !document.querySelector('.ptext .gi')), '3.4.2 : icônes dessinées, texte des sources intact');
 
   // garde de version
   mk(ROOT + '/futur'); fs.writeFileSync(ROOT + '/futur/projet-glose.json', JSON.stringify({ app: 'glose', schema: 99, id: 'zz', name: 'Futur', documents: [], codes: [], refs: [] }));

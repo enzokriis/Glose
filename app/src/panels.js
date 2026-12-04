@@ -174,7 +174,16 @@ function bindAttrInputs(R, list, target, data = 'attr', after) {
   $$(`[data-${data}]`, R).forEach(el => el.onchange = () => {
     const a = list.find(x => x.id === el.dataset[data]); let v = el.value;
     if (v === '__new') { askText(`Nouvelle valeur pour « ${a.name} »`).then(x => { x = (x || '').trim(); if (x && !a.options.includes(x)) a.options.push(x); target.attrs = target.attrs || {}; if (x) target.attrs[a.id] = x; touch(); if (after) after(); }); return; }
-    target.attrs = target.attrs || {}; target.attrs[a.id] = v; touch(); if (after) after();
+    target.attrs = target.attrs || {}; target.attrs[a.id] = v; touch();
+    // une date se saisit en plusieurs morceaux (jour, mois, année) et « change » à chaque morceau ; pendant le passage
+    // d'un morceau à l'autre, Chromium rend même brièvement la main au document. On enregistre donc tout de suite,
+    // mais on ne redessine l'inspecteur qu'une fois le champ réellement quitté.
+    if (el.type === 'date') { el._dirty = true; return; }
+    if (after) after();
+  });
+  $$(`input[type="date"][data-${data}]`, R).forEach(el => {
+    el.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } });
+    el.addEventListener('blur', () => setTimeout(() => { if (P && el._dirty && document.activeElement !== el && el.isConnected) { el._dirty = false; if (after) after(); } }, 0));
   });
 }
 function renderDocInspector(R, d) {

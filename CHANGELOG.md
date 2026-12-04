@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 3.4.2
+
+- Correction : saisir une date au clavier (attributs d’une source ou d’un cas) faisait perdre le champ en cours de saisie ; la date s’enregistre maintenant au fil de la frappe, et l’inspecteur ne se redessine qu’une fois le champ quitté (ou avec Entrée)
+- Icônes dessinées et plus grandes à la place des symboles typographiques : menus contextuels, flèches de dépliage, arbre des codes et des dossiers, statuts des sources, pastilles de marge, boutons de l’inspecteur
+- Mode d’emploi : captures sans contour, ombre très légère
+
 ## 3.4.1
 
 - Correction : au-delà de quatorze codes dans une source, certains passages n’avaient pas de barre dans la marge. Désormais chaque passage a sa barre, de la couleur de son code ; les passages qui se chevauchent se placent côte à côte, en un minimum de colonnes

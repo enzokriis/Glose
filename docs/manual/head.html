@@ -46,7 +46,7 @@ section{break-before:auto} section.newpage{break-before:page}
 .cover .sub{font:400 17pt/1.3 var(--serif);color:var(--ink2);margin:7mm 0 0;max-width:140mm}
 .cover .tags{font:500 9.5pt var(--sans);color:var(--ink2);margin-top:5mm;display:flex;gap:2.5mm}
 .cover .tags span{border:0.6pt solid var(--line2);border-radius:20pt;padding:1.2mm 3.2mm;background:rgba(255,255,255,.55)}
-.cover .shot{position:absolute;left:25mm;right:-18mm;top:140mm;height:128mm;border-radius:3.5mm;overflow:hidden;box-shadow:0 6mm 16mm rgba(40,30,20,.22),0 0 0 0.6pt rgba(40,30,20,.12)}
+.cover .shot{position:absolute;left:25mm;right:-18mm;top:140mm;height:128mm;border-radius:3.5mm;overflow:hidden;box-shadow:0 6mm 16mm rgba(40,30,20,.18)}
 .cover .shot img{display:block;width:100%}
 .cover .meta{position:absolute;left:25mm;bottom:12mm;font:500 8.5pt var(--sans);color:var(--mute)}
 .cover .meta b{color:var(--ink)}
@@ -94,7 +94,7 @@ section{break-before:auto} section.newpage{break-before:page}
 /* ---------- figures ---------- */
 body{counter-reset:fig}
 figure{margin:4mm 0 5mm;break-inside:avoid;text-align:center;counter-increment:fig}
-figure img{max-width:100%;max-height:105mm;border-radius:2mm;box-shadow:0 1.2mm 3.5mm rgba(40,30,20,.13),0 0 0 0.5pt rgba(40,30,20,.14);vertical-align:top}
+figure img{max-width:100%;max-height:105mm;border-radius:2mm;box-shadow:0 .6mm 2.4mm rgba(40,30,20,.07);vertical-align:top}
 figcaption{font:400 8.2pt/1.4 var(--sans);color:var(--mute);margin-top:2.2mm;text-align:center}
 figcaption::before{content:"Figure " counter(fig) " · ";font-weight:650;color:var(--ink2)}
 figure.half img{max-width:55%}
