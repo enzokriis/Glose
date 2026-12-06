@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 3.6.1
+
+- Mise en page : les grilles de cartes remplissent leurs rangées (Analyses : Croiser sur une ligne, Situer et Comparer côte à côte ; Exports : trois par rangée ; astuces de recherche en deux colonnes) et se centrent sur les grands écrans
+- Livre de codes, journal, fiabilité et pages d’export : contenu centré au lieu d’un grand vide à droite
+
 ## 3.6.0
 
 - Assistance locale : un modèle de langue multilingue (paraphrase-multilingual-mpnet-base-v2, environ 210 Mo, téléchargé une fois depuis les versions GitHub de Glose et vérifié) tourne sur l’ordinateur, dans un processus à part. Aucun texte n’est envoyé ; l’assistance ne fait que proposer. Une seule question au premier projet ; un seul interrupteur dans les Réglages pour tout désactiver (et supprimer le modèle)

@@ -16,7 +16,7 @@ const Z = 1.5;
   win = await app.firstWindow(); win.on('pageerror', e => errs.push(String(e)));
   await app.evaluate(({ BrowserWindow }, z) => { BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(z); }, Z);
   await win.waitForLoadState('domcontentloaded'); await win.setViewportSize({ width: 2160, height: 1350 });
-  await win.evaluate(() => { localStorage.setItem('glose:toured', '1'); localStorage.setItem('glose:ia', 'off'); localStorage.setItem('glose:macKeys', '1'); localStorage.setItem('glose:prefs', JSON.stringify({ updates: false })); localStorage.setItem('glose:lastVersion', '3.5'); });
+  await win.evaluate(() => { localStorage.setItem('glose:toured', '1'); localStorage.setItem('glose:ia', 'off'); localStorage.setItem('glose:macKeys', '1'); localStorage.setItem('glose:prefs', JSON.stringify({ updates: false })); localStorage.setItem('glose:lastVersion', APP_VERSION); });
     await win.reload(); await win.waitForLoadState('domcontentloaded');
   await app.evaluate(({ dialog }, o) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [o] }); dialog.showMessageBox = async () => ({ response: 0 }); }, PROJ);
   await win.waitForTimeout(1200); await win.evaluate(() => { if (document.getElementById('modal').style.display === 'flex') closeModal(); });

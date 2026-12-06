@@ -576,7 +576,18 @@ header .icon.on{color:var(--acc)}
 /* accueil des analyses et galerie des exports */
 .agrp{margin:6px 0 22px} .agrp h2{font:600 11px var(--sans,inherit);letter-spacing:.09em;text-transform:uppercase;color:var(--mute);margin:0 0 10px;display:flex;gap:10px;align-items:baseline}
 .agrp h2 span{text-transform:none;letter-spacing:0;font-weight:400;font-size:12.5px;color:var(--mute)}
-.acards,.xcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;max-width:1100px}
+.pcenter{max-width:1120px;margin:0 auto}
+/* pages de lecture : le contenu se centre au lieu de laisser un grand vide à droite */
+.method2{padding-left:max(30px,calc((100% - 1120px) / 2));padding-right:max(30px,calc((100% - 1120px) / 2))}
+.method2.m-journal,.method2.m-rel{padding-left:max(30px,calc((100% - 900px) / 2));padding-right:max(30px,calc((100% - 900px) / 2))}
+.exports2.xone{padding-left:max(30px,calc((100% - 1060px) / 2));padding-right:max(30px,calc((100% - 1060px) / 2))}
+.m-journal .jadd2,.m-journal .jtool,.m-journal .journal2,.m-rel .relsteps,.m-codebook .cbdoc,.exports2.xone .xgrid{max-width:none}
+/* grilles de cartes : des rangées pleines (4 / 2 + 2 pour les analyses, 3 × 2 pour les exports) */
+.agrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px 12px}
+.agrp{grid-column:span var(--n);margin:0!important;display:flex;flex-direction:column}
+.acards{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:12px;flex:1}
+.xcards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:1180px){.agrid{grid-template-columns:repeat(2,minmax(0,1fr))} .agrp{grid-column:span 2} .acards{grid-template-columns:repeat(2,minmax(0,1fr))} .xcards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .acard{display:flex;gap:14px;align-items:flex-start;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:15px 16px;cursor:pointer;color:var(--ink);font:inherit;transition:border-color .15s,box-shadow .15s,transform .15s}
 .acard:hover{border-color:var(--accb);box-shadow:0 4px 18px rgba(30,40,60,.08);transform:translateY(-1px)} .acard:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .acard.last{border-color:var(--accb)}
@@ -625,7 +636,7 @@ header .icon.on{color:var(--acc)}
 .kwic2{cursor:pointer;line-height:1.55;color:var(--ink2);font-family:var(--serif)} .kwic2 mark{background:var(--mark,#f4dc8a);color:var(--ink);border-radius:3px;padding:0 2px;font-weight:600} .kwic2:hover mark{box-shadow:0 0 0 2px var(--mark,#f4dc8a)}
 .hit2 .already{display:flex;gap:3px} .hit2 .already i{width:8px;height:8px;border-radius:50%;display:block}
 .smore{display:block;padding:8px 12px 10px 86px;font-size:12.5px}
-.stips{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;max-width:900px;margin-top:18px}
+.stips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:900px;margin-top:18px}
 .stips>div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--ink2)} .stips b{color:var(--ink);font-size:13px} .stips code{font-size:11.5px;background:var(--chip);padding:1px 4px;border-radius:4px}
 /* cas */
 .ctool{display:flex;gap:8px;align-items:center;margin:0 0 12px;flex-wrap:wrap}

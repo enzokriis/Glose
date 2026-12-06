@@ -74,11 +74,11 @@ if (!A.tab || A.tab === 'matrix') A.tab = localStorage.getItem('glose:anaLast') 
 function renderAnaHome(C) {
   const last = localStorage.getItem('glose:anaLast');
   const nref = P.refs.filter(r => !r.orphan).length;
-  C.innerHTML = `<div class="pane anahome">
+  C.innerHTML = `<div class="pane anahome"><div class="pcenter">
     <div class="panehead"><h1>Analyses</h1></div>
     <p class="anadesc">${P.documents.length} source(s) · ${P.codes.length} code(s) · ${nref} passage(s) codé(s). Choisissez un outil ; Glose rouvrira le dernier utilisé.</p>
     ${!nref ? '<div class="empty">' + SV('<path d="M4 19V5M4 19h16"/><path d="M8 15l3-4 3 2 4-6"/>') + '<h3>Rien à analyser pour l’instant</h3><p>Codez quelques passages dans l’onglet Codage : les analyses se rempliront d’elles-mêmes.</p></div>' : ''}
-    ${ANA_GROUPS.map(([g, sub, ks]) => `<section class="agrp"><h2>${g}<span>${sub}</span></h2><div class="acards">${ks.map(k => `<button class="acard${k === last ? ' last' : ''}" data-atab="${k}"><span class="aico">${anaIco(k)}</span><span class="atx"><b>${ANA_INFO[k].t}${k === last ? '<em>dernier utilisé</em>' : ''}</b><span>${ANA_INFO[k].d}</span></span></button>`).join('')}</div></section>`).join('')}
+    <div class="agrid">${ANA_GROUPS.map(([g, sub, ks]) => `<section class="agrp" style="--n:${ks.length}"><h2>${g}<span>${sub}</span></h2><div class="acards">${ks.map(k => `<button class="acard${k === last ? ' last' : ''}" data-atab="${k}"><span class="aico">${anaIco(k)}</span><span class="atx"><b>${ANA_INFO[k].t}${k === last ? '<em>dernier utilisé</em>' : ''}</b><span>${ANA_INFO[k].d}</span></span></button>`).join('')}</div></section>`).join('')}</div></div>
   </div>`;
   $$('[data-atab]', C).forEach(b => b.onclick = () => { A.tab = b.dataset.atab; A.sel = null; renderAnalyses(); });
 }
@@ -312,9 +312,9 @@ const X_INFO = [
   renderExport = function () {
     const C = $('#center');
     if (!XP.cur) {
-      C.innerHTML = `<div class="pane exports2"><div class="panehead"><h1>Exports</h1></div>
+      C.innerHTML = `<div class="pane exports2"><div class="pcenter"><div class="panehead"><h1>Exports</h1></div>
         <p class="anadesc">Que voulez-vous produire ? Chaque sortie respecte la confidentialité du projet quand vous le lui demandez (pseudonymes, passages non citables).</p>
-        <div class="xcards">${X_INFO.map(([k, t, d, f, ic]) => `<button class="acard xcard" data-xp="${k}"><span class="aico">${SV(ic)}</span><span class="atx"><b>${t}</b><span>${d}</span><em>${f}</em></span></button>`).join('')}</div></div>`;
+        <div class="xcards">${X_INFO.map(([k, t, d, f, ic]) => `<button class="acard xcard" data-xp="${k}"><span class="aico">${SV(ic)}</span><span class="atx"><b>${t}</b><span>${d}</span><em>${f}</em></span></button>`).join('')}</div></div></div>`;
       $$('[data-xp]', C).forEach(b => b.onclick = () => { XP.cur = b.dataset.xp; renderExport(); });
       return;
     }
