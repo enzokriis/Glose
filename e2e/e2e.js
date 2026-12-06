@@ -71,16 +71,18 @@ const dlgOk = async win => { await win.waitForSelector('#dlg [data-dok], #dlg [d
   await win.evaluate(() => setView('cases')); await win.setInputFiles('#caseImport', ROOT + '/sanctions.xlsx'); await win.waitForSelector('#ciGo'); await win.click('#ciGo'); await win.waitForTimeout(500);
   const n1 = await win.evaluate(() => P.cases.items.length);
   execSync(`${PY} -c "import openpyxl,datetime;wb=openpyxl.load_workbook('${ROOT}/sanctions.xlsx');ws=wb.active;ws.append(['M. Cachin',datetime.date(1923,6,14),'PCF','Censure','Gauche']);ws.append(['Vaillant Couturier',datetime.date(1923,3,12),'PCF','Censure','Gauche']);wb.save('${ROOT}/sanctions.xlsx')"`);
-  await win.click('#caseResync'); await win.waitForTimeout(600);
+  await win.click('.cmore summary'); await win.click('#caseResync'); await win.waitForTimeout(600);
   const n2 = await win.evaluate(() => P.cases.items.length);
   assert(n2 === n1 + 2, `resynchronisation du tableau de cas (${n1} → ${n2})`);
-  await win.click('#caseDups'); await win.waitForTimeout(300); const dups = await win.$$eval('[data-dm]', b => b.length);
+  await win.click('.cmore summary'); await win.click('#caseDups'); await win.waitForTimeout(300); const dups = await win.$$eval('[data-dm]', b => b.length);
   assert(dups >= 2, 'détection des doublons probables');
   await win.click('[data-dm] >> nth=0'); await win.waitForTimeout(200); await win.keyboard.press('Escape');
   assert(await win.evaluate(() => P.cases.items.length) === n2 - 1, 'fusion de cas');
   await win.screenshot({ path: SHOTS + '/20-cases.png' });
   // analyses + figures
-  await win.evaluate(() => setView('ana')); await win.waitForTimeout(300);
+  await win.evaluate(() => { localStorage.removeItem('glose:anaLast'); UI.ana.tab = 'home'; setView('ana'); }); await win.waitForTimeout(300);
+  assert(await win.$$eval('.acard[data-atab]', b => b.length) === 8, 'accueil des analyses : 8 outils en cartes');
+  await win.click('.acard[data-atab="matrix"]'); await win.waitForTimeout(300);
   await win.selectOption('#qpct', 'row'); await win.waitForTimeout(200);
   await win.click('[data-fig="svg"]'); await win.waitForTimeout(500); await win.click('[data-fig="png"]'); await win.waitForTimeout(1500);
   const outs = () => fs.readdirSync(OUT);
@@ -102,8 +104,13 @@ const dlgOk = async win => { await win.waitForSelector('#dlg [data-dok], #dlg [d
   assert(/Nouveau thème/.test(diffTxt) && /Bureau de l’Assemblée/.test(diffTxt), 'comparaison des versions du livre de codes');
   await win.screenshot({ path: SHOTS + '/40-diff.png' }); await win.keyboard.press('Escape');
   // exports
-  await win.evaluate(() => setView('export')); await win.waitForTimeout(200);
-  for (const id of ['#xdocx', '#xmd', '#xrep', '#xqdpx', '#xcsv']) { await win.click(id); await win.waitForTimeout(900); }
+  await win.evaluate(() => { XP.cur = null; setView('export'); }); await win.waitForTimeout(200);
+  assert(await win.$$eval('.xcard[data-xp]', b => b.length) === 6, 'galerie des exports');
+  await win.click('.xcard[data-xp="quotes"]'); await win.waitForTimeout(200);
+  for (const id of ['#xdocx', '#xmd']) { await win.click(id); await win.waitForTimeout(900); }
+  await win.click('.toolsw [data-xp="report"]'); await win.waitForTimeout(200); await win.click('#xrep'); await win.waitForTimeout(900);
+  await win.click('.toolsw [data-xp="data"]'); await win.waitForTimeout(200);
+  for (const id of ['#xqdpx', '#xcsv']) { await win.click(id); await win.waitForTimeout(900); }
   log('exports : ' + outs().join(', '));
   assert(outs().some(f => f.endsWith('.docx')) && outs().some(f => f.endsWith('.html')) && outs().some(f => f.endsWith('.qdpx')) && outs().some(f => f.endsWith('.csv')), 'exports Word, Markdown, rapport HTML, REFI-QDA, CSV via la fenêtre d’enregistrement');
   const md = fs.readFileSync(path.join(OUT, outs().find(f => f.startsWith('Citations') && f.endsWith('.md'))), 'utf8');

@@ -1,7 +1,7 @@
 /* ===================== Glose — noyau (v2) ===================== */
 'use strict';
 
-const APP_VERSION = '3.4';
+const APP_VERSION = '3.5';
 const SCHEMA = 4;
 const PROJECT_FILE = 'projet-glose.json';
 const BACKUP_DIR = 'sauvegardes-glose';
@@ -335,7 +335,21 @@ function touch() {
   setStatus('Modifications…', 'pending'); saveSoon();
 }
 const saveSoon = debounce(() => save(), 900);
-function serialize() { return JSON.stringify(P, (k, v) => k.startsWith('_') ? undefined : v); }
+/* Sérialisation : le texte des sources (l'essentiel du volume) est mis en forme une fois et réutilisé tant qu'il ne
+   change pas ; seul le reste du projet est réécrit à chaque enregistrement. */
+const SER_REP = (k, v) => k.startsWith('_') ? undefined : v;
+const TXT_JSON = new Map();
+function serialize() {
+  const { documents, ...rest } = P;
+  const head = JSON.stringify(rest, SER_REP);
+  const docs = (documents || []).map(d => {
+    let c = TXT_JSON.get(d.id); if (!c || c.text !== d.text) { c = { text: d.text, json: JSON.stringify(d.text ?? '') }; TXT_JSON.set(d.id, c); }
+    const { text, ...meta } = d; const m = JSON.stringify(meta, SER_REP);
+    return m === '{}' ? `{"text":${c.json}}` : `{"text":${c.json},${m.slice(1)}`;
+  });
+  if (TXT_JSON.size > (documents || []).length * 2 + 50) { const ids = new Set((documents || []).map(d => d.id)); for (const k of TXT_JSON.keys()) if (!ids.has(k)) TXT_JSON.delete(k); }
+  return (head === '{}' ? '{' : head.slice(0, -1) + ',') + '"documents":[' + docs.join(',') + ']}';
+}
 async function writeFile(dir, name, data) {
   const fh = await dir.getFileHandle(name, { create: true });
   const w = await fh.createWritable(); await w.write(data); await w.close();   // écriture atomique (fichier temporaire puis remplacement)
@@ -346,7 +360,7 @@ async function save(force) {
   if (SAVE.saving) { saveSoon(); return false; }
   if (!SAVE.dirty && !force) return true;
   SAVE.saving = true; SAVE.dirty = false;
-  const data = serialize(); const size = new Blob([data]).size;
+  const data = serialize(); const bytes = new TextEncoder().encode(data); const size = bytes.length;
   try {
     // 1. miroir de secours dans le navigateur (avant toute écriture disque)
     // dans l'application, l'écriture disque est atomique et vérifiée : le miroir n'est rafraîchi que toutes les 2 minutes (et en cas d'échec)
@@ -362,7 +376,7 @@ async function save(force) {
         log('Modification externe du fichier projet détectée : version mise de côté dans les sauvegardes.');
       }
       // 3. écriture atomique puis relecture de contrôle
-      const w = await fh.createWritable(); await w.write(data); await w.close();
+      const w = await fh.createWritable(); await w.write(bytes); await w.close();
       const back = fh.stat ? await fh.stat() : await fh.getFile();
       if (!back || back.size !== size) throw new Error(`vérification échouée (${back.size} octets écrits au lieu de ${size})`);
       SAVE.fileMod = back.lastModified;

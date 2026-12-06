@@ -70,15 +70,21 @@ function observeParas() { if (!FIT_IO) return; for (const p of $$('article.docvi
    chevauchent prennent des colonnes voisines (attribution gloutonne par début croissant) ; un passage
    garde la même colonne d'un paragraphe à l'autre. Aucun plafond de nombre de codes. */
 function stripeLanes(doc, show) {
+  // attribution par « grappe » de passages qui se chevauchent : modifier un passage ne déplace que les barres de sa grappe
   const refs = P.refs.filter(r => r.docId === doc.id && !r.orphan && (!show || show(r.codeId)) && codeById(r.codeId)).sort((a, b) => a.start - b.start || b.end - a.end);
-  const ends = [], lane = new Map();
-  for (const r of refs) { let k = ends.findIndex(e => e <= r.start); if (k < 0) { k = ends.length; ends.push(0); } ends[k] = r.end; lane.set(r.id, k); }
-  return { lane, n: ends.length, sig: ends.length + ':' + refs.map(r => r.id + lane.get(r.id)).join(',') };
+  const lane = new Map(), ranges = new Map(); let ends = [], reach = -1, n = 0;
+  for (const r of refs) {
+    if (r.start >= reach) ends = [];                  // nouvelle grappe
+    let k = ends.findIndex(e => e <= r.start); if (k < 0) { k = ends.length; ends.push(0); }
+    ends[k] = r.end; reach = Math.max(reach, r.end); lane.set(r.id, k); ranges.set(r.id, [r.start, r.end]); n = Math.max(n, ends.length);
+  }
+  return { lane, ranges, n };
 }
 function laneCells(ctx, inP) {
-  const L = ctx.lanes; if (!L || !L.n) return '';
+  const L = ctx.lanes; if (!L || !L.n || !inP.length) return '';
+  let n = 0; for (const r of inP) { const k = L.lane.get(r.id); if (k != null && k + 1 > n) n = k + 1; }
   const cells = [];
-  for (let k = 0; k < L.n; k++) {
+  for (let k = 0; k < n; k++) {
     const mine = inP.filter(r => L.lane.get(r.id) === k);
     cells.push(mine.length ? `<span class="st on">${mine.map(r => { const c = codeById(r.codeId); return `<i class="seg" data-s="${r.start}" data-e="${r.end}" data-stcode="${c.id}" title="${esc(codePath(c.id))}" style="background:${c.color}"></i>`; }).join('')}</span>` : '<span class="st"></span>');
   }

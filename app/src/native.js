@@ -21,8 +21,8 @@ if (NATIVE) {
     async createWritable() {
       const parts = []; const path = this.path;
       return {
-        write: async d => { if (d instanceof Blob) parts.push(new Uint8Array(await d.arrayBuffer())); else if (typeof d === 'string') parts.push(new TextEncoder().encode(d)); else parts.push(new Uint8Array(d.buffer ? d.buffer : d)); },
-        close: async () => { const n = parts.reduce((s, p) => s + p.length, 0); const all = new Uint8Array(n); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; } await NATIVE.writeAtomic(path, all); },
+        write: async d => { if (d instanceof Blob) parts.push(new Uint8Array(await d.arrayBuffer())); else if (typeof d === 'string') parts.push(new TextEncoder().encode(d)); else parts.push(d instanceof Uint8Array ? d : new Uint8Array(d.buffer ? d.buffer : d)); },
+        close: async () => { if (parts.length === 1) { await NATIVE.writeAtomic(path, parts[0]); return; } const n = parts.reduce((s, p) => s + p.length, 0); const all = new Uint8Array(n); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; } await NATIVE.writeAtomic(path, all); },
       };
     }
     async queryPermission() { return 'granted'; } async requestPermission() { return 'granted'; }

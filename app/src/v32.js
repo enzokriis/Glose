@@ -16,7 +16,13 @@ MQ_REDUCE?.addEventListener?.('change', applyMotion); applyMotion();
 /* retour visuel : le passage qui vient d'être codé s'illumine brièvement */
 function flashRange(docId, s, e, color) {
   const art = $(`article.docview[data-doc="${docId}"]`); if (!art || document.documentElement.classList.contains('nomotion')) return;
-  for (const sp of art.querySelectorAll('.ptext span[data-s]')) { const a = +sp.dataset.s, b = a + sp.textContent.length; if (b > s && a < e) { if (color) sp.style.setProperty('--fl', color); sp.classList.remove('justcoded'); void sp.offsetWidth; sp.classList.add('justcoded'); } }
+  const d = docById(docId); const pa = d ? paraIndexAt(d, s) : -1, pb = d ? paraIndexAt(d, Math.max(s, e - 1)) : -1;
+  const spans = pa >= 0 && pb - pa < 300 ? Array.from({ length: pb - pa + 1 }, (_, k) => $(`.para[data-i="${pa + k}"]`, art)).filter(Boolean).flatMap(p => [...p.querySelectorAll('.ptext span[data-s]')]) : art.querySelectorAll('.ptext span[data-s]');
+  const hit = [];
+  for (const sp of spans) { const a = +sp.dataset.s, b = a + sp.textContent.length; if (b > s && a < e) hit.push(sp); }
+  for (const sp of hit) sp.classList.remove('justcoded');
+  if (hit.length) void art.offsetWidth;
+  for (const sp of hit) { if (color) sp.style.setProperty('--fl', color); sp.classList.add('justcoded'); }
 }
 
 /* ---------- accessibilité : chaque bouton-icône reçoit un nom lisible par VoiceOver ---------- */
@@ -114,6 +120,7 @@ function askUpdateConsent() {
 
 /* ---------- nouveautés de la version ---------- */
 const WHATSNEW = {
+  '3.5': ['Analyses : une page d’accueil qui présente chaque outil, puis un sélecteur pour passer de l’un à l’autre ; Glose rouvre le dernier utilisé', 'Recherche : résultats regroupés par source, contexte plus large, navigation au clavier (↑ ↓, Espace, Entrée), cocher toute une source d’un coup', 'Cas : un vrai tableau, trié d’un clic sur une colonne, modifiable en lot ; le détail d’un cas s’ouvre à droite', 'Méthode : le livre de codes se lit comme un document et se modifie sur place ; le journal devient une chronologie filtrable ; la fiabilité suit trois étapes', 'Exports : une galerie de sorties, chacune avec sa page', 'Les volets latéraux n’apparaissent que s’ils ont quelque chose à montrer ; la colonne de gauche se replie (⌘\\)', 'Beaucoup plus rapide sur les gros corpus (enregistrement, lexique, codage dans un long entretien)'],
   '3.4': ['Nouveau logo, en léger relief', 'Lecteur audio et vidéo en bas du texte (la vidéo flotte dans un coin, déplaçable) ; le paragraphe en cours de lecture est signalé, et le texte peut suivre la lecture', 'Légende des codes plus lisible : un clic isole un code, avec le nombre de passages', 'Les mémos liés à un passage apparaissent dans la marge : un clic les ouvre, modifiables sur place', 'Analyses : dans la liste des passages, déplacez, ajoutez ou retirez un code au survol, ou plusieurs à la fois', 'Un passage codé sur plusieurs paragraphes garde une barre continue', 'Un clic dans le texte ramène le volet de droite sur la source'],
   '3.3': ['Dossiers pour ranger les sources (une source peut être dans plusieurs) : « Par dossier » en haut de la liste', 'Fiche de l’entretien dans l’inspecteur : durée, mode, consentement, conditions…', 'Renommer une source : double-clic ou F2', 'Analyses › Comparer : correspondances entre passages, tableau par thème, proximité, convergences et silences', 'Relier deux passages : clic droit sur une sélection › Relier à un autre passage', 'Table des enquêtés et pseudonymes (Excel), dans Exports', 'Le clignotement prend la couleur du code ; barres de marge à la hauteur exacte du passage'],
   '3.2': ['Vérification des mises à jour (une fois par jour, réglable)', 'Animations sobres ; elles suivent le réglage « Réduire les animations » de macOS', 'Supprimer un code, un cas, un mémo ou un codage se fait tout de suite, avec « Annuler » dans le message', 'Réglages séparés : vos préférences de lecture (pour tous vos projets) et celles du projet', 'Modèles de projet pour la sociologie, l’histoire, la science politique et le droit', 'Premiers pas guidés dans un nouveau projet', 'Aide › Signaler un problème (e-mail ou GitHub, sans données du projet)', 'Recherche dans le corpus beaucoup plus rapide sur les gros corpus', 'Sécurité renforcée : Glose n’accède qu’aux dossiers que vous avez ouverts'],

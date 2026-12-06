@@ -81,7 +81,7 @@ function paraHtml(ctx, i) {
   return html + `<div class="para ${pt ? 'pt-' + pt : ''}" data-i="${i}" data-start="${p.start}" data-end="${p.end}"><span class="pn${role ? ' role-' + role : ''}" title="${turn ? esc(turn.label) + (role ? ' · ' + ROLES[role] : '') : ''}">${i + 1}</span><p class="ptext">${inner || '&nbsp;'}</p><div class="margin">${margin}</div></div>`;
 }
 function paneHtml(doc, slot) {
-  const ctx = paneCtx(doc); doc._cols = ctx.cols ? ctx.cols.join(',') + '|' + ctx.lanes.sig : null;
+  const ctx = paneCtx(doc); doc._cols = ctx.cols ? ctx.cols.join(',') : null; doc._lanes = ctx.lanes;
   let body = ''; for (let i = 0; i < ctx.ps.length; i++) body += paraHtml(ctx, i);
   const changed = changedDocs.has(doc.id);
   const privacyBadge = doc.privacy === 'pseudo' ? '<span class="badge">pseudonymisée</span>' : doc.privacy === 'nocite' ? '<span class="badge red">non citable</span>' : '';
@@ -135,9 +135,18 @@ function renderViewer() {
 /* rendu incrémental : seuls les paragraphes touchés sont redessinés */
 function rerenderRange(docId, start, end) {
   const d = docById(docId); if (!d) return;
-  const cols = P.settings.margin === 'labels' ? null : stripeCols(d).join(',') + '|' + stripeLanes(d, activeCodeFilter()).sig;
-  if (cols !== d._cols) { rerenderViewerKeep(); return; }
-  const ctx = paneCtx(d); const a = paraIndexAt(d, start), b = paraIndexAt(d, Math.max(start, end - 1));
+  const ctx = paneCtx(d);
+  if (ctx.lanes) {
+    // les barres dont la colonne a changé (ou qui ont disparu) sont redessinées avec le passage modifié
+    const old = d._lanes;
+    if (old) { for (const [id, k] of ctx.lanes.lane) if (old.lane.get(id) !== k) { const [s, e] = ctx.lanes.ranges.get(id); start = Math.min(start, s); end = Math.max(end, e); }
+      for (const [id, [s, e]] of old.ranges) if (!ctx.lanes.lane.has(id)) { start = Math.min(start, s); end = Math.max(end, e); } }
+    d._lanes = ctx.lanes;
+  }
+  const cols = ctx.cols ? ctx.cols.join(',') : null;
+  if (cols !== d._cols) { d._cols = cols; if (!$$('.legend').some(l => ((+l.dataset.slot === 2) ? UI.docId2 : UI.docId) === docId)) { rerenderViewerKeep(); return; } for (const l of $$('.legend')) { const slot = +l.dataset.slot; if ((slot === 2 ? UI.docId2 : UI.docId) === docId) l.outerHTML = legendHtml(ctx, slot); } if (typeof fitLegends === 'function') fitLegends(); }
+  const a = paraIndexAt(d, start), b = paraIndexAt(d, Math.max(start, end - 1));
+  if (b - a > 400) { rerenderViewerKeep(); return; }
   for (const art of $$(`article.docview[data-doc="${docId}"]`)) {
     for (let i = a; i <= b; i++) {
       const el = $(`.para[data-i="${i}"]`, art); if (!el) continue;

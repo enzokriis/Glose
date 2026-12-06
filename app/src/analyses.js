@@ -315,19 +315,31 @@ function managePeriods() {
 
 /* ---------- lexique ---------- */
 const STOP_FR = new Set(('au aux avec ce ces dans de des du elle en et eux il ils je la le les leur leurs lui ma mais me même mes moi mon ne nos notre nous on ou par pas pour qu que qui sa se ses son sur ta te tes toi ton tu un une vos votre vous c d j l à m n s t y été étée étées étés étant suis es est sommes êtes sont serai seras sera serons serez seront serais serait serions seriez seraient étais était étions étiez étaient fus fut fûmes fûtes furent sois soit soyons soyez soient fusse fusses fût fussions fussiez fussent ayant eu eue eues eus ai as avons avez ont aurai auras aura aurons aurez auront aurais aurait aurions auriez auraient avais avait avions aviez avaient eut eûmes eûtes eurent aie aies ait ayons ayez aient eusse eusses eût eussions eussiez eussent ceci cela celà cet cette ici ils les leurs quel quels quelle quelles sans soi tout tous toute toutes très plus moins aussi bien comme donc alors car ni si où dont quand puis ainsi encore déjà là cela ça oui non fait faire faut peut être avoir sont dit dire chez entre vers sous après avant depuis pendant contre selon parce quoi chaque autre autres même mêmes rien peu trop assez beaucoup toujours jamais aujourd hui ce qu qu’ c’ d’ l’ j’ n’ s’ m’ t’ effectivement voilà enfin bon ben euh hein alors vraiment justement là-dessus etc').split(/\s+/));
+/* Lexique : chaque source est découpée en mots une seule fois (tant que son texte ne change pas) ; les mots sont
+   numérotés et les comptes se font sur des tableaux d'entiers, ce qui reste instantané sur un très gros corpus. */
+const LEXW = { id: new Map(), w: [] };
+const LEXC = new WeakMap();
+const lexId = w => { let i = LEXW.id.get(w); if (i === undefined) { i = LEXW.w.length; LEXW.w.push(w); LEXW.id.set(w, i); } return i; };
+function lexTokenize(t, out) { for (const m of t.toLowerCase().replace(/[’']/g, ' ').matchAll(/[\p{L}][\p{L}\p{N}-]*/gu)) { let w = m[0]; if (w.endsWith('-') || w.startsWith('-')) w = w.replace(/^-+|-+$/g, ''); if (w) out.push(lexId(w)); } }
+function lexDoc(d) {
+  const c = LEXC.get(d); if (c && c.text === d.text) return c;
+  const ps = paras(d), turns = speakerTurns(d); const toks = []; const at = new Int32Array(ps.length + 1);
+  ps.forEach((p, i) => { at[i] = toks.length; const tr = turns[i]; lexTokenize(d.text.slice(tr && tr.labelEnd > 0 ? tr.labelEnd : p.start, p.end), toks); });
+  at[ps.length] = toks.length;
+  const r = { text: d.text, toks: Int32Array.from(toks), at }; LEXC.set(d, r); return r;
+}
 function lexView() {
   const L = A.lex; const pred = scopePred(A.scope); const dp = scopeDocPred(A.scope);
   const freq = new Map(), dfreq = new Map(); let total = 0;
-  const addText = (t, docId) => {
-    for (const m of t.toLowerCase().matchAll(/[\p{L}][\p{L}\p{N}-]*/gu)) {
-      let w = m[0].replace(/^-+|-+$/g, '');
-      if (w.length < L.min || (L.stop && STOP_FR.has(w))) continue;
-      total++; freq.set(w, (freq.get(w) || 0) + 1);
-      if (!dfreq.has(w)) dfreq.set(w, new Set()); dfreq.get(w).add(docId);
-    }
-  };
-  if (L.src === 'code' && L.code) { for (const r of refsFor(descendants(L.code), pred)) addText(refText(r).replace(/[’']/g, ' '), r.docId); }
-  else for (const d of P.documents.filter(dp)) { const ps = paras(d); ps.forEach(p => { const u = { docId: d.id, start: p.start, end: p.end }; if (pred && !pred(u)) return; let t = d.text.slice(p.start, p.end); const tr = speakerTurns(d)[paraIndexAt(d, p.start)]; if (tr && tr.labelEnd > 0) t = d.text.slice(tr.labelEnd, p.end); addText(t.replace(/[’']/g, ' '), d.id); }); }
+  const addText = (t, docId) => { const ids = []; lexTokenize(t, ids); addIds(ids, 0, ids.length, docId); };
+  let cnt = new Int32Array(0), dlast = new Int32Array(0), dcnt = new Int32Array(0), dn = 0;
+  const grow = () => { if (cnt.length < LEXW.w.length) { const n = LEXW.w.length + 1024; const a = new Int32Array(n); a.set(cnt); cnt = a; const b = new Int32Array(n).fill(-1); b.set(dlast); dlast = b; const c = new Int32Array(n); c.set(dcnt); dcnt = c; } };
+  const ok = []; const okOf = i => { let v = ok[i]; if (v === undefined) { const w = LEXW.w[i]; v = ok[i] = w.length >= L.min && !(L.stop && STOP_FR.has(w)) ? 1 : 0; } return v; };
+  const addIds = (ids, a, b, docId) => { grow(); const dk = docKey(docId); for (let j = a; j < b; j++) { const i = ids[j]; if (!okOf(i)) continue; total++; cnt[i]++; if (dlast[i] !== dk) { dlast[i] = dk; dcnt[i]++; } } };
+  const DK = new Map(); const docKey = id => { let k = DK.get(id); if (k === undefined) { k = dn++; DK.set(id, k); } return k; };
+  if (L.src === 'code' && L.code) { for (const r of refsFor(descendants(L.code), pred)) addText(refText(r), r.docId); }
+  else for (const d of P.documents.filter(dp)) { const lx = lexDoc(d); grow(); const ps = paras(d); for (let i = 0; i < ps.length; i++) { if (pred && !pred({ docId: d.id, start: ps[i].start, end: ps[i].end })) continue; addIds(lx.toks, lx.at[i], lx.at[i + 1], d.id); } }
+  for (let i = 0; i < cnt.length; i++) if (cnt[i]) { freq.set(LEXW.w[i], cnt[i]); dfreq.set(LEXW.w[i], { size: dcnt[i] }); }
   const top = [...freq.entries()].sort((a, b) => b[1] - a[1] || collator.compare(a[0], b[0])).slice(0, 150);
   const max = top[0]?.[1] || 1;
   A._lex = top;

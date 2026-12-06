@@ -1,5 +1,15 @@
 # Journal des versions
 
+## 3.5.0
+
+- Analyses : page d’accueil en cartes (Croiser, Situer, Comparer et synthétiser) ; dans un outil, fil d’Ariane et sélecteur d’outils ; la barre de réglages se tient au-dessus du résultat ; le dernier outil utilisé est rouvert
+- Recherche : grande barre de recherche, options en interrupteurs, recherches récentes ; résultats regroupés par source (repliables, « afficher plus »), contexte élargi, points de couleur pour ce qui est déjà codé ; clavier : ↑ ↓ pour parcourir, Espace pour cocher, Entrée pour ouvrir ; cocher toute une source d’un coup ; « Coder n » avec annulation
+- Cas : tableau trié d’un clic sur l’en-tête, une colonne par attribut, modification sur place, sélection multiple et modification ou suppression en lot ; colonnes Sources et Passages ; détail du cas à droite ; import, resynchronisation, doublons et export rangés dans le menu « ⋯ »
+- Méthode : livre de codes présenté comme un document, avec sommaire, et modifiable sur place (champs qui s’agrandissent, codes sans définition signalés) ; journal en chronologie par jour, filtres et recherche, ⌘↵ pour ajouter une note ; test de fiabilité guidé en trois étapes
+- Exports : galerie des sorties (citations, Obsidian, annexes de méthode, données et autres logiciels, rapport, pseudonymes), chacune sur sa page, avec une ligne par fichier et ce qu’il contient
+- Volets : hors codage, l’inspecteur n’apparaît que lorsqu’il a quelque chose à montrer (il se ferme d’un clic) ; la colonne de gauche se replie (⌘\ ou bouton de l’en-tête), par onglet
+- Performances, mesurées sur cinquante entretiens de huit heures (18 millions de caractères, 15 000 passages codés) : enregistrement trois fois plus rapide, lexique instantané (préparé pendant les temps morts), codage dans un long entretien sans redessiner toute la page, barres de marge calculées par groupe de passages
+
 ## 3.4.2
 
 - Correction : saisir une date au clavier (attributs d’une source ou d’un cas) faisait perdre le champ en cours de saisie ; la date s’enregistre maintenant au fil de la frappe, et l’inspecteur ne se redessine qu’une fois le champ quitté (ou avec Entrée)

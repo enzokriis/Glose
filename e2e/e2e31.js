@@ -10,7 +10,7 @@ const assert = (c, m) => { if (!c) { console.log('✗ ÉCHEC :', m); process.exi
 async function launch() {
   const app = await electron.launch({ timeout: 90000, executablePath: ELECTRON, args: [APP, '--no-sandbox', `--user-data-dir=${UD}`], env: { ...process.env, ELECTRON_DISABLE_SECURITY_WARNINGS: '1' } });
   console.log('• lancement'); const win = await app.firstWindow({ timeout: 60000 }); win.setDefaultTimeout(60000); console.log('• fenêtre ouverte'); await win.waitForLoadState('domcontentloaded'); await win.evaluate(() => localStorage.setItem('glose:prefs', JSON.stringify({ updates: false }))); const errs = [];
-  win.on('pageerror', e => errs.push(String(e))); win.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  win.on('pageerror', e => errs.push(String(e) + ' @ ' + String(e.stack).split('\n').slice(1, 6).join(' | '))); win.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   await win.setViewportSize({ width: 1440, height: 900 }).catch(() => { });
   await app.evaluate(({ dialog, shell }, o) => {
     global.__next = []; dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [global.__next.shift() || o.proj] });
@@ -184,7 +184,7 @@ const tool = (name, args = {}) => ({ method: 'tools/call', params: { name, argum
   assert(await win.$$eval('.xlrow', r => r.length) === 1, 'Comparer : la correspondance est listée');
   await win.screenshot({ path: SHOTS + '/10-comparer.png' });
   for (const s of ['table', 'prox', 'conv']) { await win.click(`[data-cmps="${s}"]`); await win.waitForTimeout(200); }
-  await win.evaluate(() => setView('export')); await win.waitForTimeout(200);
+  await win.evaluate(() => { XP.cur = 'pseudo'; setView('export'); renderExport(); }); await win.waitForTimeout(200);
   await win.click('#xpseudo'); await dlgOk(win); await win.waitForTimeout(1200);
   const px = fs.readdirSync(ROOT).find(f => /pseudonymes.*\.xlsx$/.test(f)); log('table : ' + px);
   const py = px ? spawnSync(PY, ['-c', `import openpyxl,sys; wb=openpyxl.load_workbook(sys.argv[1]); print(wb.sheetnames, wb.worksheets[0]['A1'].value)`, ROOT + '/' + px], { env: { ...process.env, PYTHONIOENCODING: 'utf-8' } }).stdout.toString() : '';
@@ -225,6 +225,48 @@ const tool = (name, args = {}) => ({ method: 'tools/call', params: { name, argum
     assert(still && /^2024-/.test(dv), '3.4.2 : une date se saisit au clavier jusqu’au bout, puis s’enregistre');
   } else log('pas d’attribut date dans ce projet');
   assert(await win.evaluate(() => document.querySelectorAll('.gi').length > 5 && !document.querySelector('.ptext .gi')), '3.4.2 : icônes dessinées, texte des sources intact');
+
+
+  // 3.5 : onglets repensés
+  await win.evaluate(() => { UI.search.q = ''; UI.search.results = []; setView('search'); renderSearch(); }); await win.waitForTimeout(200);
+  await win.fill('#sq', 'e'); await win.press('#sq', 'Enter'); await win.waitForTimeout(300);
+  const nHits = await win.evaluate(() => UI.search.results.length);
+  if (nHits) {
+    await win.evaluate(() => { UI.search.results.forEach(r => r.on = false); renderSearch(); });
+    await win.focus('.hit2'); await win.keyboard.press('ArrowDown'); await win.keyboard.press(' '); await win.waitForTimeout(150);
+    const k = await win.evaluate(() => UI.search.results.filter(r => r.on).length);
+    await win.check('[data-sdocall] >> nth=0'); await win.waitForTimeout(200);
+    const k2 = await win.evaluate(() => { const d = UI.search.results[0].docId; return UI.search.results.filter(r => r.docId === d).every(r => r.on); });
+    assert(k === 1 && k2 && await win.evaluate(() => /^Coder \d+/.test(document.querySelector('#sgo').textContent)), '3.5 recherche : clavier (↓ Espace), cocher une source entière, bouton « Coder n »');
+  }
+  await win.evaluate(() => { if (!P.cases.items.length) { const t = ensureCaseType('Personne'); t.attrs.push({ id: 'a_' + uid(), name: 'Rôle', type: 'text', options: [] }); for (const n of ['Alma', 'Basile', 'Céleste']) P.cases.items.push({ id: 'k_' + uid(), typeId: t.id, name: n, attrs: {} }); UI.caseType = t.id; touch(); } setView('cases'); }); await win.waitForTimeout(200);
+  if (await win.$('.cases2t')) {
+    await win.click('.cases2t th[data-csort="name"]'); await win.waitForTimeout(150);
+    const desc = await win.evaluate(() => { const n = [...document.querySelectorAll('.cases2t td.nm input')].map(i => i.value); return n.length < 2 || n.every((v, i) => !i || collator.compare(n[i - 1], v) >= 0); });
+    const t = await win.evaluate(() => caseTypeById(UI.caseType)); const aid = t.attrs[0]?.id;
+    await win.check('#cAll'); await win.waitForTimeout(150);
+    if (aid) { await win.selectOption('#cbAttr', aid); await win.fill('#cbVal', 'Valeur-lot'); await win.click('#cbSet'); await win.waitForTimeout(200); }
+    const all = await win.evaluate(aid => P.cases.items.filter(k => k.typeId === UI.caseType).every(k => !aid || k.attrs?.[aid] === 'Valeur-lot'), aid);
+    await win.evaluate(() => undo()); await win.waitForTimeout(150);
+    assert(desc && all, '3.5 cas : tri par colonne, modification en lot');
+    await win.evaluate(() => { CS.sel.clear(); renderCases(); });
+    await win.click('.cases2t tbody tr td.num >> nth=0'); await win.waitForTimeout(200);
+    assert(await win.evaluate(() => UI.insp?.type === 'case' && !document.body.classList.contains('noinsp')), '3.5 cas : le détail s’ouvre à droite au clic');
+    await win.click('#right .inspx'); await win.waitForTimeout(150);
+    assert(await win.evaluate(() => document.body.classList.contains('noinsp')), '3.5 : le volet de droite se ferme');
+  }
+  await win.evaluate(() => { UI.insp = null; setView('export'); }); await win.waitForTimeout(150);
+  assert(await win.evaluate(() => document.body.classList.contains('noinsp')), '3.5 : volet de droite absent quand il n’a rien à montrer');
+  const lb = await win.evaluate(() => document.body.classList.contains('noleft')); await win.keyboard.press(process.platform === 'darwin' ? 'Meta+Backslash' : 'Control+Backslash'); await win.waitForTimeout(150);
+  assert(lb !== await win.evaluate(() => document.body.classList.contains('noleft')), '3.5 : colonne de gauche repliable (⌘\\)');
+  await win.evaluate(() => { UI.method.tab = 'codebook'; setView('method'); renderMethod(); }); await win.waitForTimeout(200);
+  const cbOk = await win.evaluate(() => { const t = document.querySelector('.cbdoc textarea[data-cb$="|memo"]'); if (!t) return false; t.value = 'Définition 3.5'; t.dispatchEvent(new Event('input')); return true; }); await win.waitForTimeout(600);
+  assert(cbOk && await win.evaluate(() => P.codes.some(c => c.memo === 'Définition 3.5')), '3.5 livre de codes : édition en place');
+  await win.evaluate(() => { UI.method.tab = 'journal'; renderMethod(); }); await win.waitForTimeout(150);
+  await win.fill('#jNote', 'Note 3.5 très singulière'); await win.keyboard.press(process.platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter'); await win.waitForTimeout(200);
+  await win.click('[data-jf="note"]'); await win.waitForTimeout(150); await win.fill('#jq', 'singulière'); await win.waitForTimeout(450);
+  assert(await win.evaluate(() => document.querySelectorAll('.jent2').length === 1 && /singulière/.test(document.querySelector('.jent2').textContent)), '3.5 journal : ajout au clavier, filtres et recherche');
+  await win.evaluate(() => { UI.method.tab = 'codebook'; }); await win.screenshot({ path: SHOTS + '/35-journal.png' });
 
   // garde de version
   mk(ROOT + '/futur'); fs.writeFileSync(ROOT + '/futur/projet-glose.json', JSON.stringify({ app: 'glose', schema: 99, id: 'zz', name: 'Futur', documents: [], codes: [], refs: [] }));
