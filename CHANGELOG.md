@@ -1,5 +1,18 @@
 # Journal des versions
 
+## 3.6.0
+
+- Assistance locale : un modèle de langue multilingue (paraphrase-multilingual-mpnet-base-v2, environ 210 Mo, téléchargé une fois depuis les versions GitHub de Glose et vérifié) tourne sur l’ordinateur, dans un processus à part. Aucun texte n’est envoyé ; l’assistance ne fait que proposer. Une seule question au premier projet ; un seul interrupteur dans les Réglages pour tout désactiver (et supprimer le modèle)
+- Fenêtre de codage : le code qui correspond au passage est mis en avant en tête de liste (« proposé »), sans être présélectionné ; au survol, le passage déjà codé qui justifie la proposition. Quand rien ne correspond dans la grille, un nom de nouveau code est suggéré, avec le nombre de passages semblables ailleurs dans le corpus. Une proposition écartée est retenue pour la suite
+- Décision prudente, calibrée sur un corpus d’essai : vecteurs centrés sur le corpus, prototype de chaque code (passages, définition, propositions écartées), part lexicale, score ramené à l’ordinaire du code ; une proposition n’apparaît que si elle est nette (à l’essai : un passage sur deux, juste 19 fois sur 20)
+- Clic droit › Passages semblables : la liste à droite, du plus proche au moins proche, à coder d’un coup
+- Inspecteur d’un code (section Assistance) : passages non codés qui pourraient en relever (à coder d’un clic, ou à écarter), passages codés plus proches d’un autre code (déplacer, coder aussi, ou confirmer), codes qui se recoupent, codes aux passages très divers
+- Recherche : section « Proches par le sens » sous les occurrences exactes
+- Option : un point dans la marge signale les paragraphes qui ressemblent à un code (désactivée par défaut)
+- L’analyse de chaque projet est rangée dans son dossier (sous-dossier caché « .glose-ia ») : rien n’est recalculé à la réouverture ni sur un autre ordinateur
+- Réglages refaits : six rubriques (Général, Lecture, Codage, Assistance locale, Claude, Projet), interrupteurs et choix segmentés, aperçu du texte en direct ; chaque groupe dit s’il vaut sur cet ordinateur ou dans ce projet. Les réglages s’ouvrent aussi sans projet
+- Claude : nouvel outil glose_rechercher_sens (recherche par le sens, calcul local, uniquement sur les paragraphes que Claude peut lire, pseudonymisés)
+
 ## 3.5.0
 
 - Analyses : page d’accueil en cartes (Croiser, Situer, Comparer et synthétiser) ; dans un outil, fil d’Ariane et sélecteur d’outils ; la barre de réglages se tient au-dessus du résultat ; le dernier outil utilisé est rouvert

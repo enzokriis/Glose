@@ -33,6 +33,11 @@ contextBridge.exposeInMainWorld('gloseNative', {
   installExtension: () => call('installExtension'),
   // seul un vrai fichier glissé ou choisi par l'utilisateur a un chemin : il devient alors lisible par Glose
   pathForFile: f => { try { const p = webUtils.getPathForFile(f) || null; if (p) ipcRenderer.invoke('grantDropped', p); return fwd(p); } catch { return null; } },
+  ia: {
+    etat: () => call('ia:etat'), installer: () => call('ia:installer'), supprimer: () => call('ia:supprimer'), arreter: () => call('ia:arreter'),
+    embed: texts => call('ia:embed', texts),
+    onEtat: cb => ipcRenderer.on('ia-etat', (_e, s) => cb(s)),
+  },
   onMenu: cb => ipcRenderer.on('menu', (_e, cmd, arg) => cb(cmd, arg)),
   onCloseRequest: cb => ipcRenderer.on('close-request', () => cb()),
   closeReply: ok => ipcRenderer.send('close-reply', ok),

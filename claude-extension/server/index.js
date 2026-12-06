@@ -9,7 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 
-const VERSION = '3.5.0';
+const VERSION = '3.6.0';
 function bridgeDir() {
   if (process.env.GLOSE_BRIDGE) return process.env.GLOSE_BRIDGE;
   const h = os.homedir();
@@ -56,6 +56,7 @@ const TOOLS = [
   { name: 'glose_codes', description: "Arbre des codes du projet, avec la définition, les critères d'inclusion et d'exclusion de chaque code et le nombre de passages codés.", inputSchema: { type: 'object', properties: {} }, ro: true },
   { name: 'glose_passages_code', description: "Passages déjà codés avec un code donné (et ses sous-codes), avec la source et les paragraphes.", inputSchema: { type: 'object', properties: { code: { type: 'string', description: 'Identifiant, nom ou chemin du code (ex. « Régime disciplinaire › Censure »)' }, sous_codes: { type: 'boolean', description: 'Inclure les sous-codes (défaut : oui)' }, limite: { type: 'integer', description: 'Nombre maximal de passages (défaut 60)' } }, required: ['code'] }, ro: true },
   { name: 'glose_rechercher', description: "Recherche plein texte (sans tenir compte des accents ni des majuscules) dans les sources lisibles. Renvoie les paragraphes contenant l'expression.", inputSchema: { type: 'object', properties: { texte: { type: 'string' }, source: { type: 'string', description: 'Limiter à une source (facultatif)' }, limite: { type: 'integer', description: 'Nombre maximal de résultats (défaut 40)' } }, required: ['texte'] }, ro: true },
+  { name: 'glose_rechercher_sens', description: "Recherche par le sens, et non par les mots, dans les sources lisibles : trouve les paragraphes qui parlent de la même chose qu'une idée ou une question, même formulée autrement (synonymes, périphrases). Le calcul est fait sur l'ordinateur du chercheur par l'assistance locale de Glose. Complète glose_rechercher (mots exacts).", inputSchema: { type: 'object', properties: { texte: { type: 'string', description: "L'idée à retrouver, en une phrase (ex. : « le sentiment d'avoir été traité injustement »)." }, limite: { type: 'integer', description: 'Nombre de paragraphes (15 par défaut, 40 au plus).' } }, required: ['texte'] }, ro: true },
   { name: 'glose_selection', description: "Ce que le chercheur regarde en ce moment dans Glose : la source ouverte et le passage sélectionné. Utile quand il dit « ce passage », « ma sélection », « cet entretien ».", inputSchema: { type: 'object', properties: {} }, ro: true },
   { name: 'glose_memos', description: "Mémos analytiques du projet (seulement si le chercheur a choisi de les partager).", inputSchema: { type: 'object', properties: {} }, ro: true },
   { name: 'glose_proposer_codages', description: "Propose au chercheur de coder des passages. Rien n'est modifié : les propositions apparaissent dans Glose, où il les accepte ou les refuse. Citez le passage EXACTEMENT tel qu'il figure dans la source (copie littérale, sans reformulation), avec le numéro de paragraphe. Préférez les codes existants ; un code inexistant sera proposé comme nouveau code.", inputSchema: { type: 'object', properties: { propositions: { type: 'array', minItems: 1, maxItems: 50, items: { type: 'object', properties: { source: { type: 'string', description: 'Identifiant ou nom de la source' }, paragraphe: { type: 'integer', description: 'Numéro du paragraphe (§)' }, citation: { type: 'string', description: 'Passage exact à coder (une phrase à quelques phrases)' }, code: { type: 'string', description: 'Identifiant, nom ou chemin du code' }, parent: { type: 'string', description: 'Pour un nouveau code : code parent (facultatif)' }, justification: { type: 'string', description: 'Pourquoi ce code (une phrase)' } }, required: ['source', 'citation', 'code'] } } }, required: ['propositions'] } },
@@ -167,6 +168,29 @@ function call(name, a = {}) {
   throw new Error('Outil inconnu : ' + name);
 }
 
+/* ---------- recherche par le sens : vecteurs préparés par Glose (seulement les paragraphes lisibles par Claude) ---------- */
+const SENS = { eng: null, dir: null, mtime: 0, meta: null, buf: null };
+function iaInstalled() {
+  const root = path.join(DIR, '..', 'ia'); let best = null;
+  for (const e of (() => { try { return fs.readdirSync(root); } catch { return []; } })()) { try { const o = JSON.parse(fs.readFileSync(path.join(root, e, 'installe.json'), 'utf8')); if (fs.existsSync(path.join(root, e, 'moteur.js'))) best = { dir: path.join(root, e), ...o }; } catch { } }
+  return best;
+}
+async function sens(a) {
+  const ctx = context(); const q = String(a.texte || '').trim(); if (!q) throw new Error('Texte à rechercher vide.');
+  const ia = iaInstalled(); if (!ia) throw new Error("La recherche par le sens demande l'assistance locale de Glose (Réglages › Assistance locale). Utilisez glose_rechercher pour une recherche par mots.");
+  const f = path.join(DIR, 'sens.bin'); let st; try { st = fs.statSync(f); } catch { throw new Error("Glose prépare encore l'analyse par le sens de ce projet ; réessayez dans quelques minutes, ou utilisez glose_rechercher."); }
+  if (st.mtimeMs !== SENS.mtime) { const b = fs.readFileSync(f); if (b.readUInt32LE(0) !== 0x53454e53) throw new Error('Fichier de sens illisible.'); const L = b.readUInt32LE(4); SENS.meta = JSON.parse(b.subarray(8, 8 + L).toString('utf8')); SENS.buf = b.subarray(8 + L); SENS.mtime = st.mtimeMs; }
+  const M = SENS.meta; if (M.projet !== ctx.projet.id) throw new Error("Glose prépare encore l'analyse par le sens de ce projet ; réessayez dans quelques minutes.");
+  if (!SENS.eng || SENS.dir !== ia.dir) { SENS.eng = await require(path.join(ia.dir, 'moteur.js')).createEngine(ia.dir, { threads: 2, prefix: ia.prefixe ?? '', dim: ia.dim }); SENS.dir = ia.dir; }
+  const r = await SENS.eng.embed([q]); const d = r.dim; if (d !== M.dim) throw new Error("L'analyse par le sens doit être refaite dans Glose (modèle mis à jour).");
+  const B = SENS.buf; const n = M.lignes.length; const sc = [];
+  for (let k = 0; k < n; k++) { const o = k * (4 + d); const s = B.readFloatLE(o); let t = 0; for (let x = 0; x < d; x++) t += r.q[x] * B.readInt8(o + 4 + x); sc.push([t * s * r.s[0], k]); }
+  sc.sort((x, y) => y[0] - x[0]); const lim = Math.min(Math.max(1, a.limite || 15), 40); const out = [];
+  for (const [s, k] of sc.slice(0, lim)) { const [src, i] = M.lignes[k]; const so = ctx.sources.find(x => x.id === src); const p = so?.paragraphes[i - 1]; if (!p) continue; out.push(`- ${so.nom}, § ${i} (proximité ${s.toFixed(2)}) : ${p.length > 600 ? p.slice(0, 600) + '…' : p}`); }
+  journal(ctx, 'glose_rechercher_sens', `a recherché par le sens « ${q} » (${out.length} paragraphe(s))`, { texte: q });
+  return out.length ? `Paragraphes les plus proches par le sens de « ${q} » (du plus proche au moins proche ; la proximité est indicative, vérifiez en lisant) :\n\n${out.join('\n')}` : 'Aucun paragraphe lisible.';
+}
+
 /* ---------- protocole MCP (JSON-RPC 2.0 sur stdio, messages séparés par des retours à la ligne) ---------- */
 const send = o => process.stdout.write(JSON.stringify(o) + '\n');
 const PROMPTS = [
@@ -185,8 +209,11 @@ function handle(msg) {
       case 'ping': return reply({});
       case 'tools/list': return reply({ tools: TOOLS.map(t => ({ name: t.name, description: t.description, inputSchema: t.inputSchema, annotations: { readOnlyHint: !!t.ro, openWorldHint: false, destructiveHint: false } })) });
       case 'tools/call': {
-        try { return reply({ content: [{ type: 'text', text: call(params?.name, params?.arguments || {}) }] }); }
-        catch (e) { return reply({ content: [{ type: 'text', text: e.message }], isError: true }); }
+        PENDING++;
+        Promise.resolve().then(() => params?.name === 'glose_rechercher_sens' ? sens(params?.arguments || {}) : call(params?.name, params?.arguments || {}))
+          .then(text => reply({ content: [{ type: 'text', text }] }), e => reply({ content: [{ type: 'text', text: e.message }], isError: true }))
+          .finally(() => { PENDING--; if (ENDED && !PENDING) process.exit(0); });
+        return;
       }
       case 'prompts/list': return reply({ prompts: PROMPTS.map(p => ({ name: p.name, description: p.description, arguments: p.arguments || [] })) });
       case 'prompts/get': {
@@ -199,10 +226,10 @@ function handle(msg) {
     }
   } catch (e) { fail(-32603, e.message); }
 }
-let buf = '';
+let buf = '', PENDING = 0, ENDED = false;
 process.stdin.setEncoding('utf8');
 process.stdin.on('data', chunk => {
   buf += chunk; let i;
   while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!line) continue; let msg; try { msg = JSON.parse(line); } catch { send({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'JSON invalide' } }); continue; } if (Array.isArray(msg)) msg.forEach(handle); else handle(msg); }
 });
-process.stdin.on('end', () => process.exit(0));
+process.stdin.on('end', () => { ENDED = true; if (!PENDING) process.exit(0); });

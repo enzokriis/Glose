@@ -9,7 +9,7 @@ const log = (...a) => console.log('•', ...a);
 const assert = (c, m) => { if (!c) { console.log('✗ ÉCHEC :', m); process.exitCode = 1; } else console.log('✓', m); };
 async function launch() {
   const app = await electron.launch({ timeout: 90000, executablePath: ELECTRON, args: [APP, '--no-sandbox', `--user-data-dir=${UD}`], env: { ...process.env, ELECTRON_DISABLE_SECURITY_WARNINGS: '1' } });
-  console.log('• lancement'); const win = await app.firstWindow({ timeout: 60000 }); win.setDefaultTimeout(60000); console.log('• fenêtre ouverte'); await win.waitForLoadState('domcontentloaded'); await win.evaluate(() => localStorage.setItem('glose:prefs', JSON.stringify({ updates: false }))); const errs = [];
+  console.log('• lancement'); const win = await app.firstWindow({ timeout: 60000 }); win.setDefaultTimeout(60000); console.log('• fenêtre ouverte'); await win.waitForLoadState('domcontentloaded'); await win.evaluate(() => { localStorage.setItem('glose:prefs', JSON.stringify({ updates: false })); localStorage.setItem('glose:ia', 'off'); }); const errs = [];
   win.on('pageerror', e => errs.push(String(e) + ' @ ' + String(e.stack).split('\n').slice(1, 6).join(' | '))); win.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   await win.setViewportSize({ width: 1440, height: 900 }).catch(() => { });
   await app.evaluate(({ dialog, shell }, o) => {
@@ -137,7 +137,7 @@ const tool = (name, args = {}) => ({ method: 'tools/call', params: { name, argum
   assert(!all.includes('Dupont') && all.includes('Durand'), 'Claude : pseudonymisation appliquée');
   const r = mcp([{ method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } } }, { method: 'tools/list' }, tool('glose_etat'), tool('glose_lire_source', { source: 'Entretien 01' }), tool('glose_proposer_codages', { propositions: [{ source: 'Entretien 01', paragraphe: 4, citation: 'Le rappel à l’ordre est bien plus courant', code: 'Rappel à l’ordre', justification: 'sanction la plus fréquente' }] })]);
   log(r[3].result.content[0].text.slice(0, 200).replace(/\n/g, ' ⏎ '));
-  assert(r[1].result.tools.length === 13 && /Durand/.test(r[3].result.content[0].text) && !/2017/.test(r[3].result.content[0].text), 'extension MCP : lecture filtrée');
+  assert(r[1].result.tools.length === 14 && /Durand/.test(r[3].result.content[0].text) && !/2017/.test(r[3].result.content[0].text), 'extension MCP : lecture filtrée');
   await win.waitForFunction(() => AI.sugs.length === 1, null, { timeout: 10000 });
   await win.waitForFunction(() => P.journal.some(j => j.kind === 'claude' && /a lu « Entretien 01 »/.test(j.text)), null, { timeout: 10000 });
   assert(true, 'accès de Claude notés dans le journal');
@@ -267,6 +267,21 @@ const tool = (name, args = {}) => ({ method: 'tools/call', params: { name, argum
   await win.click('[data-jf="note"]'); await win.waitForTimeout(150); await win.fill('#jq', 'singulière'); await win.waitForTimeout(450);
   assert(await win.evaluate(() => document.querySelectorAll('.jent2').length === 1 && /singulière/.test(document.querySelector('.jent2').textContent)), '3.5 journal : ajout au clavier, filtres et recherche');
   await win.evaluate(() => { UI.method.tab = 'codebook'; }); await win.screenshot({ path: SHOTS + '/35-journal.png' });
+
+
+  // 3.6 : fenêtre de réglages
+  await win.evaluate(() => showSettings('general')); await win.waitForSelector('.mbox.settings .stnav');
+  const nTabs = await win.$$eval('.stnav button', b => b.length);
+  await win.click('#stTheme [data-v="dark"]'); await win.waitForTimeout(150);
+  const dark = await win.evaluate(() => localStorage.getItem('glose:theme') === 'dark' && document.documentElement.classList.contains('dark'));
+  await win.click('#stTheme [data-v="auto"]');
+  await win.click('.stnav [data-st="lecture"]'); await win.waitForSelector('#stSize', { state: 'attached' });
+  await win.evaluate(() => { const r = document.querySelector('#stSize'); r.value = 18; r.dispatchEvent(new Event('input')); });
+  const size = await win.evaluate(() => P.settings.readSize === 18 && prefs().readSize === 18 && document.querySelector('#stPrev').style.fontSize === '18px');
+  await win.click('.stnav [data-st="projet"]'); await win.waitForSelector('#stBk', { state: 'attached' });
+  await win.screenshot({ path: SHOTS + '/36-reglages.png' });
+  await win.evaluate(() => { const r = P.settings; r.readSize = 16.5; savePref('readSize', 16.5); closeModal(); });
+  assert(nTabs === 6 && dark && size, 'réglages : six rubriques, thème, taille du texte avec aperçu');
 
   // garde de version
   mk(ROOT + '/futur'); fs.writeFileSync(ROOT + '/futur/projet-glose.json', JSON.stringify({ app: 'glose', schema: 99, id: 'zz', name: 'Futur', documents: [], codes: [], refs: [] }));

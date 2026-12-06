@@ -29,11 +29,12 @@ Glose vérifie ensuite une fois par jour, si vous l’acceptez, qu’une nouvell
 - **Exports** : banque de citations (Word, Markdown), livre de codes, rapport HTML, CSV, **REFI-QDA** (échange avec NVivo, ATLAS.ti, MAXQDA).
 - **Méthode** : journal de codage, mémos, instantanés du livre de codes, fiabilité intra-codeur.
 - **Confidentialité** : sources pseudonymisées ou « ne jamais citer », passages non citables, table de pseudonymisation, table des enquêtés et de leurs pseudonymes (Excel).
+- **Assistance locale** : un modèle de langue tourne sur l’ordinateur (aucun texte envoyé) et met en avant le code qui correspond à un passage, les passages semblables, ce qui pourrait relever d’un code ou serait mieux ailleurs, et cherche par le sens. Il propose, vous décidez ; un interrupteur suffit à tout désactiver.
 - **Claude** (facultatif, désactivé par défaut) : avec Claude Desktop, Claude lit une version filtrée du projet et propose des codages, des définitions ou des correspondances que vous validez.
 
 ## Vos données
 
-Un projet est un **dossier de votre ordinateur** : `projet-glose.json` (lisible, écrit de façon atomique et vérifiée) et des sauvegardes horodatées. Glose ne transmet rien, sauf ce que vous laissez lire à Claude et la vérification des mises à jour (une simple demande de numéro de version à GitHub).
+Un projet est un **dossier de votre ordinateur** : `projet-glose.json` (lisible, écrit de façon atomique et vérifiée) et des sauvegardes horodatées. Glose ne transmet rien, sauf ce que vous laissez lire à Claude et la vérification des mises à jour (une simple demande de numéro de version à GitHub). L’assistance locale télécharge une fois son modèle depuis les versions GitHub de Glose ; son analyse (des nombres, pas du texte) est rangée dans le dossier du projet (`.glose-ia`).
 
 ## Un problème, une idée ?
 

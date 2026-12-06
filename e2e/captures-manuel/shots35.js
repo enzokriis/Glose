@@ -16,7 +16,7 @@ const Z = 1.5;
   win = await app.firstWindow(); win.on('pageerror', e => errs.push(String(e)));
   await app.evaluate(({ BrowserWindow }, z) => { BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(z); }, Z);
   await win.waitForLoadState('domcontentloaded'); await win.setViewportSize({ width: 2160, height: 1350 });
-  await win.evaluate(() => { localStorage.setItem('glose:toured', '1'); localStorage.setItem('glose:macKeys', '1'); localStorage.setItem('glose:prefs', JSON.stringify({ updates: false })); localStorage.setItem('glose:lastVersion', '3.5'); });
+  await win.evaluate(() => { localStorage.setItem('glose:toured', '1'); localStorage.setItem('glose:ia', 'off'); localStorage.setItem('glose:macKeys', '1'); localStorage.setItem('glose:prefs', JSON.stringify({ updates: false })); localStorage.setItem('glose:lastVersion', '3.5'); });
     await win.reload(); await win.waitForLoadState('domcontentloaded');
   await app.evaluate(({ dialog }, o) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [o] }); dialog.showMessageBox = async () => ({ response: 0 }); }, PROJ);
   await win.waitForTimeout(1200); await win.evaluate(() => { if (document.getElementById('modal').style.display === 'flex') closeModal(); });
@@ -41,6 +41,7 @@ const Z = 1.5;
   await go(() => { UI.insp = null; renderInspector(); UI.ana.tab = 'cooc'; renderAnalyses(); }); await S('cooc');
   await go(() => { UI.ana.tab = 'net'; renderAnalyses(); }, 900); await S('net');
   await go(() => { UI.ana.tab = 'time'; renderAnalyses(); }); await S('time');
+  await go(() => { UI.ana.tab = 'lex'; renderAnalyses(); }); await S('lex');
   // cas
   await go(() => { UI.insp = null; setView('cases'); });
   await S('cases');
@@ -58,6 +59,7 @@ const Z = 1.5;
   // exports
   await go(() => { XP.cur = null; setView('export'); }); await S('export');
   await go(() => { XP.cur = 'quotes'; renderExport(); }); await S('export-quotes');
+  await go(() => { XP.cur = 'method'; renderExport(); }); await S('export-method', [0, 56, 1440, 380]);
   console.log('erreurs', JSON.stringify(errs));
   await app.close();
 })().catch(e => { console.error(e); process.exitCode = 1; }).finally(() => setTimeout(() => process.exit(), 300));

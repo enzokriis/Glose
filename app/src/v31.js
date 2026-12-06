@@ -498,10 +498,10 @@ async function deleteProjectDialog(path, name) {
         if (current) { await closeProject(true); }
         if (native) {
           if (all) await NATIVE.trash(folder);
-          else for (const x of [PROJECT_FILE, BACKUP_DIR, MEDIA_DIR, LOCK_FILE]) { const p = pjoin(folder, x); if (await NATIVE.stat(p)) await NATIVE.trash(p); }
+          else for (const x of [PROJECT_FILE, BACKUP_DIR, MEDIA_DIR, LOCK_FILE, '.glose-ia']) { const p = pjoin(folder, x); if (await NATIVE.stat(p)) await NATIVE.trash(p); }
           localStorage.setItem('glose:recent', JSON.stringify(recentList().filter(r => r.path !== folder)));
         } else if (FS.dir) {
-          const dir = FS.dir; for (const x of [PROJECT_FILE, BACKUP_DIR, MEDIA_DIR]) { try { await dir.removeEntry(x, { recursive: true }); } catch { } }
+          const dir = FS.dir; for (const x of [PROJECT_FILE, BACKUP_DIR, MEDIA_DIR, '.glose-ia']) { try { await dir.removeEntry(x, { recursive: true }); } catch { } }
           await idbDel('lastDir');
         }
         if (id) await idbDel('mirror:' + id);

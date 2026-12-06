@@ -61,6 +61,12 @@ jobs:
         timeout-minutes: 12
         run: node e2e31.js
         env: { GLOSE_APP: '${{ github.workspace }}/desktop', GLOSE_CORPUS: '${{ github.workspace }}/app/testcorpus', GLOSE_EXT: '${{ github.workspace }}/claude-extension/server/index.js', GLOSE_SHOTS: '${{ runner.temp }}/shots' }
+      - name: Tests de bout en bout (assistance locale, vrai modèle)
+        if: always()
+        working-directory: e2e
+        timeout-minutes: 15
+        run: node e2e36.js
+        env: { GLOSE_APP: '${{ github.workspace }}/desktop', GLOSE_EXT: '${{ github.workspace }}/claude-extension/server/index.js', GLOSE_SHOTS: '${{ runner.temp }}/shots' }
       - name: Archive Windows (fabrication et contrôle)
         if: matrix.cle == 'windows'
         run: node scripts/package-win.mjs

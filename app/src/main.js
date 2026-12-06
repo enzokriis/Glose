@@ -305,7 +305,7 @@ function doAct(act, arg) {
 /* commandes des menus de l'application Mac */
 NATIVE?.onMenu(async (cmd, arg) => {
   if ($('#dlg').style.display === 'flex') return;
-  const needP = !['report', 'checkUpdates', 'aiInstall', 'newProject', 'openProject', 'openRecent', 'clearRecent', 'about', 'help', 'tour', 'theme'].includes(cmd);
+  const needP = !['report', 'settings', 'checkUpdates', 'aiInstall', 'newProject', 'openProject', 'openRecent', 'clearRecent', 'about', 'help', 'tour', 'theme'].includes(cmd);
   if (needP && !P) return;
   switch (cmd) {
     case 'newProject': case 'openProject': { try { const d = await showDirectoryPicker(); if (await openProject(d)) { $('#start').style.display = 'none'; renderAll(); } } catch (e) { if (e.name !== 'AbortError') toast(e.message, 'err'); } break; }
@@ -385,7 +385,7 @@ document.addEventListener('click', e => {
   if (g('.mitem[data-memo], .mpill[data-memo], .memocard[data-memo]', el => { UI.insp = { type: 'memo', id: el.dataset.memo }; showInspector(); renderLeft(); renderInspector(); })) return;
   if (g('.cbar[data-code], .tag[data-code]', el => { UI.codeId = el.dataset.code; UI.leftTab = 'codes'; UI.insp = { type: 'code', id: el.dataset.code }; renderLeft(); renderInspector(); })) return;
   if (g('[data-open]', el => { const r = P.refs.find(x => x.id === el.dataset.open); if (r) { const keep = UI.insp; openDoc(r.docId, r); if (['code', 'case', 'memo', 'list'].includes(keep?.type)) { UI.insp = keep; renderInspector(); } } })) return;
-  if (g('[data-goto-doc]', el => { const keep = UI.insp; openDoc(el.dataset.gotoDoc, { start: +el.dataset.s, end: +el.dataset.e }); if (['code', 'case', 'memo', 'list'].includes(keep?.type)) { UI.insp = keep; renderInspector(); } })) return;
+  if (g('[data-goto-doc]', el => { const keep = UI.insp; openDoc(el.dataset.gotoDoc, { start: +el.dataset.s, end: +el.dataset.e }); if (['code', 'case', 'memo', 'list', 'sim'].includes(keep?.type)) { UI.insp = keep; renderInspector(); } })) return;
 });
 document.addEventListener('dblclick', e => { const n = e.target.closest('.cnode'); if (n) { e.preventDefault(); startRename(n.dataset.code); } });
 document.addEventListener('mousedown', e => { UI._altSel = e.altKey; });

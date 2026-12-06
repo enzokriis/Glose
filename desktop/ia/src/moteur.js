@@ -20,7 +20,7 @@ async function createEngine(dir, opts = {}) {
   const tok = new Tokenizer(loadJson(path.join(dir, 'tokenizer.json')), loadJson(path.join(dir, 'tokenizer_config.json')));
   const threads = Math.max(1, opts.threads || 2);
   const session = await ort.InferenceSession.create(path.join(dir, 'modele.onnx'), { intraOpNumThreads: threads, interOpNumThreads: 1, graphOptimizationLevel: 'all', executionMode: 'sequential' });
-  const names = session.inputNames; const prefix = opts.prefix || 'query: ';
+  const names = session.inputNames; const prefix = opts.prefix ?? '';
   const eos = tok.model.tokens_to_ids.get('</s>') ?? 2, pad = tok.model.tokens_to_ids.get('<pad>') ?? 1;
   let dim = opts.dim || 384;
   function encode(t) {

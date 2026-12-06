@@ -161,6 +161,9 @@ ipcMain.handle('installExtension', safe(async () => {
   return { path: dst, err };
 }));
 
+/* ---------- assistance locale (modèle de sens, calcul sur l'ordinateur) ---------- */
+require('./ia/gestion').register(ipcMain, safe, (ch, v) => { if (win && !win.isDestroyed()) win.webContents.send(ch, v); });
+
 /* ---------- reconnaissance de texte (OCR), entièrement locale ---------- */
 let ocrWorker = null, ocrLang = null;
 ipcMain.handle('ocrImage', safe(async (png, lang = 'fra') => {

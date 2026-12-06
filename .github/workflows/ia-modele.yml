@@ -70,3 +70,10 @@ jobs:
           EOF
           sed -i 's/^          //' notes.md
           gh release create "$T" --prerelease --latest=false --title "Assistance locale de Glose ($T)" --notes-file notes.md out/*
+      - name: Retirer les anciennes versions du modèle
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          T="${{ inputs.etiquette }}"
+          for t in $(gh release list --limit 100 --json tagName -q '.[].tagName'); do
+            case "$t" in ia-*) [ "$t" != "$T" ] && gh release delete "$t" --yes --cleanup-tag || true ;; esac
+          done

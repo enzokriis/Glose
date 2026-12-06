@@ -88,7 +88,8 @@ const SR = { more: new Map(), fold: new Set(), hist: (() => { try { return JSON.
 const SEARCH_PAGE = 30;
 renderSearch = function () {
   const S = UI.search; const C = $('#center');
-  const byDoc = new Map(); for (const r of S.results) { if (!byDoc.has(r.docId)) byDoc.set(r.docId, []); byDoc.get(r.docId).push(r); }
+  const exactR = S.results.filter(r => !r.sem), semR = S.results.filter(r => r.sem);
+  const byDoc = new Map(); for (const r of exactR) { if (!byDoc.has(r.docId)) byDoc.set(r.docId, []); byDoc.get(r.docId).push(r); }
   const idxOf = new Map(S.results.map((r, i) => [r, i]));
   const refsBy = new Map(); if (S.results.length) for (const x of P.refs) { if (x.orphan || !byDoc.has(x.docId)) continue; if (!refsBy.has(x.docId)) refsBy.set(x.docId, []); refsBy.get(x.docId).push(x); }
   const nOn = S.results.filter(r => r.on).length;
@@ -127,14 +128,15 @@ renderSearch = function () {
     ${S.error ? `<p class="err">${esc(S.error)}</p>` : ''}
     ${S.results.length ? `
     <div class="sres-bar">
-      <span><b>${S.results.length.toLocaleString('fr-FR')}</b> occurrence${S.results.length > 1 ? 's' : ''} dans <b>${byDoc.size}</b> source${byDoc.size > 1 ? 's' : ''}${S.results.length > 3000 ? ' (limitée aux 3 000 premières)' : ''}</span>
+      <span>${exactR.length ? `<b>${exactR.length.toLocaleString('fr-FR')}</b> occurrence${exactR.length > 1 ? 's' : ''} dans <b>${byDoc.size}</b> source${byDoc.size > 1 ? 's' : ''}${exactR.length > 3000 ? ' (limitée aux 3 000 premières)' : ''}` : 'Aucune occurrence exacte'}${semR.length ? ` · <b>${semR.length}</b> proche${semR.length > 1 ? 's' : ''} par le sens` : ''}</span>
       <span class="sel"><span id="sOnCount">${nOn}</span> cochée${nOn > 1 ? 's' : ''} · <button class="lnk" id="sall">tout</button> / <button class="lnk" id="snone">rien</button></span>
       <span class="sact">Coder <select id="scode" aria-label="Code"><option value="__new">＋ nouveau code…</option>${codeOptions(UI.codeId)}</select>
         par <select id="sunit" aria-label="Unité"><option value="hit">occurrence</option><option value="sent" selected>phrase</option><option value="para">paragraphe</option><option value="turn">tour de parole</option></select>
         <button class="btn primary sm" id="sgo"${nOn ? '' : ' disabled'}>Coder ${nOn}</button></span>
     </div>
     <p class="skeys muted small">↑ ↓ pour parcourir · Espace pour cocher · Entrée pour ouvrir dans la source</p>
-    <div class="sres2">${[...byDoc.entries()].map(docBlock).join('')}</div>` : (S.q && !S.error ? `<div class="empty">${SV('<circle cx="10.8" cy="10.8" r="6.3"/><path d="M15.4 15.4l4.6 4.6M8.5 10.8h4.6"/>')}<h3>Aucune occurrence de « ${esc(S.q)} »</h3><p>Essayez sans « mot entier », avec « sans accents », ou élargissez la portée.</p></div>` : `<div class="stips">
+    <div class="sres2">${[...byDoc.entries()].map(docBlock).join('')}${semR.length ? `<section class="sdoc2 ssem"><div class="sdh">${typeof SPARK !== 'undefined' ? SPARK : ''}<b>Proches par le sens</b><span class="muted small">ne contiennent pas « ${esc(S.q)} », mais en parlent</span></div><div class="shits">${semR.map(r => { const i = idxOf.get(r); const d = docById(r.docId); const t = d.text.slice(r.start, r.end).replace(/\n/g, ' ¶ '); const coded = P.refs.filter(x => x.docId === r.docId && !x.orphan && x.start < r.end && x.end > r.start).map(x => codeById(x.codeId)).filter(Boolean);
+      return `<div class="hit2${r.on ? ' on' : ''}" data-hitrow="${i}" tabindex="-1"><input type="checkbox" data-hit="${i}"${r.on ? ' checked' : ''} aria-label="Cocher ce passage"><span class="pn">§ ${paraIndexAt(d, r.start) + 1}</span><div class="kwic2" data-goto="${i}" title="Ouvrir dans la source"><span class="semsrc">${esc(d.name)}</span> ${esc(t.length > 320 ? t.slice(0, 320) + '…' : t)}</div><span class="already">${coded.map(c => `<i style="background:${c.color}" title="déjà codé : ${esc(c.name)}"></i>`).join('')}</span></div>`; }).join('')}</div></section>` : ''}</div>` : (S.q && !S.error ? `<div class="empty">${SV('<circle cx="10.8" cy="10.8" r="6.3"/><path d="M15.4 15.4l4.6 4.6M8.5 10.8h4.6"/>')}<h3>Aucune occurrence de « ${esc(S.q)} »</h3><p>Essayez sans « mot entier », avec « sans accents », ou élargissez la portée.</p></div>` : `<div class="stips">
       <div><b>Sans accents</b><span>« deontologie » trouve « déontologie ».</span></div>
       <div><b>Sans « mot entier »</b><span>« sanction » trouve aussi « sanctions », « sanctionner ».</span></div>
       <div><b>Expression régulière</b><span><code>censure (simple|avec exclusion)</code>, <code>rappels? à l.ordre</code></span></div>

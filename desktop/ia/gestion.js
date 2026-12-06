@@ -7,7 +7,7 @@ const fs = require('fs'); const fsp = fs.promises;
 const path = require('path'); const os = require('os'); const zlib = require('zlib'); const crypto = require('crypto');
 const { pipeline } = require('stream/promises'); const { Readable } = require('stream');
 
-const TAG = 'ia-1';
+const TAG = 'ia-2';
 const MANIFEST = `https://github.com/enzokriis/Glose/releases/download/${TAG}/manifeste.json`;
 const base = () => path.join(app.getPath('userData'), 'ia');
 const dir = () => path.join(base(), TAG);
@@ -116,7 +116,8 @@ function start() {
       else if (code !== 0) crashes++;
     });
     engine = p;
-    p.postMessage({ t: 'init', dir: dir(), threads: threads() });
+    const inst = (() => { try { return JSON.parse(fs.readFileSync(path.join(dir(), 'installe.json'), 'utf8')); } catch { return {}; } })();
+    p.postMessage({ t: 'init', dir: dir(), threads: threads(), prefix: inst.prefixe ?? '', dim: inst.dim || 768 });
   });
   engineReady.catch(() => { crashes++; engineReady = null; });
   return engineReady;
