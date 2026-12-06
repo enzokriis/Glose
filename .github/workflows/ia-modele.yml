@@ -51,7 +51,9 @@ jobs:
           cp $B/linux/x64/onnxruntime_binding.node out/linux-x64--onnxruntime_binding.node
           cp $B/linux/x64/libonnxruntime.so.1 out/linux-x64--libonnxruntime.so.1
           for f in vcrt/*.dll; do cp "$f" "out/win32-x64--$(basename "$f" | tr 'A-Z' 'a-z')"; done
-          cp ort/package/LICENSE* out/LICENCE-onnxruntime.txt 2>/dev/null || curl -fsSL -o out/LICENCE-onnxruntime.txt https://raw.githubusercontent.com/microsoft/onnxruntime/main/LICENSE
+          printf 'ONNX Runtime %s — Copyright (c) Microsoft Corporation — licence MIT
+https://github.com/microsoft/onnxruntime
+' "$ORT" > out/LICENCE-onnxruntime.txt
       - name: Fiche de la version
         run: python3 scripts/ia-manifeste.py out "${{ inputs.etiquette }}" "$ORT"
       - name: Publier
