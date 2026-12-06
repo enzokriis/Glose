@@ -359,13 +359,13 @@ async function save(force) {
   if (!P || FS.mode === 'demo') return true;
   if (SAVE.saving) { saveSoon(); return false; }
   if (!SAVE.dirty && !force) return true;
-  SAVE.saving = true; SAVE.dirty = false;
+  SAVE.saving = true; SAVE.dirty = false; const Pj = P;
   const data = serialize(); const bytes = new TextEncoder().encode(data); const size = bytes.length;
   try {
     // 1. miroir de secours dans le navigateur (avant toute écriture disque)
     // dans l'application, l'écriture disque est atomique et vérifiée : le miroir n'est rafraîchi que toutes les 2 minutes (et en cas d'échec)
     const native = typeof NATIVE !== 'undefined' && NATIVE && FS.mode === 'fs';
-    if (!native || Date.now() - SAVE.lastMirror > 120000) { await idbSet('mirror:' + P.id, { modified: P.modified, name: P.name, data }).catch(e => console.warn('miroir', e)); SAVE.lastMirror = Date.now(); }
+    if (!native || Date.now() - SAVE.lastMirror > 120000) { await idbSet('mirror:' + Pj.id, { modified: Pj.modified, name: Pj.name, data }).catch(e => console.warn('miroir', e)); SAVE.lastMirror = Date.now(); }
     if (FS.mode === 'fs' && FS.dir) {
       const fh = await FS.dir.getFileHandle(PROJECT_FILE, { create: true });
       // 2. modification externe ? (synchronisation cloud, autre ordinateur…)
@@ -380,18 +380,18 @@ async function save(force) {
       const back = fh.stat ? await fh.stat() : await fh.getFile();
       if (!back || back.size !== size) throw new Error(`vérification échouée (${back.size} octets écrits au lieu de ${size})`);
       SAVE.fileMod = back.lastModified;
-      if (Date.now() - SAVE.lastBackup > (P.settings.backupMin || 15) * 60000) await backup('auto', data);
+      if (Date.now() - SAVE.lastBackup > (Pj.settings.backupMin || 15) * 60000) await backup('auto', data);
     } else {
       await idbSet('project', data);
       const chk = await idbGet('project'); if (!chk || chk.length !== data.length) throw new Error('vérification du stockage navigateur échouée');
-      if (Date.now() - SAVE.lastBackup > (P.settings.backupMin || 15) * 60000) await backup('auto', data);
+      if (Date.now() - SAVE.lastBackup > (Pj.settings.backupMin || 15) * 60000) await backup('auto', data);
     }
     SAVE.lastOk = Date.now(); SAVE.failures = 0; if (NATIVE && !SAVE.dirty) NATIVE.setDirty(false);
     setStatus('Enregistré · ' + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }), 'ok');
     return true;
   } catch (e) {
     console.error(e); SAVE.dirty = true; SAVE.failures++;
-    idbSet('mirror:' + P.id, { modified: P.modified, name: P.name, data }).catch(() => { }); SAVE.lastMirror = Date.now();
+    idbSet('mirror:' + Pj.id, { modified: Pj.modified, name: Pj.name, data }).catch(() => { }); SAVE.lastMirror = Date.now();
     setStatus('Non enregistré — cliquer ici', 'err');
     toast('Enregistrement impossible : ' + e.message + '. Une copie de secours est gardée dans le navigateur ; téléchargez une sauvegarde par précaution.', 'err', 10000);
     if (SAVE.failures < 4) setTimeout(() => save(), 4000 * SAVE.failures);
