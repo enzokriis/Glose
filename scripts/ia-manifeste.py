@@ -16,7 +16,7 @@ def item(src, local):
     gz = os.path.getsize(p + ".gz"); os.remove(p)
     return {"nom": local, "url": BASE + src + ".gz", "taille": size, "taille_gz": gz, "sha256": h}
 
-m = {"format": 1, "id": tag, "modele": "multilingual-e5-small (int8)", "dim": 384, "prefixe": "query: ", "ort": ort,
+m = {"format": 1, "id": tag, "modele": "paraphrase-multilingual-mpnet-base-v2 (int8)", "dim": 768, "prefixe": "", "ort": ort,
      "commun": [item(s, l) for s, l in COMMUN.items()], "moteur": {}}
 for pl in PLATS:
     m["moteur"][pl] = [item(f, f.split("--", 1)[1]) for f in sorted(os.listdir(out)) if f.startswith(pl + "--") and not f.endswith(".gz")]

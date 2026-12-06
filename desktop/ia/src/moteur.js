@@ -1,0 +1,73 @@
+/* Glose — moteur de l'assistance locale.
+   Calcule les « plongements » (vecteurs de sens) de courts textes avec un petit modèle multilingue (multilingual-e5-small),
+   entièrement sur l'ordinateur, grâce à ONNX Runtime. Rien ne sort de la machine.
+   Ce fichier est assemblé (avec le découpeur de mots et la partie JavaScript d'ONNX Runtime) dans desktop/ia/moteur.js
+   par scripts/build-moteur-ia.mjs. Il sert de deux façons :
+   - processus utilitaire lancé par Glose (messages init / embed) ;
+   - bibliothèque (createEngine) pour l'extension Claude, qui doit vectoriser une question. */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const zlib = require('zlib');
+const { Tokenizer } = require('@huggingface/tokenizers');
+
+const MAXTOK = 256;
+function loadJson(p) { const b = fs.readFileSync(p); return JSON.parse((p.endsWith('.gz') ? zlib.gunzipSync(b) : b).toString('utf8')); }
+
+async function createEngine(dir, opts = {}) {
+  globalThis.__GLOSE_ORT_BINDING = path.join(dir, 'onnxruntime_binding.node');
+  const ort = require('onnxruntime-node');
+  const tok = new Tokenizer(loadJson(path.join(dir, 'tokenizer.json')), loadJson(path.join(dir, 'tokenizer_config.json')));
+  const threads = Math.max(1, opts.threads || 2);
+  const session = await ort.InferenceSession.create(path.join(dir, 'modele.onnx'), { intraOpNumThreads: threads, interOpNumThreads: 1, graphOptimizationLevel: 'all', executionMode: 'sequential' });
+  const names = session.inputNames; const prefix = opts.prefix || 'query: ';
+  const eos = tok.model.tokens_to_ids.get('</s>') ?? 2, pad = tok.model.tokens_to_ids.get('<pad>') ?? 1;
+  let dim = opts.dim || 384;
+  function encode(t) {
+    let ids = tok.encode(prefix + String(t || '').replace(/\s+/g, ' ').trim()).ids;
+    if (ids.length > MAXTOK) ids = ids.slice(0, MAXTOK - 1).concat([eos]);
+    return ids;
+  }
+  /* textes → { q: Int8Array(n*dim), s: Float32Array(n) } : vecteurs normalisés, quantifiés sur 8 bits avec une échelle par vecteur */
+  async function embed(texts) {
+    const n = texts.length; let q = null; const s = new Float32Array(n);
+    const enc = texts.map((t, i) => ({ i, ids: encode(t) })).sort((a, b) => a.ids.length - b.ids.length);
+    for (let k = 0; k < n;) {
+      // lots de longueurs voisines : peu de remplissage
+      const L0 = enc[k].ids.length; let j = k; let tokens = 0;
+      while (j < n && j - k < 32 && enc[j].ids.length <= Math.max(16, L0 * 1.6) && tokens + enc[j].ids.length <= 4096) { tokens += enc[j].ids.length; j++; }
+      if (j === k) j = k + 1;
+      const B = enc.slice(k, j); const L = B[B.length - 1].ids.length;
+      const ids = new BigInt64Array(B.length * L).fill(BigInt(pad)), mask = new BigInt64Array(B.length * L);
+      B.forEach((e, r) => { for (let c = 0; c < e.ids.length; c++) { ids[r * L + c] = BigInt(e.ids[c]); mask[r * L + c] = 1n; } });
+      const feeds = { input_ids: new ort.Tensor('int64', ids, [B.length, L]), attention_mask: new ort.Tensor('int64', mask, [B.length, L]) };
+      if (names.includes('token_type_ids')) feeds.token_type_ids = new ort.Tensor('int64', new BigInt64Array(B.length * L), [B.length, L]);
+      const out = await session.run(feeds);
+      const h = out.last_hidden_state || out[session.outputNames[0]]; const D = h.dims[2]; dim = D; const data = h.data; if (!q) q = new Int8Array(n * D);
+      const v = new Float32Array(D);
+      B.forEach((e, r) => {
+        v.fill(0); const m = e.ids.length;
+        for (let c = 0; c < m; c++) { const o = (r * L + c) * D; for (let x = 0; x < D; x++) v[x] += data[o + x]; }
+        let nn = 0; for (let x = 0; x < D; x++) { v[x] /= m; nn += v[x] * v[x]; } nn = Math.sqrt(nn) || 1;
+        let mx = 0; for (let x = 0; x < D; x++) { v[x] /= nn; const a = Math.abs(v[x]); if (a > mx) mx = a; }
+        const sc = mx / 127 || 1e-6; s[e.i] = sc; const off = e.i * D;
+        for (let x = 0; x < D; x++) q[off + x] = Math.round(v[x] / sc);
+      });
+      k = j;
+    }
+    return { q: q || new Int8Array(0), s, dim };
+  }
+  return { embed, dim: () => dim, close: () => session.release?.() };
+}
+module.exports = { createEngine };
+
+/* processus utilitaire d'Electron */
+if (process.parentPort) {
+  let eng = null, ready = null;
+  process.parentPort.on('message', async ({ data: m }) => {
+    try {
+      if (m.t === 'init') { ready = createEngine(m.dir, m); eng = await ready; process.parentPort.postMessage({ t: 'ready', dim: eng.dim() }); }
+      else if (m.t === 'embed') { if (!eng) eng = await ready; const r = await eng.embed(m.texts); process.parentPort.postMessage({ t: 'vecs', id: m.id, q: r.q, s: r.s, dim: r.dim }); }
+    } catch (e) { process.parentPort.postMessage({ t: 'error', id: m.id, msg: String(e && e.message || e) }); }
+  });
+}

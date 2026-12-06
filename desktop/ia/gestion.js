@@ -1,0 +1,140 @@
+/* Glose — assistance locale : téléchargement vérifié du modèle et du moteur, puis calcul dans un processus à part.
+   Tout se passe sur l'ordinateur : seuls des fichiers publics sont téléchargés (depuis les versions GitHub de Glose),
+   aucun texte n'est envoyé. Le moteur tourne dans un processus séparé : s'il échoue, Glose continue sans lui. */
+'use strict';
+const { app, net, utilityProcess, powerMonitor } = require('electron');
+const fs = require('fs'); const fsp = fs.promises;
+const path = require('path'); const os = require('os'); const zlib = require('zlib'); const crypto = require('crypto');
+const { pipeline } = require('stream/promises'); const { Readable } = require('stream');
+
+const TAG = 'ia-1';
+const MANIFEST = `https://github.com/enzokriis/Glose/releases/download/${TAG}/manifeste.json`;
+const base = () => path.join(app.getPath('userData'), 'ia');
+const dir = () => path.join(base(), TAG);
+const plat = () => `${process.platform}-${app.runningUnderARM64Translation ? 'arm64' : process.arch}`;
+let send = () => { };
+let state = { phase: 'inconnu' };
+let installing = null, engine = null, engineReady = null, seq = 0, crashes = 0;
+const pending = new Map();
+
+function setState(s) { state = { ...state, ...s }; send(state); }
+async function readJson(p) { try { return JSON.parse(await fsp.readFile(p, 'utf8')); } catch { return null; } }
+async function sha256(p) { const h = crypto.createHash('sha256'); await pipeline(fs.createReadStream(p), h); return h.digest('hex'); }
+
+/* ---------- état ---------- */
+async function status() {
+  if (state.phase === 'telechargement' || state.phase === 'erreur') return state;
+  const done = await readJson(path.join(dir(), 'installe.json'));
+  if (done && done.plat === plat()) setState({ phase: 'pret', taille: done.taille });
+  else setState({ phase: 'absent' });
+  return state;
+}
+
+/* ---------- téléchargement ---------- */
+async function getManifest() {
+  const src = process.env.GLOSE_IA_SOURCE;
+  if (src) return JSON.parse(await fsp.readFile(path.join(src, 'manifeste.json'), 'utf8'));
+  const r = await net.fetch(MANIFEST, { cache: 'no-store', headers: { 'User-Agent': 'Glose/' + app.getVersion() } });
+  if (!r.ok) throw new Error('fiche du modèle indisponible (' + r.status + ')');
+  return r.json();
+}
+async function fetchTo(item, dest, onBytes) {
+  const tmp = dest + '.part';
+  const src = process.env.GLOSE_IA_SOURCE;
+  let input;
+  if (src) input = fs.createReadStream(path.join(src, path.basename(new URL(item.url).pathname)));
+  else {
+    if (!/^https:\/\/github\.com\/enzokriis\/Glose\/releases\/download\//i.test(item.url)) throw new Error('adresse non autorisée');
+    const r = await net.fetch(item.url, { headers: { 'User-Agent': 'Glose/' + app.getVersion() } });
+    if (!r.ok || !r.body) throw new Error('téléchargement impossible (' + r.status + ')');
+    input = Readable.fromWeb(r.body);
+  }
+  input.on('data', c => onBytes(c.length));
+  const h = crypto.createHash('sha256'); const gun = zlib.createGunzip();
+  gun.on('data', c => h.update(c));
+  await pipeline(input, gun, fs.createWriteStream(tmp));
+  if (h.digest('hex') !== item.sha256) { await fsp.rm(tmp, { force: true }); throw new Error('fichier altéré : ' + item.nom); }
+  await fsp.rename(tmp, dest);
+}
+function install() {
+  if (installing) return installing;
+  installing = (async () => {
+    try {
+      const m = await getManifest();
+      const files = [...(m.commun || []), ...((m.moteur || {})[plat()] || [])];
+      if (!(m.moteur || {})[plat()]?.length) { setState({ phase: 'indisponible', message: 'Cet ordinateur n’est pas pris en charge.' }); return state; }
+      await fsp.mkdir(dir(), { recursive: true });
+      const total = files.reduce((s, f) => s + f.taille_gz, 0); let recu = 0;
+      setState({ phase: 'telechargement', recu, total, message: '' });
+      for (const f of files) {
+        const dest = path.join(dir(), f.nom);
+        const st = await fsp.stat(dest).catch(() => null);
+        if (st && st.size === f.taille && await sha256(dest) === f.sha256) { recu += f.taille_gz; setState({ recu }); continue; }
+        let last = 0;
+        await fetchTo(f, dest, n => { recu += n; if (Date.now() - last > 250) { last = Date.now(); setState({ recu }); } });
+      }
+      await fsp.copyFile(path.join(__dirname, 'moteur.js'), path.join(dir(), 'moteur.js'));
+      const taille = files.reduce((s, f) => s + f.taille, 0);
+      await fsp.writeFile(path.join(dir(), 'installe.json'), JSON.stringify({ id: m.id, plat: plat(), taille, dim: m.dim, prefixe: m.prefixe, date: new Date().toISOString() }));
+      // anciennes versions du modèle
+      for (const e of await fsp.readdir(base()).catch(() => [])) if (e !== TAG) await fsp.rm(path.join(base(), e), { recursive: true, force: true }).catch(() => { });
+      setState({ phase: 'pret', recu: total, taille, message: '' });
+    } catch (e) { setState({ phase: 'erreur', message: String(e.message || e) }); }
+    finally { installing = null; }
+    return state;
+  })();
+  return installing;
+}
+async function remove() {
+  stop();
+  await fsp.rm(base(), { recursive: true, force: true });
+  setState({ phase: 'absent', message: '' });
+}
+
+/* ---------- moteur (processus utilitaire) ---------- */
+function threads() {
+  const n = os.cpus().length || 2;
+  const onBattery = (() => { try { return powerMonitor.isOnBatteryPower(); } catch { return false; } })();
+  return Math.max(1, Math.min(onBattery ? 2 : 4, Math.floor(n / 2)));
+}
+function start() {
+  if (engineReady) return engineReady;
+  engineReady = new Promise((resolve, reject) => {
+    const p = utilityProcess.fork(path.join(__dirname, 'moteur.js'), [], { serviceName: 'Glose — assistance locale', stdio: 'ignore' });
+    let ok = false;
+    p.on('message', m => {
+      if (m.t === 'ready') { ok = true; crashes = 0; resolve(p); return; }
+      const w = pending.get(m.id);
+      if (m.t === 'error' && !w && !ok) { reject(new Error(m.msg)); return; }
+      if (!w) return; pending.delete(m.id);
+      m.t === 'error' ? w.reject(new Error(m.msg)) : w.resolve({ q: m.q, s: m.s, dim: m.dim });
+    });
+    p.on('exit', code => {
+      engine = null; engineReady = null;
+      for (const w of pending.values()) w.reject(new Error('moteur arrêté')); pending.clear();
+      if (!ok) reject(new Error('le moteur n’a pas démarré (' + code + ')'));
+      else if (code !== 0) crashes++;
+    });
+    engine = p;
+    p.postMessage({ t: 'init', dir: dir(), threads: threads() });
+  });
+  engineReady.catch(() => { crashes++; engineReady = null; });
+  return engineReady;
+}
+function stop() { if (engine) { try { engine.kill(); } catch { } } engine = null; engineReady = null; }
+async function embed(texts) {
+  if (crashes >= 3) throw new Error('moteur indisponible');
+  const p = await start(); const id = ++seq;
+  return new Promise((resolve, reject) => { pending.set(id, { resolve, reject }); p.postMessage({ t: 'embed', id, texts: texts.map(t => String(t).slice(0, 4000)) }); });
+}
+
+function register(ipcMain, safe, sender) {
+  send = s => sender('ia-etat', s);
+  ipcMain.handle('ia:etat', safe(async () => status()));
+  ipcMain.handle('ia:installer', safe(async () => install()));
+  ipcMain.handle('ia:supprimer', safe(async () => remove()));
+  ipcMain.handle('ia:embed', safe(async texts => embed(Array.isArray(texts) ? texts.slice(0, 256) : [])));
+  ipcMain.handle('ia:arreter', safe(async () => stop()));
+  app.on('before-quit', stop);
+}
+module.exports = { register, dir, TAG };

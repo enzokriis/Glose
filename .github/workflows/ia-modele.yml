@@ -7,12 +7,12 @@ on:
     inputs:
       etiquette:
         description: Étiquette de la version (ia-1, ia-2…)
-        default: ia-1
+        default: ia-2
 permissions:
   contents: write
 env:
   ORT: 1.31.1
-  HF: https://huggingface.co/Xenova/multilingual-e5-small/resolve/main
+  HF: https://huggingface.co/Xenova/paraphrase-multilingual-mpnet-base-v2/resolve/main
 jobs:
   vcrt:
     # bibliothèques d'exécution Visual C++ (redistribuables) exigées par ONNX Runtime sous Windows
@@ -62,7 +62,7 @@ jobs:
           cat > notes.md <<'EOF'
           Fichiers téléchargés par Glose (3.6 et suivantes) pour l’assistance locale. Ce n’est pas une version de l’application : rien à installer à la main.
 
-          - Modèle : multilingual-e5-small (Liang Wang et al., Microsoft), version int8 convertie par Xenova — licence MIT.
+          - Modèle : paraphrase-multilingual-mpnet-base-v2 (Reimers et Gurevych, Sentence-Transformers), version int8 convertie par Xenova — licence Apache 2.0.
           - Moteur : ONNX Runtime (Microsoft) — licence MIT.
           - Windows : bibliothèques d’exécution Visual C++ redistribuables (Microsoft).
 
