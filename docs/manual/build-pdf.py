@@ -27,7 +27,11 @@ def light_images():
     out = pathlib.Path(tempfile.mkdtemp(prefix='glose-img-'))
     for f in (HERE / 'img').iterdir():
         if f.suffix.lower() == '.png':
-            im = Image.open(f).convert('RGB')
+            im = Image.open(f)
+            # les images transparentes (l'icône) restent telles quelles : sans canal alpha, leurs coins deviendraient noirs
+            if im.mode in ('RGBA', 'LA', 'P') and (im.mode != 'P' or 'transparency' in im.info) and im.convert('RGBA').getextrema()[3][0] < 255:
+                (out / f.name).write_bytes(f.read_bytes()); continue
+            im = im.convert('RGB')
             if im.width > 1600: im = im.resize((1600, round(im.height * 1600 / im.width)), Image.LANCZOS)   # ~240 dpi en pleine largeur
             im.quantize(colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).save(out / f.name, optimize=True)
         else:
