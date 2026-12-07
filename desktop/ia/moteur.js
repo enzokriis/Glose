@@ -10,9 +10,9 @@ var __commonJS = (cb, mod) => function __require() {
   }
 };
 
-// ../../../tmp/moteur-xYQCYi/node_modules/@huggingface/tokenizers/dist/tokenizers.cjs
+// ../../../tmp/moteur-nokUoa/node_modules/@huggingface/tokenizers/dist/tokenizers.cjs
 var require_tokenizers = __commonJS({
-  "../../../tmp/moteur-xYQCYi/node_modules/@huggingface/tokenizers/dist/tokenizers.cjs"(exports2, module2) {
+  "../../../tmp/moteur-nokUoa/node_modules/@huggingface/tokenizers/dist/tokenizers.cjs"(exports2, module2) {
     "use strict";
     var __defProp = Object.defineProperty;
     var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
@@ -3040,9 +3040,9 @@ var require_tokenizers = __commonJS({
   }
 });
 
-// ../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-common/dist/cjs/backend-impl.js
+// ../../../tmp/moteur-nokUoa/node_modules/onnxruntime-common/dist/cjs/backend-impl.js
 var require_backend_impl = __commonJS({
-  "../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-common/dist/cjs/backend-impl.js"(exports2) {
+  "../../../tmp/moteur-nokUoa/node_modules/onnxruntime-common/dist/cjs/backend-impl.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.resolveBackendForLoraAdapter = exports2.resolveBackendAndExecutionProviders = exports2.registerBackend = void 0;
@@ -3172,9 +3172,9 @@ var require_backend_impl = __commonJS({
   }
 });
 
-// ../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-common/dist/cjs/backend.js
+// ../../../tmp/moteur-nokUoa/node_modules/onnxruntime-common/dist/cjs/backend.js
 var require_backend = __commonJS({
-  "../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-common/dist/cjs/backend.js"(exports2) {
+  "../../../tmp/moteur-nokUoa/node_modules/onnxruntime-common/dist/cjs/backend.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.registerBackend = void 0;
@@ -3185,9 +3185,9 @@ var require_backend = __commonJS({
   }
 });
 
-// ../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-common/dist/cjs/version.js
+// ../../../tmp/moteur-nokUoa/node_modules/onnxruntime-common/dist/cjs/version.js
 var require_version = __commonJS({
-  "../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-common/dist/cjs/version.js"(exports2) {
+  "../../../tmp/moteur-nokUoa/node_modules/onnxruntime-common/dist/cjs/version.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.version = void 0;
@@ -3195,9 +3195,9 @@ var require_version = __commonJS({
   }
 });
 
-// ../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-common/dist/cjs/env-impl.js
+// ../../../tmp/moteur-nokUoa/node_modules/onnxruntime-common/dist/cjs/env-impl.js
 var require_env_impl = __commonJS({
-  "../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-common/dist/cjs/env-impl.js"(exports2) {
+  "../../../tmp/moteur-nokUoa/node_modules/onnxruntime-common/dist/cjs/env-impl.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.env = void 0;
@@ -3225,9 +3225,9 @@ var require_env_impl = __commonJS({
   }
 });
 
-// ../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-common/dist/cjs/env.js
+// ../../../tmp/moteur-nokUoa/node_modules/onnxruntime-common/dist/cjs/env.js
 var require_env = __commonJS({
-  "../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-common/dist/cjs/env.js"(exports2) {
+  "../../../tmp/moteur-nokUoa/node_modules/onnxruntime-common/dist/cjs/env.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.env = void 0;
@@ -3236,9 +3236,9 @@ var require_env = __commonJS({
   }
 });
 
-// ../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-common/dist/cjs/trace.js
+// ../../../tmp/moteur-nokUoa/node_modules/onnxruntime-common/dist/cjs/trace.js
 var require_trace = __commonJS({
-  "../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-common/dist/cjs/trace.js"(exports2) {
+  "../../../tmp/moteur-nokUoa/node_modules/onnxruntime-common/dist/cjs/trace.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.TRACE_EVENT_END = exports2.TRACE_EVENT_BEGIN = exports2.TRACE_FUNC_END = exports2.TRACE_FUNC_BEGIN = exports2.TRACE = void 0;
@@ -3298,9 +3298,9 @@ var require_trace = __commonJS({
   }
 });
 
-// ../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-common/dist/cjs/lora-adapter-impl.js
+// ../../../tmp/moteur-nokUoa/node_modules/onnxruntime-common/dist/cjs/lora-adapter-impl.js
 var require_lora_adapter_impl = __commonJS({
-  "../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-common/dist/cjs/lora-adapter-impl.js"(exports2) {
+  "../../../tmp/moteur-nokUoa/node_modules/onnxruntime-common/dist/cjs/lora-adapter-impl.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.LoraAdapter = void 0;
@@ -3329,9 +3329,9 @@ var require_lora_adapter_impl = __commonJS({
   }
 });
 
-// ../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-common/dist/cjs/tensor-conversion-impl.js
+// ../../../tmp/moteur-nokUoa/node_modules/onnxruntime-common/dist/cjs/tensor-conversion-impl.js
 var require_tensor_conversion_impl = __commonJS({
-  "../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-common/dist/cjs/tensor-conversion-impl.js"(exports2) {
+  "../../../tmp/moteur-nokUoa/node_modules/onnxruntime-common/dist/cjs/tensor-conversion-impl.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.tensorToImageData = exports2.tensorToDataURL = void 0;
@@ -3497,9 +3497,9 @@ var require_tensor_conversion_impl = __commonJS({
   }
 });
 
-// ../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-common/dist/cjs/tensor-factory-impl.js
+// ../../../tmp/moteur-nokUoa/node_modules/onnxruntime-common/dist/cjs/tensor-factory-impl.js
 var require_tensor_factory_impl = __commonJS({
-  "../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-common/dist/cjs/tensor-factory-impl.js"(exports2) {
+  "../../../tmp/moteur-nokUoa/node_modules/onnxruntime-common/dist/cjs/tensor-factory-impl.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.tensorFromPinnedBuffer = exports2.tensorFromMLTensor = exports2.tensorFromGpuBuffer = exports2.tensorFromTexture = exports2.tensorFromImage = exports2.bufferToTensor = void 0;
@@ -3720,9 +3720,9 @@ var require_tensor_factory_impl = __commonJS({
   }
 });
 
-// ../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-common/dist/cjs/tensor-impl-type-mapping.js
+// ../../../tmp/moteur-nokUoa/node_modules/onnxruntime-common/dist/cjs/tensor-impl-type-mapping.js
 var require_tensor_impl_type_mapping = __commonJS({
-  "../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-common/dist/cjs/tensor-impl-type-mapping.js"(exports2) {
+  "../../../tmp/moteur-nokUoa/node_modules/onnxruntime-common/dist/cjs/tensor-impl-type-mapping.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.checkTypedArray = exports2.NUMERIC_TENSOR_TYPEDARRAY_TO_TYPE_MAP = exports2.NUMERIC_TENSOR_TYPE_TO_TYPEDARRAY_MAP = void 0;
@@ -3777,9 +3777,9 @@ var require_tensor_impl_type_mapping = __commonJS({
   }
 });
 
-// ../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-common/dist/cjs/tensor-utils-impl.js
+// ../../../tmp/moteur-nokUoa/node_modules/onnxruntime-common/dist/cjs/tensor-utils-impl.js
 var require_tensor_utils_impl = __commonJS({
-  "../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-common/dist/cjs/tensor-utils-impl.js"(exports2) {
+  "../../../tmp/moteur-nokUoa/node_modules/onnxruntime-common/dist/cjs/tensor-utils-impl.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.tensorReshape = exports2.calculateSize = void 0;
@@ -3839,9 +3839,9 @@ var require_tensor_utils_impl = __commonJS({
   }
 });
 
-// ../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-common/dist/cjs/tensor-impl.js
+// ../../../tmp/moteur-nokUoa/node_modules/onnxruntime-common/dist/cjs/tensor-impl.js
 var require_tensor_impl = __commonJS({
-  "../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-common/dist/cjs/tensor-impl.js"(exports2) {
+  "../../../tmp/moteur-nokUoa/node_modules/onnxruntime-common/dist/cjs/tensor-impl.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Tensor = void 0;
@@ -4118,9 +4118,9 @@ var require_tensor_impl = __commonJS({
   }
 });
 
-// ../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-common/dist/cjs/tensor.js
+// ../../../tmp/moteur-nokUoa/node_modules/onnxruntime-common/dist/cjs/tensor.js
 var require_tensor = __commonJS({
-  "../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-common/dist/cjs/tensor.js"(exports2) {
+  "../../../tmp/moteur-nokUoa/node_modules/onnxruntime-common/dist/cjs/tensor.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Tensor = void 0;
@@ -4129,9 +4129,9 @@ var require_tensor = __commonJS({
   }
 });
 
-// ../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-common/dist/cjs/inference-session-impl.js
+// ../../../tmp/moteur-nokUoa/node_modules/onnxruntime-common/dist/cjs/inference-session-impl.js
 var require_inference_session_impl = __commonJS({
-  "../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-common/dist/cjs/inference-session-impl.js"(exports2) {
+  "../../../tmp/moteur-nokUoa/node_modules/onnxruntime-common/dist/cjs/inference-session-impl.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.InferenceSession = void 0;
@@ -4335,9 +4335,9 @@ var require_inference_session_impl = __commonJS({
   }
 });
 
-// ../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-common/dist/cjs/inference-session.js
+// ../../../tmp/moteur-nokUoa/node_modules/onnxruntime-common/dist/cjs/inference-session.js
 var require_inference_session = __commonJS({
-  "../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-common/dist/cjs/inference-session.js"(exports2) {
+  "../../../tmp/moteur-nokUoa/node_modules/onnxruntime-common/dist/cjs/inference-session.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.InferenceSession = void 0;
@@ -4346,9 +4346,9 @@ var require_inference_session = __commonJS({
   }
 });
 
-// ../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-common/dist/cjs/lora-adapter.js
+// ../../../tmp/moteur-nokUoa/node_modules/onnxruntime-common/dist/cjs/lora-adapter.js
 var require_lora_adapter = __commonJS({
-  "../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-common/dist/cjs/lora-adapter.js"(exports2) {
+  "../../../tmp/moteur-nokUoa/node_modules/onnxruntime-common/dist/cjs/lora-adapter.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.LoraAdapter = void 0;
@@ -4357,41 +4357,41 @@ var require_lora_adapter = __commonJS({
   }
 });
 
-// ../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-common/dist/cjs/tensor-conversion.js
+// ../../../tmp/moteur-nokUoa/node_modules/onnxruntime-common/dist/cjs/tensor-conversion.js
 var require_tensor_conversion = __commonJS({
-  "../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-common/dist/cjs/tensor-conversion.js"(exports2) {
+  "../../../tmp/moteur-nokUoa/node_modules/onnxruntime-common/dist/cjs/tensor-conversion.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
   }
 });
 
-// ../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-common/dist/cjs/tensor-factory.js
+// ../../../tmp/moteur-nokUoa/node_modules/onnxruntime-common/dist/cjs/tensor-factory.js
 var require_tensor_factory = __commonJS({
-  "../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-common/dist/cjs/tensor-factory.js"(exports2) {
+  "../../../tmp/moteur-nokUoa/node_modules/onnxruntime-common/dist/cjs/tensor-factory.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
   }
 });
 
-// ../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-common/dist/cjs/onnx-model.js
+// ../../../tmp/moteur-nokUoa/node_modules/onnxruntime-common/dist/cjs/onnx-model.js
 var require_onnx_model = __commonJS({
-  "../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-common/dist/cjs/onnx-model.js"(exports2) {
+  "../../../tmp/moteur-nokUoa/node_modules/onnxruntime-common/dist/cjs/onnx-model.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
   }
 });
 
-// ../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-common/dist/cjs/onnx-value.js
+// ../../../tmp/moteur-nokUoa/node_modules/onnxruntime-common/dist/cjs/onnx-value.js
 var require_onnx_value = __commonJS({
-  "../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-common/dist/cjs/onnx-value.js"(exports2) {
+  "../../../tmp/moteur-nokUoa/node_modules/onnxruntime-common/dist/cjs/onnx-value.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
   }
 });
 
-// ../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-common/dist/cjs/index.js
+// ../../../tmp/moteur-nokUoa/node_modules/onnxruntime-common/dist/cjs/index.js
 var require_cjs = __commonJS({
-  "../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-common/dist/cjs/index.js"(exports2) {
+  "../../../tmp/moteur-nokUoa/node_modules/onnxruntime-common/dist/cjs/index.js"(exports2) {
     "use strict";
     var __createBinding = exports2 && exports2.__createBinding || (Object.create ? (function(o, m, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -4423,9 +4423,9 @@ var require_cjs = __commonJS({
   }
 });
 
-// ../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-node/dist/binding.js
+// ../../../tmp/moteur-nokUoa/node_modules/onnxruntime-node/dist/binding.js
 var require_binding = __commonJS({
-  "../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-node/dist/binding.js"(exports2) {
+  "../../../tmp/moteur-nokUoa/node_modules/onnxruntime-node/dist/binding.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.initOrt = exports2.binding = void 0;
@@ -4466,9 +4466,9 @@ var require_binding = __commonJS({
   }
 });
 
-// ../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-node/dist/backend.js
+// ../../../tmp/moteur-nokUoa/node_modules/onnxruntime-node/dist/backend.js
 var require_backend2 = __commonJS({
-  "../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-node/dist/backend.js"(exports2) {
+  "../../../tmp/moteur-nokUoa/node_modules/onnxruntime-node/dist/backend.js"(exports2) {
     "use strict";
     var __classPrivateFieldSet = exports2 && exports2.__classPrivateFieldSet || function(receiver, state, value, kind, f) {
       if (kind === "m") throw new TypeError("Private method is not writable");
@@ -4607,9 +4607,9 @@ var require_backend2 = __commonJS({
   }
 });
 
-// ../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-node/dist/version.js
+// ../../../tmp/moteur-nokUoa/node_modules/onnxruntime-node/dist/version.js
 var require_version2 = __commonJS({
-  "../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-node/dist/version.js"(exports2) {
+  "../../../tmp/moteur-nokUoa/node_modules/onnxruntime-node/dist/version.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.version = void 0;
@@ -4617,9 +4617,9 @@ var require_version2 = __commonJS({
   }
 });
 
-// ../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-node/dist/index.js
+// ../../../tmp/moteur-nokUoa/node_modules/onnxruntime-node/dist/index.js
 var require_dist = __commonJS({
-  "../../../tmp/moteur-xYQCYi/node_modules/onnxruntime-node/dist/index.js"(exports2) {
+  "../../../tmp/moteur-nokUoa/node_modules/onnxruntime-node/dist/index.js"(exports2) {
     "use strict";
     var __createBinding = exports2 && exports2.__createBinding || (Object.create ? (function(o, m, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -4655,7 +4655,7 @@ var require_dist = __commonJS({
   }
 });
 
-// ../../../tmp/moteur-xYQCYi/moteur.js
+// ../../../tmp/moteur-nokUoa/moteur.js
 var fs = require("fs");
 var path = require("path");
 var zlib = require("zlib");
@@ -4857,7 +4857,18 @@ async function createGenerator(dir, opts = {}) {
     });
     return p;
   };
-  return { generate, close: () => session.release?.() };
+  const warm = (prefix) => {
+    const p = busy.then(async () => {
+      if (prefix && cache.key !== prefix) {
+        const pids = tok.encode(prefix, { add_special_tokens: false }).ids.slice(-3e3);
+        cache = { key: prefix, ids: pids, past: await prefill(pids) };
+      }
+    });
+    busy = p.catch(() => {
+    });
+    return p;
+  };
+  return { generate, warm, close: () => session.release?.() };
 }
 module.exports = { createEngine, createGenerator };
 if (process.parentPort) {
@@ -4872,6 +4883,10 @@ if (process.parentPort) {
         gen = createGenerator(m.dir, m);
         await gen;
         process.parentPort.postMessage({ t: "genReady" });
+      } else if (m.t === "warm") {
+        const g = await gen;
+        await g.warm(m.prefix);
+        process.parentPort.postMessage({ t: "warmed", id: m.id });
       } else if (m.t === "gen") {
         const g = await gen;
         const r = await g.generate(m.prompt, m);

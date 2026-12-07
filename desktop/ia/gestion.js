@@ -160,7 +160,7 @@ function startWriter() {
       const w = wpending.get(m.id);
       if (m.t === 'error' && !w && !ok) { reject(new Error(m.msg)); return; }
       if (!w) return; wpending.delete(m.id);
-      m.t === 'error' ? w.reject(new Error(m.msg)) : w.resolve({ text: m.text, probs: m.probs });
+      m.t === 'error' ? w.reject(new Error(m.msg)) : w.resolve(m.t === 'warmed' ? true : { text: m.text, probs: m.probs });
     });
     p.on('exit', code => {
       writer = null; writerReady = null;
@@ -182,6 +182,15 @@ async function write(prompt, opts = {}) {
   } finally { clearTimeout(writerIdle); writerIdle = setTimeout(stopWriter, 4 * 60 * 1000); }
 }
 
+async function warm(prefix) {
+  if (writerCrashes >= 3) return false;
+  clearTimeout(writerIdle);
+  try {
+    const p = await startWriter(); const id = ++seq;
+    return await new Promise((resolve, reject) => { wpending.set(id, { resolve, reject }); p.postMessage({ t: 'warm', id, prefix: String(prefix || '').slice(0, 16000) }); });
+  } finally { clearTimeout(writerIdle); writerIdle = setTimeout(stopWriter, 4 * 60 * 1000); }
+}
+
 function register(ipcMain, safe, sender) {
   send = s => sender('ia-etat', s);
   ipcMain.handle('ia:etat', safe(async () => status()));
@@ -189,6 +198,7 @@ function register(ipcMain, safe, sender) {
   ipcMain.handle('ia:supprimer', safe(async () => remove()));
   ipcMain.handle('ia:embed', safe(async texts => embed(Array.isArray(texts) ? texts.slice(0, 256) : [])));
   ipcMain.handle('ia:rediger', safe(async (prompt, opts) => write(prompt, opts || {})));
+  ipcMain.handle('ia:prechauffer', safe(async prefix => warm(prefix)));
   ipcMain.handle('ia:arreter', safe(async () => { stop(); stopWriter(); }));
   app.on('before-quit', () => { stop(); stopWriter(); });
 }

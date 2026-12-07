@@ -309,7 +309,8 @@ function iaSugFor(docId, start, end, i, h) {
    ou s'il échoue, les mots les plus propres au passage (iaNameFor). */
 const IANOM = new Map();
 function iaGenReady() { return !!(NATIVE?.ia?.rediger && IA.etat?.redaction && iaReady()); }
-function iaNomPrompt(text, avoid = []) {
+// la consigne en deux temps : le début (grille, exemples), commun à toutes les demandes et lu d'avance ; puis le passage
+function iaNomPrefix() {
   const grid = codesInTreeOrder().map(({ code: c }) => c.name).slice(0, 90);
   const byCode = new Map(); for (const r of liveRefs()) { if (!byCode.has(r.codeId)) byCode.set(r.codeId, []); byCode.get(r.codeId).push(r); }
   const ex = [];
@@ -318,7 +319,17 @@ function iaNomPrompt(text, avoid = []) {
     const r = rs.map(r => ({ r, t: iaNorm(iaText(docById(r.docId), r.start, r.end)) })).filter(x => x.t.length >= 70 && x.t.length <= 260)[0];
     if (r) ex.push(`« ${r.t} » → ${c.name}`); if (ex.length >= 4) break;
   }
-  return `<|im_start|>system\nTu aides un chercheur en sciences sociales à coder des entretiens qualitatifs. Un code nomme le concept d'analyse dont relève un passage, pas son contenu anecdotique. Réponds en français, sans mise en forme.<|im_end|>\n<|im_start|>user\n${grid.length ? `Codes déjà dans la grille (ne les réutilise pas) :\n${grid.join(' ; ')}\n\n` : ''}${ex.length ? `Exemples de passages déjà codés par le chercheur :\n${ex.join('\n')}\n\n` : ''}Nouveau passage, qu'aucun code de la grille ne couvre :\n« ${iaNorm(text).slice(0, 1200)} »\n\nQuel nouveau code proposer ? Un concept de 1 à 5 mots${grid.length ? ', dans le style de la grille' : ''}.${avoid.length ? ` Ni ${avoid.map(a => `« ${a} »`).join(', ni ')}.` : ''} Réponds uniquement par le nom du code.<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n`;
+  return { grid: grid.length, text: `<|im_start|>system\nTu aides un chercheur en sciences sociales à coder des entretiens qualitatifs. Un code nomme le concept d'analyse dont relève un passage, pas son contenu anecdotique. Réponds en français, sans mise en forme.<|im_end|>\n<|im_start|>user\n${grid.length ? `Codes déjà dans la grille (ne les réutilise pas) :\n${grid.join(' ; ')}\n\n` : ''}${ex.length ? `Exemples de passages déjà codés par le chercheur :\n${ex.join('\n')}\n\n` : ''}` };
+}
+function iaNomPrompt(text, avoid = []) {
+  const pre = iaNomPrefix();
+  return { prefix: pre.text, rest: `Nouveau passage, qu'aucun code de la grille ne couvre :\n« ${iaNorm(text).slice(0, 1200)} »\n\nQuel nouveau code proposer ? Un concept de 1 à 5 mots${pre.grid ? ', dans le style de la grille' : ''}.${avoid.length ? ` Ni ${avoid.map(a => `« ${a} »`).join(', ni ')}.` : ''} Réponds uniquement par le nom du code.<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n` };
+}
+// à l'ouverture de la fenêtre de codage : charger le modèle de rédaction et lire la grille d'avance (une fois par état de la grille)
+function iaNomWarm() {
+  if (!iaGenReady() || !NATIVE.ia.prechauffer) return;
+  const pre = iaNomPrefix().text; const k = iaHash(pre); if (IA._warmKey === k && Date.now() - (IA._warmT || 0) < 200000) return; IA._warmKey = k; IA._warmT = Date.now();
+  NATIVE.ia.prechauffer(pre).catch(() => { IA._warmKey = null; });
 }
 function iaNomClean(t) {
   let s = String(t || '').split('\n')[0].replace(/[*_"«»“”`]/g, '').replace(/^\s*(?:nouveau\s+)?(?:nom(?:\s+du\s+code)?|code(?:\s+propos[ée])?)\s*:\s*/i, '').replace(/[.;:,!?\s]+$/, '').trim();
@@ -331,7 +342,8 @@ async function iaNomPour(text) {
   if (iaGenReady()) {
     const avoid = [];
     for (let k = 0; k < 2 && !name; k++) {
-      const r = await NATIVE.ia.rediger(iaNomPrompt(text, avoid), { max: 16 }).catch(() => null); const n = iaNomClean(r?.text);
+      const pr = iaNomPrompt(text, avoid);
+      const r = await NATIVE.ia.rediger(pr.rest, { max: 16, prefix: pr.prefix }).catch(() => null); IA._warmT = Date.now(); const n = iaNomClean(r?.text);
       if (n && !P.codes.some(c => norm(c.name) === norm(n))) name = n; else if (n) avoid.push(n); else break;
     }
   }
@@ -355,15 +367,20 @@ async function iaPopSuggest() {
     const show = () => { if (popState === st && st.sug.length && popState.mode === 'code' && !($('#popq')?.value || '').trim()) { if (!st._moved) popState.hi = st.sug.filter(x => !x.pending).length; renderPopList(); } };
     show();
     if (wantName) {
-      const name = await iaNomPour(tx); if (popState !== st) return;
-      const s0 = st.sug[0]; if (!s0 || s0.t !== 'new') return;
-      if (name && !P.codes.some(c => norm(c.name) === norm(name))) { s0.name = name; s0.pending = false; } else st.sug = [];
-      if (!st._moved) popState.hi = st.sug.length;
-      if (popState.mode === 'code' && !($('#popq')?.value || '').trim()) renderPopList();
+      const ok = n => n && !P.codes.some(c => norm(c.name) === norm(n));
+      const apply = name => {
+        if (popState !== st) return; const s0 = st.sug[0]; if (!s0 || s0.t !== 'new') return;
+        if (ok(name)) { s0.name = name; s0.pending = false; } else if (s0.pending) st.sug = []; else return;
+        if (!st._moved) popState.hi = st.sug.length;
+        if (popState.mode === 'code' && !($('#popq')?.value || '').trim()) renderPopList();
+      };
+      // si le modèle tarde (premier chargement, ordinateur occupé), un nom provisoire tiré du passage, remplacé ensuite
+      const slow = setTimeout(() => { const s0 = st.sug[0]; if (popState === st && s0?.pending) apply(iaNameFor(tx)); }, 6000);
+      const name = await iaNomPour(tx); clearTimeout(slow); apply(name);
     }
   } catch (e) { console.warn('assistance locale', e); }
 }
-{ const ocp = openCodePopover; openCodePopover = function (sel, mode = 'code') { const r = ocp.apply(this, arguments); if (iaReady()) iaPopSuggest(); return r; }; }
+{ const ocp = openCodePopover; openCodePopover = function (sel, mode = 'code') { const r = ocp.apply(this, arguments); if (iaReady()) { iaNomWarm(); iaPopSuggest(); } return r; }; }
 {
   const rpl = renderPopList;
   renderPopList = function () {

@@ -113,7 +113,9 @@ async function createGenerator(dir, opts = {}) {
   }
   // une seule rédaction à la fois (la mémoire du modèle est réservée pour la durée d'une réponse)
   const generate = (prompt, o) => { const p = busy.then(() => run(prompt, o)); busy = p.catch(() => { }); return p; };
-  return { generate, close: () => session.release?.() };
+  // préchauffage : lire d'avance le début de consigne commun, pendant que le chercheur lit la fenêtre de codage
+  const warm = prefix => { const p = busy.then(async () => { if (prefix && cache.key !== prefix) { const pids = tok.encode(prefix, { add_special_tokens: false }).ids.slice(-3000); cache = { key: prefix, ids: pids, past: await prefill(pids) }; } }); busy = p.catch(() => { }); return p; };
+  return { generate, warm, close: () => session.release?.() };
 }
 module.exports = { createEngine, createGenerator };
 
@@ -124,6 +126,7 @@ if (process.parentPort) {
     try {
       if (m.t === 'init') { ready = createEngine(m.dir, m); eng = await ready; process.parentPort.postMessage({ t: 'ready', dim: eng.dim() }); }
       else if (m.t === 'initGen') { gen = createGenerator(m.dir, m); await gen; process.parentPort.postMessage({ t: 'genReady' }); }
+      else if (m.t === 'warm') { const g = await gen; await g.warm(m.prefix); process.parentPort.postMessage({ t: 'warmed', id: m.id }); }
       else if (m.t === 'gen') { const g = await gen; const r = await g.generate(m.prompt, m); process.parentPort.postMessage({ t: 'text', id: m.id, text: r.text, probs: r.probs }); }
       else if (m.t === 'embed') { if (!eng) eng = await ready; const r = await eng.embed(m.texts); process.parentPort.postMessage({ t: 'vecs', id: m.id, q: r.q, s: r.s, dim: r.dim }); }
     } catch (e) { process.parentPort.postMessage({ t: 'error', id: m.id, msg: String(e && e.message || e) }); }
