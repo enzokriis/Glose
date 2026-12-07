@@ -1,0 +1,24 @@
+name: Essai de modèles (rédaction)
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Télécharger et publier
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          mkdir out && cd out
+          for M in 1.7B 4B; do
+            B=https://huggingface.co/onnx-community/Qwen3-$M-ONNX/resolve/main/onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128
+            for f in model.onnx tokenizer.json tokenizer_config.json genai_config.json config.json; do curl -sfL "$B/$f" -o "q$M--$f"; done
+            curl -sfL "$B/model.onnx.data" -o "q$M--model.onnx.data" || true
+          done
+          for f in *; do s=$(stat -c %s "$f"); if [ $s -gt 1900000000 ]; then split -b 1900m -d -a 1 "$f" "$f.part"; rm "$f"; fi; done
+          ls -la
+          gh release delete ia-essai -R ${{ github.repository }} -y --cleanup-tag || true
+          gh release create ia-essai -R ${{ github.repository }} --prerelease --title "Essai de modèles (temporaire)" --notes "Temporaire : comparaison de modèles de rédaction. Sera supprimé." *
