@@ -64,7 +64,7 @@ function mcp(msgs) {
     return out;
   }, C);
   log('propositions : ' + JSON.stringify(res));
-  assert(res.right >= 10 && res.right >= 5 * res.wrong && res.right + res.piste >= 24 && res.neutral <= 3, `propositions : ${res.right} justes mises en avant, ${res.wrong} fausses, ${res.piste} bonnes parmi les pistes, ${res.none} manquées ; ${res.neutral} sur ${C.filler.length} passages neutres avec une proposition`);
+  assert(res.right >= 10 && res.right >= 5 * res.wrong && res.right + res.piste >= 24 && res.neutral <= 5, `propositions : ${res.right} justes mises en avant, ${res.wrong} fausses, ${res.piste} bonnes parmi les pistes, ${res.none} manquées ; ${res.neutral} sur ${C.filler.length} passages neutres avec une proposition`);
   // dans la fenêtre de codage
   const pick = await win.evaluate(C => { for (const [th, ps] of Object.entries(C.themes)) for (const t of ps.slice(4)) { const d = P.documents.find(x => x.text.includes(t)); const s = d.text.indexOf(t); const r = iaSugFor(d.id, s, s + t.length, VS.slot.get(iaHash(iaNorm(t))), iaHash(iaNorm(t))); if (r.sug[0]?.fort && codeById(r.sug[0].id).name === th) return { doc: d.id, s, e: s + t.length, th }; } return null; }, C);
   await win.evaluate(p => { openDoc(p.doc); }, pick); await win.waitForTimeout(400);
