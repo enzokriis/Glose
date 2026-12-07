@@ -97,6 +97,26 @@ function mcp(msgs) {
     await win.screenshot({ path: SHOTS + '/38-nouveau-code.png' });
     assert(got && nm.name && nm.name === nm.llm && prov !== null && prov < (red ? 8000 : 3000) && nm.n === 1 && !nm.codes.includes(nm.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')), `aucun code ne convient : un seul nom de nouveau code${red ? ' (provisoire en moins de 8 s, puis celui du modèle)' : ' (tiré du passage)'} : « ${nm.name} », absent de la grille`);
     await win.keyboard.press('Escape');
+    // moins de 12 Go : le modèle de rédaction s'essaie à la demande (Réglages), mesure son temps, se retire
+    if (!red) {
+      await win.evaluate(() => showSettings('ia')); await win.waitForSelector('#stIaRed', { state: 'attached' });
+      const txt0 = await win.evaluate(() => $('#stRedTxt').textContent);
+      await win.click('label.switch:has(#stIaRed)');
+      const inst = await win.waitForFunction(() => IA.etat.redaction === true, null, { timeout: 900000, polling: 1000 }).then(() => true).catch(() => false);
+      await win.evaluate(() => closeModal());
+      await win.evaluate(() => IANOM.clear());
+      await win.evaluate(p => { selectOffsets(p.s, p.e, p.doc); const r = getSelection().getRangeAt(0).getBoundingClientRect(); openCodePopover({ docId: p.doc, start: p.s, end: p.e, rect: r }); }, nouv);
+      const named = await win.waitForFunction(() => IANOM.size > 0 && iaNomTimes().length > 0, null, { timeout: 600000, polling: 1000 }).then(() => true).catch(() => false);
+      const nm2 = await win.evaluate(() => ({ name: [...IANOM.values()][0], t: iaNomTimes() })); await win.keyboard.press('Escape');
+      log(`rédaction essayée à la demande : « ${nm2.name} » en ${nm2.t.slice(-1)[0]} ms`);
+      await win.evaluate(() => showSettings('ia')); await win.waitForSelector('#stRedTxt', { state: 'attached' });
+      const txt1 = await win.evaluate(() => $('#stRedTxt').textContent);
+      await win.screenshot({ path: SHOTS + '/38-redaction-essai.png' });
+      await win.click('label.switch:has(#stIaRed)'); await win.waitForSelector('#dlg [data-dok]'); await win.click('#dlg [data-dok]');
+      const off = await win.waitForFunction(() => IA.etat.redaction === false && IA.etat.forcee === false, null, { timeout: 30000 }).then(() => true).catch(() => false);
+      await win.evaluate(() => closeModal());
+      assert(/Vous pouvez l’essayer/.test(txt0) && inst && named && /Dernier nom rédigé en/.test(txt1) && off, `moins de 12 Go : modèle de rédaction essayé à la demande, temps affiché (« ${txt1.slice(0, 90)}… »), puis retiré`);
+    }
   } else log('pas de passage hors sujet pour le nouveau code');
   // passages semblables (clic droit)
   await win.evaluate(p => { selectOffsets(p.s, p.e, p.doc); }, pick);

@@ -15,7 +15,13 @@ const plat = () => `${process.platform}-${app.runningUnderARM64Translation ? 'ar
 // le modèle de rédaction (environ 3 Go en mémoire) n'est installé que sur les ordinateurs qui ont de quoi le faire tourner
 // sans ralentir le reste : en dessous, les noms de nouveaux codes viennent des mots du passage
 const REDAC_RAM = 12 * 1024 ** 3;
-const canWrite = () => process.env.GLOSE_IA_REDACTION === '1' || os.totalmem() >= REDAC_RAM;   // variable : essais
+const bigRam = () => process.env.GLOSE_IA_REDACTION === '1' || os.totalmem() >= REDAC_RAM;   // variable : essais
+// … sauf si le chercheur choisit de l'essayer quand même (choix gardé hors du dossier des modèles, qu'une suppression efface)
+const forcePath = () => path.join(app.getPath('userData'), 'ia-redaction.json');
+let forced = null;
+const isForced = () => { if (forced === null) { try { forced = JSON.parse(fs.readFileSync(forcePath(), 'utf8')).forcer === true; } catch { forced = false; } } return forced; };
+const canWrite = () => bigRam() || isForced();
+const memInfo = () => ({ memoire: bigRam(), forcee: isForced(), ramGo: Math.round(os.totalmem() / 1024 ** 3) });
 let send = () => { };
 let state = { phase: 'inconnu' };
 let installing = null, engine = null, engineReady = null, seq = 0, crashes = 0;
@@ -32,8 +38,8 @@ async function sha256(p) { const h = crypto.createHash('sha256'); await pipeline
 async function status() {
   if (state.phase === 'telechargement' || state.phase === 'erreur') return state;
   const done = await readJson(path.join(dir(), 'installe.json'));
-  if (done && done.plat === plat()) setState({ phase: 'pret', taille: done.taille, redaction: !!done.redaction && canWrite(), memoire: canWrite() });
-  else setState({ phase: 'absent' });
+  if (done && done.plat === plat()) setState({ phase: 'pret', taille: done.taille, redaction: !!done.redaction && canWrite(), ...memInfo() });
+  else setState({ phase: 'absent', ...memInfo() });
   return state;
 }
 
@@ -99,13 +105,52 @@ function install() {
       await fsp.writeFile(path.join(dir(), 'installe.json'), JSON.stringify({ id: m.id, plat: plat(), taille, dim: m.dim, prefixe: m.prefixe, regroupement: m.regroupement || 'mean', jetons: m.jetons || 256, redaction: canWrite() ? m.redaction || null : null, date: new Date().toISOString() }));
       // anciennes versions du modèle
       for (const e of await fsp.readdir(base()).catch(() => [])) if (e !== TAG) await fsp.rm(path.join(base(), e), { recursive: true, force: true }).catch(() => { });
-      setState({ phase: 'pret', recu: total, taille, redaction: !!m.redaction && canWrite(), memoire: canWrite(), message: '' });
+      setState({ phase: 'pret', recu: total, taille, redaction: !!m.redaction && canWrite(), ...memInfo(), message: '' });
     } catch (e) { setState({ phase: 'erreur', message: String(e.message || e) }); }
     finally { installing = null; }
     return state;
   })();
   return installing;
 }
+/* le modèle de rédaction à part : ajouté ou retiré sans toucher au reste (l'assistance continue pendant le téléchargement) */
+let redInstalling = null;
+async function setWriting(on) {
+  forced = !!on; await fsp.writeFile(forcePath(), JSON.stringify({ forcer: forced }));
+  if (!on) {
+    stopWriter();
+    if (!bigRam()) {
+      await fsp.rm(path.join(dir(), 'redaction'), { recursive: true, force: true });
+      const p = path.join(dir(), 'installe.json'); const j = await readJson(p); if (j) { j.redaction = null; await fsp.writeFile(p, JSON.stringify(j)); }
+    }
+    setState({ redaction: bigRam() && state.redaction, redPhase: '', ...memInfo() }); return state;
+  }
+  setState(memInfo());
+  if (state.phase !== 'pret') return install();
+  if (redInstalling) return redInstalling;
+  redInstalling = (async () => {
+    try {
+      const m = await getManifest(); const files = (m.commun || []).filter(f => String(f.nom).startsWith('redaction/'));
+      if (!files.length || !m.redaction) throw new Error('modèle de rédaction introuvable');
+      const total = files.reduce((a, f) => a + f.taille_gz, 0); let recu = 0;
+      const need = files.reduce((a, f) => a + f.taille, 0) * 1.1; const fsx = await fsp.statfs(dir()).catch(() => null);
+      if (fsx && fsx.bavail * fsx.bsize < need) throw new Error(`espace disque insuffisant : il faut environ ${Math.ceil(need / 1e9)} Go de libre`);
+      setState({ redPhase: 'telechargement', redRecu: 0, redTotal: total, redMessage: '' });
+      for (const f of files) {
+        if (!isForced()) throw new Error('annulé');
+        const dest = path.join(dir(), f.nom); await fsp.mkdir(path.dirname(dest), { recursive: true });
+        const st = await fsp.stat(dest).catch(() => null);
+        if (st && st.size === f.taille && await sha256(dest) === f.sha256) { recu += f.taille_gz; setState({ redRecu: recu }); continue; }
+        let last = 0; await fetchTo(f, dest, n => { recu += n; if (Date.now() - last > 250) { last = Date.now(); setState({ redRecu: recu }); } });
+      }
+      const p = path.join(dir(), 'installe.json'); const j = await readJson(p); if (j) { j.redaction = m.redaction; j.taille = (j.taille || 0) + files.reduce((a, f) => a + f.taille, 0); await fsp.writeFile(p, JSON.stringify(j)); }
+      writerCrashes = 0; setState({ redaction: true, redPhase: '', ...memInfo() });
+    } catch (e) { setState({ redPhase: isForced() ? 'erreur' : '', redMessage: String(e.message || e) }); }
+    finally { redInstalling = null; }
+    return state;
+  })();
+  return redInstalling;
+}
+
 async function remove() {
   stop(); stopWriter();
   await fsp.rm(base(), { recursive: true, force: true });
@@ -203,6 +248,7 @@ function register(ipcMain, safe, sender) {
   ipcMain.handle('ia:embed', safe(async texts => embed(Array.isArray(texts) ? texts.slice(0, 256) : [])));
   ipcMain.handle('ia:rediger', safe(async (prompt, opts) => write(prompt, opts || {})));
   ipcMain.handle('ia:prechauffer', safe(async prefix => warm(prefix)));
+  ipcMain.handle('ia:redaction', safe(async on => setWriting(!!on)));
   ipcMain.handle('ia:arreter', safe(async () => { stop(); stopWriter(); }));
   app.on('before-quit', () => { stop(); stopWriter(); });
 }

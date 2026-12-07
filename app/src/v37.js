@@ -331,6 +331,9 @@ function iaNomWarm() {
   const pre = iaNomPrefix().text; const k = iaHash(pre); if (IA._warmKey === k && Date.now() - (IA._warmT || 0) < 200000) return; IA._warmKey = k; IA._warmT = Date.now();
   NATIVE.ia.prechauffer(pre).catch(() => { IA._warmKey = null; });
 }
+// temps mis par le modèle pour rédiger un nom sur cet ordinateur (les cinq derniers), affiché dans les Réglages
+function iaNomTime(ms) { try { const a = JSON.parse(localStorage.getItem('glose:ia:nomms') || '[]'); a.push(Math.round(ms)); localStorage.setItem('glose:ia:nomms', JSON.stringify(a.slice(-5))); } catch { } }
+function iaNomTimes() { try { return JSON.parse(localStorage.getItem('glose:ia:nomms') || '[]'); } catch { return []; } }
 function iaNomClean(t) {
   let s = String(t || '').split('\n')[0].replace(/[*_"«»“”`]/g, '').replace(/^\s*(?:nouveau\s+)?(?:nom(?:\s+du\s+code)?|code(?:\s+propos[ée])?)\s*:\s*/i, '').replace(/[.;:,!?\s]+$/, '').trim();
   if (!s || s.length > 70 || s.split(/\s+/).length > 8) return null;
@@ -342,8 +345,9 @@ async function iaNomPour(text) {
   if (iaGenReady()) {
     const avoid = [];
     for (let k = 0; k < 2 && !name; k++) {
-      const pr = iaNomPrompt(text, avoid);
+      const pr = iaNomPrompt(text, avoid); const t0 = performance.now();
       const r = await NATIVE.ia.rediger(pr.rest, { max: 16, prefix: pr.prefix }).catch(() => null); IA._warmT = Date.now(); const n = iaNomClean(r?.text);
+      if (r) iaNomTime(performance.now() - t0);
       if (n && !P.codes.some(c => norm(c.name) === norm(n))) name = n; else if (n) avoid.push(n); else break;
     }
   }
@@ -668,7 +672,7 @@ const iaMarginSoon = debounce(iaMarginPaint, 400);
 { const rv = renderViewer; renderViewer = function () { const r = rv.apply(this, arguments); if (iaMarges() && iaReady()) iaMarginSoon(); return r; }; }
 
 /* ---------- réglages, première question, état ---------- */
-function iaFmtMo(b) { return Math.round((b || 0) / 1e6) + ' Mo'; }
+function iaFmtMo(b) { b = b || 0; return b >= 1e9 ? (b / 1e9).toFixed(1).replace('.', ',') + ' Go' : Math.round(b / 1e6) + ' Mo'; }
 function iaStatusText() {
   if (!iaAvail()) return 'Disponible dans l’application pour Mac et Windows.';
   if (!iaOn()) return 'Désactivée.';

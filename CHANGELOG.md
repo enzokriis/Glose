@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 3.8.1
+
+- Ordinateurs de moins de 12 Go de mémoire : le modèle de rédaction peut être essayé quand même (Réglages › Assistance locale › Noms de nouveaux codes). Il se télécharge à part (environ 2,6 Go), sans interrompre l’assistance ; le temps mis pour rédiger les derniers noms est affiché ; désactiver l’interrupteur le supprime
+- La taille annoncée du téléchargement est celle qui concerne cet ordinateur
+
 ## 3.8.0
 
 - Assistance locale, fenêtre de codage : une seule suggestion. Le code de la grille qui convient (« proposé » s’il se détache nettement, « peut-être » sinon), ou, si aucun ne convient, un nom de nouveau code ; plus de liste de pistes
