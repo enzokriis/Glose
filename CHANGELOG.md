@@ -1,5 +1,19 @@
 # Journal des versions
 
+## 3.8.0
+
+- Assistance locale, fenêtre de codage : une seule suggestion. Le code de la grille qui convient (« proposé » s’il se détache nettement, « peut-être » sinon), ou, si aucun ne convient, un nom de nouveau code ; plus de liste de pistes
+- Noms de nouveaux codes rédigés par un petit modèle génératif local : Qwen3-4B (int4, ONNX Runtime, licence Apache 2.0), dans un processus à part lancé à la demande et arrêté après quatre minutes sans usage. La consigne donne la grille (à ne pas recopier, style à imiter) et quelques passages déjà codés avec leur code ; la partie commune est gardée en mémoire entre deux demandes. Évalué en cachant tour à tour chaque code d’un vrai projet : noms conceptuels proches de l’idée d’origine, là où Qwen3-1.7B recopiait la grille une fois sur trois. Sans le modèle, ou s’il échoue, les mots propres au passage comme avant
+- Choix du code : mêmes plongements (bge-m3) ; un code est suggéré s’il ressemble au passage davantage que 60 % des passages du corpus. Ni les plongements ni le petit modèle ne devinant de façon fiable un code parent, aucun parent n’est proposé ; « Parent › Nom » dans la fenêtre de codage crée le code sous son parent
+- Modèles publiés en version ia-4 : les fichiers déjà téléchargés (ia-3) sont repris, seul le modèle de rédaction est téléchargé (environ 2,6 Go, en morceaux recollés à la volée et vérifiés) ; place disque vérifiée avant le téléchargement
+- Locuteurs : un × sur la fiche d’un locuteur le retire sans modifier le texte ; la redétection l’ignore ; « rétablir » ; annulable
+- Poids et rapidité :
+  - archives Mac 156 → 131 Mo, Windows 182 → 159 Mo : OCR réduit aux moteurs LSTM réellement utilisés et aux modèles « best_int » (même texte reconnu, 3,6 Mo au lieu de 17 Mo), traductions d’Electron limitées au français et à l’anglais sur Mac, fichiers de documentation et versions navigateur des bibliothèques retirés
+  - bibliothèques d’import et d’export (Word, PDF, Excel) exécutées à leur premier usage seulement : démarrage plus rapide, moins de mémoire
+  - mode d’emploi 9,6 → 5,9 Mo (captures en 256 couleurs)
+  - l’ancien cache de l’OCR (environ 36 Mo) est supprimé
+- Écran d’accueil : fondu bleuté visible en bas à droite
+
 ## 3.7.0
 
 - Assistance locale entièrement revue, évaluée sur un vrai projet d’entretiens (codages retirés puis reproposés, requêtes jugées à la main) plutôt que sur un corpus d’essai :

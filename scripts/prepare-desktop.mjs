@@ -9,7 +9,9 @@ const D = p => path.join(ROOT, 'desktop', p);
 fs.mkdirSync(D('app'), { recursive: true }); fs.mkdirSync(D('tessdata'), { recursive: true }); fs.mkdirSync(D('extension'), { recursive: true });
 fs.copyFileSync(path.join(ROOT, 'app/dist/Glose.html'), D('app/index.html'));
 fs.copyFileSync(path.join(ROOT, 'docs/Glose-mode-emploi.pdf'), D('app/mode-emploi.pdf'));
-for (const l of ['fra', 'eng']) fs.copyFileSync(D(`node_modules/@tesseract.js-data/${l}/4.0.0/${l}.traineddata.gz`), D(`tessdata/${l}.traineddata.gz`));
+// modèles « LSTM » seuls (best_int) : Glose lance l'OCR en mode LSTM, la partie « ancien moteur » des fichiers complets ne servait pas
+// (même texte reconnu, 3,6 Mo au lieu de 17 Mo)
+for (const l of ['fra', 'eng']) fs.copyFileSync(D(`node_modules/@tesseract.js-data/${l}/4.0.0_best_int/${l}.traineddata.gz`), D(`tessdata/${l}.traineddata.gz`));
 const mcpb = D('extension/glose-claude.mcpb'); fs.rmSync(mcpb, { force: true });
 // archive .mcpb (zip) fabriquée en JavaScript, pour fonctionner aussi sous Windows
 const JSZip = createRequire(path.join(ROOT, 'app/package.json'))('jszip');

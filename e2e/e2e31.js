@@ -75,6 +75,17 @@ const tool = (name, args = {}) => ({ method: 'tools/call', params: { name, argum
   await win.click('#asApply'); await win.waitForTimeout(300);
   const ren = await win.evaluate(() => { const d = docById(UI.docId); return [Object.keys(d.speakers), d.text.split('\n')[1].slice(0, 30)]; });
   assert(ren[0].includes('M. Dupont') && !ren[0].includes('Locuteur 2') && ren[1].startsWith('M. Dupont : '), 'renommage des locuteurs dans tout le texte');
+  // 3.8 : retirer un locuteur (fausse détection) sans toucher au texte, puis annuler
+  await win.evaluate(() => { const d = docById(UI.docId); UI.insp = { type: 'doc', id: d.id }; renderInspector(); });
+  await win.waitForSelector('#right [data-spkdel="M. Dupont"]', { state: 'attached' });
+  const txt0 = await win.evaluate(() => docById(UI.docId).text);
+  await win.evaluate(() => document.querySelector('#right [data-spkdel="M. Dupont"]').click()); await win.waitForTimeout(200);
+  const del = await win.evaluate(() => { const d = docById(UI.docId); return { spk: Object.keys(d.speakers), turns: speakerTurns(d).filter(t => t?.label === 'M. Dupont').length, ign: d.spkIgnore, txt: d.text }; });
+  await win.evaluate(() => { const d = docById(UI.docId); d.speakers = detectSpeakers(d, d.speakers); });
+  const still = await win.evaluate(() => Object.keys(docById(UI.docId).speakers).includes('M. Dupont'));
+  await win.evaluate(() => undo()); await win.waitForTimeout(200);
+  const back = await win.evaluate(() => Object.keys(docById(UI.docId).speakers).includes('M. Dupont'));
+  assert(!del.spk.includes('M. Dupont') && del.turns === 0 && del.ign.includes('M. Dupont') && del.txt === txt0 && !still && back, 'locuteur retiré (texte intact, ignoré à la redétection), annulable');
 
   // codage + édition de texte : recalage
   await win.evaluate(() => { const d = docById(UI.docId); const c = createCode('Censure'); const t = 'La censure est rarement prononcée.'; const s = d.text.indexOf(t); addRef(d.id, c.id, s, s + t.length); rerenderViewerKeep(); });
@@ -82,6 +93,12 @@ const tool = (name, args = {}) => ({ method: 'tools/call', params: { name, argum
   const ra = await win.evaluate(() => { const r = P.refs[0]; return [refText(r), docById(r.docId).edited?.n, P.journal.slice(-1)[0].text]; });
   const n0 = 1;
   log(JSON.stringify(ra));
+  // 3.8 : « Parent › Nom » dans la fenêtre de codage crée le code sous son parent
+  await win.evaluate(() => { const d = docById(UI.docId); const p = paras(d)[2]; selectOffsets(p.start, p.end, d.id); const r = getSelection().getRangeAt(0).getBoundingClientRect(); openCodePopover({ docId: d.id, start: p.start, end: p.end, rect: r }); });
+  await win.fill('#popq', 'Cens › Exclusion temporaire'); await win.waitForTimeout(200);
+  const pn = await win.evaluate(() => { const el = document.querySelector('#poplist .pi.new[data-new]'); return el ? { name: el.dataset.new, parent: codeById(el.dataset.parent)?.name } : null; });
+  await win.keyboard.press('Escape');
+  assert(pn && pn.name === 'Exclusion temporaire' && pn.parent === 'Censure', 'fenêtre de codage : « Parent › Nom » crée le code sous son parent');
   assert(ra[0] === 'La censure est rarement prononcée.' && ra[1] === 2 && /Monsieur/.test(ra[2]), 'modification du texte : codage recalé, modification notée');
   // bornes : ± mot
   await win.evaluate(() => { UI.insp = { type: 'refs', ids: [P.refs[0].id] }; showInspector(); renderInspector(); }); await win.waitForTimeout(200);

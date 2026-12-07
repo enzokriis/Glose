@@ -11,7 +11,11 @@ for ARCH in ${ARCHS:-arm64}; do
     --icon=icons/Glose.icns --out="$ROOT/build" --app-bundle-id=fr.glose.app --app-version=$V --build-version=$V \
     --app-copyright="Enzo Jadot" --app-category-type=public.app-category.education --no-asar --overwrite --quiet \
     --ignore='^/node_modules/electron($|/)' --ignore='^/node_modules/@electron' --ignore='^/node_modules/\.bin' \
-    --ignore='^/node_modules/@tesseract\.js-data' --ignore='^/build($|/)' --ignore='\.map$')
+    --ignore='^/node_modules/@tesseract\.js-data' --ignore='^/build($|/)' --ignore='\.map$' \
+    --ignore='^/node_modules/tesseract\.js-core/tesseract-core(-simd|-relaxedsimd)?\.(js|wasm)$' --ignore='^/node_modules/tesseract\.js-core/.*\.wasm\.js$' \
+    --ignore='^/node_modules/tesseract\.js/(dist|docs|examples)($|/)' --ignore='^/node_modules/zlibjs($|/)' --ignore='^/node_modules/.*\.(md|d\.ts)$')
+  # Electron est traduit en 220 langues : seules les traductions française et anglaise servent à Glose
+  find "build/Glose-darwin-$ARCH/Glose.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Resources" -maxdepth 1 -name '*.lproj' ! -name 'fr.lproj' ! -name 'en.lproj' -exec rm -rf {} +
   APPDIR="build/Glose-darwin-$ARCH/Glose.app"
   # l'icône de Glose (l'outil d'empaquetage ne l'applique pas toujours sur macOS) : on la pose et on vérifie
   cp desktop/icons/Glose.icns "$APPDIR/Contents/Resources/electron.icns"

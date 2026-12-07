@@ -170,7 +170,9 @@ ipcMain.handle('ocrImage', safe(async (png, lang = 'fra') => {
   const { createWorker } = require('tesseract.js');
   if (!ocrWorker || ocrLang !== lang) {
     if (ocrWorker) await ocrWorker.terminate();
-    ocrWorker = await createWorker(lang, 1, { langPath: path.join(__dirname, 'tessdata'), cachePath: path.join(app.getPath('userData'), 'tessdata-cache'), gzip: true });
+    ocrWorker = await createWorker(lang, 1, { langPath: path.join(__dirname, 'tessdata'), cachePath: path.join(app.getPath('userData'), 'tessdata-lstm'), gzip: true });
+    // l'ancien cache (modèles complets, 3.7 et avant) ne sert plus : environ 36 Mo libérés
+    fs.promises.rm(path.join(app.getPath('userData'), 'tessdata-cache'), { recursive: true, force: true }).catch(() => { });
     ocrLang = lang;
   }
   const buf = Buffer.from(String(png).replace(/^data:image\/\w+;base64,/, ''), 'base64');

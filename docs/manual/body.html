@@ -2,7 +2,7 @@
 <div class="cover">
   <div class="band"></div>
   <div class="inner">
-    <div class="eyebrow">Mode d’emploi · version 3.7</div>
+    <div class="eyebrow">Mode d’emploi · version 3.8</div>
     <img class="logo" src="img/icon.png" alt="">
     <h1>Glose<span>.</span></h1>
     <div class="sub">Analyse qualitative de données textuelles, pensée pour les entretiens et les archives.</div>
@@ -26,18 +26,18 @@
 
 <section class="newpage">
 <div class="kicker">Nouveautés</div>
-<div class="pagetitle">Ce qui change dans la version 3.7</div>
+<div class="pagetitle">Ce qui change dans la version 3.8</div>
 <div class="news">
-<div class="card"><h4>Une assistance bien plus juste</h4><p>Un nouveau modèle de langue, choisi parmi six et réglé sur de vrais entretiens. Toujours sur votre ordinateur.</p><span class="ch">Chapitre 20</span></div>
-<div class="card"><h4>Proposé, ou des pistes</h4><p>Quand un code se détache, il est mis en avant ; sinon, trois pistes plus discrètes. Rien n’est codé sans vous.</p><span class="ch">Chapitre 20</span></div>
-<div class="card"><h4>Recherche par pertinence</h4><p>Les passages qui répondent le mieux d’abord : mots, sens et occurrences mêlés. Ou l’ordre du texte, au choix.</p><span class="ch">Chapitres 14 et 20</span></div>
-<div class="card"><h4>Moins de bruit</h4><p>Titres, sommaires, fiches d’entretien et noms de locuteurs ne faussent plus les résultats.</p><span class="ch">Chapitre 20</span></div>
+<div class="card"><h4>Une seule suggestion</h4><p>Le code de votre grille qui convient, ou, si aucun ne convient, un nom de nouveau code. Rien n’est codé sans vous.</p><span class="ch">Chapitre 20</span></div>
+<div class="card"><h4>Des noms de codes qui en sont</h4><p>Un petit modèle de rédaction, sur votre ordinateur, nomme le concept du passage dans le style de votre grille.</p><span class="ch">Chapitre 20</span></div>
+<div class="card"><h4>Retirer un locuteur</h4><p>Une fausse détection (« Remarque : … ») se retire d’un clic, sans toucher au texte.</p><span class="ch">Chapitre 9</span></div>
+<div class="card"><h4>Plus légère, plus vive</h4><p>Environ 15 % de moins à télécharger, démarrage plus rapide, mode d’emploi 40 % plus léger.</p></div>
 </div>
-<div class="kicker" style="margin-top:7mm">Rappel · version 3.6</div>
+<div class="kicker" style="margin-top:7mm">Rappel · version 3.7</div>
 <div class="news past">
-<div class="card"><h4>Assistance locale</h4><p>Le code qui correspond, passages semblables, une grille qui se relit, recherche par le sens (chapitre 20).</p></div>
-<div class="card"><h4>Réglages refaits</h4><p>Six rubriques, aperçu du texte ; chaque réglage dit s’il vaut pour l’ordinateur ou le projet (chapitre 6).</p></div>
-<div class="card"><h4>Claude aussi</h4><p>Claude peut chercher par le sens, avec les mêmes règles de confidentialité (chapitre 21).</p></div>
+<div class="card"><h4>Assistance plus juste</h4><p>Nouveau modèle de sens (bge-m3), réglé sur de vrais entretiens (chapitre 20).</p></div>
+<div class="card"><h4>Recherche par pertinence</h4><p>Mots, sens et occurrences mêlés, ou l’ordre du texte (chapitre 14).</p></div>
+<div class="card"><h4>Moins de bruit</h4><p>Titres, sommaires et fiches d’entretien ne faussent plus les résultats.</p></div>
 </div>
 </section>
 
@@ -244,7 +244,8 @@
 <div class="two"><figure><img src="img/docinsp.png"><figcaption>Locuteurs et confidentialité d’une source.</figcaption></figure>
 <div><p>Glose reconnaît les tours de parole <code>Nom : texte</code> (entretiens) et <code>M. Nom. — texte</code> (comptes rendus de débats). Un paragraphe sans nom en tête prolonge le tour précédent.</p>
 <p>Chaque locuteur reçoit un <b>rôle</b> (enquêteur, enquêté, autre — deviné puis modifiable), éventuellement un <b>cas</b> (tout ce qu’il dit y est alors rattaché) et un <b>pseudonyme</b> pour les exports.</p>
-<p>Le rôle sert de filtre partout : vous pouvez limiter recherches, analyses et exports à la <b>parole des enquêtés</b>. <span class="ui">redétecter</span> relance la détection après correction d’une transcription.</p></div></div>
+<p>Le rôle sert de filtre partout : vous pouvez limiter recherches, analyses et exports à la <b>parole des enquêtés</b>. <span class="ui">redétecter</span> relance la détection après correction d’une transcription.</p>
+<p>Une ligne prise à tort pour un tour de parole (« Remarque : … », « Type : … ») se retire avec le <b>×</b> qui apparaît au survol de sa fiche : le texte n’est pas modifié, et la redétection ne la fait pas revenir. <span class="ui">rétablir</span>, sous la liste, la fait réapparaître.</p></div></div>
 <figure><img src="img/speakers.png"><figcaption>Attribuer les tours de parole d’une transcription automatique.</figcaption></figure>
 <h3>Attribuer les tours de parole</h3>
 <p>Une transcription Whisper sans distinction des voix arrive sans locuteurs. Clic droit sur la source › <span class="ui">Attribuer les tours de parole…</span> : cliquez un paragraphe, puis tapez <kbd>1</kbd>, <kbd>2</kbd>… pour l’attribuer — le paragraphe suivant est aussitôt sélectionné ; <kbd>0</kbd> signifie « suite du tour précédent ». <span class="ui">Alterner 1 / 2 à partir d’ici</span> pré-remplit un entretien en questions-réponses. Nommez les locuteurs et choisissez leur rôle à gauche : renommer « Locuteur 1 » en « Enquêteur » met à jour tout le texte. Glose écrit les noms en tête des paragraphes (<code>Enquêteur : …</code>), ce qui rend la transcription lisible partout, y compris dans les exports.</p>
@@ -420,9 +421,9 @@
 
 <section>
 <header class="chap" id="ch20"><div class="chn">20</div><div><h2>Assistance locale</h2><p class="lede">Un modèle de langue qui tourne sur votre ordinateur : il met en avant, vous décidez.</p></div></header>
-<p>Depuis la version 3.6, Glose comprend une <b>assistance locale</b>, revue de fond en comble en 3.7. Un modèle de langue multilingue (bge-m3) lit vos sources <b>sur votre ordinateur</b> et en tire, pour chaque paragraphe, une représentation de son sens. Il s’en sert pour <b>proposer</b> : le code qui correspond à un passage, les passages semblables, ceux qui ressemblent à un code sans y être encore rangés. Il ne code jamais rien lui-même. Tout se fait sans bouton ni fenêtre de plus : les propositions apparaissent là où vous travaillez déjà.</p>
+<p>Depuis la version 3.6, Glose comprend une <b>assistance locale</b>, revue de fond en comble en 3.7 et 3.8. Un modèle de langue multilingue (bge-m3) lit vos sources <b>sur votre ordinateur</b> et en tire, pour chaque paragraphe, une représentation de son sens. Il s’en sert pour <b>proposer</b> : le code qui correspond à un passage, les passages semblables, ceux qui ressemblent à un code sans y être encore rangés. Un second modèle, plus petit, sait rédiger : il propose le nom d’un nouveau code quand votre grille n’en a pas. Ni l’un ni l’autre ne code rien lui-même. Tout se fait sans bouton ni fenêtre de plus : les propositions apparaissent là où vous travaillez déjà.</p>
 <div class="two"><figure><img src="img/ia-question.png"><figcaption>La seule question, au premier projet ouvert.</figcaption></figure>
-<div><h3>Activer, désactiver</h3><p>À l’ouverture du premier projet, Glose pose une seule question. <span class="ui">Activer</span> télécharge le modèle (environ 470 Mo, une fois pour toutes) en arrière-plan : vous continuez à travailler. Le fichier vient des versions publiées de Glose sur GitHub ; chaque morceau est vérifié avant usage.</p>
+<div><h3>Activer, désactiver</h3><p>À l’ouverture du premier projet, Glose pose une seule question. <span class="ui">Activer</span> télécharge les deux modèles (environ 3 Go, une fois pour toutes) en arrière-plan : vous continuez à travailler. Les fichiers viennent des versions publiées de Glose sur GitHub ; chacun est vérifié avant usage. Le modèle de rédaction n’est chargé en mémoire que le temps de nommer un code, puis libéré.</p>
 <p><span class="ui">Réglages › Assistance locale</span> : un seul interrupteur désactive tout ; <span class="ui">Supprimer le modèle de cet ordinateur</span> libère la place. L’assistance n’existe que dans l’application (Mac et Windows), pas dans la version navigateur.</p></div></div>
 <div class="box"><b>Ce qui reste sur votre ordinateur</b>Aucun texte n’est envoyé, ni à Anthropic ni ailleurs : le calcul se fait dans un processus à part de Glose. L’assistance lit toutes vos sources, y compris celles marquées « non citable », puisque rien ne sort de la machine. Elle laisse de côté ce qui n’est pas un passage : titres, lignes de sommaire, fiches d’entretien, appels de note, noms de locuteurs. Son analyse — des nombres, pas du texte — est rangée dans le dossier du projet, dans un sous-dossier caché <code>.glose-ia</code> : rien n’est recalculé à la réouverture, ni sur un autre ordinateur qui ouvre le même dossier.</div>
 </section>
@@ -430,12 +431,11 @@
 <section>
 <h3>Dans la fenêtre de codage</h3>
 <div class="two"><figure><img src="img/ia-proposition.png"><figcaption>Le code qui correspond, en tête de liste ; au survol, le passage qui justifie la proposition.</figcaption></figure>
-<div><p>Quand vous sélectionnez un passage et qu’un code de votre grille se détache nettement, il apparaît <b>en tête de liste</b>, marqué « proposé ». Il n’est pas présélectionné : <kbd>↵</kbd> et les chiffres <kbd>1</kbd>–<kbd>9</kbd> gardent leur effet habituel ; un clic, ou <kbd>↑</kbd> puis <kbd>↵</kbd>, l’applique. Au survol, une ligne indique <b>pourquoi</b> : le passage déjà codé dont il est le plus proche.</p>
-<p>Quand aucun code ne se détache, Glose montre jusqu’à <b>trois pistes</b>, plus discrètes : les codes dont le passage se rapproche le plus. À vous de trancher, ou d’en choisir un autre.</p>
-<p>Si rien dans votre grille ne correspond vraiment, Glose suggère un <b>nom de nouveau code</b>, tiré des mots propres au passage, et compte les passages semblables ailleurs dans le corpus ; une fois le code créé, il propose de les voir pour les coder d’un coup.</p>
-<p>Quand vous choisissez un autre code que celui proposé, Glose s’en souvient : il ne mettra plus ce code en avant pour ce passage ni pour ceux qui lui ressemblent de très près (les pistes écartées, elles, ne comptent pas).</p></div></div>
-<figure class="half"><img src="img/ia-pistes.png" style="max-height:78mm"><figcaption>Aucun code ne se détache : trois pistes, et au survol le passage qui les justifie.</figcaption></figure>
-<div class="box"><b>Comment elle décide</b>Le passage est comparé aux passages déjà rangés sous chaque code (les deux plus proches comptent), au nom et à la définition du code, et aux mots propres à ce code ; ce qui est commun à tout votre corpus est mis de côté. Un code est mis en avant s’il devance nettement tous les autres (hors codes parents et enfants). Évaluée sur un vrai projet d’entretiens (22 codes, chaque passage codé retiré puis reproposé), la proposition mise en avant est juste un peu plus de 8 fois sur 10 ; quand ce sont des pistes, le bon code y figure 3 fois sur 4. <b>Rédigez une définition pour chaque code</b> : elle guide l’assistance tant que le code a peu de passages.</div>
+<div><p>Quand vous sélectionnez un passage, Glose fait <b>une seule suggestion</b>, en tête de liste. Si un code de votre grille convient, c’est lui : marqué « proposé » quand il se détache nettement des autres, « peut-être » sinon. Il n’est pas présélectionné : <kbd>↵</kbd> et les chiffres <kbd>1</kbd>–<kbd>9</kbd> gardent leur effet habituel ; un clic, ou <kbd>↑</kbd> puis <kbd>↵</kbd>, l’applique. Au survol, une ligne indique <b>pourquoi</b> : le passage déjà codé dont il est le plus proche.</p>
+<p>Si aucun code ne convient, la suggestion est un <b>nouveau code</b>, nommé par le modèle de rédaction après lecture du passage, de votre grille (pour ne pas la recopier et en imiter le style) et de quelques passages que vous avez déjà codés. Le nom arrive au bout de quelques secondes ; un clic crée le code et l’applique, et Glose propose ensuite les passages semblables du corpus pour les coder d’un coup.</p>
+<p>Quand vous choisissez un autre code que celui proposé, Glose s’en souvient : il ne mettra plus ce code en avant pour ce passage ni pour ceux qui lui ressemblent de très près.</p></div></div>
+<figure class="half"><img src="img/ia-nouveau-code.png" style="max-height:62mm"><figcaption>Aucun code ne convient : un nom de nouveau code, rédigé sur l’ordinateur.</figcaption></figure>
+<div class="box"><b>Comment elle décide</b>Le passage est comparé aux passages déjà rangés sous chaque code (les deux plus proches comptent), au nom et à la définition du code, et aux mots propres à ce code ; ce qui est commun à tout votre corpus est mis de côté. Un code est suggéré si le passage lui ressemble davantage que la plupart des passages du corpus ; il est « proposé » s’il devance nettement les autres (hors codes parents et enfants). Évaluée sur un vrai projet d’entretiens (chaque passage codé retiré puis reproposé, chaque code caché à son tour), la suggestion « proposée » est juste environ 8 fois sur 10. Les noms rédigés pour un code caché retrouvent souvent l’idée du code d’origine (« Fonction mémoire parlementaire » pour <i>Rôle du précédent</i>, « Dépassement réglementaire » pour <i>Improvisation disciplinaire</i>). Glose ne propose pas de code parent : à l’essai, ni l’un ni l’autre modèle ne le devinait de façon fiable ; tapez <code>Parent › Nom</code> pour ranger le nouveau code. <b>Rédigez une définition pour chaque code</b> : elle guide l’assistance tant que le code a peu de passages.</div>
 <h3>Passages semblables</h3>
 <div class="two"><figure><img src="img/ia-semblables.png" style="max-height:95mm"><figcaption>Clic droit › Passages semblables.</figcaption></figure>
 <div><p>Clic droit sur une sélection ou sur un passage codé › <span class="ui">Passages semblables</span> : la liste s’ouvre à droite, du plus proche au moins proche, avec les codes déjà posés. Un clic ouvre la source ; cochez ceux qui conviennent et <span class="ui">Coder sous…</span>. Utile pour suivre un thème d’entretien en entretien, ou pour vérifier qu’on n’a rien oublié.</p>

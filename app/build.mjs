@@ -7,15 +7,24 @@ const app = ['core', 'native', 'ui', 'viewer', 'panels', 'scope', 'search', 'ana
 // garde-fou : une erreur de syntaxe dans un module bloque la construction (au lieu d'une page blanche)
 try { new Function(app); } catch (e) { console.error('Erreur de syntaxe dans le code de Glose : ' + e.message); process.exit(1); }
 const worker = lib('node_modules/pdfjs-dist/build/pdf.worker.min.js');
-const scripts = [
-  lib('node_modules/mammoth/mammoth.browser.min.js'),
-  lib('node_modules/pdfjs-dist/build/pdf.min.js'),
-  docx,
-  lib('node_modules/xlsx/dist/xlsx.mini.min.js'),
+// bibliothèques d'import et d'export : rangées dans la page sans être exécutées, puis lancées à leur premier usage
+// (lire un Word ou un PDF, exporter vers Excel ou Word) : le démarrage n'a plus à les analyser
+const LAZY = [['mammoth', lib('node_modules/mammoth/mammoth.browser.min.js')], ['pdfjsLib', lib('node_modules/pdfjs-dist/build/pdf.min.js')], ['docx', docx], ['XLSX', lib('node_modules/xlsx/dist/xlsx.mini.min.js')]];
+const loader = `(function () {
+  for (const g of ${JSON.stringify(LAZY.map(l => l[0]))}) Object.defineProperty(window, g, { configurable: true,
+    set(v) { delete window[g]; window[g] = v; },
+    get() {
+      delete window[g]; const el = document.getElementById('lib-' + g); const s = document.createElement('script'); s.textContent = el.textContent; document.head.appendChild(s); el.remove();
+      if (g === 'pdfjsLib' && window.pdfjsLib) { window.pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([window.__PDFW], { type: 'text/javascript' })); window.__PDFW = null; }
+      return window[g];
+    } });
+})();`;
+const scripts = LAZY.map(([g, t]) => `<script type="text/x-glose-lib" id="lib-${g}">${safe(t)}</script>`).concat([
   lib('node_modules/jszip/dist/jszip.min.js'),
   'window.__PDFW=' + JSON.stringify(worker) + ';',
+  loader,
   app,
-].map(s => `<script>${safe(s)}</script>`).join('\n');
+].map(s => `<script>${safe(s)}</script>`)).join('\n');
 const html = lib('src/shell.html').replace('<!--LIBS-->', () => scripts);
 fs.mkdirSync('dist', { recursive: true });
 fs.writeFileSync('dist/Glose.html', html);

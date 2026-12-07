@@ -1,7 +1,7 @@
 /* ===================== Glose — noyau (v2) ===================== */
 'use strict';
 
-const APP_VERSION = '3.7';
+const APP_VERSION = '3.8';
 const SCHEMA = 4;
 const PROJECT_FILE = 'projet-glose.json';
 const BACKUP_DIR = 'sauvegardes-glose';
@@ -142,7 +142,7 @@ function detectSpeakers(doc, prev) {
   const counts = {}, quest = {}, deb = {};
   const ps = paras(doc);
   ps.forEach(p => {
-    const t = doc.text.slice(p.start, p.end); const s = speakerLabelOf(t); if (!s) return;
+    const t = doc.text.slice(p.start, p.end); const s = speakerLabelOf(t); if (!s || doc.spkIgnore?.includes(s.label)) return;
     counts[s.label] = (counts[s.label] || 0) + 1; if (s.debate) deb[s.label] = true;
     if (/\?\s*$/.test(t)) quest[s.label] = (quest[s.label] || 0) + 1;
   });
@@ -272,7 +272,7 @@ function log(text, kind = 'auto') { if (!P) return; P.journal.push({ t: Date.now
 
 /* ---------- annulation ---------- */
 const UNDO_KEYS = ['codes', 'refs', 'caseLinks', 'restricted', 'cases', 'memos', 'folders', 'xlinks', 'xends'];
-const UNDO_DOC_KEYS = ['text', 'marks', 'ptypes', 'speakers', 'edited', 'pageStarts', 'noSpeakers', 'caseIds'];
+const UNDO_DOC_KEYS = ['text', 'marks', 'ptypes', 'speakers', 'edited', 'pageStarts', 'noSpeakers', 'caseIds', 'spkIgnore'];
 const UNDO_BUDGET = 25e6;   // ~25 millions de caractères au total pour l'historique d'annulation
 /* un instantané = l'état des collections + le texte des sources modifiées (édition du texte) */
 function undoSnap(docIds) {

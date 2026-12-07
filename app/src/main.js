@@ -485,7 +485,7 @@ window.addEventListener('mouseup', e => { if (e.button === 3) navBack(); if (e.b
 setInterval(() => { if (P && FS.mode !== 'demo' && Date.now() - SAVE.lastBackup > (P.settings.backupMin || 15) * 60000 && SAVE.lastOk > SAVE.lastBackup) backup('auto'); }, 60000);
 
 /* ---------- init ---------- */
-pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([window.__PDFW], { type: 'text/javascript' }));
+// le moteur de lecture des PDF est installé à son premier usage (voir build.mjs)
 document.getElementById('pname').onclick = async () => { if (!P) return; const n = await askText('Nom du projet', P.name); if (n) { P.name = n.trim(); document.title = P.name + ' — Glose'; NATIVE?.setTitle(P.name + ' — Glose'); touch(); renderTop(); } };
 showStart();
 setTimeout(() => startup32().catch(e => console.warn('démarrage', e)), 1500);

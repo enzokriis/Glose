@@ -54,33 +54,46 @@ function mcp(msgs) {
   log('analyse : ' + await win.evaluate(() => IA.done + ' paragraphes, ' + VS.n + ' vecteurs'));
   // propositions sur les passages non codés
   const res = await win.evaluate(C => {
-    const out = { right: 0, wrong: 0, piste: 0, none: 0, neutral: 0 };
+    const out = { right: 0, wrong: 0, none: 0, fort: 0, fortOk: 0, neutral: 0 };
     for (const [th, ps] of Object.entries(C.themes)) for (const t of ps.slice(4)) {
       const d = P.documents.find(x => x.text.includes(t)); const s = d.text.indexOf(t); const i = VS.slot.get(iaHash(iaNorm(t)));
-      const r = iaSugFor(d.id, s, s + t.length, i, iaHash(iaNorm(t))); const f = r.sug.filter(x => x.fort);
-      if (f.length) codeById(f[0].id).name === th ? out.right++ : out.wrong++; else if (r.sug.some(x => codeById(x.id).name === th)) out.piste++; else out.none++;
+      const r = iaSugFor(d.id, s, s + t.length, i, iaHash(iaNorm(t))); const g = r.sug[0];
+      if (!g) out.none++; else { const ok = codeById(g.id).name === th; ok ? out.right++ : out.wrong++; if (g.fort) { out.fort++; if (ok) out.fortOk++; } }
     }
-    for (const t of C.filler) { const d = P.documents.find(x => x.text.includes(t)); const s = d.text.indexOf(t); const i = VS.slot.get(iaHash(iaNorm(t))); if (i !== undefined && iaSugFor(d.id, s, s + t.length, i, iaHash(iaNorm(t))).sug.some(x => x.fort)) out.neutral++; }
+    for (const t of C.filler) { const d = P.documents.find(x => x.text.includes(t)); const s = d.text.indexOf(t); const i = VS.slot.get(iaHash(iaNorm(t))); if (i !== undefined && iaSugFor(d.id, s, s + t.length, i, iaHash(iaNorm(t))).sug.length) out.neutral++; }
     return out;
   }, C);
   log('propositions : ' + JSON.stringify(res));
-  assert(res.right >= 10 && res.right >= 5 * res.wrong && res.right + res.piste >= 24 && res.neutral <= 5, `propositions : ${res.right} justes mises en avant, ${res.wrong} fausses, ${res.piste} bonnes parmi les pistes, ${res.none} manquées ; ${res.neutral} sur ${C.filler.length} passages neutres avec une proposition`);
+  assert(res.right >= 20 && res.right >= 4 * res.wrong && res.fortOk >= 0.9 * res.fort && res.neutral <= 8, `une seule suggestion : ${res.right} justes, ${res.wrong} fausses, ${res.none} sans code (dont ${res.fortOk}/${res.fort} justes parmi les mises en avant) ; ${res.neutral} sur ${C.filler.length} passages neutres avec un code`);
   // dans la fenêtre de codage
   const pick = await win.evaluate(C => { for (const [th, ps] of Object.entries(C.themes)) for (const t of ps.slice(4)) { const d = P.documents.find(x => x.text.includes(t)); const s = d.text.indexOf(t); const r = iaSugFor(d.id, s, s + t.length, VS.slot.get(iaHash(iaNorm(t))), iaHash(iaNorm(t))); if (r.sug[0]?.fort && codeById(r.sug[0].id).name === th) return { doc: d.id, s, e: s + t.length, th }; } return null; }, C);
   await win.evaluate(p => { openDoc(p.doc); }, pick); await win.waitForTimeout(400);
   await win.evaluate(p => { selectOffsets(p.s, p.e, p.doc); const r = getSelection().getRangeAt(0).getBoundingClientRect(); openCodePopover({ docId: p.doc, start: p.s, end: p.e, rect: r }); }, pick);
   await win.waitForSelector('#poplist .pi.sug', { timeout: 10000 });
-  const row = await win.evaluate(() => ({ name: $('#poplist .pi.sug .pn2')?.textContent, hiIsSug: !!$('#poplist .pi.hi.sug') }));
+  const row = await win.evaluate(() => ({ name: $('#poplist .pi.sug .pn2')?.textContent, hiIsSug: !!$('#poplist .pi.hi.sug'), n: $$('#poplist .pi.sug').length }));
   await win.hover('#poplist .pi.sug'); await win.waitForTimeout(200);
   const why = await win.evaluate(() => $('#pop .pop-why')?.textContent || '');
   await win.screenshot({ path: SHOTS + '/36-proposition.png' });
-  assert(row.name === pick.th && !row.hiIsSug, 'fenêtre de codage : le bon code est mis en avant, sans être présélectionné (Entrée garde son effet habituel)');
+  assert(row.name === pick.th && !row.hiIsSug && row.n === 1, 'fenêtre de codage : une seule suggestion, le bon code, sans être présélectionné (Entrée garde son effet habituel)');
   assert(/Proche de/.test(why), 'au survol : le passage qui justifie la proposition');
   // choisir un autre code : Glose s'en souvient
   const other = await win.evaluate(th => P.codes.find(c => c.name !== th).id, pick.th);
   await win.evaluate(id => popAction({ dataset: { code: id } }), other); await win.waitForTimeout(300);
   assert(await win.evaluate(th => { const id = P.codes.find(c => c.name === th).id; return IA.neg.get(id)?.size === 1; }, pick.th), 'proposition écartée retenue pour la suite');
   await win.evaluate(() => undo());
+  // aucun code ne convient : un nom de nouveau code, rédigé par le petit modèle
+  const nouv = await win.evaluate(C => { for (const t of C.filler) { if (t.length < 50) continue; const d = P.documents.find(x => x.text.includes(t)); if (!d) continue; const s = d.text.indexOf(t); const i = VS.slot.get(iaHash(iaNorm(t))); if (i === undefined) continue; if (!iaSugFor(d.id, s, s + t.length, i, iaHash(iaNorm(t))).sug.length) return { doc: d.id, s, e: s + t.length, t }; } return null; }, C);
+  if (nouv) {
+    await win.evaluate(p => { openDoc(p.doc); }, nouv); await win.waitForTimeout(400);
+    const t0 = Date.now();
+    await win.evaluate(p => { IA.etat.redaction = true; selectOffsets(p.s, p.e, p.doc); const r = getSelection().getRangeAt(0).getBoundingClientRect(); openCodePopover({ docId: p.doc, start: p.s, end: p.e, rect: r }); }, nouv);
+    const got = await win.waitForSelector('#poplist .pi.sug.new[data-new]', { timeout: 300000 }).then(() => true).catch(() => false);
+    const nm = await win.evaluate(() => ({ name: $('#poplist .pi.sug.new')?.dataset.new || '', n: $$('#poplist .pi.sug').length, codes: P.codes.map(c => norm(c.name)) }));
+    log(`nouveau code proposé pour « ${nouv.t} » : « ${nm.name} » en ${Math.round((Date.now() - t0) / 1000)} s`);
+    await win.screenshot({ path: SHOTS + '/38-nouveau-code.png' });
+    assert(got && nm.name && nm.n === 1 && !nm.codes.includes(nm.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')), `aucun code ne convient : un seul nom de nouveau code (« ${nm.name} »), absent de la grille`);
+    await win.keyboard.press('Escape');
+  } else log('pas de passage hors sujet pour le nouveau code');
   // passages semblables (clic droit)
   await win.evaluate(p => { selectOffsets(p.s, p.e, p.doc); }, pick);
   const box = await win.evaluate(() => { const r = getSelection().getRangeAt(0).getBoundingClientRect(); return { x: r.left + 5, y: r.top + 5 }; });

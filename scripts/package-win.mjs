@@ -13,7 +13,10 @@ const [out] = await packager({
   dir: path.join(ROOT, 'desktop'), name: 'Glose', executableName: 'Glose', platform: 'win32', arch: 'x64', out: BUILD, overwrite: true, asar: false, quiet: true,
   icon: path.join(ROOT, 'desktop/icons/Glose.ico'), appVersion: V, buildVersion: V, appCopyright: 'Enzo Jadot',
   win32metadata: { CompanyName: 'Enzo Jadot', FileDescription: 'Glose — analyse qualitative', ProductName: 'Glose', InternalName: 'Glose', OriginalFilename: 'Glose.exe' },
-  ignore: [/^\/node_modules\/electron($|\/)/, /^\/node_modules\/@electron/, /^\/node_modules\/\.bin/, /^\/node_modules\/@tesseract\.js-data/, /^\/build($|\/)/, /\.map$/],
+  ignore: [/^\/node_modules\/electron($|\/)/, /^\/node_modules\/@electron/, /^\/node_modules\/\.bin/, /^\/node_modules\/@tesseract\.js-data/, /^\/build($|\/)/, /\.map$/,
+    // l'OCR n'utilise que le moteur « LSTM » (variantes non-LSTM et copies embarquées en base64 inutiles) ; versions navigateur, docs
+    /^\/node_modules\/tesseract\.js-core\/tesseract-core(-simd|-relaxedsimd)?\.(js|wasm)$/, /^\/node_modules\/tesseract\.js-core\/.*\.wasm\.js$/,
+    /^\/node_modules\/tesseract\.js\/(dist|docs|examples)($|\/)/, /^\/node_modules\/zlibjs($|\/)/, /^\/node_modules\/.*\.(md|d\.ts)$/],
   ...(process.env.ELECTRON_ZIP_DIR ? { electronZipDir: process.env.ELECTRON_ZIP_DIR } : {}),
 });
 // seules les langues de l'interface utiles (français, anglais par défaut) : l'archive passe sous 160 Mo

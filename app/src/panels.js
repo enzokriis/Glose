@@ -205,11 +205,11 @@ function renderDocInspector(R, d) {
       <div class="chips">${d.caseIds.map(id => caseById(id) ? `<span class="kpill" data-case="${id}">◆ ${esc(caseById(id).name)} <button class="x" data-unlinkdoc="${id}">×</button></span>` : '').join('') || '<span class="muted small">aucun</span>'}</div>
       ${P.cases.items.length ? `<select id="docAddCase">${optList(caseOpts, '', '＋ rattacher un cas…')}</select>` : '<p class="muted small">Créez des cas dans l’onglet Cas.</p>'}</div>
     ${spk.length ? `<div class="isec"><h4>Locuteurs <span class="muted">${spk.length}</span> <button class="lnk" data-act="speakers">attribuer…</button> <button class="lnk" data-act="redetect">redétecter</button></h4>
-      <div class="spk-list">${spk.map(([lab, s]) => `<div class="spk-b"><div class="spk-n" title="${esc(lab)}">${esc(lab)}</div>
+      <div class="spk-list">${spk.map(([lab, s]) => `<div class="spk-b"><div class="spk-n" title="${esc(lab)}">${esc(lab)}<button class="x spk-x" data-spkdel="${esc(lab)}" title="Retirer ce locuteur : ses paragraphes ne sont plus traités comme des tours de parole (le texte n’est pas modifié)" aria-label="Retirer ${esc(lab)}">×</button></div>
         <div class="spk-g"><label>Rôle<select data-spkrole="${esc(lab)}">${optList(Object.entries(ROLES).filter(([k]) => k), s.role)}</select></label>
         <label>Cas<select data-spkcase="${esc(lab)}">${optList(allCases, s.caseId, '—')}</select></label>
         <label>Pseudonyme<input data-spkpseudo="${esc(lab)}" value="${esc(s.pseudonym || '')}" placeholder="—"></label></div></div>`).join('')}</div>
-      <p class="muted small">Le rôle permet de limiter recherches, analyses et exports à la parole des enquêtés.</p></div>`
+      <p class="muted small">Le rôle permet de limiter recherches, analyses et exports à la parole des enquêtés.${d.spkIgnore?.length ? ` ${d.spkIgnore.length} retiré${d.spkIgnore.length > 1 ? 's' : ''} (${d.spkIgnore.map(esc).join(', ')}) · <button class="lnk" data-spkrestore="1">rétablir</button>` : ''}</p></div>`
       : `<div class="isec"><h4>Locuteurs</h4><p class="muted small">Aucun tour de parole détecté (format attendu : « Nom : … » en début de paragraphe, ou « M. X. — … » pour des débats). <button class="lnk" data-act="redetect">relancer</button></p>${d.transcript || d.kind === 'txt' ? '<button class="btn sm" data-act="speakers">Attribuer les tours de parole…</button><p class="muted small">Pour une transcription automatique (Whisper) : indiquez qui parle, paragraphe par paragraphe, au clavier.</p>' : ''}</div>`}
     ${ficheHtml(d)}
     <div class="isec"><h4>Confidentialité</h4>
@@ -238,6 +238,11 @@ function renderDocInspector(R, d) {
   bindAttrInputs(R, P.attributes, d, 'attr', () => { renderDocInspector(R, d); renderLeft(); });
   const ac = $('#docAddCase'); if (ac) ac.onchange = () => { if (ac.value) { pushUndo(); d.caseIds.push(ac.value); log(`Source « ${d.name} » rattachée au cas « ${caseById(ac.value).name} »`); touch(); renderDocInspector(R, d); renderLeft(); } };
   $$('[data-unlinkdoc]', R).forEach(b => b.onclick = e => { e.stopPropagation(); pushUndo(); d.caseIds = d.caseIds.filter(x => x !== b.dataset.unlinkdoc); touch(); renderDocInspector(R, d); });
+  $$('[data-spkdel]', R).forEach(b => b.onclick = () => {
+    const lab = b.dataset.spkdel; pushUndo([d.id]); d.spkIgnore = [...new Set([...(d.spkIgnore || []), lab])]; delete d.speakers[lab];
+    log(`Locuteur retiré de « ${d.name} » : ${lab}`); touch(); if (UI.view === 'code') rerenderViewerKeep(); renderInspector(); toastUndo(`« ${lab} » n’est plus traité comme un locuteur`);
+  });
+  $$('[data-spkrestore]', R).forEach(b => b.onclick = () => { pushUndo([d.id]); d.spkIgnore = []; d.speakers = detectSpeakers(d, d.speakers || {}); touch(); if (UI.view === 'code') rerenderViewerKeep(); renderInspector(); });
   $$('[data-spkrole]', R).forEach(s => s.onchange = () => { d.speakers[s.dataset.spkrole].role = s.value; touch(); rerenderIfCode(); });
   $$('[data-spkcase]', R).forEach(s => s.onchange = () => { d.speakers[s.dataset.spkcase].caseId = s.value; touch(); });
   $$('[data-spkpseudo]', R).forEach(s => s.onchange = () => { d.speakers[s.dataset.spkpseudo].pseudonym = s.value.trim(); touch(); });

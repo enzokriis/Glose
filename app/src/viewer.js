@@ -281,7 +281,11 @@ function renderPopList() {
     } else {
       const m = P.codes.filter(c => norm(c.name).includes(nq)).sort((a, b) => norm(a.name).indexOf(nq) - norm(b.name).indexOf(nq) || collator.compare(a.name, b.name));
       items = m.slice(0, 10).map(c => ({ t: 'code', id: c.id }));
-      if (!P.codes.some(c => norm(c.name) === nq)) { items.push({ t: 'new', name: q, parent: null }); if (UI.codeId) items.push({ t: 'new', name: q, parent: UI.codeId }); }
+      // « Parent › Nom » (ou « Parent > Nom ») : créer directement sous un code existant
+      const pm = /^(.+?)\s*[›>]\s*(.+)$/.exec(q);
+      const par = pm ? (P.codes.find(c => norm(c.name) === norm(pm[1])) || P.codes.find(c => norm(c.name).startsWith(norm(pm[1])))) : null;
+      if (par) { const nm = pm[2].trim(); items = P.codes.filter(c => c.parentId === par.id && norm(c.name).includes(norm(nm))).slice(0, 6).map(c => ({ t: 'code', id: c.id })); if (!P.codes.some(c => c.parentId === par.id && norm(c.name) === norm(nm))) items.push({ t: 'new', name: nm, parent: par.id }); }
+      else if (!P.codes.some(c => norm(c.name) === nq)) { items.push({ t: 'new', name: q, parent: null }); if (UI.codeId) items.push({ t: 'new', name: q, parent: UI.codeId }); }
     }
     html = items.map((it, i) => {
       if (it.t === 'code') { const c = codeById(it.id); const path = c.parentId ? codePath(c.parentId) + ' › ' : ''; return `<div class="pi${i === popState.hi ? ' hi' : ''}" data-code="${c.id}"><i style="background:${c.color}"></i><span class="pp">${esc(path)}</span><span class="pn2">${esc(c.name)}</span>${it.label ? `<em class="${/^\d$/.test(it.label) ? 'num' : ''}">${it.label}</em>` : ''}</div>`; }

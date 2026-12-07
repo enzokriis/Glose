@@ -19,8 +19,24 @@ TOC_JS = r'''(pages) => {
   }
   toc.innerHTML = h;
 }'''
+def light_images():
+    # captures d'écran ramenées à 1 600 pixels de large (environ 240 dpi en pleine page) et 256 couleurs : nettes à l'écran
+    # comme à l'impression
+    import tempfile
+    from PIL import Image
+    out = pathlib.Path(tempfile.mkdtemp(prefix='glose-img-'))
+    for f in (HERE / 'img').iterdir():
+        if f.suffix.lower() == '.png':
+            im = Image.open(f).convert('RGB')
+            if im.width > 1600: im = im.resize((1600, round(im.height * 1600 / im.width)), Image.LANCZOS)   # ~240 dpi en pleine largeur
+            im.quantize(colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).save(out / f.name, optimize=True)
+        else:
+            (out / f.name).write_bytes(f.read_bytes())
+    return out
 async def main():
-    (HERE / 'guide.html').write_text((HERE / 'head.html').read_text() + (HERE / 'body.html').read_text())
+    img = light_images()
+    body = (HERE / 'body.html').read_text().replace('src="img/', f'src="{img.as_uri()}/')
+    (HERE / 'guide.html').write_text((HERE / 'head.html').read_text() + body)
     async with async_playwright() as p:
         b = await p.chromium.launch(args=['--no-sandbox'], executable_path=os.environ.get('CHROME') or None)
         pg = await b.new_page()
@@ -38,6 +54,31 @@ async def main():
         await pg.evaluate(TOC_JS, pages)
         await pg.pdf(path=str(OUT), **opts)
         await b.close()
+    palette_images()
+
+def palette_images():
+    # Chrome réécrit chaque image en couleurs vraies : on les remet en palette de 256 couleurs dans le PDF (pikepdf, si présent)
+    try:
+        import pikepdf, zlib
+        from pikepdf import PdfImage
+    except ImportError:
+        print('pikepdf absent : images non compactées'); return
+    before = OUT.stat().st_size
+    with pikepdf.open(OUT, allow_overwriting_input=True) as pdf:
+        for obj in pdf.objects:
+            if not isinstance(obj, pikepdf.Stream) or obj.get('/Subtype') != '/Image' or '/SMask' in obj or obj.get('/BitsPerComponent') != 8: continue
+            try: im = PdfImage(obj).as_pil_image()
+            except Exception: continue
+            if im.mode != 'RGB': continue
+            q = im.quantize(colors=256, method=0, dither=0)
+            pal = bytes(q.getpalette()[:768]).ljust(768, b'\0')
+            data = zlib.compress(q.tobytes(), 9)
+            if len(data) >= len(obj.read_raw_bytes()): continue
+            obj.write(data, filter=pikepdf.Name.FlateDecode)
+            obj.ColorSpace = pikepdf.Array([pikepdf.Name.Indexed, pikepdf.Name.DeviceRGB, 255, pikepdf.String(pal)])
+            if '/DecodeParms' in obj: del obj['/DecodeParms']
+        pdf.save(OUT, compress_streams=True, object_stream_mode=pikepdf.ObjectStreamMode.generate)
+    print(f'images en palette : {before / 1e6:.1f} → {OUT.stat().st_size / 1e6:.1f} Mo')
     (HERE / 'guide.html').unlink()
     n = len(PdfReader(str(OUT)).pages); print(f'{OUT.name} : {n} pages')
 asyncio.run(main())

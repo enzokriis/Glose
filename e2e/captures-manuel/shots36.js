@@ -41,16 +41,16 @@ async function launch() {
   await win.waitForSelector('#poplist .pi.sug'); await win.hover('#poplist .pi.sug'); await win.waitForTimeout(300); await hide();
   const pb = await box('#pop'); await S('ia-proposition', [pb[0] - 260, pb[1] - 110, pb[2] + 520, pb[3] + 130]);
   await win.keyboard.press('Escape');
-  // des pistes, quand aucun code ne se détache
-  const pk2 = await win.evaluate(C => { for (const ps of Object.values(C.themes)) for (const t of ps.slice(4)) { const d = P.documents.find(x => x.text.includes(t)); const s = d.text.indexOf(t); const r = iaSugFor(d.id, s, s + t.length, VS.slot.get(iaHash(iaNorm(t))), iaHash(iaNorm(t))); if (r.sug.length >= 2 && !r.sug[0].fort) return { doc: d.id, s, e: s + t.length }; } return null; }, C);
+  // aucun code ne convient : un nom de nouveau code, rédigé par le petit modèle
+  const pk2 = await win.evaluate(C => { for (const t of C.filler) { if (t.length < 50) continue; const d = P.documents.find(x => x.text.includes(t)); if (!d) continue; const s = d.text.indexOf(t); const i = VS.slot.get(iaHash(iaNorm(t))); if (i !== undefined && !iaSugFor(d.id, s, s + t.length, i, iaHash(iaNorm(t))).sug.length) return { doc: d.id, s, e: s + t.length }; } return null; }, C);
   if (pk2) {
     await win.evaluate(p => openDoc(p.doc), pk2); await win.waitForTimeout(400);
     await win.evaluate(p => { const el = document.querySelector(`.para[data-i="${paraIndexAt(docById(p.doc), p.s)}"]`); el.scrollIntoView({ block: 'center' }); }, pk2); await win.waitForTimeout(300);
     await win.evaluate(p => { selectOffsets(p.s, p.e, p.doc); const r = getSelection().getRangeAt(0).getBoundingClientRect(); openCodePopover({ docId: p.doc, start: p.s, end: p.e, rect: r }); }, pk2);
-    await win.waitForSelector('#poplist .pi.sug.piste'); await win.hover('#poplist .pi.sug.piste'); await win.waitForTimeout(300); await hide();
-    const pb2 = await box('#pop'); await S('ia-pistes', [pb2[0] - 20, pb2[1] - 20, pb2[2] + 40, pb2[3] + 40]);
+    await win.waitForSelector('#poplist .pi.sug.new[data-new]', { timeout: 300000 }); await win.hover('#poplist .pi.sug.new'); await win.waitForTimeout(300); await hide();
+    const pb2 = await box('#pop'); await S('ia-nouveau-code', [pb2[0] - 20, pb2[1] - 20, pb2[2] + 40, Math.min(pb2[3] + 40, 330)]);
     await win.keyboard.press('Escape');
-  } else console.log('pas de pistes à montrer');
+  } else console.log('pas de passage hors grille à montrer');
   await win.evaluate(p => openDoc(p.doc), pick); await win.waitForTimeout(300);
   await win.evaluate(p => iaSimilarFrom(p.doc, p.s, p.e), pick); await win.waitForTimeout(600); await hide();
   await S('ia-semblables', [1090, 56, 350, 600]);

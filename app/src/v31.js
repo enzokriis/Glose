@@ -382,6 +382,7 @@ function assignSpeakers(d, startAt = 0) {
         if (curLab === want || (ex && A[i] >= 0 && labels[A[i]].from === ex.label && labels[A[i]].name === ex.label)) continue;
         applyTextEdit(d, p.start, p.start + (ex ? ex.len : 0), want, false); n++;
       }
+      if (d.spkIgnore?.length) d.spkIgnore = d.spkIgnore.filter(x => !labels.some(l => l.name === x));
       const prev = d.speakers || {}; const map = {};
       for (const l of labels) map[l.name] = { ...(l.from && prev[l.from] ? prev[l.from] : {}), role: l.role };
       d.noSpeakers = false; d.speakers = detectSpeakers(d, map);

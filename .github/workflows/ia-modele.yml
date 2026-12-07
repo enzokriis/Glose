@@ -1,18 +1,19 @@
 name: Modèle d'assistance locale
 # Publie, dans une version GitHub à part (« ia-N », jamais marquée « dernière »), tout ce que Glose télécharge
-# pour son assistance locale : le modèle de plongements multilingue, son découpeur de mots et le moteur de calcul
-# (ONNX Runtime) pour chaque système. L'application vérifie chaque fichier (SHA-256) avant de l'utiliser.
+# pour son assistance locale : le modèle de plongements multilingue, le petit modèle qui rédige les noms de codes,
+# leurs découpeurs de mots et le moteur de calcul (ONNX Runtime) pour chaque système. L'application vérifie chaque fichier (SHA-256) avant de l'utiliser.
 on:
   workflow_dispatch:
     inputs:
       etiquette:
-        description: Étiquette de la version (ia-3…)
-        default: ia-3
+        description: Étiquette de la version (ia-4…)
+        default: ia-4
 permissions:
   contents: write
 env:
   ORT: 1.31.1
   HF: https://huggingface.co/Xenova/bge-m3/resolve/main
+  REDAC: https://huggingface.co/onnx-community/Qwen3-4B-ONNX/resolve/main/onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128
 jobs:
   vcrt:
     # bibliothèques d'exécution Visual C++ (redistribuables) exigées par ONNX Runtime sous Windows
@@ -40,6 +41,13 @@ jobs:
           done
           ls -la out
           test $(stat -c %s out/model_quantized.onnx) -gt 400000000
+      - name: Modèle de rédaction (noms de codes)
+        run: |
+          for f in model.onnx model.onnx.data tokenizer.json tokenizer_config.json genai_config.json config.json; do
+            curl -fsSL --retry 5 -o "out/redaction--$f" "$REDAC/$f"
+          done
+          ls -la out
+          test $(stat -c %s out/redaction--model.onnx.data) -gt 2000000000
       - name: Moteur ONNX Runtime
         run: |
           npm pack onnxruntime-node@$ORT >/dev/null && mkdir ort && tar xzf onnxruntime-node-$ORT.tgz -C ort
@@ -60,9 +68,10 @@ jobs:
           T="${{ inputs.etiquette }}"
           gh release view "$T" >/dev/null 2>&1 && gh release delete "$T" --yes --cleanup-tag
           cat > notes.md <<'EOF'
-          Fichiers téléchargés par Glose (3.7 et suivantes) pour l’assistance locale. Ce n’est pas une version de l’application : rien à installer à la main.
+          Fichiers téléchargés par Glose (3.8 et suivantes) pour l’assistance locale. Ce n’est pas une version de l’application : rien à installer à la main.
 
-          - Modèle : bge-m3 (BAAI), version int8 convertie par Xenova — licence MIT.
+          - Modèle de sens : bge-m3 (BAAI), version int8 convertie par Xenova — licence MIT.
+          - Modèle de rédaction (noms de codes) : Qwen3-4B (Alibaba Qwen), version int4 pour ONNX Runtime publiée par onnx-community — licence Apache 2.0.
           - Moteur : ONNX Runtime (Microsoft) — licence MIT.
           - Windows : bibliothèques d’exécution Visual C++ redistribuables (Microsoft).
 
