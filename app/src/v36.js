@@ -84,7 +84,7 @@ function renderAnaHome(C) {
 }
 
 /* ---------- 3. Recherche ---------- */
-const SR = { more: new Map(), fold: new Set(), hist: (() => { try { return JSON.parse(localStorage.getItem('glose:shist') || '[]'); } catch { return []; } })() };
+const SR = { order: (() => { try { return localStorage.getItem('glose:sordre') || 'pert'; } catch { return 'pert'; } })(), morePert: 0, more: new Map(), fold: new Set(), hist: (() => { try { return JSON.parse(localStorage.getItem('glose:shist') || '[]'); } catch { return []; } })() };
 const SEARCH_PAGE = 30;
 renderSearch = function () {
   const S = UI.search; const C = $('#center');
@@ -99,6 +99,17 @@ renderSearch = function () {
     const L = esc(d.text.slice(a, r.start)).replace(/\n/g, ' ¶ '), M = esc(d.text.slice(r.start, r.end)), R2 = esc(d.text.slice(r.end, b)).replace(/\n/g, ' ¶ ');
     return `<span class="kwl">${a > 0 ? '…' : ''}${L}</span><mark>${M}</mark><span class="kwr">${R2}${b < d.text.length ? '…' : ''}</span>`;
   };
+  const pert = SR.order === 'pert' && S.results.some(r => r.rel != null);
+  const already = r => P.refs.filter(x => x.docId === r.docId && !x.orphan && x.start < Math.max(r.end, r.start + 1) && x.end > r.start).map(x => codeById(x.codeId)).filter(Boolean);
+  const pertRow = r => {
+    const i = idxOf.get(r); const d = docById(r.docId); let body;
+    if (r.sem) { const t = d.text.slice(r.start, r.end).replace(/\n/g, ' ¶ '); body = `${esc(t.length > 320 ? t.slice(0, 320) + '…' : t)}`; } else body = kw(d, r);
+    return `<div class="hit2${r.on ? ' on' : ''}${r.sem ? ' semhit' : ''}" data-hitrow="${i}" tabindex="-1"><input type="checkbox" data-hit="${i}"${r.on ? ' checked' : ''} aria-label="Cocher">
+      <span class="pn">§ ${paraIndexAt(d, r.start) + 1}</span><div class="kwic2" data-goto="${i}" title="Ouvrir dans la source"><span class="semsrc">${esc(d.name)}</span>${r.sem ? `<span class="semtag">${typeof SPARK !== 'undefined' ? SPARK : ''}par le sens</span>` : ''} ${body}</div>
+      <span class="already">${already(r).map(c => `<i style="background:${c.color}" title="déjà codé : ${esc(c.name)}"></i>`).join('')}</span></div>`;
+  };
+  const pertList = () => { const all = S.results.map((r, k) => ({ r, k })).sort((a, b) => (b.r.rel || 0) - (a.r.rel || 0) || a.k - b.k).map(x => x.r); const shown = SR.morePert || 50;
+    return `<section class="sdoc2 spert"><div class="shits">${all.slice(0, shown).map(pertRow).join('')}${all.length > shown ? `<button class="lnk smore" data-smorep="1">Afficher ${Math.min(150, all.length - shown)} de plus · ${all.length - shown} restants</button>` : ''}</div></section>`; };
   const docBlock = ([id, rs]) => {
     const d = docById(id); const shown = SR.more.get(id) || SEARCH_PAGE; const folded = SR.fold.has(id);
     const allOn = rs.every(r => r.on);
@@ -134,15 +145,16 @@ renderSearch = function () {
         par <select id="sunit" aria-label="Unité"><option value="hit">occurrence</option><option value="sent" selected>phrase</option><option value="para">paragraphe</option><option value="turn">tour de parole</option></select>
         <button class="btn primary sm" id="sgo"${nOn ? '' : ' disabled'}>Coder ${nOn}</button></span>
     </div>
-    <p class="skeys muted small">↑ ↓ pour parcourir · Espace pour cocher · Entrée pour ouvrir dans la source</p>
-    <div class="sres2">${[...byDoc.entries()].map(docBlock).join('')}${semR.length ? `<section class="sdoc2 ssem"><div class="sdh">${typeof SPARK !== 'undefined' ? SPARK : ''}<b>Proches par le sens</b><span class="muted small">ne contiennent pas « ${esc(S.q)} », mais en parlent</span></div><div class="shits">${semR.map(r => { const i = idxOf.get(r); const d = docById(r.docId); const t = d.text.slice(r.start, r.end).replace(/\n/g, ' ¶ '); const coded = P.refs.filter(x => x.docId === r.docId && !x.orphan && x.start < r.end && x.end > r.start).map(x => codeById(x.codeId)).filter(Boolean);
-      return `<div class="hit2${r.on ? ' on' : ''}" data-hitrow="${i}" tabindex="-1"><input type="checkbox" data-hit="${i}"${r.on ? ' checked' : ''} aria-label="Cocher ce passage"><span class="pn">§ ${paraIndexAt(d, r.start) + 1}</span><div class="kwic2" data-goto="${i}" title="Ouvrir dans la source"><span class="semsrc">${esc(d.name)}</span> ${esc(t.length > 320 ? t.slice(0, 320) + '…' : t)}</div><span class="already">${coded.map(c => `<i style="background:${c.color}" title="déjà codé : ${esc(c.name)}"></i>`).join('')}</span></div>`; }).join('')}</div></section>` : ''}</div>` : (S.q && !S.error ? `<div class="empty">${SV('<circle cx="10.8" cy="10.8" r="6.3"/><path d="M15.4 15.4l4.6 4.6M8.5 10.8h4.6"/>')}<h3>Aucune occurrence de « ${esc(S.q)} »</h3><p>Essayez sans « mot entier », avec « sans accents », ou élargissez la portée.</p></div>` : `<div class="stips">
+    <div class="sorderbar"><span class="sordr" role="group" aria-label="Classer les résultats"><span class="muted small">Classer par</span><button type="button" class="${SR.order === 'pert' ? 'on' : ''}" data-sorder="pert" title="Les passages qui répondent le mieux à la recherche d’abord">pertinence</button><button type="button" class="${SR.order !== 'pert' ? 'on' : ''}" data-sorder="texte" title="Source par source, dans l’ordre du texte">ordre du texte</button></span>
+      <span class="skeys muted small">↑ ↓ pour parcourir · Espace pour cocher · Entrée pour ouvrir</span></div>
+    <div class="sres2">${pert ? pertList() : [...byDoc.entries()].map(docBlock).join('') + (semR.length ? `<section class="sdoc2 ssem"><div class="sdh">${typeof SPARK !== 'undefined' ? SPARK : ''}<b>Proches par le sens</b><span class="muted small">ne contiennent pas « ${esc(S.q)} », mais en parlent</span></div><div class="shits">${semR.map(r => { const i = idxOf.get(r); const d = docById(r.docId); const t = d.text.slice(r.start, r.end).replace(/\n/g, ' ¶ '); const coded = P.refs.filter(x => x.docId === r.docId && !x.orphan && x.start < r.end && x.end > r.start).map(x => codeById(x.codeId)).filter(Boolean);
+      return `<div class="hit2${r.on ? ' on' : ''}" data-hitrow="${i}" tabindex="-1"><input type="checkbox" data-hit="${i}"${r.on ? ' checked' : ''} aria-label="Cocher ce passage"><span class="pn">§ ${paraIndexAt(d, r.start) + 1}</span><div class="kwic2" data-goto="${i}" title="Ouvrir dans la source"><span class="semsrc">${esc(d.name)}</span> ${esc(t.length > 320 ? t.slice(0, 320) + '…' : t)}</div><span class="already">${coded.map(c => `<i style="background:${c.color}" title="déjà codé : ${esc(c.name)}"></i>`).join('')}</span></div>`; }).join('')}</div></section>` : '')}</div>` : (S.q && !S.error ? `<div class="empty">${SV('<circle cx="10.8" cy="10.8" r="6.3"/><path d="M15.4 15.4l4.6 4.6M8.5 10.8h4.6"/>')}<h3>Aucune occurrence de « ${esc(S.q)} »</h3><p>Essayez sans « mot entier », avec « sans accents », ou élargissez la portée.</p></div>` : `<div class="stips">
       <div><b>Sans accents</b><span>« deontologie » trouve « déontologie ».</span></div>
       <div><b>Sans « mot entier »</b><span>« sanction » trouve aussi « sanctions », « sanctionner ».</span></div>
       <div><b>Expression régulière</b><span><code>censure (simple|avec exclusion)</code>, <code>rappels? à l.ordre</code></span></div>
       <div><b>Coder d’un coup</b><span>Cochez les occurrences pertinentes, puis codez-les à la phrase, au paragraphe ou au tour de parole.</span></div></div>`)}
   </div>`;
-  const run = () => { Object.assign(S, { q: $('#sq').value }); if (S.q.trim()) { SR.hist = [S.q.trim(), ...SR.hist.filter(h => h !== S.q.trim())].slice(0, 12); try { localStorage.setItem('glose:shist', JSON.stringify(SR.hist)); } catch { } } SR.more.clear(); SR.fold.clear(); runSearch(); renderSearch(); };
+  const run = () => { Object.assign(S, { q: $('#sq').value }); SR.morePert = 0; if (S.q.trim()) { SR.hist = [S.q.trim(), ...SR.hist.filter(h => h !== S.q.trim())].slice(0, 12); try { localStorage.setItem('glose:shist', JSON.stringify(SR.hist)); } catch { } } SR.more.clear(); SR.fold.clear(); runSearch(); renderSearch(); };
   $('#sform').onsubmit = e => { e.preventDefault(); run(); };
   $$('[data-sopt]').forEach(b => b.onclick = () => { S[b.dataset.sopt] = !S[b.dataset.sopt]; if (S.q.trim()) runSearch(); renderSearch(); });
   $$('[data-shist]').forEach(b => b.onclick = () => { $('#sq').value = b.dataset.shist; run(); });
@@ -156,6 +168,8 @@ renderSearch = function () {
   $('#snone').onclick = () => { S.results.forEach(r => r.on = false); renderSearch(); };
   $$('[data-goto]').forEach(k => k.onclick = () => { const r = S.results[+k.dataset.goto]; openDoc(r.docId, r); });
   $$('[data-sfold]').forEach(b => b.onclick = () => { const id = b.dataset.sfold; SR.fold.has(id) ? SR.fold.delete(id) : SR.fold.add(id); renderSearch(); });
+  $$('[data-sorder]').forEach(b => b.onclick = () => { SR.order = b.dataset.sorder; try { localStorage.setItem('glose:sordre', SR.order); } catch { } renderSearch(); });
+  $$('[data-smorep]').forEach(b => b.onclick = () => { SR.morePert = (SR.morePert || 50) + 150; renderSearch(); });
   $$('[data-smore]').forEach(b => b.onclick = () => { const id = b.dataset.smore; SR.more.set(id, (SR.more.get(id) || SEARCH_PAGE) + SEARCH_PAGE * 3); renderSearch(); });
   // clavier : parcourir, cocher, ouvrir
   const rows = () => $$('.hit2'); const res = $('.sres2');

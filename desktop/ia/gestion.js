@@ -7,7 +7,7 @@ const fs = require('fs'); const fsp = fs.promises;
 const path = require('path'); const os = require('os'); const zlib = require('zlib'); const crypto = require('crypto');
 const { pipeline } = require('stream/promises'); const { Readable } = require('stream');
 
-const TAG = 'ia-2';
+const TAG = 'ia-3';
 const MANIFEST = `https://github.com/enzokriis/Glose/releases/download/${TAG}/manifeste.json`;
 const base = () => path.join(app.getPath('userData'), 'ia');
 const dir = () => path.join(base(), TAG);
@@ -75,7 +75,7 @@ function install() {
       }
       await fsp.copyFile(path.join(__dirname, 'moteur.js'), path.join(dir(), 'moteur.js'));
       const taille = files.reduce((s, f) => s + f.taille, 0);
-      await fsp.writeFile(path.join(dir(), 'installe.json'), JSON.stringify({ id: m.id, plat: plat(), taille, dim: m.dim, prefixe: m.prefixe, date: new Date().toISOString() }));
+      await fsp.writeFile(path.join(dir(), 'installe.json'), JSON.stringify({ id: m.id, plat: plat(), taille, dim: m.dim, prefixe: m.prefixe, regroupement: m.regroupement || 'mean', jetons: m.jetons || 256, date: new Date().toISOString() }));
       // anciennes versions du modèle
       for (const e of await fsp.readdir(base()).catch(() => [])) if (e !== TAG) await fsp.rm(path.join(base(), e), { recursive: true, force: true }).catch(() => { });
       setState({ phase: 'pret', recu: total, taille, message: '' });
@@ -117,7 +117,7 @@ function start() {
     });
     engine = p;
     const inst = (() => { try { return JSON.parse(fs.readFileSync(path.join(dir(), 'installe.json'), 'utf8')); } catch { return {}; } })();
-    p.postMessage({ t: 'init', dir: dir(), threads: threads(), prefix: inst.prefixe ?? '', dim: inst.dim || 768 });
+    p.postMessage({ t: 'init', dir: dir(), threads: threads(), prefix: inst.prefixe ?? '', dim: inst.dim || 1024, pooling: inst.regroupement || 'mean', maxTokens: inst.jetons || 256 });
   });
   engineReady.catch(() => { crashes++; engineReady = null; });
   return engineReady;

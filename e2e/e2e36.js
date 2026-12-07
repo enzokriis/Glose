@@ -1,4 +1,4 @@
-// Tests de bout en bout — assistance locale (Glose 3.6). Le modèle est téléchargé depuis les versions GitHub
+// Tests de bout en bout — assistance locale (Glose 3.6, modèle 3.7). Le modèle est téléchargé depuis les versions GitHub
 // (ou lu dans GLOSE_IA_SOURCE pour un essai hors ligne), puis le moteur tourne vraiment sur la machine de test.
 const { _electron: electron } = require('playwright');
 const fs = require('fs'), path = require('path'), { spawnSync } = require('child_process');
@@ -54,18 +54,19 @@ function mcp(msgs) {
   log('analyse : ' + await win.evaluate(() => IA.done + ' paragraphes, ' + VS.n + ' vecteurs'));
   // propositions sur les passages non codés
   const res = await win.evaluate(C => {
-    const out = { right: 0, wrong: 0, none: 0, neutral: 0 };
+    const out = { right: 0, wrong: 0, piste: 0, none: 0, neutral: 0 };
     for (const [th, ps] of Object.entries(C.themes)) for (const t of ps.slice(4)) {
       const d = P.documents.find(x => x.text.includes(t)); const s = d.text.indexOf(t); const i = VS.slot.get(iaHash(iaNorm(t)));
-      const r = iaSugFor(d.id, s, s + t.length, i, iaHash(iaNorm(t))); if (!r.sug.length) out.none++; else if (codeById(r.sug[0].id).name === th) out.right++; else out.wrong++;
+      const r = iaSugFor(d.id, s, s + t.length, i, iaHash(iaNorm(t))); const f = r.sug.filter(x => x.fort);
+      if (f.length) codeById(f[0].id).name === th ? out.right++ : out.wrong++; else if (r.sug.some(x => codeById(x.id).name === th)) out.piste++; else out.none++;
     }
-    for (const t of C.filler) { const d = P.documents.find(x => x.text.includes(t)); const s = d.text.indexOf(t); const i = VS.slot.get(iaHash(iaNorm(t))); if (i !== undefined && iaSugFor(d.id, s, s + t.length, i, iaHash(iaNorm(t))).sug.length) out.neutral++; }
+    for (const t of C.filler) { const d = P.documents.find(x => x.text.includes(t)); const s = d.text.indexOf(t); const i = VS.slot.get(iaHash(iaNorm(t))); if (i !== undefined && iaSugFor(d.id, s, s + t.length, i, iaHash(iaNorm(t))).sug.some(x => x.fort)) out.neutral++; }
     return out;
   }, C);
   log('propositions : ' + JSON.stringify(res));
-  assert(res.right >= 8 && res.right >= 4 * res.wrong && res.neutral <= 2, `propositions : ${res.right} justes, ${res.wrong} fausses, ${res.none} sans proposition ; ${res.neutral} sur ${C.filler.length} passages neutres`);
+  assert(res.right >= 10 && res.right >= 5 * res.wrong && res.right + res.piste >= 24 && res.neutral <= 3, `propositions : ${res.right} justes mises en avant, ${res.wrong} fausses, ${res.piste} bonnes parmi les pistes, ${res.none} manquées ; ${res.neutral} sur ${C.filler.length} passages neutres avec une proposition`);
   // dans la fenêtre de codage
-  const pick = await win.evaluate(C => { for (const [th, ps] of Object.entries(C.themes)) for (const t of ps.slice(4)) { const d = P.documents.find(x => x.text.includes(t)); const s = d.text.indexOf(t); const r = iaSugFor(d.id, s, s + t.length, VS.slot.get(iaHash(iaNorm(t))), iaHash(iaNorm(t))); if (r.sug.length && codeById(r.sug[0].id).name === th) return { doc: d.id, s, e: s + t.length, th }; } return null; }, C);
+  const pick = await win.evaluate(C => { for (const [th, ps] of Object.entries(C.themes)) for (const t of ps.slice(4)) { const d = P.documents.find(x => x.text.includes(t)); const s = d.text.indexOf(t); const r = iaSugFor(d.id, s, s + t.length, VS.slot.get(iaHash(iaNorm(t))), iaHash(iaNorm(t))); if (r.sug[0]?.fort && codeById(r.sug[0].id).name === th) return { doc: d.id, s, e: s + t.length, th }; } return null; }, C);
   await win.evaluate(p => { openDoc(p.doc); }, pick); await win.waitForTimeout(400);
   await win.evaluate(p => { selectOffsets(p.s, p.e, p.doc); const r = getSelection().getRangeAt(0).getBoundingClientRect(); openCodePopover({ docId: p.doc, start: p.s, end: p.e, rect: r }); }, pick);
   await win.waitForSelector('#poplist .pi.sug', { timeout: 10000 });
@@ -100,6 +101,14 @@ function mcp(msgs) {
   const sem = await win.evaluate(() => UI.search.results.filter(r => r.sem).map(r => docById(r.docId).text.slice(r.start, r.end).slice(0, 60)));
   await win.screenshot({ path: SHOTS + '/36-recherche.png' }); log(JSON.stringify(sem.slice(0, 4)));
   assert(sem.length > 0 && $countArgent(sem) >= 1, `recherche : ${sem.length} passage(s) proches par le sens`);
+  await win.fill('#sq', 'retenue sur l’indemnité'); await win.press('#sq', 'Enter');
+  await win.waitForFunction(() => UI.search.results.some(r => r.sem), null, { timeout: 15000 }).catch(() => { }); await win.waitForTimeout(300);
+  const pert = await win.evaluate(() => { const rows = $$('.spert .hit2'); const top = UI.search.results.slice().sort((a, b) => (b.rel || 0) - (a.rel || 0)).slice(0, 5).map(r => docById(r.docId).text.slice(r.start, r.end).slice(0, 60)); return { n: rows.length, on: $('.sordr button.on')?.dataset.sorder, top }; });
+  log(JSON.stringify(pert.top));
+  assert(pert.on === 'pert' && pert.n > 0 && $countArgent(pert.top) >= 3, `recherche : résultats classés par pertinence (${pert.n} lignes, ${$countArgent(pert.top)} des 5 premiers sur le sujet)`);
+  await win.click('.sordr [data-sorder="texte"]'); await win.waitForTimeout(200);
+  assert(await win.evaluate(() => !$('.spert') && $$('.sdoc2').length > 0 && localStorage.getItem('glose:sordre') === 'texte'), 'recherche : retour à l’ordre du texte, retenu');
+  await win.evaluate(() => { localStorage.setItem('glose:sordre', 'pert'); SR.order = 'pert'; });
   // l'index est rangé dans le projet, et relu à la réouverture sans recalcul
   await win.evaluate(() => iaSave()); await win.waitForTimeout(1500);
   const idx = fs.existsSync(PROJ + '/.glose-ia') ? fs.readdirSync(PROJ + '/.glose-ia') : []; log(JSON.stringify(idx));

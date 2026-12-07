@@ -6,13 +6,13 @@ on:
   workflow_dispatch:
     inputs:
       etiquette:
-        description: Étiquette de la version (ia-1, ia-2…)
-        default: ia-2
+        description: Étiquette de la version (ia-3…)
+        default: ia-3
 permissions:
   contents: write
 env:
   ORT: 1.31.1
-  HF: https://huggingface.co/Xenova/paraphrase-multilingual-mpnet-base-v2/resolve/main
+  HF: https://huggingface.co/Xenova/bge-m3/resolve/main
 jobs:
   vcrt:
     # bibliothèques d'exécution Visual C++ (redistribuables) exigées par ONNX Runtime sous Windows
@@ -39,7 +39,7 @@ jobs:
             curl -fsSL --retry 5 -o "out/$(basename $f)" "$HF/$f"
           done
           ls -la out
-          test $(stat -c %s out/model_quantized.onnx) -gt 50000000
+          test $(stat -c %s out/model_quantized.onnx) -gt 400000000
       - name: Moteur ONNX Runtime
         run: |
           npm pack onnxruntime-node@$ORT >/dev/null && mkdir ort && tar xzf onnxruntime-node-$ORT.tgz -C ort
@@ -60,9 +60,9 @@ jobs:
           T="${{ inputs.etiquette }}"
           gh release view "$T" >/dev/null 2>&1 && gh release delete "$T" --yes --cleanup-tag
           cat > notes.md <<'EOF'
-          Fichiers téléchargés par Glose (3.6 et suivantes) pour l’assistance locale. Ce n’est pas une version de l’application : rien à installer à la main.
+          Fichiers téléchargés par Glose (3.7 et suivantes) pour l’assistance locale. Ce n’est pas une version de l’application : rien à installer à la main.
 
-          - Modèle : paraphrase-multilingual-mpnet-base-v2 (Reimers et Gurevych, Sentence-Transformers), version int8 convertie par Xenova — licence Apache 2.0.
+          - Modèle : bge-m3 (BAAI), version int8 convertie par Xenova — licence MIT.
           - Moteur : ONNX Runtime (Microsoft) — licence MIT.
           - Windows : bibliothèques d’exécution Visual C++ redistribuables (Microsoft).
 

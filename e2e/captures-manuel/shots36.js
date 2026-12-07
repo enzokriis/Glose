@@ -1,4 +1,4 @@
-// Captures du mode d'emploi pour l'assistance locale (3.6), zoom 1,5. Usage : GLOSE_IA_SOURCE=… node shots36.js
+// Captures du mode d'emploi pour l'assistance locale (3.6, revue en 3.7), zoom 1,5. Usage : GLOSE_IA_SOURCE=… node shots36.js
 const { _electron: electron } = require('playwright');
 const fs = require('fs');
 const APP = process.env.GLOSE_APP || '/home/claude/glose-app', ELECTRON = require(require.resolve('electron', { paths: [APP] }));
@@ -34,21 +34,32 @@ async function launch() {
   await win.evaluate(C => { for (const [th, def] of Object.entries(C.defs)) { const c = createCode(th, null, true); c.memo = def; }
     for (const [th, ps] of Object.entries(C.themes)) ps.slice(0, 4).forEach(t => { for (const d of P.documents) { const i = d.text.indexOf(t); if (i >= 0) { addRef(d.id, P.codes.find(c => c.name === th).id, i, i + t.length, { noUndo: true }); break; } } }); touch(); renderAll(); }, C);
   await win.waitForFunction(() => { iaCounts(); return IA.todo > 0 && IA.done >= IA.todo && !IA.busy && iaNeeded(1).length === 0; }, null, { timeout: 600000, polling: 1000 });
-  const pick = await win.evaluate(C => { for (const th of ['Médias', 'Argent', 'Humour', 'Président', 'Groupe', 'Procédure']) for (const t of C.themes[th].slice(4)) { const d = P.documents.find(x => x.text.includes(t)); const s = d.text.indexOf(t); const r = iaSugFor(d.id, s, s + t.length, VS.slot.get(iaHash(iaNorm(t))), iaHash(iaNorm(t))); if (r.sug.length && codeById(r.sug[0].id).name === th) return { doc: d.id, s, e: s + t.length, th }; } return null; }, C);
+  const pick = await win.evaluate(C => { for (const th of ['Médias', 'Argent', 'Humour', 'Président', 'Groupe', 'Procédure']) for (const t of C.themes[th].slice(4)) { const d = P.documents.find(x => x.text.includes(t)); const s = d.text.indexOf(t); const r = iaSugFor(d.id, s, s + t.length, VS.slot.get(iaHash(iaNorm(t))), iaHash(iaNorm(t))); if (r.sug[0]?.fort && codeById(r.sug[0].id).name === th) return { doc: d.id, s, e: s + t.length, th }; } return null; }, C);
   await win.evaluate(p => openDoc(p.doc), pick); await win.waitForTimeout(500);
   await win.evaluate(p => { const el = document.querySelector(`.para[data-i="${paraIndexAt(docById(p.doc), p.s)}"]`); el.scrollIntoView({ block: 'center' }); }, pick); await win.waitForTimeout(300);
   await win.evaluate(p => { selectOffsets(p.s, p.e, p.doc); const r = getSelection().getRangeAt(0).getBoundingClientRect(); openCodePopover({ docId: p.doc, start: p.s, end: p.e, rect: r }); }, pick);
   await win.waitForSelector('#poplist .pi.sug'); await win.hover('#poplist .pi.sug'); await win.waitForTimeout(300); await hide();
   const pb = await box('#pop'); await S('ia-proposition', [pb[0] - 260, pb[1] - 110, pb[2] + 520, pb[3] + 130]);
   await win.keyboard.press('Escape');
+  // des pistes, quand aucun code ne se détache
+  const pk2 = await win.evaluate(C => { for (const ps of Object.values(C.themes)) for (const t of ps.slice(4)) { const d = P.documents.find(x => x.text.includes(t)); const s = d.text.indexOf(t); const r = iaSugFor(d.id, s, s + t.length, VS.slot.get(iaHash(iaNorm(t))), iaHash(iaNorm(t))); if (r.sug.length >= 2 && !r.sug[0].fort) return { doc: d.id, s, e: s + t.length }; } return null; }, C);
+  if (pk2) {
+    await win.evaluate(p => openDoc(p.doc), pk2); await win.waitForTimeout(400);
+    await win.evaluate(p => { const el = document.querySelector(`.para[data-i="${paraIndexAt(docById(p.doc), p.s)}"]`); el.scrollIntoView({ block: 'center' }); }, pk2); await win.waitForTimeout(300);
+    await win.evaluate(p => { selectOffsets(p.s, p.e, p.doc); const r = getSelection().getRangeAt(0).getBoundingClientRect(); openCodePopover({ docId: p.doc, start: p.s, end: p.e, rect: r }); }, pk2);
+    await win.waitForSelector('#poplist .pi.sug.piste'); await win.hover('#poplist .pi.sug.piste'); await win.waitForTimeout(300); await hide();
+    const pb2 = await box('#pop'); await S('ia-pistes', [pb2[0] - 20, pb2[1] - 20, pb2[2] + 40, pb2[3] + 40]);
+    await win.keyboard.press('Escape');
+  } else console.log('pas de pistes à montrer');
+  await win.evaluate(p => openDoc(p.doc), pick); await win.waitForTimeout(300);
   await win.evaluate(p => iaSimilarFrom(p.doc, p.s, p.e), pick); await win.waitForTimeout(600); await hide();
   await S('ia-semblables', [1090, 56, 350, 600]);
   await win.evaluate(th => { const id = P.codes.find(c => c.name === th).id; UI.codeId = id; UI.insp = { type: 'code', id }; renderLeft(); renderInspector(); }, pick.th); await win.waitForTimeout(900);
   await win.evaluate(() => document.querySelector('#right .iasec')?.scrollIntoView({ block: 'start' })); await win.waitForTimeout(200); await hide();
   await S('ia-code', [1090, 56, 350, 640]);
-  await win.evaluate(() => { UI.insp = null; setView('search'); }); await win.fill('#sq', 'combien la sanction coûte au député'); await win.press('#sq', 'Enter');
+  await win.evaluate(() => { UI.insp = null; SR.order = 'pert'; setView('search'); }); await win.fill('#sq', 'retenue sur l’indemnité'); await win.press('#sq', 'Enter');
   await win.waitForFunction(() => UI.search.results.some(r => r.sem), null, { timeout: 15000 }).catch(() => { }); await win.waitForTimeout(300); await hide();
-  await S('ia-recherche', [270, 56, 1170, 245]);
+  await S('ia-recherche', [270, 56, 1170, 500]);
   await win.evaluate(() => showSettings('ia')); await win.waitForSelector('#stIa', { state: 'attached' }); await win.waitForTimeout(300);
   const st = await box('.mbox.settings'); await S('ia-reglages', [st[0] - 1, st[1] - 1, st[2] + 2, st[3] + 2]);
   for (const t of ['lecture']) { await win.evaluate(t => { closeModal(); showSettings(t); }, t); await win.waitForTimeout(300); const b2 = await box('.mbox.settings'); await S('reglages-' + t, [b2[0] - 1, b2[1] - 1, b2[2] + 2, b2[3] + 2]); }

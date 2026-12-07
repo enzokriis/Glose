@@ -9,7 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 
-const VERSION = '3.6.1';
+const VERSION = '3.7.0';
 function bridgeDir() {
   if (process.env.GLOSE_BRIDGE) return process.env.GLOSE_BRIDGE;
   const h = os.homedir();
@@ -181,7 +181,7 @@ async function sens(a) {
   const f = path.join(DIR, 'sens.bin'); let st; try { st = fs.statSync(f); } catch { throw new Error("Glose prépare encore l'analyse par le sens de ce projet ; réessayez dans quelques minutes, ou utilisez glose_rechercher."); }
   if (st.mtimeMs !== SENS.mtime) { const b = fs.readFileSync(f); if (b.readUInt32LE(0) !== 0x53454e53) throw new Error('Fichier de sens illisible.'); const L = b.readUInt32LE(4); SENS.meta = JSON.parse(b.subarray(8, 8 + L).toString('utf8')); SENS.buf = b.subarray(8 + L); SENS.mtime = st.mtimeMs; }
   const M = SENS.meta; if (M.projet !== ctx.projet.id) throw new Error("Glose prépare encore l'analyse par le sens de ce projet ; réessayez dans quelques minutes.");
-  if (!SENS.eng || SENS.dir !== ia.dir) { SENS.eng = await require(path.join(ia.dir, 'moteur.js')).createEngine(ia.dir, { threads: 2, prefix: ia.prefixe ?? '', dim: ia.dim }); SENS.dir = ia.dir; }
+  if (!SENS.eng || SENS.dir !== ia.dir) { SENS.eng = await require(path.join(ia.dir, 'moteur.js')).createEngine(ia.dir, { threads: 2, prefix: ia.prefixe ?? '', dim: ia.dim, pooling: ia.regroupement || 'mean', maxTokens: ia.jetons || 256 }); SENS.dir = ia.dir; }
   const r = await SENS.eng.embed([q]); const d = r.dim; if (d !== M.dim) throw new Error("L'analyse par le sens doit être refaite dans Glose (modèle mis à jour).");
   const B = SENS.buf; const n = M.lignes.length; const sc = [];
   for (let k = 0; k < n; k++) { const o = k * (4 + d); const s = B.readFloatLE(o); let t = 0; for (let x = 0; x < d; x++) t += r.q[x] * B.readInt8(o + 4 + x); sc.push([t * s * r.s[0], k]); }

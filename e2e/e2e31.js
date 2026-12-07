@@ -228,7 +228,7 @@ const tool = (name, args = {}) => ({ method: 'tools/call', params: { name, argum
 
 
   // 3.5 : onglets repensés
-  await win.evaluate(() => { UI.search.q = ''; UI.search.results = []; setView('search'); renderSearch(); }); await win.waitForTimeout(200);
+  await win.evaluate(() => { UI.search.q = ''; UI.search.results = []; SR.order = 'texte'; setView('search'); renderSearch(); }); await win.waitForTimeout(200);
   await win.fill('#sq', 'e'); await win.press('#sq', 'Enter'); await win.waitForTimeout(300);
   const nHits = await win.evaluate(() => UI.search.results.length);
   if (nHits) {

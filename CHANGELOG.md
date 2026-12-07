@@ -1,5 +1,17 @@
 # Journal des versions
 
+## 3.7.0
+
+- Assistance locale entièrement revue, évaluée sur un vrai projet d’entretiens (codages retirés puis reproposés, requêtes jugées à la main) plutôt que sur un corpus d’essai :
+  - nouveau modèle : bge-m3 (BAAI, licence MIT), int8, environ 470 Mo à télécharger une fois (au lieu de paraphrase-multilingual-mpnet-base-v2) ; le moteur prend en charge le regroupement par jeton de tête et des passages plus longs (384 jetons). Six modèles et deux reclasseurs comparés : les reclasseurs, trop lents pour un gain minime, sont écartés
+  - fenêtre de codage : chaque passage est comparé aux deux passages codés les plus proches de chaque code, au nom et à la définition du code, et aux mots propres au code. Un code est « proposé » quand il se détache nettement (juste un peu plus de 8 fois sur 10 sur le projet réel) ; sinon trois « pistes » plus discrètes (le bon code y figure 3 fois sur 4) ; rien seulement si le passage ne ressemble à rien de la grille. Avant : le bon code en tête 4 fois sur 10, et le plus souvent aucune proposition
+  - seules les propositions mises en avant puis écartées sont retenues comme refus (les pistes ne comptent pas)
+  - les titres, lignes de sommaire, fiches d’entretien (« • Durée : … »), appels de note et répliques de quelques mots ne sont plus analysés ; les noms de locuteurs sont retirés des passages codés comme des paragraphes
+  - passages semblables : les mots partagés départagent les passages également proches par le sens
+  - inspecteur d’un code : « À revoir » compare chaque passage sans lui-même ; seuils de recoupement et de diversité recalés sur le nouveau modèle
+- Recherche : résultats classés par pertinence (fusion des rangs : mots pondérés par leur rareté, sens, nombre d’occurrences) ou dans l’ordre du texte (choix retenu). Sur douze requêtes jugées à la main, 4 passages pertinents sur 5 en tête, contre 1 sur 3 auparavant pour le sens seul. Le classement par les mots marche aussi sans l’assistance et dans la version web ; les passages trouvés par le sens sont marqués « par le sens » dans la même liste
+- L’analyse des projets déjà faite avec l’ancien modèle est refaite d’elle-même, en arrière-plan
+
 ## 3.6.1
 
 - Mise en page : les grilles de cartes remplissent leurs rangées (Analyses : Croiser sur une ligne, Situer et Comparer côte à côte ; Exports : trois par rangée ; astuces de recherche en deux colonnes) et se centrent sur les grands écrans

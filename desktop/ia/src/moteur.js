@@ -14,18 +14,19 @@ const { Tokenizer } = require('@huggingface/tokenizers');
 const MAXTOK = 256;
 function loadJson(p) { const b = fs.readFileSync(p); return JSON.parse((p.endsWith('.gz') ? zlib.gunzipSync(b) : b).toString('utf8')); }
 
+function loadOrt(dir) { globalThis.__GLOSE_ORT_BINDING = globalThis.__GLOSE_ORT_BINDING || path.join(dir, 'onnxruntime_binding.node'); return require('onnxruntime-node'); }
+function sessOpts(opts) { return { intraOpNumThreads: Math.max(1, opts.threads || 2), interOpNumThreads: 1, graphOptimizationLevel: 'all', executionMode: 'sequential' }; }
 async function createEngine(dir, opts = {}) {
-  globalThis.__GLOSE_ORT_BINDING = path.join(dir, 'onnxruntime_binding.node');
-  const ort = require('onnxruntime-node');
-  const tok = new Tokenizer(loadJson(path.join(dir, 'tokenizer.json')), loadJson(path.join(dir, 'tokenizer_config.json')));
-  const threads = Math.max(1, opts.threads || 2);
-  const session = await ort.InferenceSession.create(path.join(dir, 'modele.onnx'), { intraOpNumThreads: threads, interOpNumThreads: 1, graphOptimizationLevel: 'all', executionMode: 'sequential' });
+  const ort = loadOrt(dir);
+  const tok = new Tokenizer(loadJson(path.join(dir, opts.tokenizer || 'tokenizer.json')), loadJson(path.join(dir, opts.tokenizerConfig || 'tokenizer_config.json')));
+  const session = await ort.InferenceSession.create(path.join(dir, opts.model || 'modele.onnx'), sessOpts(opts));
+  const pooling = opts.pooling === 'cls' ? 'cls' : 'mean'; const MAX = Math.max(64, Math.min(1024, opts.maxTokens || MAXTOK));
   const names = session.inputNames; const prefix = opts.prefix ?? '';
   const eos = tok.model.tokens_to_ids.get('</s>') ?? 2, pad = tok.model.tokens_to_ids.get('<pad>') ?? 1;
   let dim = opts.dim || 384;
   function encode(t) {
     let ids = tok.encode(prefix + String(t || '').replace(/\s+/g, ' ').trim()).ids;
-    if (ids.length > MAXTOK) ids = ids.slice(0, MAXTOK - 1).concat([eos]);
+    if (ids.length > MAX) ids = ids.slice(0, MAX - 1).concat([eos]);
     return ids;
   }
   /* textes → { q: Int8Array(n*dim), s: Float32Array(n) } : vecteurs normalisés, quantifiés sur 8 bits avec une échelle par vecteur */
@@ -46,7 +47,7 @@ async function createEngine(dir, opts = {}) {
       const h = out.last_hidden_state || out[session.outputNames[0]]; const D = h.dims[2]; dim = D; const data = h.data; if (!q) q = new Int8Array(n * D);
       const v = new Float32Array(D);
       B.forEach((e, r) => {
-        v.fill(0); const m = e.ids.length;
+        v.fill(0); const m = pooling === 'cls' ? 1 : e.ids.length;
         for (let c = 0; c < m; c++) { const o = (r * L + c) * D; for (let x = 0; x < D; x++) v[x] += data[o + x]; }
         let nn = 0; for (let x = 0; x < D; x++) { v[x] /= m; nn += v[x] * v[x]; } nn = Math.sqrt(nn) || 1;
         let mx = 0; for (let x = 0; x < D; x++) { v[x] /= nn; const a = Math.abs(v[x]); if (a > mx) mx = a; }
