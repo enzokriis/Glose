@@ -1,0 +1,26 @@
+name: Essai de modèles (tensions)
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Télécharger, quantifier et publier
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          mkdir out && cd out
+          B=https://huggingface.co/Xenova/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7/resolve/main
+          curl -sfL $B/onnx/model_quantized.onnx -o mdeb--model.onnx
+          for f in tokenizer.json tokenizer_config.json config.json; do curl -sfL $B/$f -o mdeb--$f; done
+          M=https://huggingface.co/MoritzLaurer/multilingual-MiniLMv2-L6-mnli-xnli/resolve/main/onnx
+          curl -sfL $M/model.onnx -o mini-fp32.onnx
+          for f in tokenizer.json tokenizer_config.json config.json; do curl -sfL $M/$f -o mini--$f; done
+          pip install -q onnxruntime onnx
+          python -c "from onnxruntime.quantization import quantize_dynamic, QuantType; quantize_dynamic('mini-fp32.onnx','mini--model.onnx',weight_type=QuantType.QInt8)"
+          rm mini-fp32.onnx; ls -la
+          gh release delete ia-essai -R ${{ github.repository }} -y --cleanup-tag || true
+          gh release create ia-essai -R ${{ github.repository }} --prerelease --title "Essai de modèles (temporaire)" --notes "Temporaire : comparaison de modèles d'inférence. Sera supprimé." *
