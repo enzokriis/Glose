@@ -35,7 +35,7 @@ contextBridge.exposeInMainWorld('gloseNative', {
   pathForFile: f => { try { const p = webUtils.getPathForFile(f) || null; if (p) ipcRenderer.invoke('grantDropped', p); return fwd(p); } catch { return null; } },
   ia: {
     etat: () => call('ia:etat'), installer: () => call('ia:installer'), supprimer: () => call('ia:supprimer'), arreter: () => call('ia:arreter'),
-    embed: texts => call('ia:embed', texts), rediger: (prompt, opts) => call('ia:rediger', prompt, opts), prechauffer: prefix => call('ia:prechauffer', prefix), redaction: on => call('ia:redaction', on),
+    embed: texts => call('ia:embed', texts),
     onEtat: cb => ipcRenderer.on('ia-etat', (_e, s) => cb(s)),
   },
   onMenu: cb => ipcRenderer.on('menu', (_e, cmd, arg) => cb(cmd, arg)),

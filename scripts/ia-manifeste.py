@@ -37,11 +37,6 @@ def item(src, local):
 
 m = {"format": 1, "id": tag, "modele": "BAAI bge-m3 (int8)", "dim": 1024, "prefixe": "", "regroupement": "cls", "jetons": 384, "ort": ort,
      "commun": [item(s, l) for s, l in COMMUN.items()], "moteur": {}}
-# modèle de rédaction (noms de codes), rangé dans le sous-dossier « redaction »
-red = sorted(f for f in os.listdir(out) if f.startswith("redaction--") and not f.endswith(".gz") and ".gz." not in f)
-if red:
-    m["commun"] += [item(f, "redaction/" + f.split("--", 1)[1]) for f in red]
-    m["redaction"] = {"dossier": "redaction", "modele": "Qwen3-4B (int4, ONNX Runtime)"}
 for pl in PLATS:
     m["moteur"][pl] = [item(f, f.split("--", 1)[1]) for f in sorted(os.listdir(out)) if f.startswith(pl + "--") and not f.endswith(".gz") and ".gz." not in f]
 json.dump(m, open(os.path.join(out, "manifeste.json"), "w"), indent=1, ensure_ascii=False)

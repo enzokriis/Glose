@@ -76,48 +76,36 @@ function mcp(msgs) {
   await win.screenshot({ path: SHOTS + '/36-proposition.png' });
   assert(row.name === pick.th && !row.hiIsSug && row.n === 1, 'fenêtre de codage : une seule suggestion, le bon code, sans être présélectionné (Entrée garde son effet habituel)');
   assert(/Proche de/.test(why), 'au survol : le passage qui justifie la proposition');
+  // Tab applique le code mis en avant (Entrée et les chiffres gardent leur effet)
+  await win.focus('#popq');
+  const nRefs = await win.evaluate(() => P.refs.length);
+  await win.keyboard.press('Tab'); await win.waitForTimeout(300);
+  const tab = await win.evaluate(p => { const r = P.refs[P.refs.length - 1]; return { n: P.refs.length, name: codeById(r.codeId)?.name, s: r.start, pop: !!popState }; }, pick);
+  assert(tab.n === nRefs + 1 && tab.name === pick.th && tab.s === pick.s && !tab.pop, 'Tab : le code mis en avant est appliqué');
+  await win.evaluate(() => undo());
+  await win.evaluate(p => { selectOffsets(p.s, p.e, p.doc); const r = getSelection().getRangeAt(0).getBoundingClientRect(); openCodePopover({ docId: p.doc, start: p.s, end: p.e, rect: r }); }, pick);
+  await win.waitForSelector('#poplist .pi.sug', { timeout: 10000 });
   // choisir un autre code : Glose s'en souvient
   const other = await win.evaluate(th => P.codes.find(c => c.name !== th).id, pick.th);
   await win.evaluate(id => popAction({ dataset: { code: id } }), other); await win.waitForTimeout(300);
   assert(await win.evaluate(th => { const id = P.codes.find(c => c.name === th).id; return IA.neg.get(id)?.size === 1; }, pick.th), 'proposition écartée retenue pour la suite');
   await win.evaluate(() => undo());
-  // aucun code ne convient : un nom de nouveau code, rédigé par le petit modèle
+  // aucun code ne convient : rien, en silence
   const nouv = await win.evaluate(C => { for (const t of C.filler) { if (t.length < 50) continue; const d = P.documents.find(x => x.text.includes(t)); if (!d) continue; const s = d.text.indexOf(t); const i = VS.slot.get(iaHash(iaNorm(t))); if (i === undefined) continue; if (!iaSugFor(d.id, s, s + t.length, i, iaHash(iaNorm(t))).sug.length) return { doc: d.id, s, e: s + t.length, t }; } return null; }, C);
+  assert(!!nouv, 'un passage hors sujet trouvé');
   if (nouv) {
     await win.evaluate(p => { openDoc(p.doc); }, nouv); await win.waitForTimeout(400);
-    const t0 = Date.now();
-    const red = await win.evaluate(() => !!IA.etat.redaction); log('modèle de rédaction : ' + (red ? 'présent' : 'absent (mémoire < 12 Go)'));
     await win.evaluate(p => { selectOffsets(p.s, p.e, p.doc); const r = getSelection().getRangeAt(0).getBoundingClientRect(); openCodePopover({ docId: p.doc, start: p.s, end: p.e, rect: r }); }, nouv);
-    const prov = await win.waitForSelector('#poplist .pi.sug.new[data-new]', { timeout: 30000 }).then(() => Date.now() - t0).catch(() => null);
-    // le nom du modèle (après un éventuel nom provisoire, au bout de 6 s)
-    const got = red ? await win.waitForFunction(() => IANOM.size > 0, null, { timeout: 400000, polling: 500 }).then(() => true).catch(() => false) : true; await win.waitForTimeout(300);
-    const nm = await win.evaluate(red => { const name = $('#poplist .pi.sug.new')?.dataset.new || ''; return { name, llm: red ? [...IANOM.values()][0] : name, n: $$('#poplist .pi.sug').length, codes: P.codes.map(c => norm(c.name)) }; }, red);
-    log(`premier nom affiché au bout de ${prov} ms`);
-    log(`nouveau code proposé pour « ${nouv.t} » : « ${nm.name} » en ${Math.round((Date.now() - t0) / 1000)} s`);
-    await win.screenshot({ path: SHOTS + '/38-nouveau-code.png' });
-    assert(got && nm.name && nm.name === nm.llm && prov !== null && prov < (red ? 8000 : 3000) && nm.n === 1 && !nm.codes.includes(nm.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')), `aucun code ne convient : un seul nom de nouveau code${red ? ' (provisoire en moins de 8 s, puis celui du modèle)' : ' (tiré du passage)'} : « ${nm.name} », absent de la grille`);
+    await win.waitForTimeout(1500);
+    const calm = await win.evaluate(() => ({ sug: $$('#poplist .pi.sug').length, tabMode: (() => { const q = $('#popq'); q.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true })); return popState?.mode; })() }));
+    await win.screenshot({ path: SHOTS + '/39-silence.png' });
+    assert(calm.sug === 0 && calm.tabMode === 'case', 'aucun code ne convient : la fenêtre reste telle quelle (Tab passe à « Rattacher à un cas »)');
     await win.keyboard.press('Escape');
-    // moins de 12 Go : le modèle de rédaction s'essaie à la demande (Réglages), mesure son temps, se retire
-    if (!red) {
-      await win.evaluate(() => showSettings('ia')); await win.waitForSelector('#stIaRed', { state: 'attached' });
-      const txt0 = await win.evaluate(() => $('#stRedTxt').textContent);
-      await win.click('label.switch:has(#stIaRed)');
-      const inst = await win.waitForFunction(() => IA.etat.redaction === true, null, { timeout: 900000, polling: 1000 }).then(() => true).catch(() => false);
-      await win.evaluate(() => closeModal());
-      await win.evaluate(() => IANOM.clear());
-      await win.evaluate(p => { selectOffsets(p.s, p.e, p.doc); const r = getSelection().getRangeAt(0).getBoundingClientRect(); openCodePopover({ docId: p.doc, start: p.s, end: p.e, rect: r }); }, nouv);
-      const named = await win.waitForFunction(() => IANOM.size > 0 && iaNomTimes().length > 0, null, { timeout: 600000, polling: 1000 }).then(() => true).catch(() => false);
-      const nm2 = await win.evaluate(() => ({ name: [...IANOM.values()][0], t: iaNomTimes() })); await win.keyboard.press('Escape');
-      log(`rédaction essayée à la demande : « ${nm2.name} » en ${nm2.t.slice(-1)[0]} ms`);
-      await win.evaluate(() => showSettings('ia')); await win.waitForSelector('#stRedTxt', { state: 'attached' });
-      const txt1 = await win.evaluate(() => $('#stRedTxt').textContent);
-      await win.screenshot({ path: SHOTS + '/38-redaction-essai.png' });
-      await win.click('label.switch:has(#stIaRed)'); await win.waitForSelector('#dlg [data-dok]'); await win.click('#dlg [data-dok]');
-      const off = await win.waitForFunction(() => IA.etat.redaction === false && IA.etat.forcee === false, null, { timeout: 30000 }).then(() => true).catch(() => false);
-      await win.evaluate(() => closeModal());
-      assert(/Vous pouvez l’essayer/.test(txt0) && inst && named && /Dernier nom rédigé en/.test(txt1) && off, `moins de 12 Go : modèle de rédaction essayé à la demande, temps affiché (« ${txt1.slice(0, 90)}… »), puis retiré`);
-    }
-  } else log('pas de passage hors sujet pour le nouveau code');
+  }
+  // ce que Glose apprend du projet : le modèle du projet se construit en arrière-plan
+  const md = await win.waitForFunction(() => { iaModel(); return IAP.key && !IAP.building ? { n: IAP.model?.n, cal: !!IAP.model?.cal } : null; }, null, { timeout: 120000, polling: 500 }).then(h => h.jsonValue()).catch(() => null);
+  log('modèle du projet : ' + JSON.stringify(md));
+  assert(md && md.n >= 30 && !md.cal, 'modèle du projet : construit à partir des codages (trop peu de passages ici pour calibrer : règle prudente)');
   // passages semblables (clic droit)
   await win.evaluate(p => { selectOffsets(p.s, p.e, p.doc); }, pick);
   const box = await win.evaluate(() => { const r = getSelection().getRangeAt(0).getBoundingClientRect(); return { x: r.left + 5, y: r.top + 5 }; });
@@ -132,6 +120,22 @@ function mcp(msgs) {
   const ins = await win.evaluate(() => $('#right .iasec')?.textContent || '');
   await win.screenshot({ path: SHOTS + '/36-code.png' });
   assert(/Pourrait aussi en relever|À revoir|recoupe|divers/.test(ins), 'inspecteur du code : propositions de l’assistance');
+  // échos entre entretiens : dans l'inspecteur d'un passage codé, et en pointillés dans Analyses › Comparer
+  const ech = await win.evaluate(() => { const E = iaEchoes(); return { n: E.pairs.length, cross: E.pairs.every(p => p.a.docId !== p.b.docId), code: E.pairs.every(p => [...p.a.codes].some(c => p.b.fam.has(c))) }; });
+  assert(ech.n > 0 && ech.cross && ech.code, `échos : ${ech.n} paire(s), toujours entre deux entretiens et sous un même code`);
+  const k0 = await win.evaluate(() => { const p = IAE.pairs[0]; setView('code'); openDoc(p.a.docId, { start: p.a.start, end: p.a.end }); UI.insp = { type: 'refs', ids: [p.a.r.id] }; showInspector(); renderInspector(); const e = iaEchoesOf(p.a.docId, p.a.start, p.a.end).sort((x, y) => y.s - x.s)[0]; return { n: $$('.iaecho .echo').length, k: e && iaEchoKey(e.a, e.b) }; });
+  await win.screenshot({ path: SHOTS + '/39-echo-inspecteur.png' });
+  assert(k0.n >= 1, 'inspecteur d’un passage codé : « Fait écho, dans un autre entretien »');
+  await win.click('.iaecho [data-echolink="0"]'); await win.waitForSelector('#xlOk'); await win.click('[data-xlt="contredit"]'); await win.click('#xlOk'); await win.waitForTimeout(400);
+  const lk = await win.evaluate(k => ({ n: (P.xlinks || []).length, t: P.xlinks?.[0]?.type, gone: !iaEchoes().pairs.some(p => iaEchoKey(p.a, p.b) === k) && !$$('.iaecho .echo').length || !iaEchoes().pairs.some(p => iaEchoKey(p.a, p.b) === k) }), k0.k);
+  assert(lk.n === 1 && lk.t === 'contredit' && lk.gone, 'écho relié par le chercheur (« contredit ») : il quitte les suggestions');
+  await win.evaluate(() => { UI.ana.tab = 'cmp'; A.cmp.sub = 'links'; setView('ana'); }); await win.waitForTimeout(600);
+  const cmp = await win.evaluate(() => ({ rows: $$('.echosug .xlrow.xsug').length, links: $$('.xltable .xlrow:not(.xsug)').length }));
+  await win.screenshot({ path: SHOTS + '/39-echos.png' });
+  if (cmp.rows) { await win.click('[data-echono2="0"]'); await win.waitForTimeout(300); }
+  const after = await win.evaluate(() => ({ rows: $$('.echosug .xlrow.xsug').length, no: IA.echoNo.size }));
+  assert(cmp.links === 1 && (cmp.rows === 0 || (after.no === 1 && after.rows <= cmp.rows)), `Comparer : la correspondance du chercheur, et ${cmp.rows} écho(s) en pointillés (en écarter un : retenu)`);
+  await win.evaluate(() => setView('code'));
   // recherche par le sens
   await win.evaluate(() => setView('search')); await win.fill('#sq', 'combien la sanction coûte au député'); await win.press('#sq', 'Enter');
   await win.waitForFunction(() => UI.search.results.some(r => r.sem), null, { timeout: 15000 }).catch(() => { });
@@ -159,7 +163,11 @@ function mcp(msgs) {
   assert(/proximité/.test(txt), 'Claude : glose_rechercher_sens répond (calcul local)');
   await win.evaluate(() => closeProject()); await win.waitForTimeout(800);
   await app.close();
+  // un ancien modèle de rédaction (3.8) est supprimé au démarrage
+  mk(UD + '/ia/ia-4/redaction'); fs.writeFileSync(UD + '/ia/ia-4/redaction/modele.onnx', 'x'); fs.writeFileSync(UD + '/ia-redaction.json', '{"on":true}');
   ({ app, win, errs: errs } = await launch());
+  await win.waitForTimeout(1500);
+  assert(!fs.existsSync(UD + '/ia/ia-4/redaction') && !fs.existsSync(UD + '/ia-redaction.json'), 'ancien modèle de rédaction supprimé (place libérée)');
   await win.click('.recent >> nth=0'); await win.waitForFunction(() => P && P.documents.length === 4, null, { timeout: 30000 });
   await win.waitForFunction(() => IA.phase === 'pret', null, { timeout: 60000 });
   await win.waitForTimeout(2500);
@@ -167,6 +175,7 @@ function mcp(msgs) {
   assert(again.done === again.todo && again.todo > 0, 'réouverture : analyse relue depuis le projet, sans recalcul');
   // tout désactiver
   await win.evaluate(() => showSettings('ia')); await win.waitForSelector('#stIa', { state: 'attached' }); await win.screenshot({ path: SHOTS + '/36-reglages.png' });
+  assert(/apprend de vos codages|mis en avant est celui/.test(await win.evaluate(() => $('#stIaRel')?.textContent || '')), 'réglages : la fiabilité de la mise en avant sur ce projet');
   await win.click('label.switch:has(#stIa)'); await win.waitForTimeout(300);
   assert(await win.evaluate(() => !iaReady() && localStorage.getItem('glose:ia') === 'off'), 'réglages : un seul interrupteur désactive toute l’assistance');
   log('erreurs JS : ' + JSON.stringify(errs));

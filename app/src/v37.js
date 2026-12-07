@@ -143,7 +143,7 @@ async function iaLoad() {
     for await (const [name, h] of dir.entries()) {
       if (P?.id !== pid) return;
       if (name.endsWith('.bin')) { try { iaUnpack(await (await h.getFile()).arrayBuffer()); } catch { } }
-      if (name === 'apprentissage.json') { try { const o = JSON.parse(await (await h.getFile()).text()); IA.neg = new Map(Object.entries(o.neg || {}).map(([k, v]) => [k, new Set(v)])); IA.ok = new Set(o.ok || []); } catch { } }
+      if (name === 'apprentissage.json') { try { const o = JSON.parse(await (await h.getFile()).text()); IA.neg = new Map(Object.entries(o.neg || {}).map(([k, v]) => [k, new Set(v)])); IA.ok = new Set(o.ok || []); IA.cal = Array.isArray(o.cal) ? o.cal : []; IA.echoNo = new Set(o.echoNo || []); IAP.calRev++; } catch { } }
     }
   } catch { }
 }
@@ -156,7 +156,7 @@ async function iaSave() {
         const hs = new Set(liveRefs().map(iaRefH)); for (const s of IA.neg.values()) for (const h of s) hs.add(h); for (const c of P.codes) hs.add(iaHash(iaNorm(iaDefText(c))));
         await writeFile(dir, 'passages.bin', new Blob([iaPack([...hs].filter(Boolean))]));
       } else if (k === 'apprentissage') {
-        await writeFile(dir, 'apprentissage.json', JSON.stringify({ neg: Object.fromEntries([...IA.neg].map(([c, s]) => [c, [...s].slice(-300)])), ok: [...IA.ok] }));
+        await writeFile(dir, 'apprentissage.json', JSON.stringify({ neg: Object.fromEntries([...IA.neg].map(([c, s]) => [c, [...s].slice(-300)])), ok: [...IA.ok], cal: (IA.cal || []).slice(-400), echoNo: [...(IA.echoNo || [])].slice(-1000) }));
       } else { const d = docById(k); if (d) await writeFile(dir, `source-${d.id}.bin`, new Blob([iaPack(iaChunks(d).map(c => c.h))])); }
     } catch (e) { console.warn('index', e); }
   }
@@ -279,112 +279,160 @@ function iaFloor() {
   IAX.floorExist = best.length >= 20 ? Math.min(0.55, Math.max(IAX.floorFort, q(0.6))) : 0.32;
   IAX.floorKey = IAX.protoKey; void M; return IAX.floor;
 }
-/* la décision : un code mis en avant s'il se détache nettement ; sinon jusqu'à trois pistes ; sinon rien */
-function iaDecide(sc) {
-  const best = sc[0]; const fl = iaFloor(); if (!best || best.s < fl) return { fort: [], pistes: [] };
-  const fam = famOf(best.id); const rival = sc.find(x => !fam.has(x.id));
-  if (best.n && best.s >= IAX.floorFort && (!rival || best.s - rival.s >= M_FORT)) return { fort: [best], pistes: [] };
-  return { fort: [], pistes: sc.filter(x => x.s >= Math.max(fl, best.s - 0.12)).slice(0, 3) };
-}
 function iaBase(v, sim = ccos) {
   const sl = iaChunkSlots(); const k = Math.min(300, sl.length); if (k < 20) return { mu: sim === ccos ? 0 : 0.5, sd: 0.1 };
   let a = 0, b = 0; for (let t = 0; t < k; t++) { const j = sl[Math.floor((t + 0.5) * sl.length / k)]; const x = sim(v, j); a += x; b += x * x; }
   const mu = a / k; return { mu, sd: Math.max(0.02, Math.sqrt(Math.max(0, b / k - mu * mu))) };
 }
+/* ---------- 3.9 : ce que Glose apprend de votre projet ----------
+   Deux avis indépendants : les passages déjà codés les plus proches (iaScores) et un petit classifieur appris sur vos
+   codages (régression « ridge » sur les plongements). Une confiance, calibrée sur vos propres choix — chaque passage
+   codé relu sans lui-même, chaque proposition acceptée ou écartée —, décide : un code n'est mis en avant que si elle
+   est très haute (mesuré sur un vrai projet : 9 fois sur 10 le code que le chercheur avait choisi). */
+const IAP = { key: '', model: null, building: false, timer: 0, calRev: 0 };
+const IA_LAMBDA = 1, IA_MAXROWS = 1200, IA_LOO = 320, P_FORT = 0.8, P_PISTE = 0.55, IA_FEATS = 7;
+const iaYield = () => new Promise(r => setTimeout(r, 0));
+function iaRows() {
+  const byDoc = new Map();
+  for (const r of liveRefs()) { const j = iaRefSlot(r); if (j === undefined) continue; if (!byDoc.has(r.docId)) byDoc.set(r.docId, []); byDoc.get(r.docId).push({ r, j }); }
+  const rows = [];
+  for (const list of byDoc.values()) {
+    list.sort((a, b) => a.r.start - b.r.start); const mine = [];
+    for (const x of list) {
+      // un même extrait codé plusieurs fois : une seule ligne, avec tous ses codes
+      const ov = mine.find(o => Math.min(o.end, x.r.end) - Math.max(o.start, x.r.start) > 0.5 * Math.min(o.end - o.start, x.r.end - x.r.start));
+      if (ov) { ov.codes.add(x.r.codeId); continue; }
+      const o = { docId: x.r.docId, start: x.r.start, end: x.r.end, j: x.j, r: x.r, codes: new Set([x.r.codeId]) }; mine.push(o); rows.push(o);
+    }
+  }
+  if (rows.length <= IA_MAXROWS) return rows;
+  const out = []; for (let t = 0; t < IA_MAXROWS; t++) out.push(rows[Math.floor(t * rows.length / IA_MAXROWS)]); return out;
+}
+/* les sept indices d'une décision : score combiné, avance sur le premier code d'une autre famille, les deux avis séparés,
+   leur accord, le nombre d'exemples du code, l'avance du seul premier avis */
+function iaFeat(base, probe, codes, skip) {
+  let c = -1, bs = -1e9; const comb = new Float64Array(codes.length).fill(-1e9);
+  for (let k = 0; k < codes.length; k++) { const b = base.get(codes[k]); if (!b || skip?.has(codes[k])) continue; comb[k] = b.s + probe[k]; if (comb[k] > bs) { bs = comb[k]; c = k; } }
+  if (c < 0) return null; const fam = famOf(codes[c]);
+  let rv = -1e9, bTop = -1, bTopS = -1e9, b2 = -1e9, pTop = -1, pTopS = -1e9;
+  for (let k = 0; k < codes.length; k++) {
+    if (comb[k] <= -1e9) continue; if (!fam.has(codes[k]) && comb[k] > rv) rv = comb[k];
+    const b = base.get(codes[k]).s; if (b > bTopS) { b2 = bTopS; bTopS = b; bTop = k; } else if (b > b2) b2 = b;
+    if (probe[k] > pTopS) { pTopS = probe[k]; pTop = k; }
+  }
+  const B = base.get(codes[c]); const agree = (bTop === c) + (pTop === c);
+  return { k: c, id: codes[c], f: [comb[c], comb[c] - (rv > -1e9 ? rv : comb[c] - 1), B.s, probe[c], agree, Math.log1p(B.n || 0), bTop === c && b2 > -1e9 ? B.s - b2 : 0] };
+}
+function iaLogit(X, y, w8) {
+  const m = IA_FEATS, n = X.length; const mu = new Array(m).fill(0), sd = new Array(m).fill(0);
+  for (const x of X) for (let k = 0; k < m; k++) mu[k] += x[k] / n;
+  for (const x of X) for (let k = 0; k < m; k++) sd[k] += (x[k] - mu[k]) ** 2 / n;
+  for (let k = 0; k < m; k++) sd[k] = Math.sqrt(sd[k]) || 1;
+  const Z = X.map(x => [...x.map((v, k) => (v - mu[k]) / sd[k]), 1]); const w = new Array(m + 1).fill(0);
+  for (let it = 0; it < 60; it++) {
+    const g = new Array(m + 1).fill(0), H = Array.from({ length: m + 1 }, () => new Array(m + 1).fill(0));
+    for (let t = 0; t < n; t++) { const z = Z[t]; let a = 0; for (let k = 0; k <= m; k++) a += z[k] * w[k]; const p = 1 / (1 + Math.exp(-a)), ww = w8[t];
+      for (let k = 0; k <= m; k++) { g[k] += ww * (p - y[t]) * z[k]; for (let l = 0; l <= m; l++) H[k][l] += ww * p * (1 - p) * z[k] * z[l]; } }
+    for (let k = 0; k < m; k++) { g[k] += w[k]; H[k][k] += 1; } H[m][m] += 1e-6;
+    // Newton : H δ = g (élimination de Gauss)
+    const A = H.map((r, k) => [...r, g[k]]);
+    for (let i = 0; i <= m; i++) { let piv = i; for (let r = i + 1; r <= m; r++) if (Math.abs(A[r][i]) > Math.abs(A[piv][i])) piv = r; [A[i], A[piv]] = [A[piv], A[i]];
+      for (let r = 0; r <= m; r++) if (r !== i) { const f = A[r][i] / A[i][i]; for (let c = i; c <= m + 1; c++) A[r][c] -= f * A[i][c]; } }
+    let ch = 0; for (let k = 0; k <= m; k++) { const dlt = A[k][m + 1] / A[k][k]; w[k] -= dlt; ch += Math.abs(dlt); } if (ch < 1e-6) break;
+  }
+  return f => { let a = w[m]; for (let k = 0; k < m; k++) a += w[k] * (f[k] - mu[k]) / sd[k]; return 1 / (1 + Math.exp(-a)); };
+}
+async function iaBuildModel(key) {
+  const M = iaProtos(); iaFloor(); const d = IA.dim, m = iaMean(); const pid = P.id;
+  const codes = [...M.keys()].filter(id => M.get(id).n > 0); const rows = iaRows(); const n = rows.length;
+  if (n < 60 || codes.length < 2) return { key, cal: null, n };
+  const X = new Float32Array(n * d);
+  for (let t = 0; t < n; t++) { const j = rows[t].j, cn = iaCn(j), sc = VS.s[j], o = j * d; for (let x = 0; x < d; x++) X[t * d + x] = (VS.q[o + x] * sc - m[x]) / cn; }
+  const G = new Float64Array(n * n); let tick = performance.now();
+  const pause = async () => { if (performance.now() - tick > 25) { await iaYield(); tick = performance.now(); if (!P || P.id !== pid) throw new Error('projet fermé'); } };
+  for (let a = 0; a < n; a++) { for (let b = 0; b <= a; b++) { let v = 0; const oa = a * d, ob = b * d; for (let x = 0; x < d; x++) v += X[oa + x] * X[ob + x]; G[a * n + b] = G[b * n + a] = v; } G[a * n + a] += IA_LAMBDA; await pause(); }
+  for (let i = 0; i < n; i++) { for (let j = 0; j <= i; j++) { let v = G[i * n + j]; for (let k = 0; k < j; k++) v -= G[i * n + k] * G[j * n + k]; G[i * n + j] = i === j ? Math.sqrt(Math.max(v, 1e-9)) : v / G[j * n + j]; } await pause(); }
+  const mc = codes.length, ci = new Map(codes.map((c, k) => [c, k]));
+  const Y = new Float64Array(n * mc).fill(-1); rows.forEach((r, t) => { for (const c of r.codes) if (ci.has(c)) Y[t * mc + ci.get(c)] = 1; });
+  const A = Float64Array.from(Y);
+  for (let k = 0; k < mc; k++) {
+    for (let i = 0; i < n; i++) { let v = A[i * mc + k]; for (let j = 0; j < i; j++) v -= G[i * n + j] * A[j * mc + k]; A[i * mc + k] = v / G[i * n + i]; }
+    for (let i = n - 1; i >= 0; i--) { let v = A[i * mc + k]; for (let j = i + 1; j < n; j++) v -= G[j * n + i] * A[j * mc + k]; A[i * mc + k] = v / G[i * n + i]; }
+    await pause();
+  }
+  const W = codes.map(() => new Float32Array(d));
+  for (let t = 0; t < n; t++) { const o = t * d; for (let k = 0; k < mc; k++) { const a = A[t * mc + k]; if (!a) continue; const w = W[k]; for (let x = 0; x < d; x++) w[x] += a * X[o + x]; } }
+  const mW = W.map(w => { let v = 0; for (let x = 0; x < d; x++) v += m[x] * w[x]; return v; });
+  // chaque passage codé relu sans lui-même : ce qu'auraient dit les deux avis, et si c'était votre code
+  const Xc = [], yc = [], wc = []; const step = Math.max(1, n / IA_LOO); const u = new Float64Array(n);
+  for (let q = 0; q < n && Xc.length < IA_LOO; q += step) {
+    const t = Math.floor(q), r = rows[t];
+    u.fill(0); for (let i = t; i < n; i++) { let v = i === t ? 1 : 0; for (let j = t; j < i; j++) v -= G[i * n + j] * u[j]; u[i] = v / G[i * n + i]; }
+    let gii = 0; for (let i = t; i < n; i++) gii += u[i] * u[i];
+    const probe = new Float64Array(mc); for (let k = 0; k < mc; k++) probe[k] = Y[t * mc + k] - A[t * mc + k] / gii;
+    const doc = docById(r.docId); const sc = iaScores(r.j, iaRefH(r.r), iaText(doc, r.start, r.end), { excl: r });
+    const ft = iaFeat(new Map(sc.map(x => [x.id, x])), probe, codes); await pause(); if (!ft) continue;
+    Xc.push(ft.f); yc.push(r.codes.has(ft.id) ? 1 : 0); wc.push(1);
+  }
+  const loo = Xc.length;
+  for (const e of IA.cal || []) if (e.length === IA_FEATS + 1) { Xc.push(e.slice(0, IA_FEATS)); yc.push(e[IA_FEATS]); wc.push(2); }
+  const pos = yc.filter(Boolean).length; if (pos < 10 || yc.length - pos < 10) return { key, cal: null, n, codes, ci, W, mW };
+  const cal = iaLogit(Xc, yc, wc);
+  // ce que vaut la mise en avant sur votre projet (passages relus sans eux-mêmes)
+  let hi = 0, ok = 0, pi = 0, pok = 0; for (let t = 0; t < loo; t++) { const p = cal(Xc[t]); if (p >= P_FORT) { hi++; ok += yc[t]; } else if (p >= P_PISTE) { pi++; pok += yc[t]; } }
+  return { key, cal, n, codes, ci, W, mW, stat: { loo, hi, ok, pi, pok } };
+}
+function iaModel() {
+  if (!iaReady()) return null; const key = IAX.protoKey + ':' + IAP.calRev + ':' + IA.dim;
+  if (IAP.key !== key && !IAP.building) {
+    clearTimeout(IAP.timer);
+    IAP.timer = setTimeout(async () => {
+      if (IAP.building || !iaReady()) return; IAP.building = true; const k = IAX.protoKey + ':' + IAP.calRev + ':' + IA.dim;
+      try { const md = await iaBuildModel(k); IAP.model = md; IAP.key = k; iaAfterModel(); } catch (e) { if (String(e?.message) !== 'projet fermé') console.warn('assistance locale', e); }
+      finally { IAP.building = false; }
+    }, IAP.model ? 2500 : 300);
+  }
+  return IAP.model && IAP.model.cal ? IAP.model : null;
+}
+let iaAfterModel = () => { IAM.key = ''; if (typeof iaMarginPaint === 'function') iaMarginPaint(); if (typeof iaUpdateStatus === 'function') iaUpdateStatus(); };
+/* la décision pour un passage : le code (un seul) et son niveau — « fort » (mis en avant), « piste » (peut-être) ou rien */
+function iaJudge(i, h, text, opt = {}) {
+  const sc = iaScores(i, h, text, opt); iaFloor(); const top = sc[0] || null;
+  if (!top || !top.n || top.s < IAX.floor) return { sc, best: top, level: null };
+  const md = iaModel();
+  if (!md) {
+    // pas encore assez de codages pour apprendre : la règle prudente de la 3.8
+    if (top.s < IAX.floorExist || negClose(top.id, i)) return { sc, best: top, level: null };
+    const fam = famOf(top.id); const rival = sc.find(x => !fam.has(x.id));
+    return { sc, best: top, level: top.s >= IAX.floorFort && (!rival || top.s - rival.s >= M_FORT) ? 'fort' : 'piste' };
+  }
+  const base = new Map(sc.filter(x => x.n).map(x => [x.id, x])); const cn = iaCn(i);
+  const probe = md.codes.map((c, k) => (dotVF(i, md.W[k]) - md.mW[k]) / cn);
+  const ft = iaFeat(base, probe, md.codes, opt.skip); if (!ft) return { sc, best: top, level: null };
+  const best = base.get(ft.id); if (negClose(best.id, i)) return { sc, best, level: null };
+  const p = md.cal(ft.f);
+  return { sc, best, p, f: ft.f, level: p >= P_FORT ? 'fort' : p >= P_PISTE ? 'piste' : null };
+}
 /* une seule suggestion : le code de la grille qui convient, s'il y en a un (mis en avant s'il se détache nettement, sinon
-   marqué « peut-être ») ; sinon rien ici, et la fenêtre de codage propose un nom de nouveau code (iaPopSuggest) */
+   marqué « peut-être ») ; sinon rien du tout */
 function iaSugFor(docId, start, end, i, h) {
   const d = docById(docId); const text = iaText(d, start, end);
   const here = P.refs.filter(r => r.docId === docId && !r.orphan && Math.min(r.end, end) - Math.max(r.start, start) > 0.6 * (end - start));
-  const sc = iaScores(i, h, text, { skip: new Set(here.map(r => r.codeId)), excl: { docId, start, end } }); iaFloor();
-  const best = sc[0] || null;
-  if (!best || !best.n || best.s < IAX.floorExist || negClose(best.id, i)) return { sug: [], best, sc };
-  const fam = famOf(best.id); const rival = sc.find(x => !fam.has(x.id));
-  const fort = best.s >= IAX.floorFort && (!rival || best.s - rival.s >= M_FORT);
-  return { sug: [{ t: 'code', id: best.id, why: best.near || iaNearestRef(i, best.id), s: best.s, fort }], best, sc };
-}
-/* ---------- nommer un nouveau code ----------
-   Le petit modèle de rédaction (Qwen3, sur l'ordinateur) lit le passage, la grille (pour ne pas la recopier et en imiter le
-   style) et quelques passages déjà codés par le chercheur avec leur code (pour le niveau d'abstraction attendu). Sans lui,
-   ou s'il échoue, les mots les plus propres au passage (iaNameFor). */
-const IANOM = new Map();
-function iaGenReady() { return !!(NATIVE?.ia?.rediger && IA.etat?.redaction && iaReady()); }
-// la consigne en deux temps : le début (grille, exemples), commun à toutes les demandes et lu d'avance ; puis le passage
-function iaNomPrefix() {
-  const grid = codesInTreeOrder().map(({ code: c }) => c.name).slice(0, 90);
-  const byCode = new Map(); for (const r of liveRefs()) { if (!byCode.has(r.codeId)) byCode.set(r.codeId, []); byCode.get(r.codeId).push(r); }
-  const ex = [];
-  for (const [cid, rs] of [...byCode.entries()].sort((a, b) => b[1].length - a[1].length)) {
-    const c = codeById(cid); if (!c) continue;
-    const r = rs.map(r => ({ r, t: iaNorm(iaText(docById(r.docId), r.start, r.end)) })).filter(x => x.t.length >= 70 && x.t.length <= 260)[0];
-    if (r) ex.push(`« ${r.t} » → ${c.name}`); if (ex.length >= 4) break;
-  }
-  return { grid: grid.length, text: `<|im_start|>system\nTu aides un chercheur en sciences sociales à coder des entretiens qualitatifs. Un code nomme le concept d'analyse dont relève un passage, pas son contenu anecdotique. Réponds en français, sans mise en forme.<|im_end|>\n<|im_start|>user\n${grid.length ? `Codes déjà dans la grille (ne les réutilise pas) :\n${grid.join(' ; ')}\n\n` : ''}${ex.length ? `Exemples de passages déjà codés par le chercheur :\n${ex.join('\n')}\n\n` : ''}` };
-}
-function iaNomPrompt(text, avoid = []) {
-  const pre = iaNomPrefix();
-  return { prefix: pre.text, rest: `Nouveau passage, qu'aucun code de la grille ne couvre :\n« ${iaNorm(text).slice(0, 1200)} »\n\nQuel nouveau code proposer ? Un concept de 1 à 5 mots${pre.grid ? ', dans le style de la grille' : ''}.${avoid.length ? ` Ni ${avoid.map(a => `« ${a} »`).join(', ni ')}.` : ''} Réponds uniquement par le nom du code.<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n` };
-}
-// à l'ouverture de la fenêtre de codage : charger le modèle de rédaction et lire la grille d'avance (une fois par état de la grille)
-function iaNomWarm() {
-  if (!iaGenReady() || !NATIVE.ia.prechauffer) return;
-  const pre = iaNomPrefix().text; const k = iaHash(pre); if (IA._warmKey === k && Date.now() - (IA._warmT || 0) < 200000) return; IA._warmKey = k; IA._warmT = Date.now();
-  NATIVE.ia.prechauffer(pre).catch(() => { IA._warmKey = null; });
-}
-// temps mis par le modèle pour rédiger un nom sur cet ordinateur (les cinq derniers), affiché dans les Réglages
-function iaNomTime(ms) { try { const a = JSON.parse(localStorage.getItem('glose:ia:nomms') || '[]'); a.push(Math.round(ms)); localStorage.setItem('glose:ia:nomms', JSON.stringify(a.slice(-5))); } catch { } }
-function iaNomTimes() { try { return JSON.parse(localStorage.getItem('glose:ia:nomms') || '[]'); } catch { return []; } }
-function iaNomClean(t) {
-  let s = String(t || '').split('\n')[0].replace(/[*_"«»“”`]/g, '').replace(/^\s*(?:nouveau\s+)?(?:nom(?:\s+du\s+code)?|code(?:\s+propos[ée])?)\s*:\s*/i, '').replace(/[.;:,!?\s]+$/, '').trim();
-  if (!s || s.length > 70 || s.split(/\s+/).length > 8) return null;
-  return s[0].toUpperCase() + s.slice(1);
-}
-async function iaNomPour(text) {
-  const key = iaHash(iaNorm(text)) + ':' + P.codes.length; if (IANOM.has(key)) return IANOM.get(key);
-  let name = null;
-  if (iaGenReady()) {
-    const avoid = [];
-    for (let k = 0; k < 2 && !name; k++) {
-      const pr = iaNomPrompt(text, avoid); const t0 = performance.now();
-      const r = await NATIVE.ia.rediger(pr.rest, { max: 16, prefix: pr.prefix }).catch(() => null); IA._warmT = Date.now(); const n = iaNomClean(r?.text);
-      if (r) iaNomTime(performance.now() - t0);
-      if (n && !P.codes.some(c => norm(c.name) === norm(n))) name = n; else if (n) avoid.push(n); else break;
-    }
-  }
-  if (!name) name = iaNameFor(text);
-  IANOM.set(key, name); return name;
+  const J = iaJudge(i, h, text, { skip: new Set(here.map(r => r.codeId)), excl: { docId, start, end } });
+  if (!J.level) return { sug: [], best: J.best, sc: J.sc };
+  return { sug: [{ t: 'code', id: J.best.id, why: J.best.near || iaNearestRef(i, J.best.id), s: J.best.s, fort: J.level === 'fort', f: J.f }], best: J.best, sc: J.sc };
 }
 async function iaPopSuggest() {
   const st = popState; if (!st || !iaReady()) return;
   try {
     const d = docById(st.docId); const { i, h } = await iaVec(iaText(d, st.start, st.end));
     if (popState !== st) return;
-    const res = iaSugFor(st.docId, st.start, st.end, i, h); let sug = res.sug;
-    const tx = iaText(d, st.start, st.end); let wantName = false;
-    if (!sug.length && st.end - st.start >= 40) {
-      const sim = iaSimilarTo(i, { except: { docId: st.docId, start: st.start, end: st.end }, uncoded: true, max: 30, z: Z_SIM });
-      const cached = IANOM.get(iaHash(iaNorm(tx)) + ':' + P.codes.length);
-      if (cached !== undefined || !iaGenReady()) { const name = cached !== undefined ? cached : iaNameFor(tx); if (name && !P.codes.some(c => norm(c.name) === norm(name))) sug = [{ t: 'new', name, sim }]; }
-      else { sug = [{ t: 'new', name: null, pending: true, sim }]; wantName = true; }
-    }
-    st.sug = sug; st.selH = h; st.selV = i;
-    const show = () => { if (popState === st && st.sug.length && popState.mode === 'code' && !($('#popq')?.value || '').trim()) { if (!st._moved) popState.hi = st.sug.filter(x => !x.pending).length; renderPopList(); } };
-    show();
-    if (wantName) {
-      const ok = n => n && !P.codes.some(c => norm(c.name) === norm(n));
-      const apply = name => {
-        if (popState !== st) return; const s0 = st.sug[0]; if (!s0 || s0.t !== 'new') return;
-        if (ok(name)) { s0.name = name; s0.pending = false; } else if (s0.pending) st.sug = []; else return;
-        if (!st._moved) popState.hi = st.sug.length;
-        if (popState.mode === 'code' && !($('#popq')?.value || '').trim()) renderPopList();
-      };
-      // si le modèle tarde (premier chargement, ordinateur occupé), un nom provisoire tiré du passage, remplacé ensuite
-      const slow = setTimeout(() => { const s0 = st.sug[0]; if (popState === st && s0?.pending) apply(iaNameFor(tx)); }, 6000);
-      const name = await iaNomPour(tx); clearTimeout(slow); apply(name);
-    }
+    // une seule mise en avant, ou rien : quand aucun code de la grille ne convient, la fenêtre reste telle quelle
+    st.sug = iaSugFor(st.docId, st.start, st.end, i, h).sug; st.selH = h; st.selV = i;
+    if (st.sug.length && popState.mode === 'code' && !($('#popq')?.value || '').trim()) { if (!st._moved) popState.hi = st.sug.length; renderPopList(); }
   } catch (e) { console.warn('assistance locale', e); }
 }
-{ const ocp = openCodePopover; openCodePopover = function (sel, mode = 'code') { const r = ocp.apply(this, arguments); if (iaReady()) { iaNomWarm(); iaPopSuggest(); } return r; }; }
+{ const ocp = openCodePopover; openCodePopover = function (sel, mode = 'code') { const r = ocp.apply(this, arguments); if (iaReady()) iaPopSuggest(); return r; }; }
 {
   const rpl = renderPopList;
   renderPopList = function () {
@@ -395,10 +443,8 @@ async function iaPopSuggest() {
     const ids = new Set(sug.filter(s => s.t === 'code').map(s => s.id));
     $$('.pi[data-code]', list).forEach(el => { if (ids.has(el.dataset.code)) el.remove(); });
     const rows = sug.map(s => {
-      if (s.t === 'code') { const c = codeById(s.id); if (!c) return ''; const path = c.parentId ? codePath(c.parentId) + ' › ' : ''; return `<div class="pi sug${s.fort ? '' : ' piste'}" data-code="${c.id}" data-sug="1"><i style="background:${c.color}"></i><span class="pp">${esc(path)}</span><span class="pn2">${esc(c.name)}</span><em class="sugl">${s.fort ? SPARK + 'proposé' : 'peut-être'}</em></div>`; }
-      if (s.pending) return `<div class="pi sug new pending" aria-busy="true">＋ Nouveau code <span class="iawait">${SPARK}un nom…</span></div>`;
-      const par = s.parent ? codeById(s.parent) : null;
-      return `<div class="pi sug new" data-new="${esc(s.name)}" data-parent="${par ? par.id : ''}" data-sug="1">＋ Nouveau code « ${esc(s.name)} »${par ? ` <span class="pp">sous ${esc(par.name)}</span>` : ''} <em class="sugl">${SPARK}proposé</em></div>`;
+      if (s.t === 'code') { const c = codeById(s.id); if (!c) return ''; const path = c.parentId ? codePath(c.parentId) + ' › ' : ''; return `<div class="pi sug${s.fort ? '' : ' piste'}" data-code="${c.id}" data-sug="1" title="Tab pour l’appliquer"><i style="background:${c.color}"></i><span class="pp">${esc(path)}</span><span class="pn2">${esc(c.name)}</span><em class="sugl">${s.fort ? SPARK + 'proposé' : 'peut-être'}</em><kbd class="sugk">Tab</kbd></div>`; }
+      return '';
     }).join('');
     list.insertAdjacentHTML('afterbegin', rows + '<div class="pisep"></div>');
     const items = $$('#poplist .pi[data-code], #poplist .pi[data-new]'); items.forEach(x => x.classList.remove('hi'));
@@ -411,9 +457,8 @@ function iaWhy(row) {
   let el = $('#pop .pop-why'); const st = popState;
   if (!row || !st) { if (el) el.remove(); return; }
   if (!el) { el = document.createElement('div'); el.className = 'pop-why'; $('#pop .pop-foot')?.before(el); }
-  const s = (st.sug || []).find(x => (x.t === 'code' && x.id === row.dataset.code) || (x.t === 'new' && x.name === row.dataset.new)); if (!s) { el.remove(); return; }
+  const s = (st.sug || []).find(x => x.t === 'code' && x.id === row.dataset.code); if (!s) { el.remove(); return; }
   if (s.t === 'code' && s.why) { const d = docById(s.why.docId); const t = iaNorm(d.text.slice(s.why.start, s.why.end)); el.innerHTML = `${SPARK}<span>${s.fort ? 'Proche de' : 'Peut-être : ressemble à'} « ${esc(t.length > 150 ? t.slice(0, 150) + '…' : t)} » <b>${esc(d.name)}, § ${paraIndexAt(d, s.why.start) + 1}</b></span>`; }
-  else if (s.t === 'new') el.innerHTML = `${SPARK}<span>Rien dans votre grille ne correspond vraiment.${s.sim?.length ? ` <b>${s.sim.length} passage${s.sim.length > 1 ? 's' : ''} semblable${s.sim.length > 1 ? 's' : ''}</b> ailleurs dans le corpus.` : ''}</span>`;
 }
 {
   const sm = setPopMode;
@@ -424,34 +469,21 @@ function iaWhy(row) {
   popAction = function (target) {
     const st = popState; const sug = st?.sug || [];
     const chosen = target?.dataset?.code || null; const isNew = target?.dataset?.new != null;
-    const fromSug = !!target?.dataset?.sug; const newSug = isNew && fromSug ? sug.find(s => s.t === 'new') : null;
     const r = pa.apply(this, arguments);
     if (st && st.selH && (chosen || isNew)) {
-      // ce qui a été proposé puis écarté pour un autre code : Glose s'en souviendra pour ce passage et ses semblables
-      let n = 0; for (const s of sug) if (s.t === 'code' && s.fort && s.id !== chosen) { if (!IA.neg.has(s.id)) IA.neg.set(s.id, new Set()); IA.neg.get(s.id).add(st.selH); n++; IA.negRev++; }
+      // ce qui a été mis en avant puis écarté pour un autre code : Glose s'en souviendra pour ce passage et ses semblables
+      let n = 0; for (const s of sug) if (s.t === 'code' && s.id !== chosen) { if (!IA.neg.has(s.id)) IA.neg.set(s.id, new Set()); IA.neg.get(s.id).add(st.selH); n++; IA.negRev++; }
+      // … et chaque proposition, retenue ou non, affine la confiance de Glose pour ce projet
+      for (const s of sug) if (s.t === 'code' && s.f) { IA.cal = [...(IA.cal || []), [...s.f.map(v => Math.round(v * 1e4) / 1e4), s.id === chosen ? 1 : 0]].slice(-400); IAP.calRev++; n++; }
       if (n) { IAF.dirty.add('apprentissage'); IAF.dirty.add('passages'); iaSaveSoon(); }
     }
-    if (newSug && newSug.sim?.length) {
-      const code = P.codes.find(c => norm(c.name) === norm(newSug.name));
-      if (code) setTimeout(() => toast(`${newSug.sim.length} passage${newSug.sim.length > 1 ? 's' : ''} semblable${newSug.sim.length > 1 ? 's' : ''} pourrai${newSug.sim.length > 1 ? 'ent' : 't'} relever de « ${code.name} »`, '', 9000, { label: 'Voir', run: () => iaShowSim({ title: `Passages semblables — à coder peut-être sous « ${code.name} »`, items: newSug.sim, codeId: code.id }) }), 350);
+    // un code créé à l'instant : les passages semblables non codés du corpus, à coder d'un coup si l'on veut
+    if (isNew && st?.selV !== undefined) {
+      const name = target.dataset.new; const sim = iaSimilarTo(st.selV, { except: { docId: st.docId, start: st.start, end: st.end }, uncoded: true, max: 30, z: Z_SIM });
+      setTimeout(() => { const code = P.codes.find(c => norm(c.name) === norm(name)); if (code && sim.length) toast(`${sim.length} passage${sim.length > 1 ? 's' : ''} semblable${sim.length > 1 ? 's' : ''} pourrai${sim.length > 1 ? 'ent' : 't'} relever de « ${code.name} »`, '', 9000, { label: 'Voir', run: () => iaShowSim({ title: `Passages semblables — à coder peut-être sous « ${code.name} »`, items: sim, codeId: code.id }) }); }, 350);
     }
     return r;
   };
-}
-
-/* nom proposé pour un nouveau code : le ou les mots les plus propres au passage, au regard du corpus */
-function iaNameFor(text) {
-  const df = iaDfReady(); const N = IAX.dfN;
-  const spk = new Set(P.documents.flatMap(d => Object.keys(d.speakers || {})).flatMap(l => norm(l).split(/\s+/)));
-  const VERB = /(?:er|ez|ait|aient|ais|ions|iez|erai|erait|eront|era|ir|it|é|ée|és|ées|ant)$/;
-  const words = (text.match(/[\p{L}][\p{L}’'-]*/gu) || []).map(w => w.replace(/^[ldjmnstcq]['’]/i, ''));
-  const sc = new Map();
-  for (const w of words) { const n = norm(w); if (n.length < 5 || IA_STOP.has(n) || spk.has(n) || VERB.test(n)) continue; const st = iaStem(n); const f = df.get(st) || 0; if (f < 2) continue; const v = Math.log((N + 1) / (f + 1)); const o = sc.get(n); sc.set(n, { w, v, k: (o?.k || 0) + 1 }); }
-  const ranked = [...sc.values()].map(x => ({ ...x, s: Math.min(x.k, 3) * x.v })).sort((a, b) => b.s - a.s); if (!ranked.length) return null;
-  const top = ranked[0]; let name = top.w;
-  const second = ranked.slice(1, 4).find(x => x.s >= top.s * 0.55);
-  if (second) { const esc2 = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); const m = text.match(new RegExp(`(${esc2(top.w)}|${esc2(second.w)})(?:[\\s’'-]+[\\p{L}]{1,3}){0,2}[\\s’'-]+(${esc2(top.w)}|${esc2(second.w)})`, 'iu')); if (m && norm(m[1]) !== norm(m[2])) name = m[0].replace(/\s+/g, ' '); }
-  name = name.trim(); return name ? name[0].toUpperCase() + name.slice(1) : null;
 }
 
 /* ---------- 2. passages semblables ---------- */
@@ -527,7 +559,7 @@ function iaCodeInsights(c) {
   const maybe = []; let checked = 0;
   for (const { x } of cand) {
     if (maybe.length >= 30 || checked >= 150) break; if (iaOverlapsRef(x.d.id, x.c.s, x.c.e)) continue; checked++;
-    const hit = iaDecide(iaScores(x.i, x.c.h, x.d.text.slice(x.c.s, x.c.e))).fort.find(y => y.id === c.id); if (!hit) continue;
+    const J = iaJudge(x.i, x.c.h, x.d.text.slice(x.c.s, x.c.e)); if (J.level !== 'fort' || J.best.id !== c.id) continue; const hit = J.best;
     maybe.push({ docId: x.d.id, start: x.c.s, end: x.c.e, score: hit.s, z: 3, h: x.c.h });
   }
   // passages codés qui ressemblent nettement davantage à un autre code (chacun comparé sans lui-même)
@@ -647,14 +679,104 @@ function searchRank(S, qi) {
   };
 }
 
+/* ---------- 4 bis (3.9). échos entre entretiens ----------
+   Deux passages de sources différentes, codés sous un même code (ou sa famille), qui portent sur le même point : chacun
+   est parmi les deux plus proches de l'autre (sens et mots rares). Glose ne dit pas s'ils se confirment ou s'opposent —
+   les modèles essayés pour cela se trompaient sur de vrais entretiens — : il les met en regard, et le chercheur les relie
+   (confirme, contredit, précise…) ou les écarte. */
+const IAE = { key: '', rows: [], top: new Map(), pairs: [] };
+const IA_ECHO_W = 0.6, ECHO_LIST = 0.3, ECHO_INSP = 0.4;
+const iaEchoKey = (a, b) => { const x = a.docId + ':' + a.start + ':' + a.end, y = b.docId + ':' + b.start + ':' + b.end; return x < y ? x + '|' + y : y + '|' + x; };
+function iaLinked(a, b) {
+  const ov = (x, r) => x.docId === r.docId && x.start < r.end && r.start < x.end;
+  for (const l of P.xlinks || []) { const e = xlEnds(l.id); if (e.length === 2 && ((ov(e[0], a) && ov(e[1], b)) || (ov(e[0], b) && ov(e[1], a)))) return true; }
+  return false;
+}
+function iaEchoes() {
+  if (!iaReady()) return null; iaProtos(); iaDfReady(); IA.echoNo ||= new Set();
+  const key = IAX.protoKey + ':' + (P.xlinks || []).length + ':' + (P.xends || []).length + ':' + IA.echoNo.size;
+  if (IAE.key === key) return IAE;
+  const rows = iaRows().filter(r => r.end - r.start >= 60);
+  for (const r of rows) { r.fam = new Set(); for (const c of r.codes) for (const f of famOf(c)) r.fam.add(f); r.tv = iaTv(iaRefH(r.r), iaText(docById(r.docId), r.start, r.end)); }
+  const byCode = new Map(); rows.forEach((r, t) => { for (const c of r.codes) { if (!byCode.has(c)) byCode.set(c, []); byCode.get(c).push(t); } });
+  const top = new Map();
+  rows.forEach((a, t) => {
+    const seen = new Set(), cand = [];
+    for (const f of a.fam) for (const u of byCode.get(f) || []) {
+      if (seen.has(u)) continue; seen.add(u); const b = rows[u]; if (b.docId === a.docId) continue;
+      cand.push({ u, s: ccos(a.j, b.j) + IA_ECHO_W * tvDot(a.tv, b.tv) });
+    }
+    cand.sort((x, y) => y.s - x.s); top.set(t, cand.slice(0, 3));
+  });
+  const pairs = [];
+  top.forEach((list, t) => { for (const { u, s } of list.slice(0, 2)) { if (u < t || !(top.get(u) || []).slice(0, 2).some(x => x.u === t)) continue; const a = rows[t], b = rows[u]; if (IA.echoNo.has(iaEchoKey(a, b)) || iaLinked(a, b)) continue; pairs.push({ a, b, s }); } });
+  pairs.sort((x, y) => y.s - x.s);
+  IAE.key = key; IAE.rows = rows; IAE.top = top; IAE.pairs = pairs; return IAE;
+}
+/* les échos d'un passage codé (pour l'inspecteur) : au plus trois, nets */
+function iaEchoesOf(docId, start, end) {
+  const E = iaEchoes(); if (!E) return [];
+  const t = E.rows.findIndex(r => r.docId === docId && Math.min(r.end, end) - Math.max(r.start, start) > 0.5 * Math.min(r.end - r.start, end - start)); if (t < 0) return [];
+  const a = E.rows[t];
+  return (E.top.get(t) || []).filter(({ u, s }) => {
+    const b = E.rows[u]; if (IA.echoNo.has(iaEchoKey(a, b)) || iaLinked(a, b)) return false;
+    const mutual = (E.top.get(u) || []).slice(0, 2).some(x => x.u === t);
+    return s >= ECHO_INSP || (mutual && s >= ECHO_LIST);
+  }).map(({ u, s }) => ({ a, b: E.rows[u], s }));
+}
+{ const cl = createLink; createLink = function () { const r = cl.apply(this, arguments); if (UI.view === 'ana') renderAnalyses(); else if (UI.insp?.type === 'refs') renderInspector(); return r; }; }
+function iaEchoNo(a, b) { IA.echoNo ||= new Set(); IA.echoNo.add(iaEchoKey(a, b)); IAF.dirty.add('apprentissage'); iaSaveSoon(); }
+function iaEchoLink(a, b) { UI.linkFrom = { docId: a.docId, start: a.start, end: a.end }; linkDialog({ docId: b.docId, start: b.start, end: b.end }); }
+const echoSnip = r => { const d = docById(r.docId); const t = d ? iaText(d, r.start, r.end).replace(/\s+/g, ' ') : ''; return t.length > 260 ? t.slice(0, 260) + '…' : t; };
+{ const ri0 = renderInspector0; renderInspector0 = function () {
+  const r = ri0.apply(this, arguments); const I = UI.insp;
+  if (I?.type !== 'refs' || !iaReady()) return r;
+  const rs = (I.ids || []).map(id => P.refs.find(x => x.id === id)).filter(Boolean); if (!rs.length) return r;
+  const R = $('#right'); if (!R || $('.iaecho', R)) return r;
+  const seen = new Set(), items = [];
+  for (const x of rs) for (const e of iaEchoesOf(x.docId, x.start, x.end)) { const k = iaEchoKey(e.a, e.b); if (seen.has(k)) continue; seen.add(k); items.push(e); }
+  if (!items.length) return r;
+  items.sort((p, q) => q.s - p.s); const show = items.slice(0, 3);
+  const box = document.createElement('div'); box.className = 'isec iasec iaecho';
+  box.innerHTML = `<h4>${SPARK}Fait écho, dans ${show.length > 1 ? 'd’autres entretiens' : 'un autre entretien'}</h4>
+    ${show.map((e, k) => `<div class="echo" data-open="${e.b.docId}|${e.b.start}|${e.b.end}"><div class="rmeta"><span class="src">${esc(docById(e.b.docId)?.name || '')} · § ${paraIndexAt(docById(e.b.docId), e.b.start) + 1}</span></div><p>${esc(echoSnip(e.b))}</p>
+      <div class="btnrow"><button class="lnk" data-echolink="${k}" title="Les relier : confirme, contredit, précise…">⇄ Relier…</button><button class="lnk muted" data-echono="${k}">Sans rapport</button></div></div>`).join('')}
+    <p class="muted small">Le même point, dans un autre entretien. À vous de dire s’ils se confirment, se contredisent ou se précisent.</p>`;
+  R.appendChild(box);
+  $$('[data-echolink]', box).forEach(b => b.onclick = ev => { ev.stopPropagation(); const e = show[+b.dataset.echolink]; iaEchoLink(e.a, e.b); });
+  $$('[data-echono]', box).forEach(b => b.onclick = ev => { ev.stopPropagation(); const e = show[+b.dataset.echono]; iaEchoNo(e.a, e.b); renderInspector(); });
+  $$('.echo[data-open]', box).forEach(el => el.onclick = () => { const [d, s, e] = el.dataset.open.split('|'); openDoc(d, { start: +s, end: +e }); });
+  return r;
+}; }
+/* Analyses › Comparer › Correspondances : les échos repérés, en pointillés, sous les correspondances du chercheur */
+function cmpEchoHtml() {
+  const E = iaEchoes(); if (!E) return '';
+  const ok = new Set(cmpDocs().map(d => d.id));
+  const list = E.pairs.filter(p => p.s >= ECHO_LIST && ok.has(p.a.docId) && ok.has(p.b.docId)); if (!list.length) return '';
+  A.cmp.echoN ||= 8; const show = list.slice(0, A.cmp.echoN); IAE.shown = show;
+  const cell = r => `<div class="xlcell" data-open="${r.docId}|${r.start}|${r.end}"><b>${esc(docById(r.docId)?.name || '')}</b> <span class="muted">§ ${paraIndexAt(docById(r.docId), r.start) + 1}</span><p>${esc(echoSnip(r))}</p></div>`;
+  const codesOf = p => [...p.a.codes].filter(c => p.b.fam.has(c)).map(c => codeById(c)?.name).filter(Boolean);
+  return `<div class="echosug"><h4>${SPARK}Échos repérés par Glose <span class="muted">${list.length} paire${list.length > 1 ? 's' : ''} de passages de deux entretiens qui portent sur le même point — reliez-les, ou écartez-les</span></h4>
+    <div class="xltable">${show.map((p, k) => `<div class="xlrow xsug">${cell(p.a)}<div class="xlbadge xsug" title="${esc(codesOf(p).join(' · '))}"><span>écho ?</span><button class="lnk" data-echolink2="${k}">⇄ Relier…</button><button class="lnk muted" data-echono2="${k}" title="Sans rapport">✕</button></div>${cell(p.b)}</div>`).join('')}</div>
+    ${list.length > show.length ? `<button class="btn sm ghost" id="echoMore">Voir ${Math.min(8, list.length - show.length)} de plus</button>` : ''}</div>`;
+}
+{ const cl = cmpLinksHtml; cmpLinksHtml = function () { return cl.apply(this, arguments) + cmpEchoHtml(); }; }
+{ const bc = bindCompare; bindCompare = function () {
+  const r = bc.apply(this, arguments);
+  $$('[data-echolink2]').forEach(b => b.onclick = ev => { ev.stopPropagation(); const p = IAE.shown?.[+b.dataset.echolink2]; if (p) iaEchoLink(p.a, p.b); });
+  $$('[data-echono2]').forEach(b => b.onclick = ev => { ev.stopPropagation(); const p = IAE.shown?.[+b.dataset.echono2]; if (p) { iaEchoNo(p.a, p.b); renderAnalyses(); } });
+  const m = $('#echoMore'); if (m) m.onclick = () => { A.cmp.echoN = (A.cmp.echoN || 8) + 8; renderAnalyses(); };
+  return r;
+}; }
+
 /* ---------- 5. marge : les paragraphes qui ressemblent à un code (option) ---------- */
 const IAM = { key: '', marks: new Map() };
 function iaMarginMarks(d) {
-  iaProtos(); const key2 = d.id + ':' + IAX.protoKey + ':' + IA.done + ':' + IA.negRev;
+  iaProtos(); const key2 = d.id + ':' + IAX.protoKey + ':' + IA.done + ':' + IA.negRev + ':' + IAP.key;
   if (IAM.key === key2) return IAM.marks; const marks = new Map();
   for (const c of iaChunks(d)) {
     const i = VS.slot.get(c.h); if (i === undefined || marks.has(c.p) || iaOverlapsRef(d.id, c.s, c.e)) continue;
-    const dec = iaDecide(iaScores(i, c.h, d.text.slice(c.s, c.e))).fort; if (dec.length) marks.set(c.p, { codeId: dec[0].id, s: c.s, e: c.e, h: c.h });
+    const J = iaJudge(i, c.h, d.text.slice(c.s, c.e)); if (J.level === 'fort') marks.set(c.p, { codeId: J.best.id, s: c.s, e: c.e, h: c.h });
   }
   IAM.key = key2; IAM.marks = marks; return marks;
 }
@@ -684,6 +806,13 @@ function iaStatusText() {
   if (!P) return 'Prête.';
   iaCounts(); return IA.done >= IA.todo ? `Prête : les ${IA.todo} paragraphes du projet sont analysés.` : `Analyse du projet : ${IA.done} paragraphes sur ${IA.todo}. Les propositions s’affinent au fil de l’analyse.`;
 }
+/* ce que vaut la mise en avant sur ce projet, mesuré en relisant les passages déjà codés */
+function iaReliabilityText() {
+  if (!iaReady()) return ''; iaModel(); const st = IAP.model?.stat;
+  if (!st || st.hi < 8) return 'Glose apprend de vos codages : à partir d’une soixantaine de passages codés, il ne met un code en avant que s’il est quasi sûr.';
+  const k = Math.round(10 * st.ok / st.hi);
+  return `Sur ce projet, le code mis en avant est celui que vous aviez choisi ${k >= 10 ? 'presque toujours' : `${k} fois sur 10`} (mesuré en relisant vos ${st.loo} passages codés). Chaque proposition acceptée ou écartée l’affine.`;
+}
 function iaUpdateStatus() { const el = $('#stIaState'); if (el) el.textContent = iaStatusText(); }
 async function iaSetPref(v) {
   localStorage.setItem('glose:ia', v);
@@ -698,7 +827,7 @@ async function iaBoot() {
   iaUpdateStatus();
 }
 async function iaProjectStart() {
-  if (!iaReady()) return; IA.gen++; IA.err = 0; IA.neg = new Map(); IA.ok = new Set(); const pid = P.id;
+  if (!iaReady()) return; IA.gen++; IA.err = 0; IA.neg = new Map(); IA.ok = new Set(); IA.cal = []; IA.echoNo = new Set(); IAE.key = ''; IAP.model = null; IAP.key = ''; const pid = P.id;
   await iaLoad(); if (P?.id !== pid) return;
   iaPrune(); iaPump();
 }
@@ -714,8 +843,8 @@ function iaAsk() {
   if ($('#modal').style.display === 'flex') { setTimeout(iaAsk, 1500); return; }
   openModal('Une assistance qui reste sur votre ordinateur', `
     <div class="iaask">${SPARK.replace('class="spark"', 'class="spark big"')}
-      <p>Glose peut désormais <b>vous proposer</b> le code qui correspond à un passage, retrouver les <b>passages semblables</b> dans tout le corpus, et chercher <b>par le sens</b>, pas seulement par les mots.</p>
-      <p>Tout est calculé <b>sur cet ordinateur</b> par deux modèles de langue (environ 3 Go, téléchargés une fois) : aucun texte n’est envoyé, à personne. Rien n’est jamais codé sans vous.</p>
+      <p>Glose peut <b>mettre en avant</b> le code qui correspond à un passage, retrouver les <b>passages semblables</b> et les <b>échos</b> d’un entretien à l’autre, et chercher <b>par le sens</b>, pas seulement par les mots.</p>
+      <p>Tout est calculé <b>sur cet ordinateur</b> par un modèle de langue (environ 470 Mo, téléchargé une fois) : aucun texte n’est envoyé, à personne. Rien n’est jamais codé sans vous.</p>
       <p class="muted small">Vous pourrez changer d’avis à tout moment dans les Réglages.</p>
       <div class="btnrow"><button class="btn primary" id="iaYes">Activer</button><button class="btn" id="iaNo">Pas maintenant</button></div></div>`, m => {
     $('#iaYes', m).onclick = () => { closeModal(); IA._announce = true; iaSetPref('on'); toast('Téléchargement du modèle en arrière-plan : vous pouvez continuer à travailler.', '', 5000); };

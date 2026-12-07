@@ -58,29 +58,18 @@ function stPane(k) {
 function iaSettingsPane() {
   const e = IA.etat || {}; const busy = e.phase === 'telechargement';
   const pct = busy && e.total ? Math.round(100 * e.recu / e.total) : (iaReady() && P ? Math.round(100 * (iaCounts(), IA.done) / Math.max(1, IA.todo)) : 0);
-  return `<div class="sbanner">${SPARK.replace('class="spark"', 'class="spark big"')}<div><b>Une assistance qui reste sur votre ordinateur.</b><span>Un modèle de langue propose le code qui correspond à un passage, retrouve les passages semblables et cherche par le sens. Aucun texte n’est envoyé, à personne ; rien n’est codé sans vous.</span></div></div>` +
+  return `<div class="sbanner">${SPARK.replace('class="spark"', 'class="spark big"')}<div><b>Une assistance qui reste sur votre ordinateur.</b><span>Un modèle de langue met en avant le code qui correspond à un passage, retrouve les passages semblables et les échos d’un entretien à l’autre, et cherche par le sens. Aucun texte n’est envoyé, à personne ; rien n’est codé sans vous.</span></div></div>` +
     stGroup('Assistance', 'pc',
-      stRow('Assistance locale', iaAvail() ? `Les modèles se téléchargent une fois : environ ${e.memoire || e.forcee ? '3 Go' : '470 Mo'} sur cet ordinateur.` : 'Disponible dans l’application pour Mac et Windows.', stSwitch('stIa', iaOn(), !iaAvail())) +
+      stRow('Assistance locale', iaAvail() ? 'Le modèle (environ 470 Mo) se télécharge une fois.' : 'Disponible dans l’application pour Mac et Windows.', stSwitch('stIa', iaOn(), !iaAvail())) +
       `<div class="srow sstate${iaOn() ? '' : ' off'}"><div class="stx"><b>État</b><span id="stIaState">${esc(iaStatusText())}</span></div><div class="sct"><div class="stbar"><i id="stIaBar" style="width:${pct}%"></i></div></div></div>` +
-      (iaAvail() && iaOn() && e.phase === 'pret' ? `<div class="srow"><div class="stx"><b>Noms de nouveaux codes</b><span id="stRedTxt">${iaRedText()}</span></div><div class="sct">${e.memoire ? '' : stSwitch('stIaRed', !!e.forcee, e.redPhase === 'telechargement')}</div></div>` : '') +
+      (iaReady() && P ? `<div class="srow"><div class="stx"><b>Fiabilité sur ce projet</b><span id="stIaRel">${esc(iaReliabilityText())}</span></div><div class="sct"></div></div>` : '') +
       stRow('Points dans la marge', 'Signaler d’un point les paragraphes non codés qui ressemblent nettement à un code.', stSwitch('stIaM', iaMarges(), !iaOn()))) +
     stGroup('Ce que l’assistance garde', '', stRow('Analyse de chaque projet', 'Des nombres, pas du texte, rangés dans le dossier du projet (sous-dossier caché « .glose-ia ») : rien n’est recalculé à la réouverture.', '') +
       (iaAvail() && IA.etat.phase === 'pret' ? stRow('Modèle', 'Libérer la place sur cet ordinateur. L’assistance sera désactivée.', `<button class="btn sm danger" id="stIaDel">Supprimer</button>`) : ''));
 }
-// la ligne « Noms de nouveaux codes » : d'où viennent les noms, et, si le modèle de rédaction est là, combien de temps il met
-function iaRedText() {
-  const e = IA.etat || {}; const t = iaNomTimes(); const fs = ms => (ms < 10000 ? (ms / 1000).toFixed(1).replace('.', ',') : Math.round(ms / 1000)) + ' s';
-  const timing = t.length ? ` Dernier nom rédigé en ${fs(t[t.length - 1])}${t.length > 1 ? ` (moyenne des ${t.length} derniers : ${fs(t.reduce((a, b) => a + b, 0) / t.length)})` : ''}.` : ' Aucun nom rédigé pour l’instant sur cet ordinateur.';
-  if (e.redPhase === 'telechargement') return `Téléchargement du modèle de rédaction : ${iaFmtMo(e.redRecu || 0)} sur ${iaFmtMo(e.redTotal || 0)}… L’assistance reste disponible pendant ce temps.`;
-  if (e.redPhase === 'erreur') return `Le modèle de rédaction n’a pas pu être installé (${esc(e.redMessage || 'erreur inconnue')}). Désactivez puis réactivez pour réessayer.`;
-  if (e.memoire) return 'Rédigés sur cet ordinateur par un petit modèle de langue, dans le style de votre grille.' + timing;
-  if (e.forcee && e.redaction) return 'Rédigés par le modèle de rédaction, installé à votre demande.' + timing + ' S’il est trop lent, désactivez-le : il est supprimé et les noms viennent à nouveau des mots du passage.';
-  return `Tirés des mots propres au passage. Cet ordinateur a ${e.ramGo ? e.ramGo + ' Go' : 'moins de 12 Go'} de mémoire : le modèle de rédaction (2,6 Go à télécharger, environ 3 Go de mémoire quand il écrit) risque d’y être lent. Vous pouvez l’essayer ; un nom provisoire s’affiche toujours au bout de 6 secondes.`;
-}
 iaUpdateStatus = function () {
   const el = $('#stIaState'); if (el) el.textContent = iaStatusText();
-  const rt = $('#stRedTxt'); if (rt) rt.innerHTML = iaRedText();
-  const rs = $('#stIaRed'); if (rs) { rs.checked = !!IA.etat?.forcee; rs.disabled = IA.etat?.redPhase === 'telechargement'; }
+  const rl = $('#stIaRel'); if (rl) rl.textContent = iaReliabilityText();
   const bar = $('#stIaBar'); if (bar) { const e = IA.etat || {}; const p = e.phase === 'telechargement' && e.total ? 100 * e.recu / e.total : (iaReady() && P ? 100 * IA.done / Math.max(1, IA.todo) : 0); bar.style.width = Math.round(p) + '%'; }
 };
 
@@ -104,10 +93,6 @@ function stBind(m, k) {
   const oc = $('#stOcr', pane); if (oc) oc.onchange = () => { P.settings.ocrLang = oc.value; touch(); };
   const bk = $('#stBk', pane); if (bk) bk.onchange = () => { P.settings.backupMin = +bk.value; touch(); };
   chk('stIa', v => { iaSetPref(v ? 'on' : 'off'); if (v) IA._announce = true; stShow(m, 'ia'); });
-  chk('stIaRed', async (v, x) => {
-    if (!v && !(await askConfirm('Retirer le modèle de rédaction ?', 'Il est supprimé de cet ordinateur ; les noms de nouveaux codes viendront à nouveau des mots du passage.', { ok: 'Retirer' }))) { x.checked = true; return; }
-    IA.etat = { ...IA.etat, forcee: v }; iaUpdateStatus(); NATIVE.ia.redaction(v).then(s => { if (s) IA.etat = s; iaUpdateStatus(); }).catch(() => { });
-  });
   chk('stIaM', v => { localStorage.setItem('glose:iaMarges', v ? '1' : '0'); iaMarginPaint(); });
   const del = $('#stIaDel', pane); if (del) del.onclick = async () => { if (!(await askConfirm('Supprimer le modèle de cet ordinateur ?', 'L’assistance locale sera désactivée. Les analyses rangées dans vos projets sont conservées ; vous pourrez la réactiver.', { ok: 'Supprimer', danger: true }))) return; iaSetPref('off'); await NATIVE.ia.supprimer(); stShow(m, 'ia'); };
   chk('stAiOn', async (v, x) => { x.checked = !!P.settings.ai; await aiSetEnabled(v); x.checked = !!P.settings.ai; });

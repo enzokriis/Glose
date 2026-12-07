@@ -235,7 +235,7 @@ function openCodePopover(sel, mode = 'code') {
   const pop = $('#pop');
   pop.innerHTML = `
     <div class="pop-prev"></div>
-    <div class="pop-tabs"><button data-pmode="code" class="${mode === 'code' ? 'on' : ''}">Coder</button><button data-pmode="case" class="${mode === 'case' ? 'on' : ''}">Rattacher à un cas</button><span class="pop-k">Tab</span></div>
+    <div class="pop-tabs"><button data-pmode="code" class="${mode === 'code' ? 'on' : ''}">Coder</button><button data-pmode="case" class="${mode === 'case' ? 'on' : ''}">Rattacher à un cas</button><span class="pop-k" title="⇧ Tab quand un code est mis en avant">Tab</span></div>
     <input id="popq" autocomplete="off">
     <div id="poplist"></div>
     <div class="pop-foot">
@@ -260,7 +260,12 @@ function setPopMode(mode) {
     else if (e.key === 'ArrowUp') { popState.hi = Math.max(0, popState.hi - 1); renderPopList(); e.preventDefault(); }
     else if (e.key === 'Enter') { items[popState.hi]?.click(); e.preventDefault(); }
     else if (e.key === 'Escape') closePop();
-    else if (e.key === 'Tab') { e.preventDefault(); setPopMode(popState.mode === 'code' ? 'case' : 'code'); }
+    else if (e.key === 'Tab') {
+      e.preventDefault();
+      // Tab applique le code mis en avant par l'assistance, s'il y en a un ; sinon (ou ⇧ Tab) passe de « Coder » à « Rattacher à un cas »
+      const sg = !e.shiftKey && popState.mode === 'code' && !q.value.trim() && (popState.sug || []).find(s => s.t === 'code');
+      if (sg) popAction({ dataset: { code: sg.id, sug: '1' } }); else setPopMode(popState.mode === 'code' ? 'case' : 'code');
+    }
     else if (popState.mode === 'code' && !q.value && /^[1-9]$/.test(e.key)) { const id = quickCodes()[+e.key - 1]; if (id) { e.preventDefault(); popAction({ dataset: { code: id } }); } }
   };
   renderPopList();

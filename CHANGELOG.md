@@ -1,5 +1,14 @@
 # Journal des versions
 
+## 3.9.0
+
+- Assistance locale recentrée : elle met en avant, elle ne rédige plus. Le modèle de rédaction (Qwen3-4B) est retiré de l’application ; s’il avait été téléchargé, ses fichiers (environ 2,9 Go) sont supprimés au démarrage. Seul reste le modèle de sens (bge-m3, environ 470 Mo)
+- Fenêtre de codage : une seule suggestion, ou rien quand aucun code de la grille ne convient (plus de nom de nouveau code). Tab applique le code mis en avant (⇧ Tab, ou Tab sans suggestion, passe toujours à « Rattacher à un cas » ; Entrée et les chiffres gardent leur effet)
+- Glose apprend de chaque projet : un petit classifieur (régression ridge sur les plongements) appris sur les codages du chercheur s’ajoute à la comparaison aux passages les plus proches ; une confiance calibrée sur le projet lui-même (chaque passage codé relu sans lui-même, chaque proposition acceptée ou écartée) décide du niveau : « proposé » au-dessus de 0,8, « peut-être » au-dessus de 0,55, rien en dessous. Calculé en arrière-plan à chaque changement des codages (environ une seconde pour 200 passages codés). Mesuré sur un vrai projet de 183 passages codés et 24 codes : le code mis en avant est celui du chercheur 22 fois sur 25 (88 %), contre environ 7 fois sur 10 avec la règle de la 3.8. En dessous d’une soixantaine de passages codés, la règle prudente de la 3.8 s’applique
+- Réglages › Assistance locale : « Fiabilité sur ce projet », mesurée en relisant les passages déjà codés
+- Échos entre entretiens : deux passages de sources différentes, codés sous un même code (ou sa famille), dont chacun est parmi les deux plus proches de l’autre (sens et mots rares). Dans l’inspecteur d’un passage codé (« Fait écho, dans un autre entretien », au plus trois) et, en pointillés, sous les correspondances d’Analyses › Comparer. « Relier… » ouvre la boîte habituelle (confirme, contredit, précise…), « Sans rapport » écarte l’écho, retenu pour la suite. Sur le projet réel, 9 sur 10 des échos les plus nets portent bien sur le même point
+- Glose ne qualifie pas lui-même un écho de convergence ou de tension : deux modèles d’inférence (mDeBERTa-v3 XNLI, MiniLMv2) ont été essayés sur de vrais entretiens ; ils ne reconnaissaient aucune des tensions relevées à la main et en signalaient de fausses (deux faits différents pris pour une contradiction). Ils ne sont donc pas installés
+
 ## 3.8.1
 
 - Ordinateurs de moins de 12 Go de mémoire : le modèle de rédaction peut être essayé quand même (Réglages › Assistance locale › Noms de nouveaux codes). Il se télécharge à part (environ 2,6 Go), sans interrompre l’assistance ; le temps mis pour rédiger les derniers noms est affiché ; désactiver l’interrupteur le supprime
