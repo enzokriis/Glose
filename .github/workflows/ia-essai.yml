@@ -7,20 +7,23 @@ jobs:
   essai:
     runs-on: ubuntu-latest
     steps:
-      - name: Télécharger, quantifier et publier
+      - name: Télécharger et publier (temporaire)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
           mkdir out && cd out
-          B=https://huggingface.co/Xenova/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7/resolve/main
-          curl -sfL $B/onnx/model_quantized.onnx -o mdeb--model.onnx
-          for f in tokenizer.json tokenizer_config.json config.json; do curl -sfL $B/$f -o mdeb--$f; done
+          get() { curl -sfL "$1" -o "$2" && echo "ok $2" || echo "absent $1"; }
+          X=https://huggingface.co/Xenova/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7/resolve/main
+          get $X/onnx/model.onnx mdebf--model.onnx
+          get $X/onnx/model_fp16.onnx mdeb16--model.onnx
+          for f in tokenizer.json tokenizer_config.json config.json; do get $X/$f mdebf--$f; done
+          for r in MoritzLaurer/multilingual-MiniLMv2-L12-mnli-xnli Xenova/multilingual-MiniLMv2-L12-mnli-xnli; do
+            [ -f l12--model.onnx ] || get https://huggingface.co/$r/resolve/main/onnx/model.onnx l12--model.onnx
+            for f in tokenizer.json tokenizer_config.json config.json; do [ -f l12--$f ] || get https://huggingface.co/$r/resolve/main/onnx/$f l12--$f; [ -f l12--$f ] || get https://huggingface.co/$r/resolve/main/$f l12--$f; done
+          done
           M=https://huggingface.co/MoritzLaurer/multilingual-MiniLMv2-L6-mnli-xnli/resolve/main/onnx
-          curl -sfL $M/model.onnx -o mini-fp32.onnx
-          for f in tokenizer.json tokenizer_config.json config.json; do curl -sfL $M/$f -o mini--$f; done
-          pip install -q onnxruntime onnx
-          python -c "from onnxruntime.quantization import quantize_dynamic, QuantType; quantize_dynamic('mini-fp32.onnx','mini--model.onnx',weight_type=QuantType.QInt8)"
-          rm mini-fp32.onnx; ls -la
+          get $M/model.onnx minif--model.onnx
+          ls -la
           gh release delete ia-essai -R ${{ github.repository }} -y --cleanup-tag || true
           gh release create ia-essai -R ${{ github.repository }} --prerelease --title "Essai de modèles (temporaire)" --notes "Temporaire : comparaison de modèles d'inférence. Sera supprimé." *
