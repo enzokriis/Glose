@@ -86,15 +86,16 @@ function mcp(msgs) {
   if (nouv) {
     await win.evaluate(p => { openDoc(p.doc); }, nouv); await win.waitForTimeout(400);
     const t0 = Date.now();
-    await win.evaluate(p => { IA.etat.redaction = true; selectOffsets(p.s, p.e, p.doc); const r = getSelection().getRangeAt(0).getBoundingClientRect(); openCodePopover({ docId: p.doc, start: p.s, end: p.e, rect: r }); }, nouv);
+    const red = await win.evaluate(() => !!IA.etat.redaction); log('modèle de rédaction : ' + (red ? 'présent' : 'absent (mémoire < 12 Go)'));
+    await win.evaluate(p => { selectOffsets(p.s, p.e, p.doc); const r = getSelection().getRangeAt(0).getBoundingClientRect(); openCodePopover({ docId: p.doc, start: p.s, end: p.e, rect: r }); }, nouv);
     const prov = await win.waitForSelector('#poplist .pi.sug.new[data-new]', { timeout: 30000 }).then(() => Date.now() - t0).catch(() => null);
     // le nom du modèle (après un éventuel nom provisoire, au bout de 6 s)
-    const got = await win.waitForFunction(() => IANOM.size > 0, null, { timeout: 400000, polling: 500 }).then(() => true).catch(() => false); await win.waitForTimeout(300);
-    const nm = await win.evaluate(() => ({ name: $('#poplist .pi.sug.new')?.dataset.new || '', llm: [...IANOM.values()][0], n: $$('#poplist .pi.sug').length, codes: P.codes.map(c => norm(c.name)) }));
+    const got = red ? await win.waitForFunction(() => IANOM.size > 0, null, { timeout: 400000, polling: 500 }).then(() => true).catch(() => false) : true; await win.waitForTimeout(300);
+    const nm = await win.evaluate(red => { const name = $('#poplist .pi.sug.new')?.dataset.new || ''; return { name, llm: red ? [...IANOM.values()][0] : name, n: $$('#poplist .pi.sug').length, codes: P.codes.map(c => norm(c.name)) }; }, red);
     log(`premier nom affiché au bout de ${prov} ms`);
     log(`nouveau code proposé pour « ${nouv.t} » : « ${nm.name} » en ${Math.round((Date.now() - t0) / 1000)} s`);
     await win.screenshot({ path: SHOTS + '/38-nouveau-code.png' });
-    assert(got && nm.name && nm.name === nm.llm && prov !== null && prov < 8000 && nm.n === 1 && !nm.codes.includes(nm.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')), `aucun code ne convient : un nom affiché en moins de 8 s, puis celui du modèle (« ${nm.name} »), absent de la grille`);
+    assert(got && nm.name && nm.name === nm.llm && prov !== null && prov < (red ? 8000 : 3000) && nm.n === 1 && !nm.codes.includes(nm.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')), `aucun code ne convient : un seul nom de nouveau code${red ? ' (provisoire en moins de 8 s, puis celui du modèle)' : ' (tiré du passage)'} : « ${nm.name} », absent de la grille`);
     await win.keyboard.press('Escape');
   } else log('pas de passage hors sujet pour le nouveau code');
   // passages semblables (clic droit)

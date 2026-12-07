@@ -12,6 +12,10 @@ const MANIFEST = `https://github.com/enzokriis/Glose/releases/download/${TAG}/ma
 const base = () => path.join(app.getPath('userData'), 'ia');
 const dir = () => path.join(base(), TAG);
 const plat = () => `${process.platform}-${app.runningUnderARM64Translation ? 'arm64' : process.arch}`;
+// le modèle de rédaction (environ 3 Go en mémoire) n'est installé que sur les ordinateurs qui ont de quoi le faire tourner
+// sans ralentir le reste : en dessous, les noms de nouveaux codes viennent des mots du passage
+const REDAC_RAM = 12 * 1024 ** 3;
+const canWrite = () => process.env.GLOSE_IA_REDACTION === '1' || os.totalmem() >= REDAC_RAM;   // variable : essais
 let send = () => { };
 let state = { phase: 'inconnu' };
 let installing = null, engine = null, engineReady = null, seq = 0, crashes = 0;
@@ -28,7 +32,7 @@ async function sha256(p) { const h = crypto.createHash('sha256'); await pipeline
 async function status() {
   if (state.phase === 'telechargement' || state.phase === 'erreur') return state;
   const done = await readJson(path.join(dir(), 'installe.json'));
-  if (done && done.plat === plat()) setState({ phase: 'pret', taille: done.taille, redaction: !!done.redaction });
+  if (done && done.plat === plat()) setState({ phase: 'pret', taille: done.taille, redaction: !!done.redaction && canWrite(), memoire: canWrite() });
   else setState({ phase: 'absent' });
   return state;
 }
@@ -66,7 +70,7 @@ function install() {
   installing = (async () => {
     try {
       const m = await getManifest();
-      const files = [...(m.commun || []), ...((m.moteur || {})[plat()] || [])];
+      const files = [...(m.commun || []), ...((m.moteur || {})[plat()] || [])].filter(f => canWrite() || !String(f.nom).startsWith('redaction/'));
       if (!(m.moteur || {})[plat()]?.length) { setState({ phase: 'indisponible', message: 'Cet ordinateur n’est pas pris en charge.' }); return state; }
       await fsp.mkdir(dir(), { recursive: true });
       const total = files.reduce((s, f) => s + f.taille_gz, 0); let recu = 0;
@@ -92,10 +96,10 @@ function install() {
       }
       await fsp.copyFile(path.join(__dirname, 'moteur.js'), path.join(dir(), 'moteur.js'));
       const taille = files.reduce((s, f) => s + f.taille, 0);
-      await fsp.writeFile(path.join(dir(), 'installe.json'), JSON.stringify({ id: m.id, plat: plat(), taille, dim: m.dim, prefixe: m.prefixe, regroupement: m.regroupement || 'mean', jetons: m.jetons || 256, redaction: m.redaction || null, date: new Date().toISOString() }));
+      await fsp.writeFile(path.join(dir(), 'installe.json'), JSON.stringify({ id: m.id, plat: plat(), taille, dim: m.dim, prefixe: m.prefixe, regroupement: m.regroupement || 'mean', jetons: m.jetons || 256, redaction: canWrite() ? m.redaction || null : null, date: new Date().toISOString() }));
       // anciennes versions du modèle
       for (const e of await fsp.readdir(base()).catch(() => [])) if (e !== TAG) await fsp.rm(path.join(base(), e), { recursive: true, force: true }).catch(() => { });
-      setState({ phase: 'pret', recu: total, taille, redaction: !!m.redaction, message: '' });
+      setState({ phase: 'pret', recu: total, taille, redaction: !!m.redaction && canWrite(), memoire: canWrite(), message: '' });
     } catch (e) { setState({ phase: 'erreur', message: String(e.message || e) }); }
     finally { installing = null; }
     return state;
@@ -151,7 +155,7 @@ function stopWriter() { clearTimeout(writerIdle); if (writer) { try { writer.kil
 function startWriter() {
   if (writerReady) return writerReady;
   const inst = (() => { try { return JSON.parse(fs.readFileSync(path.join(dir(), 'installe.json'), 'utf8')); } catch { return {}; } })();
-  if (!inst.redaction) return Promise.reject(new Error('rédaction indisponible'));
+  if (!inst.redaction || !canWrite()) return Promise.reject(new Error('rédaction indisponible'));
   writerReady = new Promise((resolve, reject) => {
     const p = utilityProcess.fork(path.join(__dirname, 'moteur.js'), [], { serviceName: 'Glose — rédaction', stdio: 'ignore' });
     let ok = false;
