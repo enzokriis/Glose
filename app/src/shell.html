@@ -743,8 +743,13 @@ header .icon.on{color:var(--acc)}
 .iaacts{display:flex;gap:8px;align-items:center;flex-wrap:wrap} .iaacts .lnk{font-size:12px;color:var(--mute)}
 .iaone{display:flex;gap:7px;align-items:flex-start;font-size:12.5px;color:var(--ink2);line-height:1.5;background:var(--sub);border-radius:8px;padding:8px 10px} .iaone .spark{margin-top:3px}
 .para{position:relative}
-.iadot{position:absolute;left:14px;top:.55em;width:9px;height:9px;padding:0;border-radius:50%;border:1.5px dashed var(--c);background:transparent;cursor:pointer;opacity:.75;transition:opacity .15s,transform .15s}
-.iadot:hover{opacity:1;transform:scale(1.3);background:color-mix(in srgb,var(--c) 25%,transparent)}
+/* 3.9.2 : proposition dans la marge — pointillé = proposé, à côté des bandes pleines des codages */
+.iasug{position:relative;flex:none;align-self:stretch;width:5px;min-height:1.6em;margin:2px 0;padding:0;border:0;border-radius:2px;cursor:pointer;background:repeating-linear-gradient(to bottom,var(--c) 0 4px,transparent 4px 7px);opacity:.75;transition:opacity .15s,width .15s}
+.iasug:hover,.iasug:focus-visible{opacity:1;width:7px;outline:none}
+.iasug:not(.lab):hover::after,.iasug:not(.lab):focus-visible::after{content:attr(data-label);position:absolute;left:12px;top:-1px;z-index:5;white-space:nowrap;font:500 11.5px/1.2 var(--sans);color:var(--ink);background:var(--card);border:1px dashed var(--c);border-radius:6px;padding:3px 8px;box-shadow:0 4px 14px rgba(30,28,25,.12);pointer-events:none}
+.iasug.lab{width:auto;align-self:flex-start;min-height:0;display:inline-flex;align-items:center;gap:5px;max-width:100%;padding:2px 7px;margin:0;border:1px dashed var(--c);border-radius:6px;background:transparent;font:500 11px/1.3 var(--sans);color:var(--ink2);opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.iasug.lab i{width:7px;height:7px;border-radius:50%;flex:none}
+.iasug.lab:hover{opacity:1;width:auto;background:color-mix(in srgb,var(--c) 10%,transparent)}
 .ssem{border-style:dashed} .ssem>.sdh{gap:8px} .ssem>.sdh .muted{margin-left:4px}
 .semsrc{font:600 11px var(--sans);color:var(--mute);margin-right:6px}
 .iaask{display:grid;grid-template-columns:44px 1fr;column-gap:4px;max-width:540px} .iaask>*{grid-column:2} .iaask p{margin:0 0 8px;line-height:1.55} .iaask .spark.big{grid-column:1;grid-row:1/span 2;width:30px;height:30px;margin-top:2px} .iaask .btnrow{margin-top:6px}

@@ -782,13 +782,19 @@ function iaMarginMarks(d) {
   IAM.key = key2; IAM.marks = marks; return marks;
 }
 function iaMarginPaint() {
-  $$('.iadot').forEach(x => x.remove()); if (!iaReady() || !iaMarges() || UI.view !== 'code') return;
+  $$('.iasug').forEach(x => x.remove()); if (!iaReady() || !iaMarges() || UI.view !== 'code') return;
   for (const art of $$('article.docview[data-doc]')) {
     const d = docById(art.dataset.doc); if (!d) continue; const marks = iaMarginMarks(d);
-    for (const [p, m] of marks) { const el = $(`.para[data-i="${p}"]`, art); const c = codeById(m.codeId); if (!el || !c) continue;
-      const b = document.createElement('button'); b.className = 'iadot'; b.style.setProperty('--c', c.color); b.title = `Pourrait relever de « ${c.name} »`; b.setAttribute('aria-label', b.title);
-      b.onclick = e => { e.stopPropagation(); selectOffsets(m.s, m.e, d.id); const rect = b.getBoundingClientRect(); openCodePopover({ docId: d.id, start: m.s, end: m.e, rect }); };
-      el.appendChild(b); }
+    for (const [p, m] of marks) { const el = $(`.para[data-i="${p}"]`, art); const c = codeById(m.codeId); const mg = el && $('.margin', el); if (!mg || !c) continue;
+      // plein = codé, pointillé = proposé : une bande pointillée à la suite des bandes de codage, ou une étiquette pointillée en mode « étiquettes »
+      const lab = P.settings.margin === 'labels';
+      const b = document.createElement('button'); b.className = 'iasug' + (lab ? ' lab' : ''); b.style.setProperty('--c', c.color);
+      b.dataset.label = c.name + ' ?'; b.title = `Pourrait relever de « ${c.name} » — cliquer pour coder`; b.setAttribute('aria-label', b.title);
+      if (lab) b.innerHTML = `<i style="background:${c.color}"></i>${esc(c.name)} ?`;
+      b.onclick = e => { e.stopPropagation(); selectOffsets(m.s, m.e, d.id); const sel = getSelection(); const rect = sel.rangeCount ? sel.getRangeAt(0).getBoundingClientRect() : b.getBoundingClientRect(); openCodePopover({ docId: d.id, start: m.s, end: m.e, rect }); };
+      if (lab) { const x = $('.mextra', mg) || mg; x.prepend(b); }
+      else { const st = $('.stripes', mg); if (st) st.after(b); else mg.prepend(b); }
+    }
   }
 }
 const iaMarginSoon = debounce(iaMarginPaint, 400);
@@ -818,7 +824,7 @@ function iaUpdateStatus() { const el = $('#stIaState'); if (el) el.textContent =
 async function iaSetPref(v) {
   localStorage.setItem('glose:ia', v);
   if (v === 'on') { iaBoot(); }
-  else { IA.phase = 'off'; IA.gen++; $$('.iadot').forEach(x => x.remove()); NATIVE?.ia?.arreter().catch(() => { }); }
+  else { IA.phase = 'off'; IA.gen++; $$('.iasug').forEach(x => x.remove()); NATIVE?.ia?.arreter().catch(() => { }); }
 }
 async function iaBoot() {
   if (!iaOn()) return;

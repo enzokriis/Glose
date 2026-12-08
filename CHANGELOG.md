@@ -1,5 +1,9 @@
 # Journal des versions
 
+## 3.9.2 (en préparation)
+
+- Propositions dans la marge : une bande en pointillés de la couleur du code, à côté des bandes de codage (plein = codé, pointillé = proposé) ; au survol, le nom du code ; en mode « étiquettes », une étiquette pointillée « Code ? ». L'ancien petit rond, à gauche, chevauchait les numéros de paragraphe à partir du § 100
+
 ## 3.9.1
 
 - Licence : Glose devient un logiciel libre, sous licence CeCILL v2.1 (fichiers LICENCE et LICENCE-en.txt, mention dans chaque fichier source, dans « À propos » et dans les archives Mac et Windows). Fourni tel quel, sans garantie

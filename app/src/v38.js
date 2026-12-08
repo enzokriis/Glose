@@ -64,7 +64,7 @@ function iaSettingsPane() {
       stRow('Assistance locale', iaAvail() ? 'Le modèle (environ 470 Mo) se télécharge une fois.' : 'Disponible dans l’application pour Mac et Windows.', stSwitch('stIa', iaOn(), !iaAvail())) +
       `<div class="srow sstate${iaOn() ? '' : ' off'}"><div class="stx"><b>État</b><span id="stIaState">${esc(iaStatusText())}</span></div><div class="sct"><div class="stbar"><i id="stIaBar" style="width:${pct}%"></i></div></div></div>` +
       (iaReady() && P ? `<div class="srow"><div class="stx"><b>Fiabilité sur ce projet</b><span id="stIaRel">${esc(iaReliabilityText())}</span></div><div class="sct"></div></div>` : '') +
-      stRow('Points dans la marge', 'Signaler d’un point les paragraphes non codés qui ressemblent nettement à un code.', stSwitch('stIaM', iaMarges(), !iaOn()))) +
+      stRow('Propositions dans la marge', 'Signaler d’une bande en pointillés les paragraphes non codés qui ressemblent nettement à un code (plein = codé, pointillé = proposé).', stSwitch('stIaM', iaMarges(), !iaOn()))) +
     stGroup('Ce que l’assistance garde', '', stRow('Analyse de chaque projet', 'Des nombres, pas du texte, rangés dans le dossier du projet (sous-dossier caché « .glose-ia ») : rien n’est recalculé à la réouverture.', '') +
       (iaAvail() && IA.etat.phase === 'pret' ? stRow('Modèle', 'Libérer la place sur cet ordinateur. L’assistance sera désactivée.', `<button class="btn sm danger" id="stIaDel">Supprimer</button>`) : ''));
 }
