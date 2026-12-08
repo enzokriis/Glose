@@ -11,6 +11,9 @@ fs.mkdirSync(D('app'), { recursive: true }); fs.mkdirSync(D('tessdata'), { recur
 fs.copyFileSync(path.join(ROOT, 'app/dist/Glose.html'), D('app/index.html'));
 fs.copyFileSync(path.join(ROOT, 'docs/Glose-mode-emploi.pdf'), D('app/mode-emploi.pdf'));
 fs.copyFileSync(path.join(ROOT, 'LICENCE'), D('LICENCE'));
+// licences des polices (OFL) et des icônes (ISC) intégrées à l'interface
+fs.mkdirSync(D('app/licences'), { recursive: true });
+for (const f of fs.readdirSync(path.join(ROOT, 'app/fonts')).filter(f => f.endsWith('.txt'))) fs.copyFileSync(path.join(ROOT, 'app/fonts', f), D('app/licences/' + f));
 // modèles « LSTM » seuls (best_int) : Glose lance l'OCR en mode LSTM, la partie « ancien moteur » des fichiers complets ne servait pas
 // (même texte reconnu, 3,6 Mo au lieu de 17 Mo)
 for (const l of ['fra', 'eng']) fs.copyFileSync(D(`node_modules/@tesseract.js-data/${l}/4.0.0_best_int/${l}.traineddata.gz`), D(`tessdata/${l}.traineddata.gz`));

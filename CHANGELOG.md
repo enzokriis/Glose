@@ -1,6 +1,6 @@
 # Journal des versions
 
-## 4.0
+## 4.0.0
 
 Nouvelle direction artistique : une page de lecture douce posée sur une matière de verre, le rouge de rubrique comme seule couleur d’identité, des codes en teintes accordées. Les projets et les codages ne changent pas.
 
