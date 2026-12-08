@@ -1,8 +1,24 @@
 # Journal des versions
 
-## 3.9.2 (en préparation)
+## 4.0
 
-- Propositions dans la marge : une bande en pointillés de la couleur du code, à côté des bandes de codage (plein = codé, pointillé = proposé) ; au survol, le nom du code ; en mode « étiquettes », une étiquette pointillée « Code ? ». L'ancien petit rond, à gauche, chevauchait les numéros de paragraphe à partir du § 100
+Nouvelle direction artistique : une page de lecture douce posée sur une matière de verre, le rouge de rubrique comme seule couleur d’identité, des codes en teintes accordées. Les projets et les codages ne changent pas.
+
+- Lecture : texte en Source Serif 4 (sérif contemporain, embarqué), papier doux (ni blanc ni noir purs, contraste du texte 14:1), interligne plus ample ; titres de la source en SF Pro ; noms des intervenants en petites capitales rouges, insécables même en texte justifié ; horodatages [hh:mm:ss] en retrait (gris, cliquables seulement avec un média)
+- Verre réservé à la navigation : colonne de gauche, barre d’outils en capsules, fenêtre de codage et menus. La page, l’inspecteur, l’accueil et les réglages sont opaques. Sous macOS, la fenêtre laisse deviner le bureau (translucidité du système) ; sous Windows 11, matière Mica ; ailleurs, et avec « Réduire la transparence », tout est opaque. Le verre « Liquid Glass » natif de macOS 26 a été étudié et écarté (il impose une fenêtre transparente et des API privées)
+- Couleurs des codes : douze teintes de même intensité (Ocre, Abricot, Olive, Vert, Sarcelle, Bleu, Indigo, Violet, Prune, Rose, Brun, Ardoise), le rouge laissé à la marque ; un sous-code prend une nuance de la couleur de son parent. À la première ouverture, les couleurs d’un projet sont converties une fois (teinte la plus proche, sans doublon), après une sauvegarde « avant-glose-4 » ; une ligne au journal de codage le signale. Dans l’inspecteur d’un code, un nuancier propose les douze teintes (ou six nuances du parent, pour un sous-code) ; changer la couleur d’un code recolore ses sous-codes
+- Surlignage et soulignement toujours visibles ; quand un passage est sélectionné, son surlignage est renforcé et celui des autres atténué
+- Légende des codes repliée en une pastille « N codes » dans la barre de la source : elle ouvre le choix du surlignage (tous, code choisi, aucun) et la liste des codes de la source ; elle reste disponible quand le surlignage est masqué ou en mode étiquettes
+- Fenêtre de codage : « Non citable » et « Mémo » en icônes à côté de l’extrait (non italique), « Étendre » (phrase, paragraphe, tour de parole) sur une seule ligne, le nom du code avant celui de son parent
+- Inspecteur : bornes du passage sur une ligne (« Sélection » n’apparaît que s’il y a une sélection dans le texte), « Décoder » devient une gomme en haut, à l’écart des actions courantes
+- Propositions dans la marge : une bande en pointillés de la couleur du code, à côté des bandes de codage (plein = codé, pointillé = proposé) ; au survol, le nom du code ; en mode « étiquettes », une étiquette pointillée « Code ? ». L’ancien petit rond, à gauche, chevauchait les numéros de paragraphe à partir du § 100
+- Barre d’outils : « Glose. », le nom du projet en entier, onglets en contrôle segmenté (pastille blanche en relief), recherche, colonnes et réglages en capsules ; l’état d’enregistrement en un point coloré et un mot (le détail au survol) ; plus compacte sous 1360 px
+- Contrôles unifiés : trois formes (segmenté, pastille, bouton-menu), deux hauteurs ; un seul jeu d’icônes (Lucide, licence ISC) au trait fin ; plus de capitales grises ni d’italique dans l’interface (seule la marque reste en italique) ; actions principales au rouge de rubrique
+- Accueil : le grand « Glose. », une phrase, les actions ; projets récents avec une vignette aux couleurs de leurs codes et des dates relatives (« Il y a 3 jours »)
+- Recherche : séparateurs de paragraphe discrets dans les extraits ; Cas : menus du tableau discrets jusqu’au survol de la ligne
+- Pluriels exacts dans toute l’application (« 1 codage », « 3 passages codés ») ; textes d’aide permanents remplacés par des aides au premier usage
+- Mode sombre accordé ; animations sobres (150 à 200 ms) qui suivent « Réduire les animations »
+- Polices embarquées sous licence OFL (Source Serif 4, Newsreader pour la marque) ; SF Pro sur Mac, Segoe UI sur Windows
 
 ## 3.9.1
 

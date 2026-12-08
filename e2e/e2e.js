@@ -170,11 +170,11 @@ const dlgOk = async win => { await win.waitForSelector('#dlg [data-dok], #dlg [d
     if (shot) { await win.evaluate(([v, r]) => { localStorage.setItem('glose:lastVersion', v); if (r) localStorage.setItem('glose:lastRelease', r); else localStorage.removeItem('glose:lastRelease'); whatsNew(); }, [lastV, lastR]); await win.waitForTimeout(700); if (shot === '71-nouveautes-sautees') await win.evaluate(() => { const d = $('.nw-past'); if (d) d.open = true; }); await win.screenshot({ path: SHOTS + '/' + shot + '.png' }); await win.evaluate(() => closeModal()); }
     return r; };
   const nw1 = await news('3.8', null, '70-nouveautes'); log('depuis la 3.8 : ' + JSON.stringify(nw1));
-  assert(nw1.shown && nw1.news && nw1.title.includes('3.9.1') && nw1.cards === 4 && nw1.go >= 1 && nw1.h5.some(h => h.startsWith('Et dans la 3.9.1')) && !nw1.past && nw1.again === false, 'nouveautés depuis la 3.8 : la 3.9 en cartes (avec boutons), la 3.9.1 en dessous, une seule fois');
-  const nw2 = await news('3.9', '3.9.0', '72-nouveautes-corrective'); log('depuis la 3.9.0 : ' + JSON.stringify(nw2));
-  assert(nw2.shown && nw2.cards === 0 && nw2.items === 5 && !nw2.past, 'nouveautés depuis la 3.9.0 : la note courte de la 3.9.1');
+  assert(nw1.shown && nw1.news && nw1.title.includes('4.0') && nw1.cards === 4 && nw1.past && nw1.again === false, 'nouveautés depuis la 3.8 : la 4.0 en cartes, les 3.9 repliées');
+  const nw2 = await news('3.9', '3.9.1', '72-nouveautes-corrective'); log('depuis la 3.9.1 : ' + JSON.stringify(nw2));
+  assert(nw2.shown && nw2.cards === 4 && nw2.items === 6 && !nw2.past, 'nouveautés depuis la 3.9.1 : la 4.0 en cartes et sa liste, rien de replié');
   const nw3 = await news('3.6', null, '71-nouveautes-sautees'); log('depuis la 3.6 : ' + JSON.stringify(nw3));
-  assert(nw3.shown && nw3.cards === 4 && nw3.past, 'nouveautés depuis la 3.6 : la 3.9 en cartes, les 3.7 et 3.8 repliées');
+  assert(nw3.shown && nw3.cards === 4 && nw3.past, 'nouveautés depuis la 3.6 : la 4.0 en cartes, les versions sautées repliées');
   const nw4 = await win.evaluate(() => { localStorage.setItem('glose:lastVersion', APP_VERSION); localStorage.setItem('glose:lastRelease', APP_RELEASE); return whatsNew(); });
   assert(nw4 === false, 'nouveautés : rien quand la version n’a pas changé');
   log('erreurs JS : ' + JSON.stringify(errs));

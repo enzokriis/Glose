@@ -2,8 +2,8 @@
 /* ===================== Glose — noyau (v2) ===================== */
 'use strict';
 
-const APP_VERSION = '3.9';
-const APP_RELEASE = '3.9.1';   // numéro complet (les nouveautés d'une version corrective s'affichent aussi)
+const APP_VERSION = '4.0';
+const APP_RELEASE = '4.0';   // numéro complet (les nouveautés d'une version corrective s'affichent aussi)
 const SCHEMA = 4;
 const PROJECT_FILE = 'projet-glose.json';
 const BACKUP_DIR = 'sauvegardes-glose';

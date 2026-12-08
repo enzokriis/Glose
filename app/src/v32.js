@@ -123,6 +123,14 @@ function askUpdateConsent() {
    À la première ouverture après une mise à jour : la version, une phrase, les nouveautés principales en cartes (avec un
    bouton qui y mène), les améliorations plus petites, et — si l'on a sauté des versions — ce qu'elles apportaient. */
 const NEWS = {
+  '4.0': { title: 'Une nouvelle allure', lead: 'Glose change de visage : plus calme, plus net, fait pour lire et coder des heures. Vos projets et vos codages ne changent pas.',
+    cards: [
+      { ic: 'lire', t: 'Une page faite pour lire', d: 'Un sérif contemporain, un papier doux, ni blanc ni noir purs. Les horodatages s’effacent, les intervenants ressortent.' },
+      { ic: 'verre', t: 'Le verre, là où l’on navigue', d: 'La colonne de gauche et les barres laissent deviner le bureau (macOS, Windows 11). La page et l’inspecteur restent opaques, pour le calme.' },
+      { ic: 'palette', t: 'Des couleurs accordées', d: 'Douze teintes de même intensité ; un sous-code prend une nuance de son parent. Vos couleurs ont été converties, l’original est gardé dans les sauvegardes.' },
+      { ic: 'surligne', t: 'La légende se range', d: 'Une pastille « N codes » en haut de la source : tous les codes, un seul, ou aucun surligné. Le passage choisi ressort, les autres restent visibles.' },
+    ],
+    items: ['Fenêtre de codage : « Non citable » et « Mémo » à côté de l’extrait, « Étendre » sur une seule ligne, le code avant son parent', 'Inspecteur : bornes sur une ligne, « Décoder » devient une gomme, à l’écart des actions courantes', 'Propositions dans la marge : une bande en pointillés à côté des bandes de codage (une étiquette « Code ? » en mode étiquettes)', 'Accueil : projets récents avec leurs couleurs et des dates comme « Il y a 3 jours »', 'Icônes redessinées, d’un seul trait ; pluriels exacts partout', 'Mode sombre accordé ; « Réduire la transparence » et « Réduire les animations » sont respectés'] },
   '3.9.1': { title: 'Finitions', lead: 'Quelques détails soignés, pour un outil plus agréable au quotidien.', items: ['Petits boutons plus lisibles, en pastilles, avec un seul style dans toute l’application', 'Près du bas de l’écran, la fenêtre de codage s’ouvre au-dessus de la sélection', 'Les icônes sont bien centrées sur leurs boutons', 'Corriger le texte d’une source n’est plus présenté comme « exceptionnel »', 'Glose devient un logiciel libre, sous licence CeCILL (voir « À propos »)'] },
   '3.9': { title: 'Une assistance qui sait se taire', lead: 'Glose met en avant le bon code — et ne dit rien quand rien ne convient. Tout est calculé sur votre ordinateur.',
     cards: [
@@ -142,8 +150,12 @@ const NEWS = {
 // les anciennes entrées (simples listes) deviennent { items }
 for (const [k, v] of Object.entries(NEWS)) if (Array.isArray(v)) NEWS[k] = { items: v };
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; };
-const GI_NEWS = { '⤓': '<path d="M12 4.5v11M7.5 11l4.5 4.5 4.5-4.5M5 19.5h14"/>' };
-const newsIcon = ch => GI_NEWS[ch] ? `<svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${GI_NEWS[ch]}</svg>` : gi(ch);
+const GI_NEWS = { '⤓': '<path d="M12 4.5v11M7.5 11l4.5 4.5 4.5-4.5M5 19.5h14"/>',
+  lire: '<path d="M12 5v16"/><path d="M16 13h2"/><path d="M16 9h2"/><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/><path d="M6 13h2"/><path d="M6 9h2"/>',
+  verre: '<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/>',
+  palette: '<path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".6" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".6" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".6" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".6" fill="currentColor"/>',
+  surligne: '<path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/>' };
+const newsIcon = ch => GI_NEWS[ch] ? `<svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${GI_NEWS[ch]}</svg>` : gi(ch);
 function whatsNew() {
   const lastR = localStorage.getItem('glose:lastRelease'), lastV = localStorage.getItem('glose:lastVersion');
   localStorage.setItem('glose:lastVersion', APP_VERSION); localStorage.setItem('glose:lastRelease', APP_RELEASE);

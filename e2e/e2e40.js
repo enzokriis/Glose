@@ -58,6 +58,9 @@ let ok = 0, ko = 0; const T = (c, m, x) => { if (c) { ok++; console.log('✓ ' +
   T(pop.footH < 56, 'fenêtre de codage : le pied tient sur une ligne', pop);
   T(pop.parentAfter, 'fenêtre de codage : le code d’abord, son parent ensuite', pop);
   await win.keyboard.press('Escape'); await win.waitForTimeout(200);
+  // 6 bis. nuancier de l'inspecteur d'un code : les sous-codes suivent
+  const sw = await win.evaluate(() => { const p = P.codes.find(c => !c.parentId && childrenOf(c.id).length); UI.view = 'code'; UI.insp = { type: 'code', id: p.id }; renderAll(); const n = document.querySelectorAll('#right .swatches .sw').length; const target = PALETTE.find(h => h !== p.color); document.querySelector(`#right [data-sw="${target}"]`).click(); const kids = childrenOf(p.id); return { n, ok: p.color === target, kids: kids.every((k, i) => k.color === nuance(target, i)) }; });
+  T(sw.n === 12 && sw.ok && sw.kids, 'nuancier : douze teintes ; changer la couleur d’un code recolore ses sous-codes en nuances', sw);
   // 7. verre : opaque hors macOS / Windows 11
   T(await win.evaluate(() => !document.documentElement.classList.contains('vibrant')), 'Linux : fenêtre opaque (pas de translucidité)');
   // 8. pas de « (s) » visible dans les écrans principaux

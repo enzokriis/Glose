@@ -263,7 +263,8 @@ function renderCodeInspector(R, c) {
   const memos = memosLinkedTo('code', c.id);
   R.innerHTML = `
     <div class="ihead"><span class="eyebrow">Code</span>
-      <div class="crow"><input type="color" id="codeColor" value="${c.color}"><input class="title-in" id="codeName" value="${esc(c.name)}"></div>
+      <div class="crow"><input type="color" id="codeColor" value="${c.color}" title="Autre couleur…"><input class="title-in" id="codeName" value="${esc(c.name)}"></div>
+      <div class="swatches" role="radiogroup" aria-label="Couleur du code">${(c.parentId ? NUANCES.map((_, k) => nuance(codeById(c.parentId)?.color || c.color, k)).slice(0, 6) : PALETTE).map((h, i) => `<button class="sw${h.toLowerCase() === String(c.color).toLowerCase() ? ' on' : ''}" data-sw="${h}" style="--c:${h}" title="${c.parentId ? 'Nuance ' + (i + 1) : PALETTE_NAMES[i]}" aria-label="${c.parentId ? 'Nuance ' + (i + 1) : PALETTE_NAMES[i]}"></button>`).join('')}</div>
       ${c.parentId ? `<p class="muted path">${esc(codePath(c.parentId))} ›</p>` : ''}</div>
     <div class="isec"><h4>Définition</h4><textarea id="codeMemo" rows="3" placeholder="Ce que recouvre le code, définition opératoire…">${esc(c.memo || '')}</textarea>
       <h4 class="sub">Critères d’inclusion</h4><textarea id="codeIncl" rows="2" placeholder="Coder quand…">${esc(c.incl || '')}</textarea>
@@ -281,7 +282,10 @@ function renderCodeInspector(R, c) {
       <div class="reflist">${rs.map(r => refCard(r, { showCode: ids.length > 1, pin: true, pinned: r.id === c.exampleRefId })).join('') || '<p class="muted">Aucun passage codé.</p>'}</div></div>`;
   const tx = (id, key, label) => { $(id).oninput = debounce(e => { c[key] = e.target.value; touch(); }, 400); $(id).onchange = () => log(`${label} modifiée : « ${c.name} »`); };
   $('#codeName').onchange = e => { const v = e.target.value.trim(); if (v && v !== c.name) { pushUndo(); log(`Code renommé : « ${c.name} » → « ${v} »`); c.name = v; touch(); renderLeft(); rerenderIfCode(); } };
-  $('#codeColor').onchange = e => { c.color = e.target.value; touch(); renderLeft(); rerenderIfCode(); };
+  // couleur : une teinte de la palette (ou une nuance du parent) ; les sous-codes suivent en nuances
+  const setColor = h => { pushUndo(); c.color = h; const down = p => childrenOf(p.id).forEach((k, i) => { k.color = nuance(p.color, i); down(k); }); down(c); touch(); renderLeft(); renderInspector(); rerenderIfCode(); };
+  $('#codeColor').onchange = e => setColor(e.target.value);
+  $$('[data-sw]').forEach(b => b.onclick = () => setColor(b.dataset.sw));
   tx('#codeMemo', 'memo', 'Définition'); tx('#codeIncl', 'incl', 'Critères d’inclusion'); tx('#codeExcl', 'excl', 'Critères d’exclusion');
   $('#codeParent').onchange = e => moveCode(c.id, e.target.value || null);
   $('#codeMerge').onchange = e => mergeCode(c.id, e.target.value);
