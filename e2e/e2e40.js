@@ -21,8 +21,10 @@ let ok = 0, ko = 0; const T = (c, m, x) => { if (c) { ok++; console.log('✓ ' +
   T(await win.evaluate(() => pl(0, 'passage(s) codé(s)') === '0 passage codé' && pl(1, 'source(s)') === '1 source' && pl(3, 'passage(s) codé(s)') === '3 passages codés'), 'pluriels exacts');
   T(await win.evaluate(() => fmtRel(Date.now() - 5 * 36e5) === 'Il y a 5 h' && fmtRel(Date.now() - 3 * 864e5) === 'Il y a 3 jours'), 'dates relatives');
   T(await win.evaluate(() => { const c = { id: 'x', parentId: null, color: PALETTE[0] }; const codes = [c]; const k1 = codeColorFor('x', codes); codes.push({ id: 'y', parentId: 'x', color: k1 }); const k2 = codeColorFor('x', codes); return k1 !== k2 && k1 !== c.color && codeColorFor(null, codes) !== c.color; }), 'nouveau code : teinte libre ; nouveau sous-code : nuance du parent');
+  T(await win.evaluate(() => getComputedStyle(document.getElementById('app')).visibility === 'hidden'), 'accueil : l’interface vide ne transparaît pas derrière la fenêtre de bienvenue');
   // 2. projet d'exemple : migration appliquée
   await win.click('#demo'); await win.waitForTimeout(1200); await win.evaluate(() => document.getElementById('iaNo')?.click()); await win.waitForTimeout(300);
+  T(await win.evaluate(() => getComputedStyle(document.getElementById('app')).visibility === 'visible'), 'projet ouvert : l’interface réapparaît');
   const mig = await win.evaluate(() => ({ v: P.palette === PALETTE_V, top: P.codes.filter(c => !c.parentId).every(c => PALETTE.includes(c.color)), journal: P.journal.some(j => /harmonisées/.test(j.text)) }));
   T(mig.v && mig.top, 'projet d’exemple : couleurs harmonisées à l’ouverture', mig);
   // 3. légende repliée
