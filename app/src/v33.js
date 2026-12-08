@@ -1,3 +1,4 @@
+/* Glose — © Enzo Jadot. Logiciel libre sous licence CeCILL v2.1 (voir LICENCE à la racine du dépôt). */
 /* ===================== Glose 3.3 : dossiers, fiche d'entretien, renommer, comparer et relier les entretiens, table des pseudonymes ===================== */
 
 /* ---------- renommer une source ---------- */

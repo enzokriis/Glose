@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* Glose — © Enzo Jadot. Logiciel libre sous licence CeCILL v2.1 (voir LICENCE à la racine du dépôt). */
 /* Glose pour Claude — serveur MCP local (stdio), sans dépendance.
    Il ne lit QUE le dossier d'échange tenu à jour par l'application Glose, qui contient une vue
    déjà filtrée du projet ouvert (sources exclues retirées, passages non citables masqués,
@@ -9,7 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 
-const VERSION = '3.9.0';
+const VERSION = '3.9.1';
 function bridgeDir() {
   if (process.env.GLOSE_BRIDGE) return process.env.GLOSE_BRIDGE;
   const h = os.homedir();

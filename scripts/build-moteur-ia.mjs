@@ -1,3 +1,4 @@
+/* Glose — © Enzo Jadot. Logiciel libre sous licence CeCILL v2.1 (voir LICENCE à la racine du dépôt). */
 // Assemble desktop/ia/moteur.js : le moteur de l'assistance locale (notre code + découpeur de mots + partie JavaScript
 // d'ONNX Runtime), en un seul fichier. Les bibliothèques natives d'ONNX Runtime ne sont pas incluses : Glose les
 // télécharge avec le modèle (voir .github/workflows/ia-modele.yml). À relancer seulement pour changer de version.

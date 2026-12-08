@@ -22,8 +22,8 @@ for ARCH in ${ARCHS:-arm64}; do
   cmp -s desktop/icons/Glose.icns "$APPDIR/Contents/Resources/electron.icns" || { echo "icône non appliquée"; exit 1; }
   if command -v codesign >/dev/null; then codesign --force --deep --sign - "$APPDIR"; fi
   NAME=$([ $ARCH = arm64 ] && echo AppleSilicon || echo Intel)
-  rm -rf build/stage && mkdir -p build/stage && cp -R "$APPDIR" build/stage/ && cp scripts/LISEZ-MOI.txt build/stage/
-  (cd build/stage && rm -f "$ROOT/release/Glose-$V-Mac-$NAME.zip" && zip -qry -9 "$ROOT/release/Glose-$V-Mac-$NAME.zip" Glose.app LISEZ-MOI.txt)
+  rm -rf build/stage && mkdir -p build/stage && cp -R "$APPDIR" build/stage/ && cp scripts/LISEZ-MOI.txt build/stage/ && cp LICENCE build/stage/LICENCE.txt
+  (cd build/stage && rm -f "$ROOT/release/Glose-$V-Mac-$NAME.zip" && zip -qry -9 "$ROOT/release/Glose-$V-Mac-$NAME.zip" Glose.app LISEZ-MOI.txt LICENCE.txt)
 done
 cp desktop/extension/glose-claude.mcpb release/Glose-pour-Claude.mcpb
 ls -la release

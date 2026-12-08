@@ -1,3 +1,4 @@
+/* Glose — © Enzo Jadot. Logiciel libre sous licence CeCILL v2.1 (voir LICENCE à la racine du dépôt). */
 /* =====================================================================
    Glose 3.6 — assistance locale.
    Un petit modèle de « sens » (plongements multilingues) tourne sur l'ordinateur : il ne décide jamais rien,

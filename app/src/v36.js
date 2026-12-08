@@ -1,3 +1,4 @@
+/* Glose — © Enzo Jadot. Logiciel libre sous licence CeCILL v2.1 (voir LICENCE à la racine du dépôt). */
 /* =====================================================================
    Glose 3.5 — onglets repensés : disposition contextuelle, accueil des
    analyses, recherche, cas, méthode, exports.
@@ -140,7 +141,7 @@ renderSearch = function () {
     ${S.results.length ? `
     <div class="sres-bar">
       <span>${exactR.length ? `<b>${exactR.length.toLocaleString('fr-FR')}</b> occurrence${exactR.length > 1 ? 's' : ''} dans <b>${byDoc.size}</b> source${byDoc.size > 1 ? 's' : ''}${exactR.length > 3000 ? ' (limitée aux 3 000 premières)' : ''}` : 'Aucune occurrence exacte'}${semR.length ? ` · <b>${semR.length}</b> proche${semR.length > 1 ? 's' : ''} par le sens` : ''}</span>
-      <span class="sel"><span id="sOnCount">${nOn}</span> cochée${nOn > 1 ? 's' : ''} · <button class="lnk" id="sall">tout</button> / <button class="lnk" id="snone">rien</button></span>
+      <span class="sel"><span id="sOnCount">${nOn}</span> cochée${nOn > 1 ? 's' : ''} · <button class="lnk txt" id="sall">tout</button> / <button class="lnk txt" id="snone">rien</button></span>
       <span class="sact">Coder <select id="scode" aria-label="Code"><option value="__new">＋ nouveau code…</option>${codeOptions(UI.codeId)}</select>
         par <select id="sunit" aria-label="Unité"><option value="hit">occurrence</option><option value="sent" selected>phrase</option><option value="para">paragraphe</option><option value="turn">tour de parole</option></select>
         <button class="btn primary sm" id="sgo"${nOn ? '' : ' disabled'}>Coder ${nOn}</button></span>

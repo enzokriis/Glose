@@ -1,3 +1,4 @@
+/* Glose — © Enzo Jadot. Logiciel libre sous licence CeCILL v2.1 (voir LICENCE à la racine du dépôt). */
 /* ===================== Claude : passerelle avec Claude Desktop (extension MCP « Glose pour Claude ») =====================
    Principe : Glose écrit, dans un dossier d'échange local, une vue FILTRÉE du projet ouvert (contexte.json).
    L'extension, lancée par Claude Desktop, ne lit que ce fichier : jamais le projet lui-même.

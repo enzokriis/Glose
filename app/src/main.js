@@ -1,3 +1,4 @@
+/* Glose — © Enzo Jadot. Logiciel libre sous licence CeCILL v2.1 (voir LICENCE à la racine du dépôt). */
 /* ===================== Démarrage, projet, événements (v3) ===================== */
 
 const HAS_FS = 'showDirectoryPicker' in window && !window.__GLOSE_NOFS;
@@ -165,13 +166,13 @@ async function importDialog() {
   const fresh = found.filter(f => !have.has(f.path));
   openModal('Importer des sources', `
     ${FS.mode === 'fs' ? `<h4>Dans le dossier du projet</h4>
-      ${fresh.length ? `<p class="muted"><button class="lnk" id="iall">tout cocher</button> / <button class="lnk" id="inone">rien</button></p>
+      ${fresh.length ? `<p class="muted"><button class="lnk txt" id="iall">tout cocher</button> / <button class="lnk txt" id="inone">rien</button></p>
       <div class="ilist">${fresh.map((f, i) => `<label class="chk"><input type="checkbox" data-fi="${i}"${dupOf(f, fresh) ? '' : ' checked'}><span class="kind ${f.path.split('.').pop()}">${f.path.split('.').pop()}</span>${esc(f.path)}</label>`).join('')}</div>
       <button class="btn primary" id="idoit">Importer la sélection</button>` : `<p class="muted">Toutes les sources du dossier sont déjà importées${found.length ? '' : ' (aucun fichier .docx, .pdf, .md, .txt, .srt ou .vtt trouvé)'}.</p>`}
       <h4>D’ailleurs</h4>` : ''}
     <p class="muted">Fichiers situés hors du dossier du projet (par exemple des notes d’un coffre Obsidian) : ils sont copiés dans le projet${FS.mode === 'fs' ? ' et ne seront pas suivis s’ils changent' : ''}.</p>
     <label class="btn">Choisir des fichiers…<input type="file" id="ifiles" multiple accept=".docx,.pdf,.md,.txt,.srt,.vtt,.json,.tsv" hidden></label>
-    <p class="muted small">Word (.docx, mise en forme et notes conservées), PDF (.pdf${NATIVE ? ', les PDF scannés sont lus par reconnaissance de caractères' : ''}), Markdown (.md), texte (.txt). Transcriptions Whisper (Huma-Num ShareDocs ou autre) : .txt, .srt, .vtt, .json, .tsv — l’enregistrement de même nom placé à côté est associé automatiquement. Projet NVivo/ATLAS.ti/MAXQDA : <button class="lnk" data-act="importQdpx">importer un fichier REFI-QDA (.qdpx)</button>.</p>
+    <p class="muted small">Word (.docx, mise en forme et notes conservées), PDF (.pdf${NATIVE ? ', les PDF scannés sont lus par reconnaissance de caractères' : ''}), Markdown (.md), texte (.txt). Transcriptions Whisper (Huma-Num ShareDocs ou autre) : .txt, .srt, .vtt, .json, .tsv — l’enregistrement de même nom placé à côté est associé automatiquement. Projet NVivo/ATLAS.ti/MAXQDA : <button class="lnk txt" data-act="importQdpx">importer un fichier REFI-QDA (.qdpx)</button>.</p>
     <div id="iprog" class="muted"></div>`, m => {
     const run = async items => {
       const pr = $('#iprog', m); let n = 0, ok = 0, last = null;
@@ -259,7 +260,7 @@ function showHelp() {
     <h4>Enregistrement</h4><p>Tout est enregistré automatiquement (indicateur en haut à droite ; cliquez-le pour voir et restaurer les sauvegardes).</p>
     <div class="btnrow"><button class="btn sm" data-act="tour">Revoir la visite guidée</button>${NATIVE ? '<button class="btn sm" data-act="manual">Mode d’emploi (PDF)</button>' : ''}</div></div>`);
 }
-async function showAbout() { const i = NATIVE ? await NATIVE.info() : {}; openModal('À propos de Glose', `<div class="about"><div class="brand-big">Glose<span>.</span></div><p>Version ${APP_VERSION}${i.version ? ` (application ${i.version})` : ''} · format de projet ${SCHEMA}</p><p class="muted">Analyse qualitative de données textuelles. Fonctionne entièrement sur votre ordinateur : aucune donnée n’est transmise, sauf à Claude si vous l’activez pour un projet (et seulement ce que vous autorisez).</p><p class="muted small">Composants libres intégrés : Electron, PDF.js, Mammoth, docx, SheetJS, JSZip, Tesseract.js.</p></div>`); }
+async function showAbout() { const i = NATIVE ? await NATIVE.info() : {}; openModal('À propos de Glose', `<div class="about"><div class="brand-big">Glose<span>.</span></div><p>Version ${APP_VERSION}${i.version ? ` (application ${i.version})` : ''} · format de projet ${SCHEMA}</p><p class="muted">Analyse qualitative de données textuelles. Fonctionne entièrement sur votre ordinateur : aucune donnée n’est transmise, sauf à Claude si vous l’activez pour un projet (et seulement ce que vous autorisez).</p><p class="muted small">© Enzo Jadot. Logiciel libre sous licence CeCILL v2.1, fourni tel quel, sans garantie.</p><p class="muted small">Composants libres intégrés : Electron, PDF.js, Mammoth, docx, SheetJS, JSZip, Tesseract.js, ONNX Runtime ; modèle de langue bge-m3 (BAAI, licence MIT).</p></div>`); }
 function pickSplit() {
   const others = P.documents.filter(d => d.id !== UI.docId);
   if (!others.length) { toast('Il faut au moins deux sources'); return; }

@@ -55,6 +55,14 @@ const dlgOk = async win => { await win.waitForSelector('#dlg [data-dok], #dlg [d
   await sel('Le rappel à l’ordre est plus courant.'); await win.evaluate(() => document.querySelector('#doc').dispatchEvent(new MouseEvent('mouseup', { bubbles: true })));
   await win.waitForSelector('#pop', { state: 'visible' }); await win.keyboard.type('Sanctions courantes'); await win.keyboard.press('Enter'); await win.waitForTimeout(300);
   assert(await win.evaluate(() => P.codes.some(c => c.name === 'Sanctions courantes')), 'création de code depuis la fenêtre de codage');
+  // près du bas de l'écran, la fenêtre de codage s'ouvre au-dessus de la sélection, et y reste en tapant
+  const low = await win.evaluate(async () => { const d = docById(UI.docId); const vh = innerHeight, vw = innerWidth; const rect = { left: vw - 160, right: vw - 40, top: vh - 34, bottom: vh - 16, width: 120, height: 18 };
+    openCodePopover({ docId: d.id, start: 0, end: 10, rect }); await new Promise(r => setTimeout(r, 200)); const a = $('#pop').getBoundingClientRect();
+    $('#popq').value = 'z'; $('#popq').dispatchEvent(new Event('input')); await new Promise(r => setTimeout(r, 200)); const b = $('#pop').getBoundingClientRect(); closePop();
+    const hi = { left: 300, right: 400, top: 120, bottom: 138, width: 100, height: 18 }; openCodePopover({ docId: d.id, start: 0, end: 10, rect: hi }); await new Promise(r => setTimeout(r, 200)); const c = $('#pop').getBoundingClientRect(); closePop();
+    return { vh, vw, a: [a.left, a.top, a.right, a.bottom], b: [b.top, b.bottom], c: [c.top], selTop: rect.top, hiBottom: hi.bottom }; });
+  log('fenêtre de codage en bas : ' + JSON.stringify(low));
+  assert(low.a[3] <= low.selTop && low.a[1] >= 0 && low.a[2] <= low.vw && low.b[1] <= low.selTop && low.b[0] >= 0 && low.c[0] >= low.hiBottom, 'fenêtre de codage : au-dessus de la sélection près du bas de l’écran (même en tapant), en dessous sinon, toujours dans l’écran');
   await win.screenshot({ path: SHOTS + '/10-code.png' });
   // média
   await win.setInputFiles('#docMedia', CORPUS + '/audio.wav'); await win.waitForTimeout(1500);
@@ -157,6 +165,18 @@ const dlgOk = async win => { await win.waitForSelector('#dlg [data-dok], #dlg [d
   await win.evaluate(() => openPalette()); await win.keyboard.type('anal'); await win.waitForTimeout(200); await win.screenshot({ path: SHOTS + '/61-palette.png' }); await win.keyboard.press('Enter'); await win.waitForTimeout(200);
   assert(await win.evaluate(() => UI.view === 'ana'), 'palette de commandes');
   await win.evaluate(() => { localStorage.setItem('glose:theme', 'light'); applyTheme(); });
+  // nouveautés à la première ouverture après une mise à jour : selon la version d'où l'on vient
+  const news = async (lastV, lastR, shot) => { const r = await win.evaluate(([v, r]) => { closeModal(); localStorage.setItem('glose:lastVersion', v); if (r) localStorage.setItem('glose:lastRelease', r); else localStorage.removeItem('glose:lastRelease'); const shown = whatsNew(); const M = $('#modal'); return { shown, news: !!M.querySelector('.mbox.news'), title: M.querySelector('.nw-title')?.textContent, cards: M.querySelectorAll('.nw-card').length, h5: [...M.querySelectorAll('.nw-sec > h5')].map(h => h.textContent), past: !!M.querySelector('.nw-past'), items: M.querySelectorAll('.nw-list li').length, go: M.querySelectorAll('[data-nwgo]').length, again: (closeModal(), whatsNew()) }; }, [lastV, lastR]);
+    if (shot) { await win.evaluate(([v, r]) => { localStorage.setItem('glose:lastVersion', v); if (r) localStorage.setItem('glose:lastRelease', r); else localStorage.removeItem('glose:lastRelease'); whatsNew(); }, [lastV, lastR]); await win.waitForTimeout(700); if (shot === '71-nouveautes-sautees') await win.evaluate(() => { const d = $('.nw-past'); if (d) d.open = true; }); await win.screenshot({ path: SHOTS + '/' + shot + '.png' }); await win.evaluate(() => closeModal()); }
+    return r; };
+  const nw1 = await news('3.8', null, '70-nouveautes'); log('depuis la 3.8 : ' + JSON.stringify(nw1));
+  assert(nw1.shown && nw1.news && nw1.title.includes('3.9.1') && nw1.cards === 4 && nw1.go >= 1 && nw1.h5.some(h => h.startsWith('Et dans la 3.9.1')) && !nw1.past && nw1.again === false, 'nouveautés depuis la 3.8 : la 3.9 en cartes (avec boutons), la 3.9.1 en dessous, une seule fois');
+  const nw2 = await news('3.9', '3.9.0', '72-nouveautes-corrective'); log('depuis la 3.9.0 : ' + JSON.stringify(nw2));
+  assert(nw2.shown && nw2.cards === 0 && nw2.items === 5 && !nw2.past, 'nouveautés depuis la 3.9.0 : la note courte de la 3.9.1');
+  const nw3 = await news('3.6', null, '71-nouveautes-sautees'); log('depuis la 3.6 : ' + JSON.stringify(nw3));
+  assert(nw3.shown && nw3.cards === 4 && nw3.past, 'nouveautés depuis la 3.6 : la 3.9 en cartes, les 3.7 et 3.8 repliées');
+  const nw4 = await win.evaluate(() => { localStorage.setItem('glose:lastVersion', APP_VERSION); localStorage.setItem('glose:lastRelease', APP_RELEASE); return whatsNew(); });
+  assert(nw4 === false, 'nouveautés : rien quand la version n’a pas changé');
   log('erreurs JS : ' + JSON.stringify(errs));
   assert(errs.length === 0, 'aucune erreur JavaScript');
   await app.close();

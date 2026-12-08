@@ -1,3 +1,4 @@
+/* Glose — © Enzo Jadot. Logiciel libre sous licence CeCILL v2.1 (voir LICENCE à la racine du dépôt). */
 /* ===================== Glose 3.2 : préférences personnelles, animations, accessibilité, premiers pas, signalement, mises à jour ===================== */
 
 const REPO = 'enzokriis/glose';
@@ -118,22 +119,62 @@ function askUpdateConsent() {
   }));
 }
 
-/* ---------- nouveautés de la version ---------- */
-const WHATSNEW = {
-  '3.9': ['Assistance plus fiable : Glose apprend de vos codages et ne met un code en avant que s’il est quasi sûr (sur un vrai projet, 9 fois sur 10 le code choisi par le chercheur) ; sinon « peut-être », ou rien', 'Tab applique le code mis en avant', 'Échos entre entretiens : sur un passage codé, le même point abordé dans un autre entretien ; dans Analyses › Comparer, en pointillés. À vous de les relier (confirme, contredit, précise…)', 'Le modèle de rédaction est retiré : s’il avait été téléchargé, ses 2,9 Go sont libérés', 'Réglages : la fiabilité de la mise en avant, mesurée sur votre projet'],
-  '3.8': ['Fenêtre de codage : une seule suggestion, le code de votre grille qui convient, ou un nom de nouveau code', 'Les noms de nouveaux codes sont rédigés sur l’ordinateur par un petit modèle de langue, dans le style de votre grille', '« Parent › Nom » dans la fenêtre de codage crée un code directement sous son parent', 'Locuteurs : un × retire une fausse détection sans toucher au texte', 'Application plus légère (environ 15 % de moins à télécharger) et plus rapide à démarrer', 'L’assistance télécharge une fois son nouveau modèle de rédaction (environ 2,6 Go, d’office sur les ordinateurs d’au moins 12 Go de mémoire, à la demande en dessous) ; le reste est repris tel quel'],
-  '3.7': ['Assistance locale bien plus juste : nouveau modèle de langue (bge-m3), choisi et réglé sur de vrais entretiens', 'Fenêtre de codage : un code est mis en avant quand il se détache nettement ; sinon, trois pistes, plus discrètes', 'Recherche : résultats classés par pertinence (mots, sens et occurrences mêlés), ou dans l’ordre du texte, au choix', 'Les titres, lignes de sommaire, fiches d’entretien et noms de locuteurs ne faussent plus les résultats', 'Le modèle se télécharge à nouveau une fois (environ 470 Mo) ; l’analyse des projets est refaite d’elle-même'],
-  '3.6': ['Assistance locale : un modèle de langue tourne sur votre ordinateur — aucun texte n’est envoyé, rien n’est codé sans vous', 'Fenêtre de codage : le code qui correspond est mis en avant (« proposé ») ; au survol, le passage qui le justifie. Si rien ne correspond, un nom de nouveau code est suggéré', 'Clic droit › Passages semblables, dans tout le corpus, à coder d’un coup', 'Inspecteur d’un code : passages qui pourraient en relever, passages à revoir, codes qui se recoupent', 'Recherche : les passages proches par le sens, même sans le mot cherché', 'Claude peut aussi chercher par le sens (calcul local, mêmes règles de confidentialité)', 'Un seul interrupteur dans les Réglages pour tout désactiver', 'Réglages refaits : six rubriques, aperçu du texte, et pour chaque réglage s’il vaut sur cet ordinateur ou dans ce projet'],
+/* ---------- nouveautés de la version (3.9.1 : présentation soignée) ----------
+   À la première ouverture après une mise à jour : la version, une phrase, les nouveautés principales en cartes (avec un
+   bouton qui y mène), les améliorations plus petites, et — si l'on a sauté des versions — ce qu'elles apportaient. */
+const NEWS = {
+  '3.9.1': { title: 'Finitions', lead: 'Quelques détails soignés, pour un outil plus agréable au quotidien.', items: ['Petits boutons plus lisibles, en pastilles, avec un seul style dans toute l’application', 'Près du bas de l’écran, la fenêtre de codage s’ouvre au-dessus de la sélection', 'Les icônes sont bien centrées sur leurs boutons', 'Corriger le texte d’une source n’est plus présenté comme « exceptionnel »', 'Glose devient un logiciel libre, sous licence CeCILL (voir « À propos »)'] },
+  '3.9': { title: 'Une assistance qui sait se taire', lead: 'Glose met en avant le bon code — et ne dit rien quand rien ne convient. Tout est calculé sur votre ordinateur.',
+    cards: [
+      { ic: '◎', t: 'Une mise en avant fiable', d: 'Glose apprend de vos codages : un code n’est « proposé » que s’il est quasi sûr. Sur un vrai projet, 9 fois sur 10 le code du chercheur.', go: { label: 'Fiabilité sur ce projet', when: () => P && typeof iaReady === 'function' && iaReady(), run: () => showSettings('ia') } },
+      { kbd: 'Tab', t: 'Tab pour appliquer', d: 'Le code mis en avant s’applique d’une touche. Entrée et les chiffres gardent leur effet.' },
+      { ic: '⇄', t: 'Échos entre entretiens', d: 'Le même point, abordé dans un autre entretien : sur le passage codé, et en pointillés dans Analyses › Comparer. À vous de les relier.', go: { label: 'Ouvrir Comparer', when: () => !!P, run: () => { UI.ana = UI.ana || {}; UI.ana.tab = 'cmp'; if (typeof A !== 'undefined' && A.cmp) A.cmp.sub = 'links'; setView('ana'); renderAll(); } } },
+      { ic: '⤓', t: 'Bien plus léger', d: '470 Mo à télécharger au lieu de 3 Go : le modèle de rédaction est retiré, et ses 2,9 Go libérés s’il était installé.' },
+    ] },
+  '3.8': { items: ['Fenêtre de codage : une seule suggestion, le code de votre grille qui convient', '« Parent › Nom » dans la fenêtre de codage crée un code directement sous son parent', 'Locuteurs : un × retire une fausse détection sans toucher au texte', 'Application plus légère (environ 15 % de moins à télécharger) et plus rapide à démarrer'] },
+  '3.7': ['Assistance locale bien plus juste : nouveau modèle de langue (bge-m3), choisi et réglé sur de vrais entretiens', 'Fenêtre de codage : un code est mis en avant quand il se détache nettement', 'Recherche : résultats classés par pertinence (mots, sens et occurrences mêlés), ou dans l’ordre du texte, au choix', 'Les titres, lignes de sommaire, fiches d’entretien et noms de locuteurs ne faussent plus les résultats'],
+  '3.6': ['Assistance locale : un modèle de langue tourne sur votre ordinateur — aucun texte n’est envoyé, rien n’est codé sans vous', 'Fenêtre de codage : le code qui correspond est mis en avant (« proposé ») ; au survol, le passage qui le justifie.', 'Clic droit › Passages semblables, dans tout le corpus, à coder d’un coup', 'Inspecteur d’un code : passages qui pourraient en relever, passages à revoir, codes qui se recoupent', 'Recherche : les passages proches par le sens, même sans le mot cherché', 'Claude peut aussi chercher par le sens (calcul local, mêmes règles de confidentialité)', 'Un seul interrupteur dans les Réglages pour tout désactiver', 'Réglages refaits : six rubriques, aperçu du texte, et pour chaque réglage s’il vaut sur cet ordinateur ou dans ce projet'],
   '3.5': ['Analyses : une page d’accueil qui présente chaque outil, puis un sélecteur pour passer de l’un à l’autre ; Glose rouvre le dernier utilisé', 'Recherche : résultats regroupés par source, contexte plus large, navigation au clavier (↑ ↓, Espace, Entrée), cocher toute une source d’un coup', 'Cas : un vrai tableau, trié d’un clic sur une colonne, modifiable en lot ; le détail d’un cas s’ouvre à droite', 'Méthode : le livre de codes se lit comme un document et se modifie sur place ; le journal devient une chronologie filtrable ; la fiabilité suit trois étapes', 'Exports : une galerie de sorties, chacune avec sa page', 'Les volets latéraux n’apparaissent que s’ils ont quelque chose à montrer ; la colonne de gauche se replie (⌘\\)', 'Beaucoup plus rapide sur les gros corpus (enregistrement, lexique, codage dans un long entretien)'],
   '3.4': ['Nouveau logo, en léger relief', 'Lecteur audio et vidéo en bas du texte (la vidéo flotte dans un coin, déplaçable) ; le paragraphe en cours de lecture est signalé, et le texte peut suivre la lecture', 'Légende des codes plus lisible : un clic isole un code, avec le nombre de passages', 'Les mémos liés à un passage apparaissent dans la marge : un clic les ouvre, modifiables sur place', 'Analyses : dans la liste des passages, déplacez, ajoutez ou retirez un code au survol, ou plusieurs à la fois', 'Un passage codé sur plusieurs paragraphes garde une barre continue', 'Un clic dans le texte ramène le volet de droite sur la source'],
   '3.3': ['Dossiers pour ranger les sources (une source peut être dans plusieurs) : « Par dossier » en haut de la liste', 'Fiche de l’entretien dans l’inspecteur : durée, mode, consentement, conditions…', 'Renommer une source : double-clic ou F2', 'Analyses › Comparer : correspondances entre passages, tableau par thème, proximité, convergences et silences', 'Relier deux passages : clic droit sur une sélection › Relier à un autre passage', 'Table des enquêtés et pseudonymes (Excel), dans Exports', 'Le clignotement prend la couleur du code ; barres de marge à la hauteur exacte du passage'],
   '3.2': ['Vérification des mises à jour (une fois par jour, réglable)', 'Animations sobres ; elles suivent le réglage « Réduire les animations » de macOS', 'Supprimer un code, un cas, un mémo ou un codage se fait tout de suite, avec « Annuler » dans le message', 'Réglages séparés : vos préférences de lecture (pour tous vos projets) et celles du projet', 'Modèles de projet pour la sociologie, l’histoire, la science politique et le droit', 'Premiers pas guidés dans un nouveau projet', 'Aide › Signaler un problème (e-mail ou GitHub, sans données du projet)', 'Recherche dans le corpus beaucoup plus rapide sur les gros corpus', 'Sécurité renforcée : Glose n’accède qu’aux dossiers que vous avez ouverts'],
 };
+// les anciennes entrées (simples listes) deviennent { items }
+for (const [k, v] of Object.entries(NEWS)) if (Array.isArray(v)) NEWS[k] = { items: v };
+const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; };
+const GI_NEWS = { '⤓': '<path d="M12 4.5v11M7.5 11l4.5 4.5 4.5-4.5M5 19.5h14"/>' };
+const newsIcon = ch => GI_NEWS[ch] ? `<svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${GI_NEWS[ch]}</svg>` : gi(ch);
 function whatsNew() {
-  const last = localStorage.getItem('glose:lastVersion'); localStorage.setItem('glose:lastVersion', APP_VERSION);
-  if (!last || last === APP_VERSION || !WHATSNEW[APP_VERSION]) return false;
-  openModal(`Nouveautés de Glose ${APP_VERSION}`, `<ul>${WHATSNEW[APP_VERSION].map(x => `<li>${esc(x)}</li>`).join('')}</ul><p class="small muted">Le détail est dans le mode d’emploi (menu Aide).</p><div class="btnrow"><button class="btn primary" data-mclose>Continuer</button></div>`);
+  const lastR = localStorage.getItem('glose:lastRelease'), lastV = localStorage.getItem('glose:lastVersion');
+  localStorage.setItem('glose:lastVersion', APP_VERSION); localStorage.setItem('glose:lastRelease', APP_RELEASE);
+  if (!lastR && !lastV) return false;                                   // première ouverture : la visite guidée s'en charge
+  const from = lastR || (lastV === APP_VERSION ? APP_VERSION + '.0' : lastV);
+  const vs = Object.keys(NEWS).filter(v => verCmp(v, from) > 0 && verCmp(v, APP_RELEASE) <= 0).sort((a, b) => -verCmp(a, b));
+  if (!vs.length) return false;
+  showNews(vs);
   return true;
+}
+function showNews(vs) {
+  // la version qui porte la présentation : la plus récente qui a des cartes, sinon la plus récente
+  const hero = vs.find(v => NEWS[v].cards) || vs[0]; const H = NEWS[hero];
+  const newer = vs.filter(v => verCmp(v, hero) > 0), older = vs.filter(v => verCmp(v, hero) < 0);
+  const shown = vs[0];
+  const cards = (H.cards || []).map((c, i) => `<div class="nw-card" style="--i:${i}"><div class="nw-ic">${c.kbd ? `<kbd>${esc(c.kbd)}</kbd>` : newsIcon(c.ic)}</div><h4>${esc(c.t)}</h4><p>${esc(c.d)}</p>${c.go && (!c.go.when || c.go.when()) ? `<button class="lnk" data-nwgo="${i}">${esc(c.go.label)} ›</button>` : ''}</div>`).join('');
+  const list = items => `<ul class="nw-list">${items.map(x => `<li>${gi('✓')}<span>${esc(x)}</span></li>`).join('')}</ul>`;
+  const html = `<div class="nw">
+    <div class="nw-hero"><div class="nw-kicker">Nouveautés</div><div class="nw-title"><span class="nw-brand">Glose<span>.</span></span> <b>${esc(shown)}</b></div>${H.title ? `<div class="nw-sub">${esc(H.title)}</div>` : ''}${H.lead ? `<p class="nw-lead">${esc(H.lead)}</p>` : ''}</div>
+    ${cards ? `<div class="nw-cards">${cards}</div>` : ''}
+    ${!H.cards && H.items ? `<div class="nw-sec">${list(H.items)}</div>` : ''}
+    ${H.cards && H.items ? `<div class="nw-sec"><h5>Aussi dans la ${esc(hero)}</h5>${list(H.items)}</div>` : ''}
+    ${newer.map(v => `<div class="nw-sec"><h5>Et dans la ${esc(v)}${NEWS[v].title ? ' · ' + esc(NEWS[v].title.toLowerCase()) : ''}</h5>${list(NEWS[v].items || [])}</div>`).join('')}
+    ${older.length ? `<details class="nw-sec nw-past"><summary>Depuis votre dernière ouverture, ${older.length > 1 ? `les versions ${esc(older[older.length - 1])} à ${esc(older[0])} ont` : `la version ${esc(older[0])} a`} aussi apporté…</summary>${older.map(v => `<h5>${esc(v)}${NEWS[v].title ? ' · ' + esc(NEWS[v].title) : ''}</h5>${list([...(NEWS[v].cards || []).map(c => c.t + ' — ' + c.d), ...(NEWS[v].items || [])])}`).join('')}</details>` : ''}
+    <div class="nw-foot">${NATIVE ? '<button class="lnk txt" data-act="manual">Tout le détail dans le mode d’emploi</button>' : '<span class="muted small">Tout le détail dans le mode d’emploi.</span>'}<button class="btn primary" data-mclose>Continuer</button></div>
+  </div>`;
+  openModal(`Nouveautés de Glose ${shown}`, html, M => {
+    M.querySelector('.mbox').classList.add('news');
+    $$('[data-nwgo]', M).forEach(b => b.onclick = () => { const c = H.cards[+b.dataset.nwgo]; closeModal(); c.go.run(); });
+    setTimeout(() => M.querySelector('.nw-foot .btn.primary')?.focus(), 50);
+  });
 }
 /* n'ouvre une fenêtre d'information que si aucune autre n'est affichée (sinon elle la remplacerait) */
 const busyUI = () => ['#modal', '#dlg', '#palette'].some(s => $(s)?.style.display === 'flex') || !['', 'none'].includes($('#tour')?.style.display || '');

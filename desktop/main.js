@@ -1,3 +1,4 @@
+/* Glose — © Enzo Jadot. Logiciel libre sous licence CeCILL v2.1 (voir LICENCE à la racine du dépôt). */
 // Glose — processus principal (Electron)
 'use strict';
 const { app, BrowserWindow, ipcMain, dialog, Menu, shell, nativeTheme, clipboard, net } = require('electron');

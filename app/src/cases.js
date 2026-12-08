@@ -1,3 +1,4 @@
+/* Glose — © Enzo Jadot. Logiciel libre sous licence CeCILL v2.1 (voir LICENCE à la racine du dépôt). */
 /* ===================== Cas ===================== */
 
 function ensureCaseType(name) {
@@ -23,7 +24,7 @@ function renderCases() {
       ${t ? `${t.source ? `<button class="btn sm" id="caseResync" title="${esc(t.source.path || '')}">⟳ Resynchroniser depuis « ${esc(t.source.name)} »</button>` : ''}<button class="btn sm" id="caseDups">Doublons…</button><button class="btn sm" data-act="newcaserow">＋ Nouveau cas</button><button class="btn sm" data-act="casetypes">Attributs de « ${esc(t.name)} »…</button><button class="btn sm" id="caseCsv">Exporter (CSV)</button><input class="filter" id="caseFilter" placeholder="Filtrer…" value="${esc(UI.caseFilter || '')}">` : ''}
     </div>
     ${t ? `<div class="qwrap ctab"><table class="cases"><thead><tr><th>Nom</th>${t.attrs.map(a => `<th>${esc(a.name)}</th>`).join('')}<th title="Rattachements">⛓</th><th></th></tr></thead><tbody>
-      ${shown.slice(0, 1500).map(k => `<tr data-krow="${k.id}" class="${k.id === UI.caseId ? 'on' : ''}"><td><input class="kn" value="${esc(k.name)}"></td>${t.attrs.map(a => `<td>${attrInput(a, k.attrs?.[a.id], 'kcell')}</td>`).join('')}<td class="num"><button class="lnk" data-kopen="${k.id}">${cnt.get(k.id) || 0}</button></td><td><button class="icon danger" data-kdel="${k.id}" title="Supprimer">✕</button></td></tr>`).join('')}
+      ${shown.slice(0, 1500).map(k => `<tr data-krow="${k.id}" class="${k.id === UI.caseId ? 'on' : ''}"><td><input class="kn" value="${esc(k.name)}"></td>${t.attrs.map(a => `<td>${attrInput(a, k.attrs?.[a.id], 'kcell')}</td>`).join('')}<td class="num"><button class="lnk txt" data-kopen="${k.id}">${cnt.get(k.id) || 0}</button></td><td><button class="icon danger" data-kdel="${k.id}" title="Supprimer">✕</button></td></tr>`).join('')}
       </tbody></table>${shown.length > 1500 ? `<p class="muted pad">${shown.length - 1500} cas supplémentaires non affichés : utilisez le filtre.</p>` : ''}</div>` : '<p class="muted pad">Créez un type de cas (« Personne », « Sanction », « Institution »…) ou importez un tableau.</p>'}
   </div>`;
   $$('[data-ctype]').forEach(b => b.onclick = () => { UI.caseType = b.dataset.ctype; renderCases(); });

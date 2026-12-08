@@ -1,3 +1,4 @@
+/* Glose — © Enzo Jadot. Logiciel libre sous licence CeCILL v2.1 (voir LICENCE à la racine du dépôt). */
 /* ===================== Visionneuse et codage (v3) ===================== */
 
 function activeCodeFilter() {
@@ -239,15 +240,35 @@ function openCodePopover(sel, mode = 'code') {
     <input id="popq" autocomplete="off">
     <div id="poplist"></div>
     <div class="pop-foot">
-      <span class="ext">Étendre : <button class="lnk" data-pop="sent">phrase</button> · <button class="lnk" data-pop="para">paragraphe</button> · <button class="lnk" data-pop="turn">tour de parole</button></span>
-      <span class="ext2"><button class="lnk" data-pop="rx" title="Exclure ce passage des exports de citations">⊘ non citable</button> · <button class="lnk" data-pop="memo">✎ mémo</button></span>
+      <span class="ext"><span class="pf-l">Étendre</span><button class="lnk" data-pop="sent">phrase</button><button class="lnk" data-pop="para">paragraphe</button><button class="lnk" data-pop="turn">tour de parole</button></span>
+      <span class="ext2"><button class="lnk" data-pop="rx" title="Exclure ce passage des exports de citations">⊘ Non citable</button><button class="lnk" data-pop="memo" title="Écrire un mémo sur ce passage">✎ Mémo</button></span>
     </div>`;
-  pop.style.display = 'block';
-  const W = 410; const x = Math.min(window.innerWidth - W - 12, Math.max(12, sel.rect.left + sel.rect.width / 2 - W / 2));
-  let y = sel.rect.bottom + 10; if (y + 400 > window.innerHeight) y = Math.max(12, sel.rect.top - 410);
-  pop.style.left = x + 'px'; pop.style.top = y + 'px';
-  updatePopPreview(); setPopMode(mode);
+  pop.style.display = 'block'; popState.side = null; $('#poplist').style.maxHeight = '';
+  updatePopPreview(); setPopMode(mode); placePop();
 }
+/* place la fenêtre de codage d'après sa vraie hauteur : sous la sélection s'il y a la place, sinon au-dessus ; jamais hors de
+   l'écran. Recalculé dès que sa taille change (suggestion qui arrive, liste filtrée), sans changer de côté sans nécessité. */
+const POP_GAP = 10, POP_MARGIN = 12;
+function placePop() {
+  const pop = $('#pop'); if (!popState || pop.style.display !== 'block' || !popState.rect) return;
+  const r = popState.rect, vw = window.innerWidth, vh = window.innerHeight, list = $('#poplist');
+  const W = pop.offsetWidth || 380;
+  pop.style.left = Math.round(Math.min(vw - W - POP_MARGIN, Math.max(POP_MARGIN, r.left + r.width / 2 - W / 2))) + 'px';
+  const below = vh - r.bottom - POP_GAP - POP_MARGIN, above = r.top - POP_GAP - POP_MARGIN;
+  // hauteur « naturelle » : la liste à sa taille habituelle
+  if (list) list.style.maxHeight = '';
+  const H = pop.offsetHeight;
+  let side = popState.side;
+  if (!side || (side === 'below' ? H > below && above > below : H > above && below > above)) side = H <= below ? 'below' : H <= above ? 'above' : below >= above ? 'below' : 'above';
+  popState.side = side;
+  const room = side === 'below' ? below : above;
+  if (H > room && list) list.style.maxHeight = Math.max(72, list.offsetHeight - (H - room)) + 'px';   // trop haut des deux côtés : la liste défile
+  const h = pop.offsetHeight;
+  pop.style.top = Math.round(side === 'below' ? r.bottom + POP_GAP : Math.max(POP_MARGIN, r.top - POP_GAP - h)) + 'px';
+  pop.classList.toggle('above', side === 'above');
+}
+if (typeof ResizeObserver === 'function') { let busy = false; new ResizeObserver(() => { if (busy) return; busy = true; requestAnimationFrame(() => { placePop(); busy = false; }); }).observe(document.getElementById('pop') || document.body); }
+window.addEventListener('resize', () => placePop());
 function setPopMode(mode) {
   popState.mode = mode; popState.hi = 0;
   $$('.pop-tabs button').forEach(b => b.classList.toggle('on', b.dataset.pmode === mode));

@@ -59,4 +59,4 @@ cd desktop && npx electron .                        # lancer l’application
 
 Publier une version : mettre à jour `desktop/package.json`, `APP_VERSION` (app/src/core.js) et `CHANGELOG.md`, puis pousser l’étiquette `vX.Y.Z` : le flux GitHub Actions *Publication* fabrique et publie les archives (Mac et Windows). On peut aussi lancer ce flux à la main (Actions › Publication › Run workflow).
 
-© Enzo Jadot. Licence à préciser.
+© Enzo Jadot. Glose est un logiciel libre, distribué sous licence [CeCILL v2.1](LICENCE) (texte anglais, de même valeur : [LICENCE-en.txt](LICENCE-en.txt)). Il est fourni tel quel, sans garantie.

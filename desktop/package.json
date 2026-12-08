@@ -1,11 +1,11 @@
 {
   "name": "glose",
-  "version": "3.9.0",
+  "version": "3.9.1",
   "description": "Glose — analyse qualitative de données textuelles",
   "main": "main.js",
   "keywords": [],
   "author": "Enzo Jadot",
-  "license": "UNLICENSED",
+  "license": "CECILL-2.1",
   "devDependencies": {
     "@electron/packager": "^20.3.1",
     "electron": "^45.6.0"

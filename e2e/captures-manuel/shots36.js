@@ -7,7 +7,7 @@ const C = require('./ia-corpus.json');
 async function launch() {
   const app = await electron.launch({ timeout: 90000, executablePath: ELECTRON, args: [APP, '--no-sandbox', `--user-data-dir=${UD}`], env: { ...process.env, ELECTRON_DISABLE_SECURITY_WARNINGS: '1' } });
   const win = await app.firstWindow({ timeout: 60000 }); win.setDefaultTimeout(60000); await win.waitForLoadState('domcontentloaded');
-  await win.evaluate(() => { localStorage.setItem('glose:prefs', JSON.stringify({ updates: false })); localStorage.setItem('glose:toured', '1'); localStorage.setItem('glose:lastVersion', APP_VERSION); });
+  await win.evaluate(() => { localStorage.setItem('glose:prefs', JSON.stringify({ updates: false })); localStorage.setItem('glose:toured', '1'); localStorage.setItem('glose:lastVersion', APP_VERSION); localStorage.setItem('glose:lastRelease', APP_RELEASE); });
   const errs = []; win.on('pageerror', e => errs.push(String(e) + ' @ ' + String(e.stack).split('\n').slice(1, 5).join(' | '))); win.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(1.5)); await win.setViewportSize({ width: 2160, height: 1350 }).catch(() => { });
   await app.evaluate(({ dialog }, o) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [o.proj] }); dialog.showMessageBox = async () => ({ response: 0 }); }, { proj: PROJ });

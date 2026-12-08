@@ -1,7 +1,9 @@
+/* Glose — © Enzo Jadot. Logiciel libre sous licence CeCILL v2.1 (voir LICENCE à la racine du dépôt). */
 /* ===================== Glose — noyau (v2) ===================== */
 'use strict';
 
 const APP_VERSION = '3.9';
+const APP_RELEASE = '3.9.1';   // numéro complet (les nouveautés d'une version corrective s'affichent aussi)
 const SCHEMA = 4;
 const PROJECT_FILE = 'projet-glose.json';
 const BACKUP_DIR = 'sauvegardes-glose';
@@ -803,7 +805,7 @@ async function findSiblingAudio(doc, path) {
   } catch (e) { console.warn('audio', e); }
 }
 
-/* ---------- édition du texte dans Glose (exceptionnelle) : recalage de tout ce qui est ancré ---------- */
+/* ---------- édition du texte dans Glose : recalage de tout ce qui est ancré ---------- */
 function resetDocCaches(d) { for (const k of ['_parasLen', '_spkLen']) if (k in d) d[k] = -1; for (const k of Object.getOwnPropertyNames(d)) if (/^_f\d\d$/.test(k)) delete d[k]; }
 function applyTextEdit(doc, s, e, ins, label) {
   const delta = ins.length - (e - s);

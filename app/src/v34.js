@@ -1,3 +1,4 @@
+/* Glose — © Enzo Jadot. Logiciel libre sous licence CeCILL v2.1 (voir LICENCE à la racine du dépôt). */
 /* =====================================================================
    Glose 3.4 — lecteur média en bas de page, légende des codes, mémos en
    marge (bulle modifiable), retour à la source au clic, recodage des

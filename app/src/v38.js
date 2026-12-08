@@ -1,3 +1,4 @@
+/* Glose — © Enzo Jadot. Logiciel libre sous licence CeCILL v2.1 (voir LICENCE à la racine du dépôt). */
 /* =====================================================================
    Glose 3.6 — Réglages : une vraie fenêtre de préférences.
    Rubriques à gauche, réglages regroupés à droite ; chaque réglage dit

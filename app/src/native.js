@@ -1,3 +1,4 @@
+/* Glose — © Enzo Jadot. Logiciel libre sous licence CeCILL v2.1 (voir LICENCE à la racine du dépôt). */
 /* ===================== Pont natif (application Mac) =====================
    Dans l'application, window.gloseNative (exposé par preload.js) donne un accès
    direct aux fichiers. On l'enveloppe ici dans des objets compatibles avec l'API

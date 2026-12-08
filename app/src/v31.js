@@ -1,3 +1,4 @@
+/* Glose — © Enzo Jadot. Logiciel libre sous licence CeCILL v2.1 (voir LICENCE à la racine du dépôt). */
 /* ===================== Glose 3.1 : menus contextuels, statut, recherche locale, bornes, édition, locuteurs, citation, suppression ===================== */
 
 /* ---------- menu contextuel générique ---------- */
@@ -72,7 +73,7 @@ function docMenu(d, x, y, inFolder) {
     NATIVE ? (d.privacy === 'nocite' ? { label: 'Jamais transmise à Claude (non citable)', icon: '⊘', disabled: true } : d.aiExclude ? { label: 'Autoriser Claude à lire cette source', icon: '✳', run: () => setAiExclude(d, false) } : { label: 'Exclure de Claude', icon: '⊘', run: () => setAiExclude(d, true) }) : null,
     native ? { label: 'Afficher dans ' + FINDER, icon: '↗', run: () => NATIVE.showItem(pjoin(FS.dir.path, d.path)) } : null,
     '-',
-    { label: 'Modifier le texte (exceptionnel)…', icon: '✎', run: () => editWholeText(d) },
+    { label: 'Modifier le texte…', icon: '✎', run: () => editWholeText(d) },
     { label: 'Retirer du projet…', icon: '✕', danger: true, run: () => { UI.docId = d.id; doAct('deldoc'); } },
   ]);
 }
@@ -98,7 +99,7 @@ function textMenu(e) {
     { label: 'Rechercher dans cette source', icon: '⌕', key: MOD + 'F', run: () => openFind(sel ? d.text.slice(sel.start, sel.end).slice(0, 80) : '') },
     para ? { label: 'Attribuer les tours de parole…', icon: '☰', run: () => assignSpeakers(d, pi) } : null,
     para ? '-' : null,
-    para ? { label: 'Modifier ce paragraphe (exceptionnel)…', icon: '✎', run: () => editParagraph(d, pi) } : null,
+    para ? { label: 'Modifier ce paragraphe…', icon: '✎', run: () => editParagraph(d, pi) } : null,
   ]);
   return true;
 }
@@ -283,8 +284,8 @@ window.addEventListener('mouseup', () => {
 }, true);
 document.addEventListener('selectionchange', () => { if (!P || UI.view !== 'code') return; const s = currentSelectionOffsets(true); if (s) UI._lastSel = s; });
 
-/* ---------- édition exceptionnelle du texte ---------- */
-const EDIT_WARN = '<div class="warnbox small"><b>Usage exceptionnel.</b> Le texte de Glose ne correspondra plus exactement au fichier d’origine. Les codages, cas, passages non citables et mises en forme sont recalés automatiquement ; chaque modification est notée dans le journal et peut être annulée (' + MOD + 'Z).</div>';
+/* ---------- correction du texte dans Glose ---------- */
+const EDIT_WARN = '<div class="notebox small"><b>À savoir.</b> Le texte de Glose ne correspondra plus exactement au fichier d’origine. Les codages, cas, passages non citables et mises en forme sont recalés automatiquement ; chaque modification est notée dans le journal et peut être annulée (' + MOD + 'Z).</div>';
 function afterTextEdit(d) {
   d.speakers = detectSpeakers(d, d.speakers || {}); touch();
   if (UI.view === 'code') rerenderViewerKeep(); renderLeft(); renderInspector();

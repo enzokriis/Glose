@@ -1,3 +1,4 @@
+/* Glose — © Enzo Jadot. Logiciel libre sous licence CeCILL v2.1 (voir LICENCE à la racine du dépôt). */
 /* Glose — assistance locale : téléchargement vérifié du modèle et du moteur, puis calcul dans un processus à part.
    Tout se passe sur l'ordinateur : seuls des fichiers publics sont téléchargés (depuis les versions GitHub de Glose),
    aucun texte n'est envoyé. Le moteur tourne dans un processus séparé : s'il échoue, Glose continue sans lui. */

@@ -1,3 +1,4 @@
+/* Glose — © Enzo Jadot. Logiciel libre sous licence CeCILL v2.1 (voir LICENCE à la racine du dépôt). */
 // Produit la fiche latest.json lue par Glose pour savoir si une nouvelle version existe.
 // Les nouveautés sont prises dans CHANGELOG.md (section de la version).
 import fs from 'node:fs';

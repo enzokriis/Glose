@@ -1,3 +1,4 @@
+/* Glose — © Enzo Jadot. Logiciel libre sous licence CeCILL v2.1 (voir LICENCE à la racine du dépôt). */
 /* ===================== Méthode : livre de codes, journal, mémos, fiabilité ===================== */
 
 const M_TABS = [['codebook', 'Livre de codes'], ['journal', 'Journal'], ['memos', 'Mémos'], ['rel', 'Fiabilité']];

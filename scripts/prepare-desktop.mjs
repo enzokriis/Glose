@@ -1,3 +1,4 @@
+/* Glose — © Enzo Jadot. Logiciel libre sous licence CeCILL v2.1 (voir LICENCE à la racine du dépôt). */
 // Assemble l'application de bureau : interface, mode d'emploi, données OCR, extension Claude.
 // Prérequis : `npm ci` dans app/ et desktop/, puis `npm run build` dans app/.
 import fs from 'node:fs';
@@ -9,6 +10,7 @@ const D = p => path.join(ROOT, 'desktop', p);
 fs.mkdirSync(D('app'), { recursive: true }); fs.mkdirSync(D('tessdata'), { recursive: true }); fs.mkdirSync(D('extension'), { recursive: true });
 fs.copyFileSync(path.join(ROOT, 'app/dist/Glose.html'), D('app/index.html'));
 fs.copyFileSync(path.join(ROOT, 'docs/Glose-mode-emploi.pdf'), D('app/mode-emploi.pdf'));
+fs.copyFileSync(path.join(ROOT, 'LICENCE'), D('LICENCE'));
 // modèles « LSTM » seuls (best_int) : Glose lance l'OCR en mode LSTM, la partie « ancien moteur » des fichiers complets ne servait pas
 // (même texte reconnu, 3,6 Mo au lieu de 17 Mo)
 for (const l of ['fra', 'eng']) fs.copyFileSync(D(`node_modules/@tesseract.js-data/${l}/4.0.0_best_int/${l}.traineddata.gz`), D(`tessdata/${l}.traineddata.gz`));

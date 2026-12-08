@@ -1,5 +1,15 @@
 # Journal des versions
 
+## 3.9.1
+
+- Licence : Glose devient un logiciel libre, sous licence CeCILL v2.1 (fichiers LICENCE et LICENCE-en.txt, mention dans chaque fichier source, dans « À propos » et dans les archives Mac et Windows). Fourni tel quel, sans garantie
+- Fenêtre de codage : sa place est calculée d'après sa vraie hauteur — au-dessus de la sélection quand la place manque en dessous (elle disparaissait hors de l'écran près du bas), et elle y reste quand la liste change de taille ; toujours entièrement visible
+- Petits boutons : un seul style dans toute l'application, la pastille (icône plus grande, bien centrée). Bas de la fenêtre de codage : « Étendre » phrase · paragraphe · tour de parole, « Non citable », « Mémo ». Les liens dans une phrase restent des liens
+- Boutons à icône : le dessin est centré sur la zone cliquable (une marge intérieure le décalait de 3 px). Vérifié automatiquement dans les principales vues, en clair et en sombre
+- Correction du texte dans Glose : n'est plus présentée comme « exceptionnelle » (menus, encadré, mode d'emploi)
+- Mode d'emploi : l'icône de la couverture garde sa transparence (plus de carré noir)
+- Nouveautés à la première ouverture après une mise à jour : fenêtre refaite — la version et une phrase, les nouveautés principales en cartes illustrées (avec un bouton qui mène à la fonction), les améliorations plus petites en dessous ; les versions correctives ont désormais leur note ; si l'on a sauté des versions, ce qu'elles apportaient est replié en bas (sans les fonctions retirées depuis)
+
 ## 3.9.0
 
 - Assistance locale recentrée : elle met en avant, elle ne rédige plus. Le modèle de rédaction (Qwen3-4B) est retiré de l’application ; s’il avait été téléchargé, ses fichiers (environ 2,9 Go) sont supprimés au démarrage. Seul reste le modèle de sens (bge-m3, environ 470 Mo)

@@ -1,3 +1,4 @@
+/* Glose — © Enzo Jadot. Logiciel libre sous licence CeCILL v2.1 (voir LICENCE à la racine du dépôt). */
 /* ===================== Recherche plein texte ===================== */
 
 const APOS = /[’‘ʼ`´]/, SPACES = /[\u00a0\u202f\u2009]/;
@@ -68,7 +69,7 @@ function renderSearch() {
     ${S.results.length ? `
     <div class="codebar">
       <span><b>${S.results.length}</b> occurrence(s) dans <b>${byDoc.size}</b> source(s) · <span id="sOnCount">${nOn}</span> cochée(s)
-        <button class="lnk" id="sall">tout</button> / <button class="lnk" id="snone">rien</button></span>
+        <button class="lnk txt" id="sall">tout</button> / <button class="lnk txt" id="snone">rien</button></span>
       <span class="cb-r">Coder les occurrences cochées
         <select id="scode"><option value="__new">＋ nouveau code…</option>${codeOpts}</select>
         par <select id="sunit"><option value="hit">occurrence</option><option value="sent" selected>phrase</option><option value="para">paragraphe</option><option value="turn">tour de parole</option></select>

@@ -1,3 +1,4 @@
+/* Glose — © Enzo Jadot. Logiciel libre sous licence CeCILL v2.1 (voir LICENCE à la racine du dépôt). */
 /* =====================================================================
    Glose 3.4.2 — icônes dessinées à la place des symboles typographiques
    (menus, flèches de dépliage, pastilles de marge, statuts, boutons).

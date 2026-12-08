@@ -1,3 +1,4 @@
+/* Glose — © Enzo Jadot. Logiciel libre sous licence CeCILL v2.1 (voir LICENCE à la racine du dépôt). */
 /* Glose — moteur de l'assistance locale.
    Calcule les « plongements » (vecteurs de sens) de courts textes avec un modèle multilingue (bge-m3), entièrement sur
    l'ordinateur, grâce à ONNX Runtime.

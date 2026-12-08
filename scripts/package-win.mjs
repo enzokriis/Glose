@@ -1,3 +1,4 @@
+/* Glose — © Enzo Jadot. Logiciel libre sous licence CeCILL v2.1 (voir LICENCE à la racine du dépôt). */
 // Fabrique l'archive Windows (64 bits) dans release/. Fonctionne sous Windows, macOS ou Linux :
 // l'icône et les informations de Glose.exe sont posées par resedit (JavaScript pur).
 import fs from 'node:fs';
@@ -25,8 +26,9 @@ for (const f of fs.readdirSync(path.join(out, 'locales'))) if (!/^(fr|en-US)\.pa
 const STAGE = path.join(BUILD, 'stage-win'); fs.rmSync(STAGE, { recursive: true, force: true }); fs.mkdirSync(STAGE, { recursive: true });
 fs.renameSync(out, path.join(STAGE, 'Glose'));
 fs.copyFileSync(path.join(ROOT, 'scripts/LISEZ-MOI-Windows.txt'), path.join(STAGE, 'LISEZ-MOI.txt'));
+fs.copyFileSync(path.join(ROOT, 'LICENCE'), path.join(STAGE, 'LICENCE.txt'));
 const ZIP = path.join(REL, `Glose-${V}-Windows.zip`); fs.rmSync(ZIP, { force: true });
 if (process.platform === 'win32') execFileSync('powershell', ['-NoProfile', '-Command', `Compress-Archive -Path '${STAGE}\\*' -DestinationPath '${ZIP}' -CompressionLevel Optimal`], { stdio: 'inherit' });
-else execFileSync('zip', ['-qry', '-9', ZIP, 'Glose', 'LISEZ-MOI.txt'], { cwd: STAGE, stdio: 'inherit' });
+else execFileSync('zip', ['-qry', '-9', ZIP, 'Glose', 'LISEZ-MOI.txt', 'LICENCE.txt'], { cwd: STAGE, stdio: 'inherit' });
 if (!fs.existsSync(path.join(STAGE, 'Glose', 'Glose.exe'))) throw new Error('Glose.exe absent');
 console.log(ZIP, (fs.statSync(ZIP).size / 1e6).toFixed(1) + ' Mo');

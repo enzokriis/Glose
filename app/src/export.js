@@ -1,3 +1,4 @@
+/* Glose — © Enzo Jadot. Logiciel libre sous licence CeCILL v2.1 (voir LICENCE à la racine du dépôt). */
 /* ===================== Exports et interopérabilité ===================== */
 
 const EX = { sel: null, sub: true, comments: true, memos: true, links: true, group: 'code', conf: true, scope: {} };
@@ -16,7 +17,7 @@ function renderExport() {
         <h2>Banque de citations</h2>
         <p class="muted">Les passages codés, classés par code, avec leur référence — à citer dans un texte ou à verser dans Obsidian.</p>
         <div class="xcols">
-          <div><h4>Codes <button class="lnk" id="xall">tous</button> / <button class="lnk" id="xnone">aucun</button></h4><div class="xtree">${tree || '<p class="muted">Aucun code.</p>'}</div></div>
+          <div><h4>Codes <button class="lnk txt" id="xall">tous</button> / <button class="lnk txt" id="xnone">aucun</button></h4><div class="xtree">${tree || '<p class="muted">Aucun code.</p>'}</div></div>
           <div class="xopts">
             <h4>Options</h4>
             <label class="chk"><input type="checkbox" id="xsub"${EX.sub ? ' checked' : ''}> inclure les passages des sous-codes sous le code parent</label>
