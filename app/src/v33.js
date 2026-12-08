@@ -224,7 +224,7 @@ function startLink(from) {
 }
 function cancelLink() { UI.linkFrom = null; const b = $('#linkbar'); if (b) b.className = ''; }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && UI.linkFrom && !$('#modal')?.style.display.includes('flex')) cancelLink(); });
-const snip = (r, n = 220) => { const d = docById(r.docId); const t = d ? d.text.slice(r.start, r.end).replace(/\n/g, ' ¶ ') : ''; return t.length > n ? t.slice(0, n) + '…' : t; };
+const snip = (r, n = 220) => { const d = docById(r.docId); const t = d ? d.text.slice(r.start, r.end).replace(/\n/g, ' / ') : ''; return t.length > n ? t.slice(0, n) + '…' : t; };
 function linkDialog(to) {
   const from = UI.linkFrom; if (!from) return;
   if (from.docId === to.docId && from.start < to.end && to.start < from.end) { toast('Les deux passages se chevauchent : choisissez un autre passage'); return; }
@@ -306,7 +306,7 @@ function linksInScope() {
 }
 function cmpLinksHtml() {
   const L = linksInScope(); const C = A.cmp;
-  return `${ctlRow(`Type <select id="cmpType">${optList(XL_TYPES.map(([k, l]) => [k, l]), C.type, 'tous')}</select><span class="muted">${L.length} correspondance(s)</span><span class="figb"><button class="btn sm" id="xlXlsx">Table (.xlsx)</button><button class="btn sm" id="xlDocx">Table (Word)</button></span>`)}
+  return `${ctlRow(`Type <select id="cmpType">${optList(XL_TYPES.map(([k, l]) => [k, l]), C.type, 'tous')}</select><span class="muted">${pl(L.length, 'correspondance(s)')}</span><span class="figb"><button class="btn sm" id="xlXlsx">Table (.xlsx)</button><button class="btn sm" id="xlDocx">Table (Word)</button></span>`)}
     ${L.length ? `<div class="xltable">${L.sort((p, q) => q.l.created - p.l.created).map(({ l, ends: [a, b] }) => { const [, lab, col] = xlType(l.type); return `<div class="xlrow"><div class="xlcell" data-open="${a.docId}|${a.start}|${a.end}"><b>${esc(docById(a.docId)?.name || '')}</b> <span class="muted">§ ${paraIndexAt(docById(a.docId), a.start) + 1}</span><p>${esc(snip(a))}</p></div>
       <button class="xlbadge" data-xlopen="${l.id}" style="--c:${col}" title="${esc(l.note || 'Ouvrir la correspondance')}">⇄<br>${esc(lab)}${l.note ? '<br><span>✎</span>' : ''}</button>
       <div class="xlcell" data-open="${b.docId}|${b.start}|${b.end}"><b>${esc(docById(b.docId)?.name || '')}</b> <span class="muted">§ ${paraIndexAt(docById(b.docId), b.start) + 1}</span><p>${esc(snip(b))}</p></div></div>`; }).join('')}</div>`
@@ -363,7 +363,7 @@ function cmpConvHtml() {
   const bar = x => `<span class="nbar"><i style="width:${Math.round(x.docs.length / N * 100)}%;background:${x.c.color}"></i></span>`;
   const line = x => `<div class="convrow"><button class="tag" style="--c:${x.c.color}" data-codeinsp="${x.c.id}">${esc(codePath(x.c.id))}</button>${bar(x)}<b>${x.docs.length} / ${N}</b>${x.docs.length / N >= .6 && x.docs.length < N ? `<span class="muted small">absent de : ${docs.filter(d => !x.docs.includes(d)).map(d => esc(d.name)).slice(0, 6).join(', ')}${N - x.docs.length > 6 ? '…' : ''}</span>` : x.docs.length <= 2 ? `<span class="muted small">seulement : ${x.docs.map(d => esc(d.name)).join(', ')}</span>` : ''}</div>`;
   const pick = C.conv;
-  return `${ctlRow(`Afficher <select id="cmpConv">${optList([['all', 'tous les codes'], ['shared', 'thèmes partagés (≥ 75 % des sources)'], ['rare', 'thèmes minoritaires (1 ou 2 sources)'], ['silence', 'silences notables']], pick)}</select><span class="muted">${N} source(s) dans la portée</span>`)}
+  return `${ctlRow(`Afficher <select id="cmpConv">${optList([['all', 'tous les codes'], ['shared', 'thèmes partagés (≥ 75 % des sources)'], ['rare', 'thèmes minoritaires (1 ou 2 sources)'], ['silence', 'silences notables']], pick)}</select><span class="muted">${pl(N, 'source(s)')} dans la portée</span>`)}
     ${pick === 'silence' ? (silences.length ? `<p class="muted small">Un silence = un thème abordé par au moins 75 % des sources, mais pas par celle-ci.</p><div class="convlist">${silences.sort((a, b) => collator.compare(a.d.name, b.d.name)).map(s => `<div class="convrow silrow"><b>${esc(s.d.name)}</b><span>ne parle pas de</span><button class="tag" style="--c:${s.c.color}" data-codeinsp="${s.c.id}">${esc(s.c.name)}</button><span class="muted small">(${s.n} / ${N} sources l’abordent)</span></div>`).join('')}</div>` : '<p class="muted pad">Aucun silence notable.</p>')
       : `<div class="convlist">${(pick === 'shared' ? shared : pick === 'rare' ? rare : rows).map(line).join('') || '<p class="muted pad">Rien à afficher.</p>'}</div>`}`;
 }

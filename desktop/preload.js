@@ -8,6 +8,8 @@ const callP = (ch, ...a) => call(ch, ...a).then(fwd);
 contextBridge.exposeInMainWorld('gloseNative', {
   platform: process.platform,
   info: () => call('info'),
+  glass: () => call('glass'),
+  onGlass: cb => ipcRenderer.on('glass', (_e, g) => cb(g)),
   checkUpdate: () => call('checkUpdate'),
   pickDir: o => callP('pickDir', o),
   pickSave: (name, filters) => callP('pickSave', name, filters),

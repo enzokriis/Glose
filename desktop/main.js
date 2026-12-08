@@ -15,12 +15,33 @@ app.setName('Glose');
 const stateFile = () => path.join(app.getPath('userData'), 'fenetre.json');
 function loadState() { try { return JSON.parse(fs.readFileSync(stateFile(), 'utf8')); } catch { return { width: 1440, height: 900 }; } }
 function saveState() { if (!win || win.isDestroyed()) return; try { fs.writeFileSync(stateFile(), JSON.stringify({ ...win.getNormalBounds(), max: win.isMaximized() })); } catch { } }
+/* matière de fenêtre (Glose 4) : translucidité du système sous macOS, Mica sous Windows 11.
+   Le verre « Liquid Glass » natif de macOS 26 n'est pas employé : il impose une fenêtre transparente
+   (comportements natifs dégradés) et des API privées. « Réduire la transparence » rend tout opaque. */
+const isWin = process.platform === 'win32';
+const hasMica = isWin && (Number(String(os.release()).split('.')[2]) || 0) >= 22621;
+const glassWanted = () => (isMac || hasMica) && !nativeTheme.prefersReducedTransparency;
+const solidBg = () => nativeTheme.shouldUseDarkColors ? '#1a1917' : '#f1f0ec';
+function applyGlass() {
+  if (!win || win.isDestroyed()) return;
+  const on = glassWanted();
+  try {
+    if (isMac) win.setVibrancy(on ? 'under-window' : null);
+    if (hasMica) win.setBackgroundMaterial(on ? 'mica' : 'none');
+    win.setBackgroundColor(on ? '#00000000' : solidBg());
+  } catch { }
+  win.webContents.send('glass', { on, reduce: !!nativeTheme.prefersReducedTransparency });
+}
+nativeTheme.on('updated', applyGlass);
 function createWindow() {
   const st = loadState();
+  const glass = glassWanted();
   win = new BrowserWindow({
     width: st.width || 1440, height: st.height || 900, x: st.x, y: st.y, minWidth: 1000, minHeight: 640,
-    title: 'Glose', backgroundColor: nativeTheme.shouldUseDarkColors ? '#1c1b19' : '#f7f4ee', show: false,
-    titleBarStyle: isMac ? 'hiddenInset' : 'default', ...(isMac ? { trafficLightPosition: { x: 14, y: 17 } } : { icon: path.join(__dirname, 'icons', 'Glose.ico'), autoHideMenuBar: false }),
+    title: 'Glose', backgroundColor: glass ? '#00000000' : solidBg(), show: false,
+    ...(isMac && glass ? { vibrancy: 'under-window', visualEffectState: 'followWindow' } : {}),
+    ...(hasMica && glass ? { backgroundMaterial: 'mica' } : {}),
+    titleBarStyle: isMac ? 'hiddenInset' : 'default', ...(isMac ? { trafficLightPosition: { x: 20, y: 21 } } : { icon: path.join(__dirname, 'icons', 'Glose.ico'), autoHideMenuBar: false }),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: true, webSecurity: true },
   });
   if (st.max) win.maximize();
@@ -100,6 +121,7 @@ function check(p, mode = 'rw') {
 }
 const OPENABLE = /\.(docx?|pdf|md|txt|srt|vtt|json|tsv|csv|xlsx?|ods|odt|rtf|html?|mp3|m4a|wav|aac|ogg|opus|flac|webm|mp4|mov|m4v|png|jpe?g)$/i;
 const URL_OK = /^(https?:|mailto:|zotero:)/i;
+ipcMain.handle('glass', safe(async () => ({ on: glassWanted(), reduce: !!nativeTheme.prefersReducedTransparency })));
 ipcMain.handle('info', safe(async () => ({ host: os.hostname(), version: app.getVersion(), platform: process.platform, arch: app.runningUnderARM64Translation ? 'arm64' : process.arch, osVersion: process.getSystemVersion?.() || os.release(), home: os.homedir() })));
 /* mises à jour : on lit seulement la fiche de la dernière version publiée sur GitHub (aucune donnée envoyée) */
 const UPDATE_URL = 'https://github.com/enzokriis/glose/releases/latest/download/latest.json';

@@ -39,7 +39,8 @@ function paraHtml(ctx, i) {
   const turn = turns[i]; const spkEnd = turn && turn.labelEnd > 0 ? turn.labelEnd : -1;
   if (spkEnd > 0) bounds.add(spkEnd);
   const tsP = [];
-  if (ctx.media) { const t = doc.text.slice(p.start, p.end); let m; TS_RE.lastIndex = 0; while ((m = TS_RE.exec(t))) { tsP.push({ s: p.start + m.index, e: p.start + m.index + m[0].length, sec: tsToSec(m[1]) }); addB(p.start + m.index, p.start + m.index + m[0].length); } }
+  // horodatages : cliquables avec un média ; sinon, seuls ceux entre crochets ou parenthèses sont mis en retrait (gris)
+  { const t = doc.text.slice(p.start, p.end); let m; TS_RE.lastIndex = 0; while ((m = TS_RE.exec(t))) { if (!ctx.media && !/^[\[(].*[\])]$/.test(m[0])) continue; tsP.push({ s: p.start + m.index, e: p.start + m.index + m[0].length, sec: ctx.media ? tsToSec(m[1]) : null }); addB(p.start + m.index, p.start + m.index + m[0].length); } }
   const b = [...bounds].sort((x, y) => x - y);
   let inner = '';
   for (let k = 0; k < b.length - 1; k++) {
@@ -57,11 +58,11 @@ function paraHtml(ctx, i) {
       cls.push('hl');
       const cols = [...new Set(cov.map(r => codeById(r.codeId)?.color || '#999'))];
       const sh = cols.slice(0, 4).map((c, j) => `inset 0 -${2 * (j + 1)}px 0 ${c}`).join(',');
-      style = ` style="background-color:${hexA(cols[0], .16)};box-shadow:${sh};padding-bottom:${2 * Math.min(cols.length, 4) - 1}px"`;
+      style = ` style="--hc:${cols[0]};background-color:${hexA(cols[0], .2)};box-shadow:${sh};padding-bottom:${2 * Math.min(cols.length, 4) - 1}px"`;
     }
     if (actIn && a === act.start) inner += '<span class="hdl hs" data-hdl="s" title="Glisser pour déplacer le début"></span>';
     if (actIn && act.start < e && act.end > a) cls.push('act');
-    inner += `<span data-s="${a}" class="${cls.join(' ')}"${ts ? ` data-t="${ts.sec}"` : ''}${style}>${esc(doc.text.slice(a, e))}</span>`;
+    inner += `<span data-s="${a}" class="${cls.join(' ')}"${ts && ts.sec != null ? ` data-t="${ts.sec}"` : ''}${style}>${esc(doc.text.slice(a, e))}</span>`;
     if (actIn && e === act.end) inner += '<span class="hdl he" data-hdl="e" title="Glisser pour déplacer la fin"></span>';
   }
   let margin = '';
@@ -69,7 +70,7 @@ function paraHtml(ctx, i) {
   for (const m of (ctx.mm || []).filter(m => m.start >= p.start && m.start < p.end)) extra.push(memoChipHtml(m));
   for (const l of lP.filter(l => l.start >= p.start)) { const k = caseById(l.caseId); if (k) extra.push(`<button class="chip kchip" data-link="${l.id}" title="Cas : ${esc(k.name)}">◆ ${esc(k.name)}</button>`); }
   for (const x of eP.filter(x => x.start >= p.start)) { const l = (P.xlinks || []).find(k => k.id === x.linkId); const o = xlOther(x); if (l && o) extra.push(`<button class="chip xlchip" data-xend="${x.id}" style="--c:${xlType(l.type)[2]}" title="${esc(xlType(l.type)[1])} — ${esc(docById(o.docId)?.name || '')}, § ${paraIndexAt(docById(o.docId), o.start) + 1}${l.note ? ' — ' + esc(l.note) : ''}">⇄ ${esc(xlType(l.type)[1])}</button>`); }
-  for (const x of xP.filter(x => x.start >= p.start)) extra.push(`<button class="chip xchip" data-rx="${x.id}" title="${esc(x.note || 'Passage non citable')}">⊘ non citable</button>`);
+  for (const x of xP.filter(x => x.start >= p.start)) extra.push(`<button class="chip xchip" data-rx="${x.id}" title="${esc(x.note || 'Passage non citable')}">⊘ Non citable</button>`);
   if (ctx.cols) {
     const cells = laneCells(ctx, inP);
     margin = `<div class="stripes">${cells}</div><div class="mextra">${extra.join('')}</div>`;
@@ -92,15 +93,14 @@ function paneHtml(doc, slot) {
       <div class="docttl"><span class="kind ${doc.kind}">${doc.kind}</span><h1 title="${esc(doc.name)}">${esc(doc.name)}</h1>${privacyBadge}</div>
       <div class="docbar-r">
         ${changed && slot === 1 ? '<button class="btn warn sm" data-act="reimport">Source modifiée — mettre à jour</button>' : ''}
-        ${slot === 1 ? `<label class="seg">Surlignage <select id="hlMode">${optList([['all', 'tous les codes'], ['focus', 'code sélectionné' + (UI.codeId && codeById(UI.codeId) ? ' (' + codeById(UI.codeId).name + ')' : '')], ['none', 'aucun']], UI.hlMode)}</select></label>
-          <button class="icon" data-act="margin" title="Marge : bandes de codage ou étiquettes">${P.settings.margin === 'labels' ? '≡' : '⦀'}</button>
-          ${UI.docId2 ? '' : '<button class="icon" data-act="split" title="Comparer avec une autre source">◫</button>'}` : '<button class="icon" data-act="unsplit" title="Fermer la comparaison">✕</button>'}
+        ${legend}
+        <div class="docgrp">${slot === 1 ? `<button class="icon" data-act="margin" title="Marge : bandes de codage ou étiquettes">${P.settings.margin === 'labels' ? '≡' : '⦀'}</button>
+          ${UI.docId2 ? '' : '<button class="icon" data-act="split" title="Comparer avec une autre source">◫</button>'}` : '<button class="icon" data-act="unsplit" title="Fermer la comparaison">✕</button>'}</div>
       </div>
     </div>
-    ${legend}
     ${slot === 1 && FIND.open ? findBarHtml() : ''}
     <div class="docscroll" id="${slot === 1 ? 'docscroll' : 'docscroll2'}"><article class="docview ${doc.kind}${P.settings.justify ? ' just' : ''}" lang="fr" id="${slot === 1 ? 'doc' : 'doc2'}" data-doc="${doc.id}" style="--rs:${P.settings.readSize}px;--rw:${P.settings.readWidth}px">${body}</article>
-    ${slot === 1 ? '<div class="hint">Sélectionnez un passage pour le coder (touches 1–9 : favoris, R : répéter) · glissez une sélection sur un code · cliquez un passage surligné pour le modifier</div>' : ''}</div></div>`;
+    ${slot === 1 && !P.refs.length ? '<div class="hint">Sélectionnez un passage pour le coder (touches 1–9 : favoris, R : répéter) · glissez une sélection sur un code · cliquez un passage surligné pour le modifier</div>' : ''}</div></div>`;
 }
 function renderViewer() {
   const c = $('#center');
@@ -131,7 +131,7 @@ function renderViewer() {
   if (FIND.open) { if (FIND.docId !== doc.id) { FIND.docId = doc.id; findRun(true); } else findPaint(false); bindFind(); }
   sc.addEventListener('scroll', () => { UI._scrollKeep = { doc: doc.id, top: sc.scrollTop }; }, { passive: true });
   if (sc2) sc2.addEventListener('scroll', () => { UI._scrollKeep2 = { doc: doc2.id, top: sc2.scrollTop }; }, { passive: true });
-  $('#hlMode').onchange = e => { UI.hlMode = e.target.value; rerenderViewerKeep(); };
+
 }
 /* rendu incrémental : seuls les paragraphes touchés sont redessinés */
 function rerenderRange(docId, start, end) {
@@ -145,7 +145,7 @@ function rerenderRange(docId, start, end) {
     d._lanes = ctx.lanes;
   }
   const cols = ctx.cols ? ctx.cols.join(',') : null;
-  if (cols !== d._cols) { d._cols = cols; if (!$$('.legend').some(l => ((+l.dataset.slot === 2) ? UI.docId2 : UI.docId) === docId)) { rerenderViewerKeep(); return; } for (const l of $$('.legend')) { const slot = +l.dataset.slot; if ((slot === 2 ? UI.docId2 : UI.docId) === docId) l.outerHTML = legendHtml(ctx, slot); } if (typeof fitLegends === 'function') fitLegends(); }
+  if (cols !== d._cols) { d._cols = cols; if (!$$('.legpill').some(l => ((+l.dataset.slot === 2) ? UI.docId2 : UI.docId) === docId)) { rerenderViewerKeep(); return; } for (const l of $$('.legpill')) { const slot = +l.dataset.slot; if ((slot === 2 ? UI.docId2 : UI.docId) === docId) l.outerHTML = legendHtml(ctx, slot); } if (typeof fitLegends === 'function') fitLegends(); }
   const a = paraIndexAt(d, start), b = paraIndexAt(d, Math.max(start, end - 1));
   if (b - a > 400) { rerenderViewerKeep(); return; }
   for (const art of $$(`article.docview[data-doc="${docId}"]`)) {
@@ -235,13 +235,12 @@ function openCodePopover(sel, mode = 'code') {
   popState = { ...sel, hi: 0, mode };
   const pop = $('#pop');
   pop.innerHTML = `
-    <div class="pop-prev"></div>
+    <div class="pop-prev"><span class="pq"></span><span class="pop-acts"><button class="lnk" data-pop="rx" title="Non citable : exclure ce passage des exports de citations" aria-label="Non citable">⊘</button><button class="lnk" data-pop="memo" title="Écrire un mémo sur ce passage" aria-label="Mémo">✎</button></span></div>
     <div class="pop-tabs"><button data-pmode="code" class="${mode === 'code' ? 'on' : ''}">Coder</button><button data-pmode="case" class="${mode === 'case' ? 'on' : ''}">Rattacher à un cas</button><span class="pop-k" title="⇧ Tab quand un code est mis en avant">Tab</span></div>
     <input id="popq" autocomplete="off">
     <div id="poplist"></div>
     <div class="pop-foot">
-      <span class="ext"><span class="pf-l">Étendre</span><button class="lnk" data-pop="sent">phrase</button><button class="lnk" data-pop="para">paragraphe</button><button class="lnk" data-pop="turn">tour de parole</button></span>
-      <span class="ext2"><button class="lnk" data-pop="rx" title="Exclure ce passage des exports de citations">⊘ Non citable</button><button class="lnk" data-pop="memo" title="Écrire un mémo sur ce passage">✎ Mémo</button></span>
+      <span class="ext"><span class="pf-l">Étendre</span><button class="lnk" data-pop="sent">Phrase</button><button class="lnk" data-pop="para">Paragraphe</button><button class="lnk" data-pop="turn">Tour de parole</button></span>
     </div>`;
   pop.style.display = 'block'; popState.side = null; $('#poplist').style.maxHeight = '';
   updatePopPreview(); setPopMode(mode); placePop();
@@ -293,7 +292,7 @@ function setPopMode(mode) {
 }
 function updatePopPreview() {
   const d = docById(popState.docId); const t = d.text.slice(popState.start, popState.end);
-  $('.pop-prev').textContent = '« ' + (t.length > 160 ? t.slice(0, 160) + '…' : t) + ' »';
+  $('.pop-prev .pq').textContent = '« ' + (t.length > 160 ? t.slice(0, 160) + '…' : t) + ' »';
 }
 function renderPopList() {
   const q = ($('#popq')?.value || '').trim(); const list = $('#poplist'); const nq = norm(q);
@@ -314,7 +313,7 @@ function renderPopList() {
       else if (!P.codes.some(c => norm(c.name) === nq)) { items.push({ t: 'new', name: q, parent: null }); if (UI.codeId) items.push({ t: 'new', name: q, parent: UI.codeId }); }
     }
     html = items.map((it, i) => {
-      if (it.t === 'code') { const c = codeById(it.id); const path = c.parentId ? codePath(c.parentId) + ' › ' : ''; return `<div class="pi${i === popState.hi ? ' hi' : ''}" data-code="${c.id}"><i style="background:${c.color}"></i><span class="pp">${esc(path)}</span><span class="pn2">${esc(c.name)}</span>${it.label ? `<em class="${/^\d$/.test(it.label) ? 'num' : ''}">${it.label}</em>` : ''}</div>`; }
+      if (it.t === 'code') { const c = codeById(it.id); const path = c.parentId ? codePath(c.parentId) : ''; return `<div class="pi${i === popState.hi ? ' hi' : ''}" data-code="${c.id}"><i style="background:${c.color}"></i><span class="pp">${esc(path)}</span><span class="pn2">${esc(c.name)}</span>${it.label ? `<em class="${/^\d$/.test(it.label) ? 'num' : ''}">${it.label}</em>` : ''}</div>`; }
       return `<div class="pi new${i === popState.hi ? ' hi' : ''}" data-new="${esc(it.name)}" data-parent="${it.parent || ''}">＋ Créer « ${esc(it.name)} » <span class="pp">${it.parent ? 'sous ' + esc(codeById(it.parent).name) : 'à la racine'}</span></div>`;
     }).join('') || '<div class="pi muted">Aucun code — tapez un nom pour créer le premier</div>';
   } else {

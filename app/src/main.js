@@ -3,6 +3,10 @@
 
 const HAS_FS = 'showDirectoryPicker' in window && !window.__GLOSE_NOFS;
 if (NATIVE) document.documentElement.classList.add('native', 'plat-' + NATIVE.platform);
+/* matière de fenêtre : translucide (macOS, Windows 11) ou opaque (réglage « Réduire la transparence ») */
+const setGlass = g => { const r = document.documentElement; r.classList.toggle('vibrant', !!g?.on); r.classList.toggle('opaque', !!g?.reduce); };
+if (NATIVE?.glass) { NATIVE.glass().then(setGlass).catch(() => { }); NATIVE.onGlass?.(setGlass); }
+else if (window.matchMedia) { const mq = matchMedia('(prefers-reduced-transparency: reduce)'); setGlass({ on: false, reduce: mq.matches }); mq.addEventListener?.('change', () => setGlass({ on: false, reduce: mq.matches })); }
 if (MOD !== '⌘') { $$('[title*="⌘"]').forEach(e => e.title = modText(e.title)); $$('kbd').forEach(e => { if (e.textContent.includes('⌘')) e.textContent = modText(e.textContent); }); }
 
 function renderTop() {
@@ -20,8 +24,14 @@ function renderAll() { if (!P) return; renderTop(); applyInspVisibility(); rende
 function setView(v) { if (UI.view === v) return; navPush(); UI.view = v; if (v === 'code' && UI.docId && !UI.insp) UI.insp = { type: 'doc', id: UI.docId }; renderAll(); }
 
 /* ---------- écran d'accueil ---------- */
+/* vignette d'un projet récent : une page et, en marge, les couleurs de ses codes */
+function recentThumb(r) {
+  const lines = [17, 15, 17, 12, 16].map((w, k) => `<i style="top:${7 + k * 6}px;width:${w}px"></i>`).join('');
+  const bars = (r.cols || []).slice(0, 3).map((c, k) => `<b style="background:${c};top:${6 + k * 9}px;height:${[12, 8, 10][k]}px"></b>`).join('');
+  return `<span class="rthumb" aria-hidden="true">${lines}${bars}</span>`;
+}
 async function showStart() {
-  P = null; const S = $('#start'); S.style.display = 'flex';
+  noteRecentColors(); P = null; const S = $('#start'); S.style.display = 'flex';
   document.title = 'Glose'; NATIVE?.setTitle('Glose');
   const last = HAS_FS && !NATIVE ? await idbGet('lastDir') : null;
   const local = !HAS_FS ? await idbGet('project') : null;
@@ -30,11 +40,10 @@ async function showStart() {
   if (NATIVE) NATIVE.setRecentMenu(recents);
   S.innerHTML = `<div class="sbox">
     <div class="brand-big">Glose<span>.</span></div>
-    <p class="tagline">Analyse qualitative de données textuelles — entretiens, archives, notes.<br>Vos données restent sur votre ordinateur.</p>
+    <p class="tagline">Lisez, codez et comparez vos entretiens, archives et notes. Tout reste sur votre ordinateur.</p>
     ${NATIVE ? `
-      ${recents.length ? `<div class="recents"><h4>Projets récents</h4>${recents.slice(0, 6).map((r, i) => `<button class="recent" data-recent="${i}"><b>${esc(r.name)}</b><span>${esc(r.path)}</span><em>${fmtDate(r.t)}</em></button>`).join('')}</div>` : ''}
-      <div class="srow"><button class="btn ${recents.length ? '' : 'primary'} big" id="newNative">Nouveau projet…</button><button class="btn big" id="openNative">Ouvrir un projet…</button></div>
-      <p class="muted small">Un projet est un dossier : celui de vos sources, par exemple. Glose y enregistre en continu <code>${PROJECT_FILE}</code> et des sauvegardes horodatées.</p>`
+      ${recents.length ? `<div class="recents"><h4>Récents</h4>${recents.slice(0, 6).map((r, i) => `<button class="recent" data-recent="${i}" title="${esc(r.path)}">${recentThumb(r)}<b>${esc(r.name)}</b><span>${esc(fmtRel(r.t))} · ${esc(String(r.path).replace(/^(\/Users\/|\/home\/)[^/]+/, '~'))}</span><em>${fmtDate(r.t)}</em></button>`).join('')}</div>` : ''}
+      <div class="srow"><button class="btn primary big" id="newNative" title="Un projet est un dossier : celui de vos sources, par exemple. Glose y enregistre en continu ${PROJECT_FILE} et des sauvegardes horodatées.">Nouveau projet…</button><button class="btn big" id="openNative">Ouvrir un projet…</button></div>`
     : HAS_FS ? `
       ${last ? `<button class="btn primary big" id="reopen">Rouvrir « ${esc(last.name)} »</button>` : ''}
       <button class="btn ${last ? '' : 'primary'} big" id="openDir">Ouvrir ou créer un projet (choisir un dossier)…</button>
@@ -42,8 +51,8 @@ async function showStart() {
     : `<div class="warnbox"><b>Mode navigateur.</b> Ce navigateur ne permet pas de travailler dans un dossier (Safari, Firefox). Le projet est conservé dans le navigateur ; téléchargez régulièrement une sauvegarde. L’application Glose (Mac ou Windows) ou Chrome/Edge/Brave/Arc permettent de travailler dans un dossier.</div>
       ${local ? `<button class="btn primary big" id="resume">Reprendre « ${esc(localName || 'le projet')} »</button>` : ''}
       <button class="btn big" id="newLocal">Nouveau projet</button>`}
-    <div class="srow"><label class="btn ghost">Ouvrir une sauvegarde (.json)…<input type="file" id="openJson" accept=".json" hidden></label>
-    <button class="btn ghost" id="demo">Découvrir avec un projet d’exemple</button></div>
+    <div class="srow sec"><button class="btn ghost" id="demo">${lu('sparkles')}Projet d’exemple</button>
+    <label class="btn ghost">${lu('history')}Ouvrir une sauvegarde…<input type="file" id="openJson" accept=".json" hidden></label></div>
     <p class="muted small ver">Glose ${APP_VERSION} · <a class="lnk" data-act="help">aide</a>${NATIVE ? ' · <a class="lnk" data-act="manual">mode d’emploi</a>' : ''}</p>
   </div>`;
   const go = () => { S.style.display = 'none'; renderAll(); if (!localStorage.getItem('glose:toured') && FS.mode !== 'demo') setTimeout(() => startTour(), 400); };
@@ -108,7 +117,7 @@ async function openProject(dir) {
   if (P && FS.mode !== 'demo') await closeProject(true);
   if (!(await checkFolderLock(dir))) return false;
   const ok = await loadDir(dir);
-  if (ok) { await holdFolderLock(dir); rememberDir(dir); NATIVE?.setRecentMenu(recentList()); }
+  if (ok) { await holdFolderLock(dir); rememberDir(dir); noteRecentColors(); NATIVE?.setRecentMenu(recentList()); }
   return ok;
 }
 async function loadDir(dir) {
@@ -136,9 +145,10 @@ async function loadDir(dir) {
   if (!(await lockOrWarn(o))) return false;
   FS.dir = dir; FS.mode = 'fs';
   P = o; afterOpen();
-  await backup('ouverture', text);
+  await backup(o._recolored ? 'avant-glose-4' : 'ouverture', text);
+  if (o._recolored) toast('Couleurs des codes harmonisées pour Glose 4 ; l’original est gardé dans les sauvegardes.', 'ok', 7000);
   await checkSourceChanges();
-  if (changedDocs.size) toast(`${changedDocs.size} source(s) modifiée(s) depuis leur import — point orange dans la liste`, 'err', 6000);
+  if (changedDocs.size) toast(`${pl(changedDocs.size, 'source(s) modifiée(s)')} depuis leur import — point orange dans la liste`, 'err', 6000);
   await save(true);
   return true;
 }
@@ -181,7 +191,7 @@ async function importDialog() {
         try { last = await importFile(await it.get(), it.path, msg => pr.textContent = `${it.name} — ${msg}`); ok++; } catch (e) { toast(`${it.name} : ${e.message}`, 'err', 6000); }
       }
       touch(); closeModal(); if (last) { UI.docId = last.id; UI.insp = { type: 'doc', id: last.id }; UI.view = 'code'; }
-      renderAll(); toast(`${ok} source(s) importée(s)`);
+      renderAll(); toast(`${pl(ok, 'source(s) importée(s)')}`);
     };
     if ($('#iall', m)) { $('#iall', m).onclick = () => $$('[data-fi]', m).forEach(c => c.checked = true); $('#inone', m).onclick = () => $$('[data-fi]', m).forEach(c => c.checked = false); }
     if ($('#idoit', m)) $('#idoit', m).onclick = () => run($$('[data-fi]:checked', m).map(c => { const f = fresh[+c.dataset.fi]; return { name: f.path, path: f.path, get: () => f.handle.getFile() }; }));
@@ -284,8 +294,8 @@ function doAct(act, arg) {
     reimport: () => d && reimportDoc(d).catch(err => toast(err.message, 'err')),
     ocr: async () => { if (d && await askConfirm('Lire ce PDF par reconnaissance de caractères ?', 'Le texte sera remplacé par celui obtenu par OCR ; vos codages seront replacés lorsque c’est possible (sinon listés pour être recodés). Une sauvegarde est faite avant.', { ok: 'Lancer l’OCR' })) reimportDoc(d, { ocr: true }).catch(err => toast(err.message, 'err')); },
     opensrc: () => d?.path && FS.dir?.native && NATIVE.openPath(pjoin(FS.dir.path, d.path)),
-    deldoc: async () => { if (!d) return; const n = P.refs.filter(r => r.docId === d.id).length; if (!(await askConfirm(`Retirer « ${d.name} » du projet ?`, `Ses ${n} codage(s) seront supprimés. Le fichier source n’est pas touché. Une sauvegarde est faite avant.`, { ok: 'Retirer', danger: true }))) return; backup('avant-retrait-source'); pushUndo(); log(`Source retirée du projet : « ${d.name} » (${n} codage(s))`); P.documents = P.documents.filter(x => x !== d); for (const k of ['refs', 'caseLinks', 'restricted']) P[k] = P[k].filter(r => r.docId !== d.id); if (UI.docId2 === d.id) UI.docId2 = null; UI.docId = null; UI.insp = null; touch(); renderAll(); },
-    redetect: () => { if (!d) return; d.noSpeakers = false; d.speakers = detectSpeakers(d, d.speakers || {}); touch(); renderAll(); toast(`${Object.keys(d.speakers).length} locuteur(s) détecté(s)`); },
+    deldoc: async () => { if (!d) return; const n = P.refs.filter(r => r.docId === d.id).length; if (!(await askConfirm(`Retirer « ${d.name} » du projet ?`, `Ses ${pl(n, 'codage(s)')} seront supprimés. Le fichier source n’est pas touché. Une sauvegarde est faite avant.`, { ok: 'Retirer', danger: true }))) return; backup('avant-retrait-source'); pushUndo(); log(`Source retirée du projet : « ${d.name} » (${pl(n, 'codage(s)')})`); P.documents = P.documents.filter(x => x !== d); for (const k of ['refs', 'caseLinks', 'restricted']) P[k] = P[k].filter(r => r.docId !== d.id); if (UI.docId2 === d.id) UI.docId2 = null; UI.docId = null; UI.insp = null; touch(); renderAll(); },
+    redetect: () => { if (!d) return; d.noSpeakers = false; d.speakers = detectSpeakers(d, d.speakers || {}); touch(); renderAll(); toast(`${pl(Object.keys(d.speakers).length, 'locuteur(s) détecté(s)')}`); },
     unmedia: () => { if (!d) return; delete d.media; mediaURLs.delete(d.id); touch(); renderAll(); },
     newcase: async () => { const n = await askText('Nouveau cas', '', 'Une personne, une institution, une affaire, un événement…', 'Nom du cas'); if (!n) return; const k = createCase(n, UI.caseType || null); UI.caseId = k.id; UI.leftTab = 'cases'; UI.insp = { type: 'case', id: k.id }; renderAll(); },
     newcaserow: async () => { const n = await askText('Nouveau cas', '', '', 'Nom du cas'); if (!n) return; const k = createCase(n, UI.caseType); UI.caseId = k.id; UI.insp = { type: 'case', id: k.id }; renderAll(); },

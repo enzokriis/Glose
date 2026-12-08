@@ -148,7 +148,7 @@ function aiRender() {
   b.style.display = '';
   const on = aiOn(); b.classList.toggle('on', on);
   b.innerHTML = `<span class="aidot"></span>Claude${AI.sugs.length ? ` <b>${AI.sugs.length}</b>` : ''}`;
-  b.title = !NATIVE ? 'Claude : disponible dans l’application Glose (Mac ou Windows)' : on ? `Claude peut lire ce projet (filtré)${AI.sugs.length ? ' — ' + AI.sugs.length + ' suggestion(s) en attente' : ''}` : 'Claude est désactivé pour ce projet';
+  b.title = !NATIVE ? 'Claude : disponible dans l’application Glose (Mac ou Windows)' : on ? `Claude peut lire ce projet (filtré)${AI.sugs.length ? ' — ' + pl(AI.sugs.length, 'suggestion(s)') + ' en attente' : ''}` : 'Claude est désactivé pour ce projet';
 }
 function aiMenu(e) {
   if (!NATIVE) { toast('Claude est disponible dans l’application Glose (Mac ou Windows)'); return; }
@@ -220,7 +220,7 @@ function aiPreview() {
   if (!P) return; const ctx = aiContext();
   let cur = ctx.sources[0]?.id;
   const body = () => { const s = ctx.sources.find(x => x.id === cur); return s ? `<div class="aiattrs small">${Object.entries(s.attributs).map(([k, v]) => `<b>${esc(k)}</b> ${esc(v)}`).join(' · ')}</div>${s.paragraphes.map((p, i) => `<p class="aip"><span class="muted">§ ${i + 1}</span> ${esc(p).split(esc(AI_REDACT)).join(`<mark class="red">${esc(AI_REDACT)}</mark>`)}</p>`).join('')}` : '<p class="muted">Aucune source transmise.</p>'; };
-  openModal('Ce que Claude peut lire', `<p class="small">${ctx.sources.length} source(s) transmise(s)${ctx.sources_non_communiquees ? `, <b>${ctx.sources_non_communiquees} non communiquée(s)</b>` : ''} · ${ctx.codes.length} code(s) avec leurs définitions · ${ctx.codages.length} passage(s) codé(s)${ctx.memos ? ` · ${ctx.memos.length} mémo(s)` : ''}${ctx.cas ? ` · ${ctx.cas.length} cas` : ''}. ${aiOn() ? '' : '<b>Claude est actuellement désactivé : rien n’est accessible.</b>'}</p>
+  openModal('Ce que Claude peut lire', `<p class="small">${pl(ctx.sources.length, 'source(s) transmise(s)')}${ctx.sources_non_communiquees ? `, <b>${pl(ctx.sources_non_communiquees, 'non communiquée(s)')}</b>` : ''} · ${pl(ctx.codes.length, 'code(s)')} avec leurs définitions · ${pl(ctx.codages.length, 'passage(s) codé(s)')}${ctx.memos ? ` · ${pl(ctx.memos.length, 'mémo(s)')}` : ''}${ctx.cas ? ` · ${ctx.cas.length} cas` : ''}. ${aiOn() ? '' : '<b>Claude est actuellement désactivé : rien n’est accessible.</b>'}</p>
     <div class="aiprev"><div class="ailist">${ctx.sources.map(s => `<button class="recent${s.id === cur ? ' on' : ''}" data-aip="${s.id}"><b>${esc(s.nom)}</b><span>${s.paragraphes.length} §</span></button>`).join('')}</div><div class="aibody" id="aiBody">${body()}</div></div>`, m => {
     $$('[data-aip]', m).forEach(b => b.onclick = () => { cur = b.dataset.aip; $$('[data-aip]', m).forEach(x => x.classList.toggle('on', x === b)); $('#aiBody', m).innerHTML = body(); });
   }, null, true);
@@ -284,7 +284,7 @@ function aiShowSuggestions() {
   const accept = async (x, mode) => {
     const it = x.it;
     if (x.type === 'codages') {
-      let c = x._c; if (!c) { const parent = it.parent ? aiFindCode(it.parent) : null; c = { id: 'c_' + uid(), name: String(it.code).split('›').pop().trim(), parentId: parent?.id || null, color: nextColor(), memo: '', created: Date.now() }; P.codes.push(c); log(`Code créé sur proposition de Claude : « ${c.name} »`, 'claude'); }
+      let c = x._c; if (!c) { const parent = it.parent ? aiFindCode(it.parent) : null; c = { id: 'c_' + uid(), name: String(it.code).split('›').pop().trim(), parentId: parent?.id || null, color: nextColor(parent?.id || null), memo: '', created: Date.now() }; P.codes.push(c); log(`Code créé sur proposition de Claude : « ${c.name} »`, 'claude'); }
       const r = addRef(x._d.id, c.id, x._loc.start, x._loc.end); if (r) { r.by = 'claude'; if (it.justification) r.comment = (r.comment ? r.comment + '\n' : '') + '✳ ' + it.justification; }
       log(`Codage proposé par Claude accepté : « ${c.name} » — ${x._d.name}, § ${paraIndexAt(x._d, x._loc.start) + 1}`, 'claude');
       if (UI.view === 'code' && UI.docId === x._d.id) rerenderRange(x._d.id, x._loc.start, x._loc.end);
@@ -311,7 +311,7 @@ function aiShowSuggestions() {
       else if (no) { const k = +no.dataset.sno; await aiResolve(AI.sugs[k], false); log('Suggestion de Claude refusée', 'claude'); touch(); done(k); }
       else if (go) { const x = AI.sugs[+go.dataset.sgo]; closeModal(); openDoc(x._d.id, x._loc); }
     };
-    $('#aiAll', m).onclick = async () => { const L = AI.sugs.filter(x => x.type === 'codages' && x._loc && !x._loc.err); for (const x of L) await accept(x); AI.sugs = AI.sugs.filter(x => !L.includes(x)); draw(m); aiRender(); renderAll(); toast(`${L.length} codage(s) accepté(s)`); };
+    $('#aiAll', m).onclick = async () => { const L = AI.sugs.filter(x => x.type === 'codages' && x._loc && !x._loc.err); for (const x of L) await accept(x); AI.sugs = AI.sugs.filter(x => !L.includes(x)); draw(m); aiRender(); renderAll(); toast(`${pl(L.length, 'codage(s) accepté(s)')}`); };
     $('#aiRef', m).onclick = async () => { await aiPoll(); draw(m); };
   }, null, true);
 }

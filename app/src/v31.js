@@ -248,10 +248,10 @@ function setRefBounds(r, s, e) {
 }
 function boundsHtml(r) {
   return `<div class="bounds" title="Maj-clic : par phrase · vous pouvez aussi faire glisser les poignées dans le texte">
-    <span>Début</span><button class="bb" data-bd="${r.id}|s|-1" title="Étendre au mot précédent">◂</button><button class="bb" data-bd="${r.id}|s|1" title="Retirer le premier mot">▸</button>
-    <span>Fin</span><button class="bb" data-bd="${r.id}|e|-1" title="Retirer le dernier mot">◂</button><button class="bb" data-bd="${r.id}|e|1" title="Étendre au mot suivant">▸</button>
-    <button class="bb wide" data-bd="${r.id}|x|sent" title="Étendre aux phrases entières">phrase</button>
-    <button class="bb wide" data-bd="${r.id}|x|sel" title="Remplacer par la sélection faite dans le texte">= sélection</button></div>`;
+    <span>Début</span><span class="bpair"><button class="bb" data-bd="${r.id}|s|-1" title="Étendre au mot précédent">◂</button><button class="bb" data-bd="${r.id}|s|1" title="Retirer le premier mot">▸</button></span>
+    <span>Fin</span><span class="bpair"><button class="bb" data-bd="${r.id}|e|-1" title="Retirer le dernier mot">◂</button><button class="bb" data-bd="${r.id}|e|1" title="Étendre au mot suivant">▸</button></span>
+    <button class="bb wide" data-bd="${r.id}|x|sent" title="Étendre aux phrases entières">Phrase</button>
+    <button class="bb wide" data-bd="${r.id}|x|sel" title="Remplacer par la sélection faite dans le texte">Sélection</button></div>`;
 }
 function boundAction(spec, shift) {
   const [id, side, v] = spec.split('|'); const r = P.refs.find(x => x.id === id); if (!r) return;
@@ -282,6 +282,8 @@ window.addEventListener('mouseup', () => {
   UI._hdlJust = true; setTimeout(() => { UI._hdlJust = false; }, 80);
   getSelection().removeAllRanges(); setRefBounds(h.r, h.s, h.e);
 }, true);
+// « Sélection » (remplacer les bornes d'un codage) n'apparaît que lorsqu'un passage est sélectionné dans le texte
+document.addEventListener('selectionchange', () => { const g = getSelection(); document.body.classList.toggle('hassel', !!(g && !g.isCollapsed && g.anchorNode?.parentElement?.closest('article.docview'))); });
 document.addEventListener('selectionchange', () => { if (!P || UI.view !== 'code') return; const s = currentSelectionOffsets(true); if (s) UI._lastSel = s; });
 
 /* ---------- correction du texte dans Glose ---------- */
@@ -319,7 +321,7 @@ function editWholeText(d) {
       const v = $('#edAll', m).value.replace(/\r/g, '').replace(/[ \t]+\n/g, '\n').replace(/\n{2,}/g, '\n').replace(/^\n+|\n+$/g, '');
       if (v === d.text) { closeModal(); return; }
       pushUndo([d.id]); backup('avant-modification-texte');
-      const n = applyParagraphDiff(d, v); closeModal(); afterTextEdit(d); toast(`${n} paragraphe(s) modifié(s)`);
+      const n = applyParagraphDiff(d, v); closeModal(); afterTextEdit(d); toast(`${pl(n, 'paragraphe(s) modifié(s)')}`);
     };
   }, null, true);
 }
@@ -388,8 +390,8 @@ function assignSpeakers(d, startAt = 0) {
       for (const l of labels) map[l.name] = { ...(l.from && prev[l.from] ? prev[l.from] : {}), role: l.role };
       d.noSpeakers = false; d.speakers = detectSpeakers(d, map);
       for (const l of labels) if (d.speakers[l.name]) d.speakers[l.name].role = l.role;
-      if (n) { d.edited = { n: (d.edited?.n || 0) + 1, last: Date.now() }; log(`Tours de parole attribués dans « ${d.name} » : ${n} paragraphe(s) (${labels.map(l => l.name).join(', ')})`); }
-      touch(); closeModal(); if (UI.view === 'code') rerenderViewerKeep(); renderInspector(); toast(n ? `${n} tour(s) de parole mis à jour` : 'Aucun changement');
+      if (n) { d.edited = { n: (d.edited?.n || 0) + 1, last: Date.now() }; log(`Tours de parole attribués dans « ${d.name} » : ${pl(n, 'paragraphe(s)')} (${labels.map(l => l.name).join(', ')})`); }
+      touch(); closeModal(); if (UI.view === 'code') rerenderViewerKeep(); renderInspector(); toast(n ? `${pl(n, 'tour(s)')} de parole mis à jour` : 'Aucun changement');
     };
     select(cur); list.focus({ preventScroll: true });
   }, null, true);

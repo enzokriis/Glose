@@ -25,7 +25,9 @@ const scripts = LAZY.map(([g, t]) => `<script type="text/x-glose-lib" id="lib-${
   loader,
   app,
 ].map(s => `<script>${safe(s)}</script>`)).join('\n');
-const html = lib('src/shell.html').replace('<!--LIBS-->', () => scripts);
+// couche de style de Glose 4 (src/theme.css), ajoutée après les styles historiques ; ses polices (OFL, dossier fonts/) sont embarquées
+const theme = lib('src/theme.css').replace(/url\(font:([\w.-]+)\)/g, (m, f) => `url(data:font/woff2;base64,${fs.readFileSync('fonts/' + f).toString('base64')})`);
+const html = lib('src/shell.html').replace('</style>', () => theme + '\n</style>').replace('<!--LIBS-->', () => scripts);
 fs.mkdirSync('dist', { recursive: true });
 fs.writeFileSync('dist/Glose.html', html);
 console.log('ok', (html.length / 1e6).toFixed(2), 'Mo');

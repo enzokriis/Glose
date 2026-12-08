@@ -25,25 +25,40 @@ const ICO = {
 const PLAY_KEY = IS_MAC ? '⌥ Espace' : 'Ctrl+Espace';
 const ALT_KEY = IS_MAC ? '⌥' : 'Alt+';
 
-/* ---------- légende des codes, au-dessus du texte ---------- */
+/* ---------- légende des codes (Glose 4) : une pastille dans la barre de la source, qui ouvre le choix du surlignage ---------- */
+/* codes présents dans la source, quel que soit le surlignage ou l'affichage de la marge (bandes ou étiquettes) */
+function legCodes(ctx) {
+  if (ctx.cols && ctx.cols.length) return ctx.cols;
+  const seen = []; for (const r of ctx.refs) if (!seen.includes(r.codeId) && codeById(r.codeId)) seen.push(r.codeId);
+  return codesInTreeOrder().map(x => x.code.id).filter(id => seen.includes(id));
+}
 function legendHtml(ctx, slot) {
-  if (!ctx.cols || !ctx.cols.length) return '';
-  const n = new Map(); for (const r of ctx.refs) n.set(r.codeId, (n.get(r.codeId) || 0) + 1);
-  const foc = UI.hlMode === 'focus' && UI.codeId;
-  const chips = ctx.cols.map(id => { const c = codeById(id); if (!c) return ''; const on = foc && descendants(UI.codeId).includes(id);
-    return `<button class="lg${on ? ' on' : ''}${foc && !on ? ' dim' : ''}" data-lgcode="${id}" title="${esc(codePath(id))} — ${on && UI.codeId === id ? 'cliquer pour réafficher tous les codes' : 'cliquer pour ne surligner que ce code'}"><i style="background:${c.color}"></i><span class="lgn">${esc(c.name)}</span><span class="lgc">${n.get(id) || ''}</span></button>`; }).join('');
-  return `<div class="legend" data-slot="${slot}">${foc ? '<button class="lg all" data-lgall title="Réafficher tous les codes">Tous les codes</button>' : ''}${chips}<button class="lg more" data-lgmore aria-expanded="false" hidden>+0</button></div>`;
+  const cols = legCodes(ctx); if (!cols.length) return '';
+  const foc = UI.hlMode === 'focus' && UI.codeId && codeById(UI.codeId);
+  const dots = (foc ? [UI.codeId] : cols).slice(0, 4).map(id => { const c = codeById(id); return c ? `<i style="background:${c.color}"></i>` : ''; }).join('');
+  const label = UI.hlMode === 'none' ? 'Surlignage masqué' : foc ? esc(codeById(UI.codeId).name) : pl(cols.length, 'code(s)');
+  return `<button class="legpill${foc ? ' focus' : ''}" data-legpop="${slot}" data-slot="${slot}" title="Codes présents dans cette source, et ce qu’on surligne" aria-haspopup="true"><span class="dots">${dots}</span>${label}${gi('▾')}</button>`;
 }
-function fitLegends() {
-  for (const l of $$('.legend')) {
-    const more = $('[data-lgmore]', l); if (!more) continue;
-    if (l.classList.contains('open')) { more.hidden = false; more.textContent = 'Moins'; continue; }
-    more.hidden = true; const chips = $$('.lg:not(.more)', l); if (!chips.length) continue;
-    const top0 = chips[0].offsetTop; const hidden = chips.filter(c => c.offsetTop > top0 + 4);
-    if (hidden.length) { more.hidden = false; const h2 = chips.filter(c => c.offsetTop > top0 + 4); more.textContent = '+' + h2.length; more.title = h2.map(c => c.querySelector('.lgn')?.textContent).join(', '); }
-  }
+function fitLegends() { }
+function closeLegPop() { $('.legpop')?.remove(); }
+function openLegPop(btn) {
+  if ($('.legpop')) { closeLegPop(); return; }
+  const slot = +btn.dataset.slot, doc = docById(slot === 2 ? UI.docId2 : UI.docId); if (!doc) return;
+  const ctx = paneCtx(doc), n = new Map(); for (const r of ctx.refs) n.set(r.codeId, (n.get(r.codeId) || 0) + 1);
+  const foc = UI.hlMode === 'focus' && UI.codeId && codeById(UI.codeId);
+  const seg = [['all', 'Tous'], ['focus', 'Code choisi'], ['none', 'Aucun']].map(([k, l]) => `<button class="${UI.hlMode === k ? 'on' : ''}" data-hl="${k}"${k === 'focus' && !UI.codeId ? ' disabled title="Choisissez d’abord un code"' : ''}>${l}</button>`).join('');
+  const rows = legCodes(ctx).map(id => { const c = codeById(id); return c ? `<button class="lrow${foc && UI.codeId === id ? ' on' : ''}" data-lgcode="${id}" title="${esc(codePath(id))}"><i style="background:${c.color}"></i>${esc(c.name)}<em>${n.get(id) || ''}</em></button>` : ''; }).join('');
+  const d = document.createElement('div'); d.className = 'legpop'; d.setAttribute('role', 'dialog');
+  d.innerHTML = `<h5>Surlignage</h5><div class="seg3">${seg}</div><h5>Dans cette source</h5>${rows}<div class="lfoot">Cliquez un code pour ne surligner que lui ; recliquez pour tout réafficher.</div>`;
+  document.body.appendChild(d);
+  const r = btn.getBoundingClientRect(); d.style.top = (r.bottom + 8) + 'px'; d.style.left = Math.max(12, Math.min(innerWidth - d.offsetWidth - 12, r.right - d.offsetWidth)) + 'px';
+  d.addEventListener('click', e => {
+    const h = e.target.closest('[data-hl]'); if (h && !h.disabled) { UI.hlMode = h.dataset.hl; closeLegPop(); rerenderViewerKeep(); return; }
+    if (e.target.closest('[data-lgcode]')) setTimeout(closeLegPop, 0);
+  });
 }
-{ let t; window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(fitLegends, 120); }); }
+document.addEventListener('click', e => { const b = e.target.closest('[data-legpop]'); if (b) { e.preventDefault(); openLegPop(b); return; } if (!e.target.closest('.legpop')) closeLegPop(); }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('.legpop')) { closeLegPop(); e.stopPropagation(); } }, true);
 
 /* ---------- lecteur audio / vidéo ---------- */
 const MEDIA = new Map();                      // une balise média par source, conservée d'un affichage à l'autre
@@ -319,7 +334,7 @@ function plCardHtml(x, i) {
 function renderPassageList(R, I) {
   const key = I.title + '|' + I.items.length; if (PL.key !== key) { PL.key = key; PL.sel.clear(); }
   const shown = I.items.slice(0, 400); const n = PL.sel.size; const anyRef = [...PL.sel].some(i => plLive(I.items[i]));
-  R.innerHTML = `<div class="ihead"><span class="eyebrow">Passages</span><h2>${esc(I.title)}</h2><p class="muted">${I.items.length} passage(s) · clic : ouvrir dans la source (${MOD === '⌘' ? '⌘[' : 'Ctrl+['} pour revenir) · survol : recoder</p></div>
+  R.innerHTML = `<div class="ihead"><span class="eyebrow">Passages</span><h2>${esc(I.title)}</h2><p class="muted">${pl(I.items.length, 'passage(s)')} · clic : ouvrir dans la source (${MOD === '⌘' ? '⌘[' : 'Ctrl+['} pour revenir) · survol : recoder</p></div>
     <div class="plbar${n ? ' on' : ''}">
       <label class="plall"><input type="checkbox" id="plAll"${n && n === shown.length ? ' checked' : ''}> <span>${n ? `${n} sélectionné${n > 1 ? 's' : ''}` : 'Tout sélectionner'}</span></label>
       ${n ? `<div class="plbtns">${anyRef ? `<button class="btn sm" data-plb="move" title="Déplacer vers un autre code">${ICO.swap}Déplacer</button>` : ''}<button class="btn sm" data-plb="add" title="${anyRef ? 'Coder aussi sous un autre code' : 'Coder ces passages'}">${ICO.plus}${anyRef ? 'Code' : 'Coder'}</button>${anyRef ? `<button class="btn sm danger" data-plb="del" title="Retirer le code de ces passages">${ICO.trash}Retirer</button>` : ''}</div>` : ''}
@@ -340,7 +355,7 @@ async function plAction(kind, idx, anchor) {
     if (!refs.length) return;
     pushUndo(); const ids = new Set(refs.map(([, x]) => x.id)); const names = new Set(refs.map(([, x]) => codeById(x.codeId)?.name));
     P.refs = P.refs.filter(r => !ids.has(r.id));
-    log(`${ids.size} passage(s) retiré(s) de « ${[...names].join(', ')} » depuis une liste d’analyse`);
+    log(`${pl(ids.size, 'passage(s) retiré(s)')} de « ${[...names].join(', ')} » depuis une liste d’analyse`);
     return afterRecode(`${ids.size} passage${ids.size > 1 ? 's' : ''} retiré${ids.size > 1 ? 's' : ''}`, true);
   }
   const cur = refs.length === 1 ? plLive(refs[0][1]).codeId : null;
@@ -355,12 +370,12 @@ async function plAction(kind, idx, anchor) {
       if (clash) { P.refs = P.refs.filter(o => o !== r); const m = addRef(r.docId, codeId, r.start, r.end, { noUndo: true }); if (m) { if (r.comment && !(m.comment || '').includes(r.comment)) m.comment = (m.comment ? m.comment + '\n' : '') + r.comment; I.items[i] = m; PL.from.set(m.id, from); } }
       else { r.codeId = codeId; I.items[i] = r; PL.from.set(r.id, from); }
     }
-    log(`${n} passage(s) déplacé(s) vers « ${c.name} » depuis une liste d’analyse`);
+    log(`${pl(n, 'passage(s) déplacé(s)')} vers « ${c.name} » depuis une liste d’analyse`);
     return afterRecode(`${n} passage${n > 1 ? 's' : ''} déplacé${n > 1 ? 's' : ''} vers « ${c.name} »`, true);
   }
   pushUndo(); let n = 0;
   for (const [, x] of items) { const r = plLive(x) || x; if (addRef(r.docId, codeId, r.start, r.end, { noUndo: true })) n++; }
-  log(`${n} passage(s) codé(s) sous « ${c.name} » depuis une liste d’analyse`);
+  log(`${pl(n, 'passage(s) codé(s)')} sous « ${c.name} » depuis une liste d’analyse`);
   afterRecode(`${n} passage${n > 1 ? 's' : ''} codé${n > 1 ? 's' : ''} sous « ${c.name} »`, true);
 }
 function afterRecode(msg, undoable) {
@@ -385,7 +400,7 @@ function pickCode(anchor, { title = 'Choisir un code', exclude = null } = {}) {
       if (s && !P.codes.some(c => norm(c.name) === s)) rows.push({ create: q.value.trim() });
       hi = Math.min(hi, Math.max(0, rows.length - 1));
       L.innerHTML = rows.map((x, i) => x.create ? `<div class="pi new${i === hi ? ' hi' : ''}" data-k="${i}" role="option">＋ Créer « ${esc(x.create)} »</div>`
-        : `<div class="pi${i === hi ? ' hi' : ''}" data-k="${i}" role="option" style="padding-left:${8 + x.depth * 14}px"><i style="background:${x.code.color}"></i>${x.path && x.code.parentId ? `<span class="pp">${esc(codePath(x.code.parentId))} ›</span>` : ''}<span class="pn2">${esc(x.code.name)}</span></div>`).join('') || '<div class="pi muted">Aucun code</div>';
+        : `<div class="pi${i === hi ? ' hi' : ''}" data-k="${i}" role="option" style="padding-left:${8 + x.depth * 14}px"><i style="background:${x.code.color}"></i>${x.path && x.code.parentId ? `<span class="pp">${esc(codePath(x.code.parentId))}</span>` : ''}<span class="pn2">${esc(x.code.name)}</span></div>`).join('') || '<div class="pi muted">Aucun code</div>';
       L.querySelector('.hi')?.scrollIntoView({ block: 'nearest' });
     };
     const pick = i => { const x = rows[i]; if (!x) return; if (x.create) { const c = createCode(x.create, null, true); done(c?.id || null); } else done(x.code.id); };

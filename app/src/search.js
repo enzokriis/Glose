@@ -68,7 +68,7 @@ function renderSearch() {
     ${S.error ? `<p class="err">${esc(S.error)}</p>` : ''}
     ${S.results.length ? `
     <div class="codebar">
-      <span><b>${S.results.length}</b> occurrence(s) dans <b>${byDoc.size}</b> source(s) · <span id="sOnCount">${nOn}</span> cochée(s)
+      <span><b>${S.results.length}</b> ${pl(S.results.length, 'occurrence(s)').replace(/^\S+ /, '')} dans <b>${byDoc.size}</b> ${pl(byDoc.size, 'source(s)').replace(/^\S+ /, '')} · <span id="sOnCount">${nOn}</span> ${pl(nOn, 'cochée(s)').replace(/^\S+ /, '')}
         <button class="lnk txt" id="sall">tout</button> / <button class="lnk txt" id="snone">rien</button></span>
       <span class="cb-r">Coder les occurrences cochées
         <select id="scode"><option value="__new">＋ nouveau code…</option>${codeOpts}</select>
@@ -83,7 +83,7 @@ function renderSearch() {
           const a = Math.max(0, r.start - 90), b = Math.min(d.text.length, r.end + 90);
           const coded = (refsBy.get(d.id) || []).filter(x => x.start <= r.start && x.end > r.start).map(x => codeById(x.codeId)).filter(Boolean);
           return `<div class="hit"><input type="checkbox" data-hit="${i}"${r.on ? ' checked' : ''}>
-            <div class="kwic" data-goto="${i}"><span class="pn">§ ${paraIndexAt(d, r.start) + 1}</span>${a > 0 ? '…' : ''}${esc(d.text.slice(a, r.start)).replace(/\n/g, ' ¶ ')}<mark>${esc(d.text.slice(r.start, r.end))}</mark>${esc(d.text.slice(r.end, b)).replace(/\n/g, ' ¶ ')}${b < d.text.length ? '…' : ''}
+            <div class="kwic" data-goto="${i}"><span class="pn">§ ${paraIndexAt(d, r.start) + 1}</span>${a > 0 ? '…' : ''}${esc(d.text.slice(a, r.start)).replace(/\n/g, '<span class="pbrk">/</span>')}<mark>${esc(d.text.slice(r.start, r.end))}</mark>${esc(d.text.slice(r.end, b)).replace(/\n/g, '<span class="pbrk">/</span>')}${b < d.text.length ? '…' : ''}
             ${coded.length ? `<span class="already">${coded.map(c => `<i style="background:${c.color}" title="${esc(c.name)}"></i>`).join('')}</span>` : ''}</div></div>`;
         }).join('') + (rs.length > 400 ? `<p class="muted">… ${rs.length - 400} autres</p>` : '') + '</div>';
     }).join('')}</div>` : (S.q && !S.error ? '<p class="muted pad">Aucune occurrence.</p>' : '<div class="tips"><h4>Astuces</h4><ul><li>« ignorer les accents » trouve <i>deontologie</i> comme <i>déontologie</i>.</li><li>Sans « mot entier », <i>sanction</i> trouve aussi <i>sanctions</i>, <i>sanctionner</i>.</li><li>Expression régulière : <code>censure (simple|avec exclusion)</code>, <code>rappels? à l.ordre</code>.</li><li>Cochez les résultats pertinents puis codez-les d’un coup, à l’échelle de l’occurrence, de la phrase ou du paragraphe.</li></ul></div>')}
@@ -111,8 +111,8 @@ function renderSearch() {
       if (unit === 'turn') [s, e] = turnRange(d, s);
       if (addRef(d.id, codeId, s, e, { noUndo: true })) n++;
     }
-    log(`Recherche « ${S.q} » : ${n} passage(s) codé(s) sous « ${codePath(codeId)} » (unité : ${unit})`);
-    toast(`${n} passage(s) codé(s) sous « ${codeById(codeId).name} »`); renderLeft(); renderSearch();
+    log(`Recherche « ${S.q} » : ${pl(n, 'passage(s) codé(s)')} sous « ${codePath(codeId)} » (unité : ${unit})`);
+    toast(`${pl(n, 'passage(s) codé(s)')} sous « ${codeById(codeId).name} »`); renderLeft(); renderSearch();
   };
 }
 function renderSearchCount() {

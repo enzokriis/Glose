@@ -23,7 +23,7 @@ function renderLeft() {
         <span class="car">${kids ? (col ? '▸' : '▾') : ''}</span><i style="background:${c.color}"></i>
         <span class="cn">${esc(c.name)}</span>${c.memo ? '' : '<span class="nodef" title="Pas encore de définition">◌</span>'}
         <button class="fav${c.fav ? ' on' : ''}" data-fav="${c.id}" title="${c.fav ? 'Retirer des favoris' : 'Ajouter aux favoris (touches 1 à 9)'}">${c.fav ? '★' : '☆'}</button>${qn >= 0 && c.fav ? `<kbd class="qn">${qn + 1}</kbd>` : ''}
-        <span class="cnt" title="${st.refs} passage(s) dans ${st.docs} source(s)${kids ? ` — avec sous-codes : ${sta.refs} / ${sta.docs}` : ''}">${(kids ? sta.refs : st.refs) || ''}</span>
+        <span class="cnt" title="${pl(st.refs, 'passage(s)')} dans ${pl(st.docs, 'source(s)')}${kids ? ` — avec sous-codes : ${sta.refs} / ${sta.docs}` : ''}">${(kids ? sta.refs : st.refs) || ''}</span>
       </div>${kids && !col ? tree(c.id, depth + 1) : ''}`;
     }).join('');
     body = `<div class="ctools"><input class="filter" id="codeFilter" placeholder="Filtrer les codes…" value="${esc(UI.codeFilter || '')}"><button class="icon" data-act="foldall" title="Tout replier">⊟</button><button class="icon" data-act="unfoldall" title="Tout déplier">⊞</button></div>
@@ -95,10 +95,10 @@ async function deleteCode(id) {
   const ids = descendants(id); const n = P.refs.filter(r => ids.includes(r.codeId)).length;
   const name = codeById(id).name;
   if (n > 0) backup('avant-suppression-code');
-  pushUndo(); log(`Code supprimé : « ${codePath(id)} » (${ids.length} code(s), ${n} passage(s))`);
+  pushUndo(); log(`Code supprimé : « ${codePath(id)} » (${pl(ids.length, 'code(s)')}, ${pl(n, 'passage(s)')})`);
   P.codes = P.codes.filter(c => !ids.includes(c.id)); P.refs = P.refs.filter(r => !ids.includes(r.codeId));
   if (ids.includes(UI.codeId)) UI.codeId = null; UI.insp = UI.docId ? { type: 'doc', id: UI.docId } : null;
-  touch(); renderAll(); toastUndo(`« ${name} » supprimé${ids.length > 1 ? ` avec ${ids.length - 1} sous-code(s)` : ''}${n ? ` (${n} passage(s))` : ''}`);
+  touch(); renderAll(); toastUndo(`« ${name} » supprimé${ids.length > 1 ? ` avec ${pl(ids.length - 1, 'sous-code(s)')}` : ''}${n ? ` (${pl(n, 'passage(s)')})` : ''}`);
 }
 async function mergeCode(id, into) {
   if (!into || into === id) return;
@@ -216,16 +216,16 @@ function renderDocInspector(R, d) {
     <div class="isec"><h4>Confidentialité</h4>
       <div class="attrs"><label><span>Statut</span><select id="docPriv">${optList([['normal', 'Citable normalement'], ['pseudo', 'Pseudonymiser dans les exports'], ['nocite', 'Ne jamais citer (exclue des exports)']], d.privacy)}</select></label>
       ${d.privacy === 'pseudo' ? `<label><span>Pseudonyme</span><input id="docPseudo" value="${esc(d.pseudonym || '')}" placeholder="ex. Enquêté A"></label>` : ''}</div>
-      <p class="muted small">${P.restricted.filter(x => x.docId === d.id && !x.orphan).length} passage(s) marqué(s) non citable(s).</p>
+      <p class="muted small">${pl(P.restricted.filter(x => x.docId === d.id && !x.orphan).length, 'passage(s) marqué(s) non citable(s)')}.</p>
       ${NATIVE ? `<label class="chk"><input type="checkbox" id="docAi"${d.aiExclude || d.privacy === 'nocite' ? '' : ' checked'}${d.privacy === 'nocite' ? ' disabled' : ''}> Claude peut lire cette source${P.settings.ai ? '' : ' <span class="muted small">(Claude est désactivé pour ce projet)</span>'}</label>` : ''}</div>
     <div class="isec"><h4>Média</h4>
       ${d.media ? `<p class="small">♪ ${esc(d.media.name)} <button class="lnk" data-act="unmedia">retirer</button></p>` : '<p class="muted small">Associez l’enregistrement : les horodatages [00:12:34] de la transcription deviendront cliquables.</p>'}
       <label class="btn sm">${d.media ? 'Remplacer' : 'Associer'} un fichier audio/vidéo…<input type="file" id="docMedia" accept="audio/*,video/*" hidden></label></div>
     <div class="isec"><h4>Mémo de la source</h4><textarea id="docMemo" rows="4" placeholder="Contexte, conditions de l’entretien, impressions…">${esc(d.memo || '')}</textarea>
       ${memos.length ? `<div class="chips">${memos.map(m => `<span class="mpill" data-memo="${m.id}">✎ ${esc(m.title)}</span>`).join('')}</div>` : ''}</div>
-    <div class="isec"><h4>Codage</h4><p class="muted">${rs.length} passage(s) · ${byCode.size} code(s) · ${words(d.text).toLocaleString('fr-FR')} mots</p>
+    <div class="isec"><h4>Codage</h4><p class="muted">${pl(rs.length, 'passage(s)')} · ${pl(byCode.size, 'code(s)')} · ${words(d.text).toLocaleString('fr-FR')} mots</p>
       <div class="cbars">${[...byCode.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([id, n]) => { const c = codeById(id); return c ? `<div class="cbar" data-code="${id}"><span>${esc(c.name)}</span><b>${n}</b><i style="background:${c.color};width:${Math.max(6, 100 * n / Math.max(...byCode.values()))}%"></i></div>` : ''; }).join('')}</div></div>
-    ${orph.length ? `<div class="isec warnbox"><h4>${orph.length} rattachement(s) à reprendre</h4><p class="muted small">Ces passages n’ont pas été retrouvés après la mise à jour de la source.</p>
+    ${orph.length ? `<div class="isec warnbox"><h4>${pl(orph.length, 'rattachement(s)')} à reprendre</h4><p class="muted small">Ces passages n’ont pas été retrouvés après la mise à jour de la source.</p>
       ${orph.map(r => `<div class="ref"><div class="rmeta"><span class="tag" style="--c:${r.codeId ? codeById(r.codeId)?.color : '#7b4b94'}">${esc(r.codeId ? codeById(r.codeId)?.name : '◆ ' + (caseById(r.caseId)?.name || ''))}</span></div><blockquote>${esc(r.orphanText || '')}</blockquote><button class="lnk" data-delorphan="${r.id}">retirer</button></div>`).join('')}</div>` : ''}
     <div class="isec meta"><p>${d.kind.toUpperCase()} · importée le ${fmtDate(d.importedAt)}${d.ocr ? ` · texte obtenu par OCR (confiance ${d.ocr.confidence} %)` : ''}${d.transcript ? ` · transcription ${d.transcript.format.toUpperCase()} (${d.transcript.segments} segments${d.transcript.timed ? ', horodatée' : ''})` : ''}${d.edited ? ` · <b>texte modifié dans Glose</b> (${d.edited.n} fois, dernière le ${fmtDate(d.edited.last)})` : ''}${d.path ? `<br><code>${esc(d.path)}</code>` : '<br>copie importée (hors du dossier du projet)'}</p>
       ${d.path && FS.mode === 'fs' ? '<button class="btn sm" data-act="reimport">Relire la source</button>' : ''}
@@ -275,7 +275,7 @@ function renderCodeInspector(R, c) {
       <label>Fusionner dans <select id="codeMerge">${optList(opts, '', '…')}</select></label>
       <div class="btnrow"><button class="btn sm" data-act="subcode">＋ Sous-code</button><button class="btn sm" data-act="memocode">✎ Mémo</button><button class="btn sm danger" data-act="delcode">Supprimer</button></div>
     </div>
-    <div class="isec"><h4>Passages <span class="muted">${rs.length} dans ${nd} source(s)</span></h4>
+    <div class="isec"><h4>Passages <span class="muted">${rs.length} dans ${pl(nd, 'source(s)')}</span></h4>
       <div class="inline-opts">${childrenOf(c.id).length ? `<label class="chk"><input type="checkbox" id="inclSub"${agg ? ' checked' : ''}> sous-codes</label>` : ''}
       <label>Parole <select id="codeRole">${optList([['', 'toutes'], ['enquete', 'enquêtés'], ['enqueteur', 'enquêteur'], ['autre', 'autres']], role)}</select></label></div>
       <div class="reflist">${rs.map(r => refCard(r, { showCode: ids.length > 1, pin: true, pinned: r.id === c.exampleRefId })).join('') || '<p class="muted">Aucun passage codé.</p>'}</div></div>`;
@@ -294,18 +294,17 @@ function renderRefsInspector(R, I) {
   const ls = (I.links || []).map(id => P.caseLinks.find(l => l.id === id)).filter(Boolean);
   const xs = (I.rx || []).map(id => P.restricted.find(x => x.id === id)).filter(Boolean);
   if (!rs.length && !ls.length && !xs.length) { UI.insp = UI.docId ? { type: 'doc', id: UI.docId } : null; return renderInspector(); }
-  R.innerHTML = `<div class="ihead"><span class="eyebrow">À cet endroit</span><h2>${[rs.length && rs.length + ' codage(s)', ls.length && ls.length + ' cas', xs.length && 'passage non citable'].filter(Boolean).join(' · ')}</h2></div>
+  R.innerHTML = `<div class="ihead"><span class="eyebrow">À cet endroit</span><h2>${[rs.length && pl(rs.length, 'codage(s)'), ls.length && ls.length + ' cas', xs.length && 'passage non citable'].filter(Boolean).join(' · ')}</h2></div>
     ${rs.map(r => { const c = codeById(r.codeId); const d = docById(r.docId); return `
-      <div class="isec refedit">
-        <div class="rmeta"><span class="tag" style="--c:${c.color}" data-code="${c.id}">${esc(codePath(c.id))}</span><span class="src">§ ${paraIndexAt(d, r.start) + 1}</span></div>
+      <div class="isec refedit" style="--c:${c.color}">
+        <div class="rmeta"><span class="tag" style="--c:${c.color}" data-code="${c.id}">${esc(codePath(c.id))}</span><span class="src">§ ${paraIndexAt(d, r.start) + 1}</span><button class="btn sm danger" data-delref="${r.id}" title="Décoder ce passage" aria-label="Décoder ce passage">${lu('eraser')}</button></div>
         <blockquote>${esc(refText(r))}</blockquote>
         ${boundsHtml(r)}
         <textarea data-com="${r.id}" rows="2" placeholder="Annotation sur ce passage…">${esc(r.comment || '')}</textarea>
         <div class="btnrow"><select data-recode="${r.id}">${codeOptions('', 'Déplacer vers…')}</select>
-          <button class="btn sm" data-extend="${r.id}" title="Étendre ce codage au tour de parole entier">↔ tour</button>
+          <button class="btn sm" data-extend="${r.id}" title="Étendre ce codage au tour de parole entier">↔ Tour</button>
           <button class="btn sm" data-cite="${r.id}" title="Copier la citation et sa note (${MOD}⇧C)">❝ Citer</button>
-          <button class="btn sm" data-xlfrom="${r.id}" title="Relier ce passage à un passage d’un autre entretien">⇄ Relier</button>
-          <button class="btn sm danger" data-delref="${r.id}">Décoder</button></div>
+          <button class="btn sm" data-xlfrom="${r.id}" title="Relier ce passage à un passage d’un autre entretien">⇄ Relier</button></div>
       </div>`; }).join('')}
     ${ls.map(l => `<div class="isec refedit"><div class="rmeta"><span class="kpill" data-case="${l.caseId}">◆ ${esc(caseById(l.caseId)?.name || '')}</span></div><blockquote>${esc(docById(l.docId).text.slice(l.start, l.end))}</blockquote><div class="btnrow"><button class="btn sm danger" data-dellink="${l.id}">Détacher du cas</button></div></div>`).join('')}
     ${xs.map(x => `<div class="isec refedit"><div class="rmeta"><span class="badge red">non citable</span></div><blockquote>${esc(docById(x.docId).text.slice(x.start, x.end))}</blockquote><input data-rxnote="${x.id}" placeholder="Motif (ex. propos off, demande de l’enquêté)" value="${esc(x.note || '')}"><div class="btnrow"><button class="btn sm" data-delrx="${x.id}">Rendre citable</button></div></div>`).join('')}`;
@@ -345,7 +344,7 @@ function renderCaseInspector(R, k) {
       ${docs.length ? `<p class="small">Sources entières : ${docs.map(d => `<a class="lnk" data-doc="${d.id}">${esc(d.name)}</a>`).join(', ')}</p>` : ''}
       ${spk.length ? `<p class="small">Locuteur : ${spk.map(x => `${esc(x.lab)} <span class="muted">(${esc(x.d.name)})</span>`).join(', ')}</p>` : ''}
       <div class="reflist">${links.map(l => passageCard(l)).join('') || (docs.length || spk.length ? '' : '<p class="muted small">Sélectionnez un passage puis « Rattacher à un cas ».</p>')}</div></div>
-    <div class="isec"><h4>Codes dans ce cas <span class="muted">${inCase.length} passage(s)</span></h4>
+    <div class="isec"><h4>Codes dans ce cas <span class="muted">${pl(inCase.length, 'passage(s)')}</span></h4>
       <div class="cbars">${[...byCode.entries()].sort((a, b) => b[1] - a[1]).map(([id, n]) => { const c = codeById(id); return c ? `<div class="cbar" data-casecode="${id}"><span>${esc(c.name)}</span><b>${n}</b><i style="background:${c.color};width:${Math.max(6, 100 * n / Math.max(...byCode.values()))}%"></i></div>` : ''; }).join('') || '<p class="muted small">Aucun passage codé rattaché.</p>'}</div></div>
     <div class="isec"><div class="btnrow"><button class="btn sm" data-act="memocase">✎ Mémo</button><button class="btn sm danger" data-act="delcase">Supprimer le cas</button></div></div>`;
   $('#caseName').onchange = e => { const v = e.target.value.trim(); if (v) { k.name = v; touch(); renderLeft(); } };

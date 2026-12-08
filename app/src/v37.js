@@ -444,7 +444,7 @@ async function iaPopSuggest() {
     const ids = new Set(sug.filter(s => s.t === 'code').map(s => s.id));
     $$('.pi[data-code]', list).forEach(el => { if (ids.has(el.dataset.code)) el.remove(); });
     const rows = sug.map(s => {
-      if (s.t === 'code') { const c = codeById(s.id); if (!c) return ''; const path = c.parentId ? codePath(c.parentId) + ' › ' : ''; return `<div class="pi sug${s.fort ? '' : ' piste'}" data-code="${c.id}" data-sug="1" title="Tab pour l’appliquer"><i style="background:${c.color}"></i><span class="pp">${esc(path)}</span><span class="pn2">${esc(c.name)}</span><em class="sugl">${s.fort ? SPARK + 'proposé' : 'peut-être'}</em><kbd class="sugk">Tab</kbd></div>`; }
+      if (s.t === 'code') { const c = codeById(s.id); if (!c) return ''; const path = c.parentId ? codePath(c.parentId) : ''; return `<div class="pi sug${s.fort ? '' : ' piste'}" data-code="${c.id}" data-sug="1" title="Tab pour l’appliquer"><i style="background:${c.color}"></i><span class="pp">${esc(path)}</span><span class="pn2">${esc(c.name)}</span><em class="sugl">${s.fort ? SPARK + 'proposé' : 'peut-être'}</em><kbd class="sugk">Tab</kbd></div>`; }
       return '';
     }).join('');
     list.insertAdjacentHTML('afterbegin', rows + '<div class="pisep"></div>');
@@ -528,10 +528,10 @@ function renderSimInspector(R) {
   $$('[data-simk]', R).forEach(cb => cb.onchange = () => { cb.checked ? SIMV.sel.add(+cb.dataset.simk) : SIMV.sel.delete(+cb.dataset.simk); upd(); });
   const all = $('#simAll'); if (all) all.onchange = () => { SIMV.sel = all.checked ? new Set(it.map((_, k) => k)) : new Set(); $$('[data-simk]', R).forEach(cb => cb.checked = all.checked); upd(); };
   const go = codeId => { const ks = SIMV.sel.size ? [...SIMV.sel] : it.map((_, k) => k); pushUndo(); let n = 0; for (const k of ks) { const p = it[k]; if (addRef(p.docId, codeId, p.start, p.end, { noUndo: true })) n++; }
-    log(`${n} passage(s) semblable(s) codé(s) sous « ${codePath(codeId)} »`); touch(); renderLeft(); if (UI.view === 'code') rerenderViewerKeep(); toastUndo(`${n} passage${n > 1 ? 's' : ''} codé${n > 1 ? 's' : ''} sous « ${codeById(codeId).name} »`);
+    log(`${pl(n, 'passage(s) semblable(s) codé(s)')} sous « ${codePath(codeId)} »`); touch(); renderLeft(); if (UI.view === 'code') rerenderViewerKeep(); toastUndo(`${n} passage${n > 1 ? 's' : ''} codé${n > 1 ? 's' : ''} sous « ${codeById(codeId).name} »`);
     SIMV.items = it.filter((_, k) => !ks.includes(k)); SIMV.sel.clear(); renderInspector(); };
   const sc = $('#simCode'); if (sc) sc.onclick = () => go(c.id);
-  const sp = $('#simPick'); if (sp) sp.onclick = async () => { const id = await pickCode(sp, { title: SIMV.sel.size ? `Coder ${SIMV.sel.size} passage(s) sous…` : `Coder ces ${it.length} passages sous…` }); if (id) go(id); };
+  const sp = $('#simPick'); if (sp) sp.onclick = async () => { const id = await pickCode(sp, { title: SIMV.sel.size ? `Coder ${pl(SIMV.sel.size, 'passage(s)')} sous…` : `Coder ces ${it.length} passages sous…` }); if (id) go(id); };
   upd();
 }
 { const r0 = renderInspector0; renderInspector0 = function () { if (UI.insp?.type === 'sim') return renderSimInspector($('#right')); return r0.apply(this, arguments); }; }

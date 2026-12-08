@@ -71,8 +71,8 @@ async function importQdpx(file) {
   }
   // mémos
   for (const n of X.querySelectorAll('Notes > Note')) P.memos.push({ id: 'm_' + uid(), title: n.getAttribute('name') || 'Note importée', text: kid(n, 'PlainTextContent')?.textContent || '', links: [], created: Date.now(), modified: Date.now() });
-  log(`Import REFI-QDA « ${file.name} » : ${nSrc} source(s), ${codeMap.size} code(s), ${nRef} passage(s), ${cases.length} cas${warn.length ? ` ; ${warn.length} élément(s) ignoré(s)` : ''}`);
+  log(`Import REFI-QDA « ${file.name} » : ${pl(nSrc, 'source(s)')}, ${pl(codeMap.size, 'code(s)')}, ${pl(nRef, 'passage(s)')}, ${cases.length} cas${warn.length ? ` ; ${pl(warn.length, 'élément(s) ignoré(s)')}` : ''}`);
   touch(); renderAll();
-  toast(`${nSrc} source(s), ${codeMap.size} code(s) et ${nRef} passage(s) importés${warn.length ? ` · ${warn.length} élément(s) ignoré(s) (voir le journal)` : ''}`, warn.length ? 'err' : '', 8000);
+  toast(`${pl(nSrc, 'source(s)')}, ${pl(codeMap.size, 'code(s)')} et ${pl(nRef, 'passage(s)')} importés${warn.length ? ` · ${pl(warn.length, 'élément(s) ignoré(s)')} (voir le journal)` : ''}`, warn.length ? 'err' : '', 8000);
   if (warn.length) log('Import REFI-QDA — éléments ignorés : ' + warn.join(' ; '));
 }

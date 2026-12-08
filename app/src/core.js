@@ -10,8 +10,13 @@ const BACKUP_DIR = 'sauvegardes-glose';
 const MEDIA_DIR = 'medias-glose';
 const SUPPORTED = ['docx', 'pdf', 'md', 'txt', 'srt', 'vtt', 'json', 'tsv'];
 const AUDIO_EXT = ['mp3', 'm4a', 'wav', 'aac', 'ogg', 'oga', 'opus', 'flac', 'webm', 'mp4', 'mov', 'm4v'];
-const PALETTE = ['#c8553d', '#2f6690', '#e0a100', '#3a7d44', '#7b4b94', '#d1495b', '#00798c',
-  '#8c6a4f', '#5c80bc', '#b5838d', '#6b9080', '#e07a5f', '#4a5759', '#9c6644'];
+/* couleurs des codes (Glose 4) : douze teintes de même intensité (OKLCH), le rouge de rubrique laissé à la marque.
+   Un code de premier niveau prend une teinte libre ; un sous-code, une nuance de la couleur de son parent. */
+const PALETTE = ['#cfa441', '#d68549', '#869546', '#439458', '#1f9197', '#3579b4', '#595faf', '#875ca5', '#964b78', '#c86678', '#886345', '#657383'];
+const PALETTE_NAMES = ['Ocre', 'Abricot', 'Olive', 'Vert', 'Sarcelle', 'Bleu', 'Indigo', 'Violet', 'Prune', 'Rose', 'Brun', 'Ardoise'];
+const PALETTE_V = 4;
+// ordre d'attribution aux nouveaux codes : des teintes bien distinctes d'abord
+const PALETTE_ORDER = [5, 1, 3, 8, 0, 4, 9, 6, 2, 7, 10, 11].map(i => PALETTE[i]);
 const ROLES = { '': '—', enqueteur: 'Enquêteur', enquete: 'Enquêté', autre: 'Autre' };
 
 let P = null;
@@ -27,6 +32,8 @@ const mediaURLs = new Map();
 let undoStack = [], redoStack = [];
 
 /* ---------- utilitaires ---------- */
+/* nombre + nom accordé : pl(3, 'passage(s) codé(s)') → « 3 passages codés » (0 et 1 au singulier) */
+const pl = (n, s) => `${n} ${String(s).replace(/\(s\)/g, Math.abs(Number(n)) > 1 ? 's' : '')}`;
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -35,6 +42,13 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const debounce = (fn, ms) => { let t; const f = (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; f.flush = (...a) => { clearTimeout(t); fn(...a); }; return f; };
 const collator = new Intl.Collator('fr', { sensitivity: 'base', numeric: true });
 const fmtDate = d => d ? new Date(d).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '';
+/* date relative : « À l’instant », « Il y a 5 h », « Hier », « Il y a 3 jours », puis « 17 nov. » */
+function fmtRel(t) {
+  if (!t) return ''; const h = (Date.now() - t) / 36e5;
+  if (h < 1 / 30) return 'À l’instant'; if (h < 1) return 'Il y a ' + Math.round(h * 60) + ' min'; if (h < 24) return 'Il y a ' + Math.round(h) + ' h';
+  const j = Math.round(h / 24); if (j < 2) return 'Hier'; if (j < 7) return 'Il y a ' + j + ' jours';
+  return new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', ...(new Date(t).getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) });
+}
 const fmtDay = d => d ? new Date(d).toLocaleDateString('fr-FR') : '';
 const words = s => (s.match(/[\p{L}\p{N}’'-]+/gu) || []).length;
 const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -87,6 +101,10 @@ function migrate(o) {
     d.speakers = d.speakers || null; d.privacy = d.privacy || 'normal';
   }
   for (const c of o.codes) { c.incl = c.incl || ''; c.excl = c.excl || ''; }
+  if ((o.palette || 0) < PALETTE_V) {
+    if (o.codes.length) { harmonizeColors(o); if (o.refs.length) { o.journal.push({ t: Date.now(), kind: 'auto', text: 'Couleurs des codes harmonisées pour Glose 4 (sous-codes en nuances de leur parent).' }); Object.defineProperty(o, '_recolored', { value: true, configurable: true }); } }
+    o.palette = PALETTE_V;
+  }
   if (o.schema < SCHEMA) { o.journal.push({ t: Date.now(), kind: 'auto', text: `Projet migré vers le format ${SCHEMA} de Glose (version ${APP_VERSION}).` }); }
   o.schema = SCHEMA; o.app = 'glose';
   for (const d of o.documents) if (!d.speakers) d.speakers = detectSpeakers(d, {});
@@ -103,7 +121,42 @@ const childrenOf = pid => P.codes.filter(c => (c.parentId || null) === (pid || n
 function descendants(id) { const out = [id]; for (const c of childrenOf(id)) out.push(...descendants(c.id)); return out; }
 function codePath(id) { const parts = []; let c = codeById(id); while (c) { parts.unshift(c.name); c = c.parentId ? codeById(c.parentId) : null; } return parts.join(' › '); }
 function codesInTreeOrder(pid = null, depth = 0, out = []) { for (const c of childrenOf(pid)) { out.push({ code: c, depth }); codesInTreeOrder(c.id, depth + 1, out); } return out; }
-function nextColor() { return PALETTE[P.codes.length % PALETTE.length]; }
+/* couleurs : mélange sRGB, distance de teinte (OKLab), nuances des sous-codes */
+const hexRgb = h => { h = String(h || '#888888').replace('#', ''); if (h.length === 3) h = h.replace(/./g, x => x + x); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) || 0); };
+const rgbHex = a => '#' + a.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+const mixHex = (h, to, k) => { const a = hexRgb(h), b = hexRgb(to); return rgbHex(a.map((v, i) => v + (b[i] - v) * k)); };
+function hexLab(h) {
+  const [r, g, b] = hexRgb(h).map(v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; });
+  const l = Math.cbrt(.4122214708 * r + .5363325363 * g + .0514459929 * b), m = Math.cbrt(.2119034982 * r + .6806995451 * g + .1073969566 * b), s = Math.cbrt(.0883024619 * r + .2817188376 * g + .6299787005 * b);
+  return [.2104542553 * l + .793617785 * m - .0040720468 * s, 1.9779984951 * l - 2.428592205 * m + .4505937099 * s, .0259040371 * l + .7827717662 * m - .808675766 * s];
+}
+function hueDist(a, b) {
+  const [, a1, b1] = hexLab(a), [, a2, b2] = hexLab(b); const c1 = Math.hypot(a1, b1), c2 = Math.hypot(a2, b2);
+  if (c1 < .045 || c2 < .035) return Math.abs(c1 - c2) * 12 + (c1 > .045 && c2 < .035 ? 1.5 : 0);
+  let d = Math.abs(Math.atan2(b1, a1) - Math.atan2(b2, a2)) * 180 / Math.PI; if (d > 180) d = 360 - d;
+  return d / 30 + Math.abs(c1 - c2) * 8;
+}
+// nuance n° k d'une couleur parente : alternativement plus claire et plus foncée, de plus en plus marquée
+const NUANCES = [[255, .30], [30, .20], [255, .50], [30, .34], [255, .16], [30, .10], [255, .62], [30, .44]];
+function nuance(h, k) { const [to, f] = NUANCES[k % NUANCES.length]; return mixHex(h, rgbHex([to, to - 2, to - 6]), f); }
+function codeColorFor(parentId, codes = P.codes) {
+  if (parentId) { const p = codes.find(c => c.id === parentId); if (p) return nuance(p.color, codes.filter(c => c.parentId === parentId).length); }
+  const used = codes.filter(c => !c.parentId).map(c => c.color);
+  return PALETTE_ORDER.find(c => !used.includes(c)) || PALETTE_ORDER[used.length % PALETTE.length];
+}
+function nextColor(parentId = null) { return codeColorFor(parentId); }
+/* Glose 4 : harmonise une seule fois les couleurs d'un projet (teinte la plus proche, sans doublon ; sous-codes en nuances) */
+function harmonizeColors(o) {
+  const kids = pid => o.codes.filter(c => (c.parentId || null) === pid).sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9) || String(a.name).localeCompare(b.name, 'fr'));
+  const top = kids(null), pairs = [];
+  top.forEach((c, i) => PALETTE.forEach((p, j) => pairs.push([hueDist(c.color, p), i, j])));
+  pairs.sort((a, b) => a[0] - b[0]);
+  const got = new Map(), taken = new Set();
+  for (const [, i, j] of pairs) { if (got.has(i) || taken.has(j)) continue; got.set(i, PALETTE[j]); taken.add(j); }
+  top.forEach((c, i) => { c.color = got.get(i) || nuance(PALETTE[i % PALETTE.length], Math.floor(i / PALETTE.length) - 1); });
+  const down = p => kids(p.id).forEach((c, k) => { c.color = nuance(p.color, k); down(c); });
+  top.forEach(down);
+}
 function docOrder(id) { return P.documents.findIndex(d => d.id === id); }
 
 function createCode(name, parentId = null, silent) {
@@ -111,7 +164,7 @@ function createCode(name, parentId = null, silent) {
   const ex = P.codes.find(c => (c.parentId || null) === (parentId || null) && collator.compare(c.name, name) === 0);
   if (ex) return ex;
   if (!silent) pushUndo();
-  const c = { id: 'c_' + uid(), name, parentId: parentId || null, color: nextColor(), memo: '', incl: '', excl: '', created: Date.now() };
+  const c = { id: 'c_' + uid(), name, parentId: parentId || null, color: nextColor(parentId || null), memo: '', incl: '', excl: '', created: Date.now() };
   P.codes.push(c); log(`Code créé : « ${codePath(c.id)} »`); touch(); return c;
 }
 
@@ -326,7 +379,7 @@ const idbKeys = (s = 'kv') => idbOp(s, 'readonly', st => st.getAllKeys()).catch(
 
 /* ---------- enregistrement fiable ---------- */
 const SAVE = { saving: false, dirty: false, fileMod: 0, lastBackup: 0, lastOk: 0, release: null, failures: 0, lastMirror: 0 };
-function setStatus(txt, cls = '') { const s = $('#status'); if (s) { s.textContent = txt; s.className = cls; } }
+function setStatus(txt, cls = '') { const s = $('#status'); if (!s) return; const [short, long] = String(txt).split(' — '); s.textContent = short; s.className = cls; s.title = long ? txt : 'Enregistrement et sauvegardes'; }
 /* petit bus d'événements : 'change' (projet modifié), 'open', 'close' */
 const EVT = {}; function on(ev, fn) { (EVT[ev] ||= []).push(fn); }
 function emit(ev, ...a) { for (const fn of EVT[ev] || []) { try { fn(...a); } catch (e) { console.error(ev, e); } } }
@@ -639,7 +692,7 @@ function reanchor(list, docId, old, text) {
 }
 async function reimportDoc(doc, opts = {}) {
   const fh = await fileHandleAt(doc.path); if (!fh) { toast('Fichier source introuvable dans le dossier du projet', 'err'); return; }
-  if (doc.edited && !opts.force && !(await askConfirm('Le texte a été modifié dans Glose', `Vous avez modifié le texte de « ${doc.name} » dans Glose (${doc.edited.n} modification(s), la dernière le ${fmtDate(doc.edited.last)}). Relire le fichier source remplacera ces modifications par le texte du fichier. Une sauvegarde est faite avant.`, { ok: 'Relire quand même', danger: true }))) return;
+  if (doc.edited && !opts.force && !(await askConfirm('Le texte a été modifié dans Glose', `Vous avez modifié le texte de « ${doc.name} » dans Glose (${pl(doc.edited.n, 'modification(s)')}, la dernière le ${fmtDate(doc.edited.last)}). Relire le fichier source remplacera ces modifications par le texte du fichier. Une sauvegarde est faite avant.`, { ok: 'Relire quand même', danger: true }))) return;
   const file = await fh.getFile(); const r = opts.ocr ? await ocrPdf(file, m => toast(m, '', 60000)) : await extractText(file);
   if (r.ocr) doc.ocr = { date: Date.now(), confidence: r.confidence };
   await backup('avant-relecture');
@@ -650,9 +703,9 @@ async function reimportDoc(doc, opts = {}) {
   if (r.pageStarts) doc.pageStarts = r.pageStarts; else delete doc.pageStarts;
   doc.speakers = detectSpeakers(doc, doc.speakers || {});
   changedDocs.delete(doc.id);
-  log(`Source relue après modification : « ${doc.name} » — ${a.kept + b.kept} rattachement(s) conservé(s), ${a.lost + b.lost} à reprendre.`);
+  log(`Source relue après modification : « ${doc.name} » — ${pl(a.kept + b.kept, 'rattachement(s) conservé(s)')}, ${a.lost + b.lost} à reprendre.`);
   touch(); renderAll();
-  toast(`Source mise à jour : ${a.kept} codage(s) conservé(s)` + (a.lost ? `, ${a.lost} à recoder (voir l’inspecteur)` : ''), a.lost ? 'err' : '');
+  toast(`Source mise à jour : ${pl(a.kept, 'codage(s) conservé(s)')}` + (a.lost ? `, ${a.lost} à recoder (voir l’inspecteur)` : ''), a.lost ? 'err' : '');
 }
 function nearestIndexOf(text, frag, near) {
   if (!frag) return -1; let best = -1, bd = Infinity, i = text.indexOf(frag);

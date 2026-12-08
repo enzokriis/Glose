@@ -164,7 +164,7 @@ function netView() {
   return ctlRow(coControls() + figBtns() + '<span class="muted small">Taille des nœuds : nombre de passages · épaisseur des liens : co-occurrences · glissez les nœuds pour réorganiser</span>') +
     `<div class="netwrap"><svg id="net" viewBox="0 0 ${W} ${H}">
       ${edges.map((e, k) => `<line class="edge" data-edge="${k}" x1="${nodes[e.i].x}" y1="${nodes[e.i].y}" x2="${nodes[e.j].x}" y2="${nodes[e.j].y}" stroke-width="${1 + 7 * e.w / maxw}"><title>${esc(cs[e.i].code.name)} ∩ ${esc(cs[e.j].code.name)} : ${e.w}</title></line>`).join('')}
-      ${cs.map((c, k) => { const r = 8 + 22 * Math.sqrt(c.refs.length / maxr); return `<g class="node" data-node="${k}" transform="translate(${nodes[k].x},${nodes[k].y})"><circle r="${r}" fill="${c.code.color}"/><text y="${r + 14}">${esc(c.code.name)}</text><title>${esc(codePath(c.code.id))} : ${c.refs.length} passage(s)</title></g>`; }).join('')}
+      ${cs.map((c, k) => { const r = 8 + 22 * Math.sqrt(c.refs.length / maxr); return `<g class="node" data-node="${k}" transform="translate(${nodes[k].x},${nodes[k].y})"><circle r="${r}" fill="${c.code.color}"/><text y="${r + 14}">${esc(c.code.name)}</text><title>${esc(codePath(c.code.id))} : ${pl(c.refs.length, 'passage(s)')}</title></g>`; }).join('')}
     </svg></div>`;
 }
 function bindNet() {
@@ -195,7 +195,7 @@ function queryView() {
     <div class="qctl"><label>Unité <select id="qunit">${optList([['para', 'paragraphe'], ['turn', 'tour de parole'], ['doc', 'source entière']], Q.unit)}</select></label>
     ${Q.unit === 'para' ? `<label>Proximité <select id="qnear">${optList([['0', 'même paragraphe'], ['1', '± 1 paragraphe'], ['2', '± 2 paragraphes'], ['3', '± 3 paragraphes']], Q.near)}</select></label>` : ''}
     <button class="btn primary sm" id="qrun">Lancer</button></div></div>
-    ${res ? `<div class="codebar"><span><b>${res.length}</b> unité(s) trouvée(s)</span><span class="cb-r"><button class="btn sm" id="qsave">Enregistrer comme code…</button></span></div>
+    ${res ? `<div class="codebar"><span><b>${res.length}</b> ${pl(res.length, 'unité(s) trouvée(s)').replace(/^\S+ /, '')}</span><span class="cb-r"><button class="btn sm" id="qsave">Enregistrer comme code…</button></span></div>
       <div class="reflist">${res.slice(0, 300).map(u => passageCard(u, u.codes.map(id => `<span class="tag" style="--c:${codeById(id).color}">${esc(codeById(id).name)}</span>`).join(''))).join('') || '<p class="muted">Aucun résultat.</p>'}</div>${res.length > 300 ? '<p class="muted">… résultats suivants non affichés</p>' : ''}` : '<p class="muted pad">Combinez des codes : « Sanction ET Réaction SAUF Humour », par paragraphe, tour de parole ou source.</p>'}`;
 }
 function runQuery() {
@@ -238,7 +238,7 @@ function bindQuery() {
     const name = await askText('Enregistrer comme code', 'Requête : ' + Q.label, 'Les unités trouvées seront codées sous ce nouveau code ; sa définition rappellera la requête.'); if (!name) return;
     const c = createCode(name, null); pushUndo(); let n = 0; for (const u of Q.res) if (addRef(u.docId, c.id, u.start, u.end, { noUndo: true })) n++;
     c.memo = `Résultat de la requête « ${Q.label} » (unité : ${Q.unit}), enregistré le ${fmtDate(Date.now())}.`;
-    log(`Requête « ${Q.label} » enregistrée comme code « ${name} » (${n} passages)`); renderLeft(); toast(`${n} passage(s) codé(s) sous « ${name} »`);
+    log(`Requête « ${Q.label} » enregistrée comme code « ${name} » (${n} passages)`); renderLeft(); toast(`${pl(n, 'passage(s) codé(s)')} sous « ${name} »`);
   };
 }
 
@@ -263,7 +263,7 @@ function timeView() {
   const dated = rs.map(r => ({ r, d: refDate(r, T.date) }));
   const ok = dated.filter(x => x.d && !isNaN(x.d));
   const undated = dated.length - ok.length;
-  if (!ok.length) return ctlRow(timeCtl(srcs)) + `<p class="muted pad">Aucun passage daté avec cette source de date (${undated} passage(s) sans date).</p>`;
+  if (!ok.length) return ctlRow(timeCtl(srcs)) + `<p class="muted pad">Aucun passage daté avec cette source de date (${pl(undated, 'passage(s)')} sans date).</p>`;
   const years = ok.map(x => x.d.getFullYear()); const y0 = Math.min(...years), y1 = Math.max(...years);
   let gran = T.gran; if (gran === 'auto') gran = P.periods.length ? 'period' : (y1 - y0 > 60 ? 'decade' : 'year');
   let bins = [];
@@ -282,7 +282,7 @@ function timeView() {
       ${evs.length ? `<tr class="evrow"><th class="rh">Événements</th>${bins.map((b, i) => { const es = evs.filter(e => e.bi === i); return `<td>${es.length ? `<span class="ev" title="${esc(es.map(e => fmtDay(e.date) + ' — ' + e.label).join('\n'))}">▼${es.length > 1 ? es.length : ''}</span>` : ''}</td>`; }).join('')}</tr>` : ''}
       <tr><th class="rh">Code</th>${bins.map(b => `<th style="${hh(bins.map(x => x.label))}${b.color ? `;box-shadow:inset 0 -3px ${b.color}` : ''}"><div>${esc(b.label)}</div></th>`).join('')}</tr></thead><tbody>
       ${rows.map(({ code, depth }) => `<tr><th class="rh" style="padding-left:${10 + depth * 16}px"><i style="background:${code.color}"></i>${esc(code.name)}</th>${bins.map((b, i) => { const v = (cell.get(code.id + '§' + i) || []).length; return `<td data-tl="${code.id}§${i}" class="${v ? '' : 'z'}" style="${heat(v, max)}">${v || '·'}</td>`; }).join('')}</tr>`).join('')}
-    </tbody></table></div><p class="muted small">${ok.length} passage(s) daté(s)${undated ? ` · ${undated} sans date (non représentés)` : ''} · les sous-codes sont agrégés dans leur parent.</p>`;
+    </tbody></table></div><p class="muted small">${pl(ok.length, 'passage(s) daté(s)')}${undated ? ` · ${undated} sans date (non représentés)` : ''} · les sous-codes sont agrégés dans leur parent.</p>`;
 }
 function timeCtl(srcs) {
   return `<label>Date des passages <select id="tlDate">${optList(srcs, A.tl.date)}</select></label>

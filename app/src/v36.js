@@ -77,7 +77,7 @@ function renderAnaHome(C) {
   const nref = P.refs.filter(r => !r.orphan).length;
   C.innerHTML = `<div class="pane anahome"><div class="pcenter">
     <div class="panehead"><h1>Analyses</h1></div>
-    <p class="anadesc">${P.documents.length} source(s) · ${P.codes.length} code(s) · ${nref} passage(s) codé(s). Choisissez un outil ; Glose rouvrira le dernier utilisé.</p>
+    <p class="anadesc">${pl(P.documents.length, 'source(s)')} · ${pl(P.codes.length, 'code(s)')} · ${pl(nref, 'passage(s) codé(s)')}. Choisissez un outil ; Glose rouvrira le dernier utilisé.</p>
     ${!nref ? '<div class="empty">' + SV('<path d="M4 19V5M4 19h16"/><path d="M8 15l3-4 3 2 4-6"/>') + '<h3>Rien à analyser pour l’instant</h3><p>Codez quelques passages dans l’onglet Codage : les analyses se rempliront d’elles-mêmes.</p></div>' : ''}
     <div class="agrid">${ANA_GROUPS.map(([g, sub, ks]) => `<section class="agrp" style="--n:${ks.length}"><h2>${g}<span>${sub}</span></h2><div class="acards">${ks.map(k => `<button class="acard${k === last ? ' last' : ''}" data-atab="${k}"><span class="aico">${anaIco(k)}</span><span class="atx"><b>${ANA_INFO[k].t}${k === last ? '<em>dernier utilisé</em>' : ''}</b><span>${ANA_INFO[k].d}</span></span></button>`).join('')}</div></section>`).join('')}</div></div>
   </div>`;
@@ -97,14 +97,14 @@ renderSearch = function () {
   const opt = (id, on, label, title) => `<button type="button" class="tgl${on ? ' on' : ''}" data-sopt="${id}" aria-pressed="${on}" title="${esc(title)}">${label}</button>`;
   const kw = (d, r) => {
     const a = Math.max(0, r.start - 110), b = Math.min(d.text.length, r.end + 110);
-    const L = esc(d.text.slice(a, r.start)).replace(/\n/g, ' ¶ '), M = esc(d.text.slice(r.start, r.end)), R2 = esc(d.text.slice(r.end, b)).replace(/\n/g, ' ¶ ');
+    const L = esc(d.text.slice(a, r.start)).replace(/\n/g, '<span class="pbrk">/</span>'), M = esc(d.text.slice(r.start, r.end)), R2 = esc(d.text.slice(r.end, b)).replace(/\n/g, '<span class="pbrk">/</span>');
     return `<span class="kwl">${a > 0 ? '…' : ''}${L}</span><mark>${M}</mark><span class="kwr">${R2}${b < d.text.length ? '…' : ''}</span>`;
   };
   const pert = SR.order === 'pert' && S.results.some(r => r.rel != null);
   const already = r => P.refs.filter(x => x.docId === r.docId && !x.orphan && x.start < Math.max(r.end, r.start + 1) && x.end > r.start).map(x => codeById(x.codeId)).filter(Boolean);
   const pertRow = r => {
     const i = idxOf.get(r); const d = docById(r.docId); let body;
-    if (r.sem) { const t = d.text.slice(r.start, r.end).replace(/\n/g, ' ¶ '); body = `${esc(t.length > 320 ? t.slice(0, 320) + '…' : t)}`; } else body = kw(d, r);
+    if (r.sem) { const t = d.text.slice(r.start, r.end); body = `${esc(t.length > 320 ? t.slice(0, 320) + '…' : t).replace(/\n/g, '<span class="pbrk">/</span>')}`; } else body = kw(d, r);
     return `<div class="hit2${r.on ? ' on' : ''}${r.sem ? ' semhit' : ''}" data-hitrow="${i}" tabindex="-1"><input type="checkbox" data-hit="${i}"${r.on ? ' checked' : ''} aria-label="Cocher">
       <span class="pn">§ ${paraIndexAt(d, r.start) + 1}</span><div class="kwic2" data-goto="${i}" title="Ouvrir dans la source"><span class="semsrc">${esc(d.name)}</span>${r.sem ? `<span class="semtag">${typeof SPARK !== 'undefined' ? SPARK : ''}par le sens</span>` : ''} ${body}</div>
       <span class="already">${already(r).map(c => `<i style="background:${c.color}" title="déjà codé : ${esc(c.name)}"></i>`).join('')}</span></div>`;
@@ -148,8 +148,8 @@ renderSearch = function () {
     </div>
     <div class="sorderbar"><span class="sordr" role="group" aria-label="Classer les résultats"><span class="muted small">Classer par</span><button type="button" class="${SR.order === 'pert' ? 'on' : ''}" data-sorder="pert" title="Les passages qui répondent le mieux à la recherche d’abord">pertinence</button><button type="button" class="${SR.order !== 'pert' ? 'on' : ''}" data-sorder="texte" title="Source par source, dans l’ordre du texte">ordre du texte</button></span>
       <span class="skeys muted small">↑ ↓ pour parcourir · Espace pour cocher · Entrée pour ouvrir</span></div>
-    <div class="sres2">${pert ? pertList() : [...byDoc.entries()].map(docBlock).join('') + (semR.length ? `<section class="sdoc2 ssem"><div class="sdh">${typeof SPARK !== 'undefined' ? SPARK : ''}<b>Proches par le sens</b><span class="muted small">ne contiennent pas « ${esc(S.q)} », mais en parlent</span></div><div class="shits">${semR.map(r => { const i = idxOf.get(r); const d = docById(r.docId); const t = d.text.slice(r.start, r.end).replace(/\n/g, ' ¶ '); const coded = P.refs.filter(x => x.docId === r.docId && !x.orphan && x.start < r.end && x.end > r.start).map(x => codeById(x.codeId)).filter(Boolean);
-      return `<div class="hit2${r.on ? ' on' : ''}" data-hitrow="${i}" tabindex="-1"><input type="checkbox" data-hit="${i}"${r.on ? ' checked' : ''} aria-label="Cocher ce passage"><span class="pn">§ ${paraIndexAt(d, r.start) + 1}</span><div class="kwic2" data-goto="${i}" title="Ouvrir dans la source"><span class="semsrc">${esc(d.name)}</span> ${esc(t.length > 320 ? t.slice(0, 320) + '…' : t)}</div><span class="already">${coded.map(c => `<i style="background:${c.color}" title="déjà codé : ${esc(c.name)}"></i>`).join('')}</span></div>`; }).join('')}</div></section>` : '')}</div>` : (S.q && !S.error ? `<div class="empty">${SV('<circle cx="10.8" cy="10.8" r="6.3"/><path d="M15.4 15.4l4.6 4.6M8.5 10.8h4.6"/>')}<h3>Aucune occurrence de « ${esc(S.q)} »</h3><p>Essayez sans « mot entier », avec « sans accents », ou élargissez la portée.</p></div>` : `<div class="stips">
+    <div class="sres2">${pert ? pertList() : [...byDoc.entries()].map(docBlock).join('') + (semR.length ? `<section class="sdoc2 ssem"><div class="sdh">${typeof SPARK !== 'undefined' ? SPARK : ''}<b>Proches par le sens</b><span class="muted small">ne contiennent pas « ${esc(S.q)} », mais en parlent</span></div><div class="shits">${semR.map(r => { const i = idxOf.get(r); const d = docById(r.docId); const t = d.text.slice(r.start, r.end); const coded = P.refs.filter(x => x.docId === r.docId && !x.orphan && x.start < r.end && x.end > r.start).map(x => codeById(x.codeId)).filter(Boolean);
+      return `<div class="hit2${r.on ? ' on' : ''}" data-hitrow="${i}" tabindex="-1"><input type="checkbox" data-hit="${i}"${r.on ? ' checked' : ''} aria-label="Cocher ce passage"><span class="pn">§ ${paraIndexAt(d, r.start) + 1}</span><div class="kwic2" data-goto="${i}" title="Ouvrir dans la source"><span class="semsrc">${esc(d.name)}</span> ${esc(t.length > 320 ? t.slice(0, 320) + '…' : t).replace(/\n/g, '<span class="pbrk">/</span>')}</div><span class="already">${coded.map(c => `<i style="background:${c.color}" title="déjà codé : ${esc(c.name)}"></i>`).join('')}</span></div>`; }).join('')}</div></section>` : '')}</div>` : (S.q && !S.error ? `<div class="empty">${SV('<circle cx="10.8" cy="10.8" r="6.3"/><path d="M15.4 15.4l4.6 4.6M8.5 10.8h4.6"/>')}<h3>Aucune occurrence de « ${esc(S.q)} »</h3><p>Essayez sans « mot entier », avec « sans accents », ou élargissez la portée.</p></div>` : `<div class="stips">
       <div><b>Sans accents</b><span>« deontologie » trouve « déontologie ».</span></div>
       <div><b>Sans « mot entier »</b><span>« sanction » trouve aussi « sanctions », « sanctionner ».</span></div>
       <div><b>Expression régulière</b><span><code>censure (simple|avec exclusion)</code>, <code>rappels? à l.ordre</code></span></div>
@@ -193,8 +193,8 @@ renderSearch = function () {
       if (unit === 'turn') [s, e] = turnRange(d, s);
       if (addRef(d.id, codeId, s, e, { noUndo: true })) n++;
     }
-    log(`Recherche « ${S.q} » : ${n} passage(s) codé(s) sous « ${codePath(codeId)} » (unité : ${unit})`);
-    toastUndo(`${n} passage(s) codé(s) sous « ${codeById(codeId).name} »`); renderLeft(); renderSearch();
+    log(`Recherche « ${S.q} » : ${pl(n, 'passage(s) codé(s)')} sous « ${codePath(codeId)} » (unité : ${unit})`);
+    toastUndo(`${pl(n, 'passage(s) codé(s)')} sous « ${codeById(codeId).name} »`); renderLeft(); renderSearch();
   };
 };
 renderSearchCount = function () { const n = UI.search.results.filter(r => r.on).length; const el = $('#sOnCount'); if (el) el.textContent = n; };
@@ -282,7 +282,7 @@ renderMethod = function () {
 codebookView = function () {
   const rows = codesInTreeOrder(); const nodef = rows.filter(x => !x.code.memo).length;
   const fld = (code, k, label, ph) => `<div class="cbf"><span class="cbl">${label}</span><textarea data-cb="${code.id}|${k}" rows="1" placeholder="${esc(ph)}" class="${k === 'memo' && !code.memo ? 'warnfield' : ''}">${esc(code[k] || '')}</textarea></div>`;
-  return `<div class="cbtool"><p class="anadesc">${rows.length} code(s) · ${nodef ? `<b class="warn">${nodef} sans définition</b>` : 'tous définis'}. Cliquez dans un texte pour le modifier ; l’enregistrement est automatique.</p>
+  return `<div class="cbtool"><p class="anadesc">${pl(rows.length, 'code(s)')} · ${nodef ? `<b class="warn">${nodef} sans définition</b>` : 'tous définis'}. Cliquez dans un texte pour le modifier ; l’enregistrement est automatique.</p>
     <span class="grow"></span><button class="btn sm" data-act="cbdocx">Word</button><button class="btn sm" data-act="cbmd">Markdown</button><button class="btn sm" id="snapNew" title="Garder une copie datée de la grille, pour la comparer plus tard">Figer une version…</button>${P.snapshots.length ? `<button class="btn sm" id="snapCmp">Comparer les versions…</button>` : ''}</div>
     <nav class="cbtoc">${rows.map(({ code, depth }) => `<a href="#cb-${code.id}" style="padding-left:${8 + depth * 12}px" class="${code.memo ? '' : 'nodef'}"><i style="background:${code.color}"></i>${esc(code.name)}</a>`).join('')}</nav>
     <div class="cbdoc">${rows.map(({ code, depth }) => { const st = codeStats(code.id, true); const ex = (code.exemplars || []).length;

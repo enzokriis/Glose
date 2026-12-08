@@ -131,7 +131,7 @@ function exportQuotesMd() {
       }
     }
   }
-  const n = excludedCount(); if (n) toast(`${n} passage(s) non citable(s) exclu(s) de l’export`);
+  const n = excludedCount(); if (n) toast(`${pl(n, 'passage(s) non citable(s) exclu(s)')} de l’export`);
   saveBlob(new Blob([md], { type: 'text/markdown' }), `Citations — ${safeName(P.name)}.md`, 'Markdown', { 'text/markdown': ['.md'] });
 }
 function docxDoc(children, landscape) {
@@ -174,14 +174,14 @@ async function exportQuotesDocx() {
       }
     }
   }
-  const n = excludedCount(); if (n) toast(`${n} passage(s) non citable(s) exclu(s) de l’export`);
+  const n = excludedCount(); if (n) toast(`${pl(n, 'passage(s) non citable(s) exclu(s)')} de l’export`);
   saveBlob(await Packer.toBlob(docxDoc(ch)), `Citations — ${safeName(P.name)}.docx`, 'Document Word', DOCX_MIME);
 }
 function exportCodebookMd() {
   let md = `# Livre de codes — ${P.name}\n\n_${P.codes.length} codes · ${P.refs.filter(r => !r.orphan).length} passages codés · ${P.documents.length} sources · ${fmtDay(Date.now())}_\n\n`;
   for (const { code, depth } of codesInTreeOrder()) {
     const st = codeStats(code.id, true); const ex = code.exampleRefId && P.refs.find(r => r.id === code.exampleRefId);
-    md += `${'#'.repeat(Math.min(6, depth + 2))} ${code.name}\n\n_${st.refs} passage(s), ${st.docs} source(s)_\n\n`;
+    md += `${'#'.repeat(Math.min(6, depth + 2))} ${code.name}\n\n_${pl(st.refs, 'passage(s)')}, ${pl(st.docs, 'source(s)')}_\n\n`;
     if (code.memo) md += `**Définition.** ${code.memo}\n\n`;
     if (code.incl) md += `**Inclusion.** ${code.incl}\n\n`;
     if (code.excl) md += `**Exclusion.** ${code.excl}\n\n`;
@@ -208,7 +208,7 @@ async function exportFrameworkDocx(rows) {
   const w = Math.floor(80 / F.codeIds.length);
   const cell = (t, o = {}) => new TableCell({ width: { size: o.w || w, type: WidthType.PERCENTAGE }, shading: o.head ? { type: ShadingType.CLEAR, fill: 'E8E4DC' } : undefined, children: String(t || '').split('\n').map(l => new Paragraph({ children: [new TextRun({ text: l, bold: !!o.head, size: 18 })] })) });
   const trs = [new TableRow({ tableHeader: true, children: [cell('', { head: 1, w: 20 }), ...F.codeIds.map(id => cell(codeById(id).name, { head: 1 }))] })];
-  for (const r of rows) trs.push(new TableRow({ children: [cell(r.label, { head: 1, w: 20 }), ...F.codeIds.map(id => cell((F.cells[r.id + '|' + id] || '') + `\n[${refsFor(descendants(id), r.match).length} passage(s)]`))] }));
+  for (const r of rows) trs.push(new TableRow({ children: [cell(r.label, { head: 1, w: 20 }), ...F.codeIds.map(id => cell((F.cells[r.id + '|' + id] || '') + `\n[${pl(refsFor(descendants(id), r.match).length, 'passage(s)')}]`))] }));
   const ch = [new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun(`Matrice de synthèse — ${P.name}`)] }), new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: trs })];
   saveBlob(await Packer.toBlob(docxDoc(ch, true)), `Synthèse — ${safeName(P.name)}.docx`, 'Document Word', DOCX_MIME);
 }
@@ -343,7 +343,7 @@ td.n{text-align:center}blockquote{margin:10px 0 4px 18px;padding-left:12px;borde
 <h2>Sources</h2><table><tr><th>Source</th>${P.attributes.map(a => `<th>${e(a.name)}</th>`).join('')}</tr>${docs.map(d => `<tr><td>${e(docDisplayName(d, EX.conf))}</td>${P.attributes.map(a => `<td>${e(EX.conf && d.privacy === 'pseudo' && /enqu|auteur|nom/i.test(a.name) ? (d.pseudonym || 'anonyme') : attrDisplay(a, d.attrs?.[a.id]))}</td>`).join('')}</tr>`).join('')}</table>
 <h2>Codes × sources</h2><table><tr><th>Code</th>${docs.map(d => `<th>${e(docDisplayName(d, EX.conf))}</th>`).join('')}</tr>${mat.map(r => `<tr><td style="padding-left:${7 + r.depth * 16}px"><span class="dot" style="background:${r.code.color}"></span>${e(r.code.name)}</td>${r.v.map(v => `<td class="n" style="${v ? `background:rgba(47,72,110,${(.07 + .6 * v / max).toFixed(2)});${v / max > .55 ? 'color:#fff' : ''}` : 'color:#ccc'}">${v || '·'}</td>`).join('')}</tr>`).join('')}</table>
 <h2>Codes et citations</h2>
-${secs.map(s => `<h3 id="c-${s.code.id}" style="margin-left:${s.depth * 14}px"><span class="dot" style="background:${s.code.color}"></span>${e(codePath(s.code.id))} <span class="meta">${s.rs.length} passage(s)</span></h3>
+${secs.map(s => `<h3 id="c-${s.code.id}" style="margin-left:${s.depth * 14}px"><span class="dot" style="background:${s.code.color}"></span>${e(codePath(s.code.id))} <span class="meta">${pl(s.rs.length, 'passage(s)')}</span></h3>
 ${s.code.memo ? `<p class="def">${e(s.code.memo)}</p>` : ''}${s.code.incl ? `<p class="def"><b>Inclusion.</b> ${e(s.code.incl)}</p>` : ''}${s.code.excl ? `<p class="def"><b>Exclusion.</b> ${e(s.code.excl)}</p>` : ''}
 ${s.rs.map(r => `<blockquote>« ${quoteSegs(r).map(x => (x.i ? '<i>' : '') + (x.b ? '<b>' : '') + e(x.t) + (x.b ? '</b>' : '') + (x.i ? '</i>' : '')).join('')} »</blockquote><p class="src">— ${e(citeRef(r, null, EX.conf))}${EX.comments && r.comment ? ` · ✎ ${e(r.comment)}` : ''}</p>`).join('')}`).join('')}
 </body></html>`;

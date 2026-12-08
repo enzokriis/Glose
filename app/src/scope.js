@@ -33,7 +33,7 @@ function scopeSummary(S) {
 }
 function scopeHtml(S, opts = {}) {
   const sum = scopeSummary(S);
-  if (!S._open) return `<div class="scope compact"><span class="sc-l">Portée</span><span>${sum.length ? sum.map(x => `<span class="scpill">${esc(x)}</span>`).join(' ') : 'tout le corpus'}</span><button class="lnk" data-scopeopen>${sum.length ? 'modifier' : 'filtrer'} ▾</button>${sum.length ? '<button class="lnk" data-scopeclear>tout effacer</button>' : ''}</div>`;
+  if (!S._open) return `<div class="scope compact"><span class="sc-l">Portée</span><span>${sum.length ? sum.map(x => `<span class="scpill">${esc(x)}</span>`).join(' ') : 'tout le corpus'}</span><button class="lnk" data-scopeopen>${sum.length ? 'Modifier' : 'Filtrer'}${gi('▾')}</button>${sum.length ? '<button class="lnk" data-scopeclear>tout effacer</button>' : ''}</div>`;
   const fVals = S.fAttr ? [...new Set(P.documents.map(d => attrValue(d, S.fAttr) || '—'))].sort(collator.compare) : [];
   const ka = allCaseAttrs();
   const kVals = S.kAttr ? (() => { const [tid, aid] = S.kAttr.split('|'); return [...new Set(P.cases.items.filter(k => k.typeId === tid).map(k => caseAttrValue(k, aid) || '—'))].sort(collator.compare); })() : [];

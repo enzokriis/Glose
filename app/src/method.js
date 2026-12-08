@@ -13,7 +13,7 @@ function renderMethod() {
 /* livre de codes */
 function codebookView() {
   const rows = codesInTreeOrder(); const nodef = rows.filter(x => !x.code.memo).length;
-  return `<p class="muted">Le livre de codes documente chaque code : définition, critères d’inclusion et d’exclusion, exemple type. ${nodef ? `<b>${nodef} code(s) sans définition.</b>` : 'Tous les codes sont définis.'}</p>
+  return `<p class="muted">Le livre de codes documente chaque code : définition, critères d’inclusion et d’exclusion, exemple type. ${nodef ? `<b>${pl(nodef, 'code(s)')} sans définition.</b>` : 'Tous les codes sont définis.'}</p>
     <div class="qctl"><button class="btn sm" data-act="cbdocx">Exporter (Word)</button><button class="btn sm" data-act="cbmd">Exporter (Markdown)</button><span class="sep"></span><button class="btn sm" id="snapNew">Figer une version…</button>${P.snapshots.length ? `<button class="btn sm" id="snapCmp">Comparer les versions (${P.snapshots.length})…</button>` : ''}</div>
     <div class="qwrap"><table class="cbook"><colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c4"><col class="c5"></colgroup><thead><tr><th>Code</th><th>Définition</th><th>Inclusion</th><th>Exclusion</th><th>Passages</th></tr></thead><tbody>
     ${rows.map(({ code, depth }) => { const st = codeStats(code.id, true); return `<tr><th style="padding-left:${10 + depth * 16}px"><i style="background:${code.color}"></i><a class="lnk" data-cbcode="${code.id}">${esc(code.name)}</a></th>
@@ -36,7 +36,7 @@ function journalView() {
   return `<p class="muted">Le journal garde la trace datée des décisions de codage (créations, fusions, redéfinitions, imports…) et accueille vos notes réflexives. Il documente la démarche pour le chapitre méthodologique.</p>
     <div class="jadd"><textarea id="jNote" rows="3" placeholder="Note réflexive datée (décision, doute, changement d’orientation…)"></textarea><button class="btn primary sm" id="jAdd">Ajouter au journal</button></div>
     <div class="qctl"><label>Afficher <select id="jFilter">${optList([['all', 'tout'], ['note', 'mes notes'], ['auto', 'événements automatiques']], f)}</select></label>
-      <button class="btn sm" id="jMd">Exporter (Markdown)</button><span class="muted small">${P.journal.length} entrée(s)</span></div>
+      <button class="btn sm" id="jMd">Exporter (Markdown)</button><span class="muted small">${pl(P.journal.length, 'entrée(s)')}</span></div>
     <div class="journal">${items.slice(0, 600).map(j => `<div class="jent ${j.kind}"><span class="jt">${fmtDate(j.t)}</span><span class="jx">${esc(j.text).replace(/\n/g, '<br>')}</span></div>`).join('') || '<p class="muted">Journal vide.</p>'}</div>`;
 }
 function bindJournal() {
@@ -94,7 +94,7 @@ function relResultHtml(t) {
     <table class="matrix small"><thead><tr><th class="rh">Code</th><th>κ</th><th>Accord</th><th>oui/oui</th><th>oui/non</th><th>non/oui</th><th>non/non</th></tr></thead><tbody>
     ${r.codes.map(c => `<tr><th class="rh">${esc(codeById(c.id)?.name || '(code supprimé)')}</th><td><b>${c.k == null ? '—' : c.k.toFixed(2)}</b> <span class="muted small">${kLabel(c.k)}</span></td><td>${(100 * c.po).toFixed(0)} %</td><td>${c.a}</td><td>${c.b}</td><td>${c.c}</td><td>${c.d}</td></tr>`).join('')}</tbody></table>
     <p class="muted small">« oui/non » : codé initialement mais pas au recodage ; « non/oui » : l’inverse.</p>
-    ${r.dis.length ? `<details><summary>${r.dis.length} désaccord(s) à examiner</summary><div class="reflist">${r.dis.map(x => passageCard({ docId: x.docId, start: paras(docById(x.docId))[x.p].start, end: paras(docById(x.docId))[x.p].end }, `<span class="tag" style="--c:${codeById(x.code)?.color}">${esc(codeById(x.code)?.name || '')}</span><span class="muted small">${x.first ? 'codé au départ, pas au recodage' : 'ajouté au recodage'}</span>`)).join('')}</div></details>` : ''}
+    ${r.dis.length ? `<details><summary>${pl(r.dis.length, 'désaccord(s)')} à examiner</summary><div class="reflist">${r.dis.map(x => passageCard({ docId: x.docId, start: paras(docById(x.docId))[x.p].start, end: paras(docById(x.docId))[x.p].end }, `<span class="tag" style="--c:${codeById(x.code)?.color}">${esc(codeById(x.code)?.name || '')}</span><span class="muted small">${x.first ? 'codé au départ, pas au recodage' : 'ajouté au recodage'}</span>`)).join('')}</div></details>` : ''}
     <button class="lnk" data-reldel="${t.id}">supprimer ce test</button></div>`;
 }
 function sampleUnits(codeIds, n, sub, S) {
@@ -125,7 +125,7 @@ function finishRel(t) {
   res.mean = ks.length ? ks.reduce((a, b) => a + b, 0) / ks.length : null;
   res.po = res.codes.length ? res.codes.reduce((a, c) => a + c.po, 0) / res.codes.length : 0;
   t.result = res; t.done = true;
-  log(`Test de fiabilité intra-codeur : ${t.units.length} paragraphes, ${t.codeIds.length} code(s), kappa moyen ${res.mean == null ? '—' : res.mean.toFixed(2)}`);
+  log(`Test de fiabilité intra-codeur : ${t.units.length} paragraphes, ${pl(t.codeIds.length, 'code(s)')}, kappa moyen ${res.mean == null ? '—' : res.mean.toFixed(2)}`);
   touch();
 }
 function bindRel() {

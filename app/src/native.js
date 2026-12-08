@@ -64,6 +64,14 @@ function rememberRecent(dir) {
   const l = recentList().filter(r => r.path !== dir.path); l.unshift({ path: dir.path, name: dir.name, t: Date.now() });
   localStorage.setItem('glose:recent', JSON.stringify(l.slice(0, 12))); NATIVE.addRecent?.(dir.path);
 }
+/* vignette d'un projet récent : les couleurs de ses codes les plus employés */
+function noteRecentColors() {
+  if (!P || !FS.dir?.native) return;
+  const n = new Map(); for (const r of P.refs) { let c = codeById(r.codeId); while (c?.parentId) c = codeById(c.parentId); if (c) n.set(c.id, (n.get(c.id) || 0) + 1); }
+  const cols = [...n.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id]) => codeById(id).color);
+  const l = recentList(); const r = l.find(x => x.path === FS.dir.path); if (!r) return;
+  r.cols = cols; localStorage.setItem('glose:recent', JSON.stringify(l));
+}
 /* verrou de projet entre ordinateurs (dossiers synchronisés) */
 const LOCK_FILE = '.glose-verrou.json';
 const LOCK = { id: uuid(), timer: null };

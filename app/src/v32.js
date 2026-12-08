@@ -65,7 +65,7 @@ window.addEventListener('unhandledrejection', e => { ERRLOG.push(`${new Date().t
 async function techInfo() {
   const i = NATIVE ? await NATIVE.info().catch(() => ({})) : {};
   return [`Glose ${APP_VERSION}${i.version ? ' (application ' + i.version + ')' : ''} · format ${SCHEMA}`, `Système : ${i.platform || navigator.platform}${i.arch ? ' ' + i.arch : ''}${i.osVersion ? ' ' + i.osVersion : ''}`, `Écran : ${screen.width}×${screen.height} · ${document.documentElement.classList.contains('dark') ? 'sombre' : 'clair'}`,
-    P ? `Projet ouvert : ${P.documents.length} source(s), ${P.codes.length} code(s), ${P.refs.length} passage(s) — aucun contenu transmis` : 'Aucun projet ouvert',
+    P ? `Projet ouvert : ${pl(P.documents.length, 'source(s)')}, ${pl(P.codes.length, 'code(s)')}, ${pl(P.refs.length, 'passage(s)')} — aucun contenu transmis` : 'Aucun projet ouvert',
     ERRLOG.length ? 'Dernières erreurs :\n' + ERRLOG.join('\n') : 'Aucune erreur enregistrée'].join('\n');
 }
 async function reportProblem() {

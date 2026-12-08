@@ -91,7 +91,7 @@ async function importCaseTable(file) {
   const html = () => {
     const rows = rowsOf(); const head = rows[0] || [];
     if (!st.cols) st.cols = head.map((h, i) => ({ on: i !== st.nameCol, type: guess(rows.slice(1).map(r => r[i])) }));
-    return `<p class="muted">${rows.length - 1} ligne(s) · ${head.length} colonne(s). La première ligne est utilisée comme en-tête. Un cas déjà présent (même nom, même type) est mis à jour.</p>
+    return `<p class="muted">${pl(rows.length - 1, 'ligne(s)')} · ${pl(head.length, 'colonne(s)')}. La première ligne est utilisée comme en-tête. Un cas déjà présent (même nom, même type) est mis à jour.</p>
       ${wb.SheetNames.length > 1 ? `<label class="row">Feuille <select id="ciSheet">${optList(wb.SheetNames.map(n => [n, n]), st.sheet)}</select></label>` : ''}
       <label class="row">Type de cas <select id="ciType">${optList([...P.cases.types.map(t => [t.id, t.name]), ['__new', '＋ nouveau type…']], st.type)}</select>
         ${st.type === '__new' ? `<input id="ciNewType" value="${esc(st.newType)}">` : ''}</label>
@@ -125,8 +125,8 @@ async function importCaseTable(file) {
         });
         const { created, updated } = applyCaseRows(t, rows, st.nameCol, amap);
         if (st.path) t.source = { path: st.path, name: file.name, sheet: st.sheet, nameCol: st.nameCol, map: Object.fromEntries(Object.entries(amap).map(([i, a]) => [i, a.id])), t: Date.now() };
-        log(`Import de cas depuis « ${file.name} » : ${created} créé(s), ${updated} mis à jour (type « ${t.name} »)`);
-        UI.caseType = t.id; touch(); closeModal(); toast(`${created} cas créé(s), ${updated} mis à jour`);
+        log(`Import de cas depuis « ${file.name} » : ${pl(created, 'créé(s)')}, ${updated} mis à jour (type « ${t.name} »)`);
+        UI.caseType = t.id; touch(); closeModal(); toast(`${pl(created, 'cas créé(s)')}, ${updated} mis à jour`);
       };
     };
     bind();
@@ -162,7 +162,7 @@ async function resyncCases(t) {
   const { created, updated } = applyCaseRows(t, rows, s.nameCol, amap);
   const names = new Set(rows.slice(1).map(r => String(r[s.nameCol] ?? '').trim()));
   const missing = [...before].filter(n => !names.has(n));
-  s.t = Date.now(); log(`Resynchronisation des cas « ${t.name} » depuis « ${s.name} » : ${created} nouveau(x), ${updated} mis à jour${missing.length ? `, ${missing.length} absent(s) du fichier (conservés)` : ''}`);
+  s.t = Date.now(); log(`Resynchronisation des cas « ${t.name} » depuis « ${s.name} » : ${created} nouveau(x), ${updated} mis à jour${missing.length ? `, ${pl(missing.length, 'absent(s)')} du fichier (conservés)` : ''}`);
   touch(); renderAll(); toast(`${created} nouveau(x) cas, ${updated} mis à jour${missing.length ? ` · ${missing.length} cas absents du fichier, conservés` : ''}`, '', 6000);
 }
 /* doublons probables et fusion de cas */
