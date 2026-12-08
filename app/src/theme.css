@@ -391,3 +391,4 @@
 :root #start.busy{cursor:progress}
 :root.dark .cbh h3 a.lnk,:root.dark [data-cbcode]{color:var(--ink)!important}
 :root.dark .btn.primary,:root.dark .sbar .btn.primary,:root.dark #start #newNative{background:#b9573a!important;color:#fffaf6!important}
+:root input.title-in{text-overflow:ellipsis}

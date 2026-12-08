@@ -123,6 +123,7 @@ function askUpdateConsent() {
    À la première ouverture après une mise à jour : la version, une phrase, les nouveautés principales en cartes (avec un
    bouton qui y mène), les améliorations plus petites, et — si l'on a sauté des versions — ce qu'elles apportaient. */
 const NEWS = {
+  '4.0.1': { title: 'Correctifs', lead: 'L’ouverture des projets est plus sûre, l’affichage plus net et plus rapide.', items: ['Ouvrir un projet depuis l’accueil : « Ouverture de… » pendant le chargement, et un message clair (avec accès aux sauvegardes) si le projet ne peut pas être ouvert — plus jamais un clic sans effet', 'Projets aux données inhabituelles (un code rangé sous lui-même, des couleurs non standard) : ils s’ouvrent normalement', 'Colonne de gauche plus claire et plus nette ; fenêtre plus chaude sous la translucidité de macOS ; surlignages un peu plus présents', 'Longs entretiens : défilement et affichage plus rapides', 'Mode sombre : titres du livre de codes et bouton principal accordés'] },
   '4.0': { title: 'Une nouvelle allure', lead: 'Glose change de visage : plus calme, plus net, fait pour lire et coder des heures. Vos projets et vos codages ne changent pas.',
     cards: [
       { ic: 'lire', t: 'Une page faite pour lire', d: 'Un sérif contemporain, un papier doux, ni blanc ni noir purs. Les horodatages s’effacent, les intervenants ressortent.' },

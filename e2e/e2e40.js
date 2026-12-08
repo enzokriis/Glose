@@ -66,7 +66,8 @@ let ok = 0, ko = 0; const T = (c, m, x) => { if (c) { ok++; console.log('✓ ' +
   const sw = await win.evaluate(() => { const p = P.codes.find(c => !c.parentId && childrenOf(c.id).length); UI.view = 'code'; UI.insp = { type: 'code', id: p.id }; renderAll(); const n = document.querySelectorAll('#right .swatches .sw').length; const target = PALETTE.find(h => h !== p.color); document.querySelector(`#right [data-sw="${target}"]`).click(); const kids = childrenOf(p.id); return { n, ok: p.color === target, kids: kids.every((k, i) => k.color === nuance(target, i)) }; });
   T(sw.n === 12 && sw.ok && sw.kids, 'nuancier : douze teintes ; changer la couleur d’un code recolore ses sous-codes en nuances', sw);
   // 7. verre : opaque hors macOS / Windows 11
-  T(await win.evaluate(() => !document.documentElement.classList.contains('vibrant')), 'Linux : fenêtre opaque (pas de translucidité)');
+  const gl = await win.evaluate(async () => { const g = NATIVE?.glass ? await NATIVE.glass() : { on: false }; const r = document.documentElement.classList; return { g, vib: r.contains('vibrant'), opq: r.contains('opaque'), plat: NATIVE?.platform }; });
+  T(gl.vib === !!gl.g.on && gl.opq === !!gl.g.reduce && (gl.plat !== 'linux' || !gl.vib), 'matière de la fenêtre conforme au système (translucide sous macOS et Windows 11, opaque ailleurs ou si « Réduire la transparence »)', gl);
   // 8. pas de « (s) » visible dans les écrans principaux
   const leaks = [];
   for (const v of ['code', 'search', 'ana', 'cases', 'method', 'export']) { await win.click(`#nav [data-view=${v}]`); await win.waitForTimeout(600); const t = await win.evaluate(() => document.getElementById('app').innerText); const m = t.match(/[^\n]{0,30}\(s\)[^\n]{0,20}/g); if (m) leaks.push(v + ': ' + m.slice(0, 3).join(' | ')); }

@@ -1,5 +1,14 @@
 # Journal des versions
 
+## 4.0.1
+
+- Ouverture d’un projet depuis l’accueil : « Ouverture de … » s’affiche pendant le chargement et l’accueil ne réagit plus aux clics répétés ; si le projet ne peut pas être ouvert, un message donne la cause et propose les sauvegardes (auparavant, une erreur pouvait laisser le clic sans effet). Même chose depuis le menu « Ouvrir récent »
+- Projets aux données inhabituelles : un code rangé sous lui-même, deux codes rangés l’un sous l’autre ou une couleur non hexadécimale ne bloquent plus la conversion des couleurs ni la vignette du projet récent (une boucle était possible)
+- Apparence : colonne de gauche en panneau clair et net (elle paraissait grisée sous la translucidité de macOS) ; matière de la fenêtre plus chaude et plus dense ; capsules de la barre plus claires ; surlignages et pastilles de code un peu plus présents
+- Longs entretiens : le surlignage atténué autour d’un passage sélectionné et le masquage de l’interface derrière l’accueil n’emploient plus de sélecteur « :has » (qui recalculait le style de tout le texte) ; le texte justifié n’emploie plus l’équilibrage des lignes. Sur un entretien de 3 000 paragraphes et 2 400 codages, le défilement est environ 20 % plus rapide
+- Mode sombre : titres du livre de codes en encre (et non en rouge) ; bouton principal d’un rouge plus profond, texte lisible
+- Tests : ouverture depuis l’accueil d’un vrai projet enregistré par la 3.9, d’un projet aux données inhabituelles et d’un projet abîmé, aussi sur Mac et Windows (GitHub)
+
 ## 4.0.0
 
 Nouvelle direction artistique : une page de lecture douce posée sur une matière de verre, le rouge de rubrique comme seule couleur d’identité, des codes en teintes accordées. Les projets et les codages ne changent pas.
