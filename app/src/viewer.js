@@ -103,6 +103,7 @@ function paneHtml(doc, slot) {
     ${slot === 1 && !P.refs.length ? '<div class="hint">Sélectionnez un passage pour le coder (touches 1–9 : favoris, R : répéter) · glissez une sélection sur un code · cliquez un passage surligné pour le modifier</div>' : ''}</div></div>`;
 }
 function renderViewer() {
+  syncAct();
   const c = $('#center');
   const doc = docById(UI.docId);
   if (!doc) {

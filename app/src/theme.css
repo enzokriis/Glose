@@ -206,7 +206,7 @@
 :root .docview .pt-h1 .ptext,:root .docview .pt-h2 .ptext{font-family:var(--sans);font-weight:650;letter-spacing:-.022em;line-height:1.35;font-size:calc(var(--rs) * 1.1);color:var(--ink)}
 :root .docview .pt-h1 .ptext{font-size:calc(var(--rs) * 1.25)}
 :root .docview .pt-h1 .ptext,:root .docview .pt-h2 .ptext{text-align:left!important;hyphens:manual}
-:root .docview.just .ptext{hyphens:auto;-webkit-hyphens:auto;text-wrap:pretty}
+:root .docview.just .ptext{hyphens:auto;-webkit-hyphens:auto}
 :root .pn{font:500 11px/2.9 var(--sans);font-variant-numeric:tabular-nums;color:var(--faint);border-right:0!important}
 :root .spk{font:650 11.5px/1 var(--sans);text-transform:uppercase;letter-spacing:.075em;color:var(--rub);vertical-align:1px}
 :root .spk.r-enqueteur{color:var(--mute)}
@@ -217,7 +217,7 @@
 :root .ptext .ts[data-t]{color:var(--mute);cursor:pointer}
 :root .ptext .ts[data-t]:hover{color:var(--rub)}
 :root .ptext span.hl{border-radius:3px}
-:root .docview:has(.act) .ptext span.hl:not(.act){background-color:color-mix(in srgb,var(--hc,#888) 12%,transparent)!important}
+:root.hasact .ptext span.hl:not(.act){background-color:color-mix(in srgb,var(--hc,#888) 12%,transparent)!important}
 :root .ptext span.hl.act{background-color:color-mix(in srgb,var(--hc,#888) 27%,transparent)!important}
 :root .ptext .act{outline:none!important}
 :root .hdl::before{width:2px;left:-1px;top:-.12em;height:1.3em;border-radius:1px;background:var(--rub);box-shadow:none}
@@ -377,7 +377,7 @@
 :root .swatches .sw.on{box-shadow:0 0 0 2px var(--paper),0 0 0 3.5px var(--c)}
 :root #codeColor{width:22px;height:22px;border:0;padding:0;border-radius:50%;background:none;cursor:pointer}
 /* accueil : l'interface vide ne transparaît pas derrière la fenêtre de bienvenue */
-:root body:has(#start[style*="flex"]) #app{visibility:hidden}
+:root.starting #app{visibility:hidden}
 
 /* colonne de gauche : un panneau clair et net, posé sur la fenêtre (pas un voile gris) */
 :root #left{box-shadow:inset 0 .5px 0 rgba(255,255,255,.9),0 0 0 .5px rgba(36,32,28,.10),0 1px 2px rgba(36,32,28,.05),0 12px 30px -18px rgba(36,32,28,.28)}
@@ -389,3 +389,5 @@
 :root #start.busy .sbox{pointer-events:none}
 :root #start.busy .recents,:root #start.busy .srow{opacity:.55;transition:opacity .2s}
 :root #start.busy{cursor:progress}
+:root.dark .cbh h3 a.lnk,:root.dark [data-cbcode]{color:var(--ink)!important}
+:root.dark .btn.primary,:root.dark .sbar .btn.primary,:root.dark #start #newNative{background:#b9573a!important;color:#fffaf6!important}

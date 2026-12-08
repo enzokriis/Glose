@@ -3,6 +3,10 @@
 
 const HAS_FS = 'showDirectoryPicker' in window && !window.__GLOSE_NOFS;
 if (NATIVE) document.documentElement.classList.add('native', 'plat-' + NATIVE.platform);
+/* l'accueil affiché : l'interface vide est masquée derrière (sans sélecteur :has, coûteux sur les longs textes) */
+{ const st = document.getElementById('start'); const sync = () => document.documentElement.classList.toggle('starting', st.style.display === 'flex'); new MutationObserver(sync).observe(st, { attributes: true, attributeFilter: ['style'] }); sync(); }
+/* un passage codé sélectionné : les autres surlignages s'atténuent */
+function syncAct() { document.documentElement.classList.toggle('hasact', !!(UI.activeRef && P?.refs.some(r => r.id === UI.activeRef))); }
 /* matière de fenêtre : translucide (macOS, Windows 11) ou opaque (réglage « Réduire la transparence ») */
 const setGlass = g => { const r = document.documentElement; r.classList.toggle('vibrant', !!g?.on); r.classList.toggle('opaque', !!g?.reduce); };
 if (NATIVE?.glass) { NATIVE.glass().then(setGlass).catch(() => { }); NATIVE.onGlass?.(setGlass); }

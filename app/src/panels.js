@@ -151,7 +151,7 @@ function passageCard(p, extra = '') {
 function renderInspector() {
   const I0 = UI.insp; const nextAct = I0?.type === 'refs' && (I0.ids || []).length ? ((I0.ids || []).includes(UI.activeRef) ? UI.activeRef : (I0.ids.length === 1 ? I0.ids[0] : null)) : null;
   if (nextAct !== (UI.activeRef || null)) { const old = P.refs.find(x => x.id === UI.activeRef); UI.activeRef = nextAct; const nw = P.refs.find(x => x.id === nextAct); if (UI.view === 'code') { if (old) rerenderRange(old.docId, old.start, old.end); if (nw) rerenderRange(nw.docId, nw.start, nw.end); } }
-  renderInspector0();
+  syncAct(); renderInspector0();
   $$('#right .isec').forEach(s => { const h = s.querySelector(':scope > h4'); if (h && h.firstChild) s.dataset.fold = (UI.insp?.type || '') + ':' + h.firstChild.textContent.trim().slice(0, 30); });
   applyFolds($('#right'));
 }
