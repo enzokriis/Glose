@@ -20,7 +20,7 @@ function saveState() { if (!win || win.isDestroyed()) return; try { fs.writeFile
    (comportements natifs dégradés) et des API privées. « Réduire la transparence » rend tout opaque. */
 const isWin = process.platform === 'win32';
 const hasMica = isWin && (Number(String(os.release()).split('.')[2]) || 0) >= 22621;
-const glassWanted = () => (isMac || hasMica) && !nativeTheme.prefersReducedTransparency;
+const glassWanted = () => (isMac || hasMica) && !nativeTheme.prefersReducedTransparency && !process.env.GLOSE_SANS_VERRE;
 const solidBg = () => nativeTheme.shouldUseDarkColors ? '#1a1917' : '#f1f0ec';
 function applyGlass() {
   if (!win || win.isDestroyed()) return;

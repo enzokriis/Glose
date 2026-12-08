@@ -58,7 +58,7 @@ function paraHtml(ctx, i) {
       cls.push('hl');
       const cols = [...new Set(cov.map(r => codeById(r.codeId)?.color || '#999'))];
       const sh = cols.slice(0, 4).map((c, j) => `inset 0 -${2 * (j + 1)}px 0 ${c}`).join(',');
-      style = ` style="--hc:${cols[0]};background-color:${hexA(cols[0], .2)};box-shadow:${sh};padding-bottom:${2 * Math.min(cols.length, 4) - 1}px"`;
+      style = ` style="--hc:${cols[0]};background-color:${hexA(cols[0], .23)};box-shadow:${sh};padding-bottom:${2 * Math.min(cols.length, 4) - 1}px"`;
     }
     if (actIn && a === act.start) inner += '<span class="hdl hs" data-hdl="s" title="Glisser pour déplacer le début"></span>';
     if (actIn && act.start < e && act.end > a) cls.push('act');

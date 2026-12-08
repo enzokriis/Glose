@@ -102,7 +102,7 @@ function migrate(o) {
   }
   for (const c of o.codes) { c.incl = c.incl || ''; c.excl = c.excl || ''; }
   if ((o.palette || 0) < PALETTE_V) {
-    if (o.codes.length) { harmonizeColors(o); if (o.refs.length) { o.journal.push({ t: Date.now(), kind: 'auto', text: 'Couleurs des codes harmonisées pour Glose 4 (sous-codes en nuances de leur parent).' }); Object.defineProperty(o, '_recolored', { value: true, configurable: true }); } }
+    if (o.codes.length) { try { harmonizeColors(o); } catch (e) { console.error('harmonisation des couleurs', e); } if (o.refs.length) { o.journal.push({ t: Date.now(), kind: 'auto', text: 'Couleurs des codes harmonisées pour Glose 4 (sous-codes en nuances de leur parent).' }); Object.defineProperty(o, '_recolored', { value: true, configurable: true }); } }
     o.palette = PALETTE_V;
   }
   if (o.schema < SCHEMA) { o.journal.push({ t: Date.now(), kind: 'auto', text: `Projet migré vers le format ${SCHEMA} de Glose (version ${APP_VERSION}).` }); }
@@ -147,14 +147,20 @@ function codeColorFor(parentId, codes = P.codes) {
 function nextColor(parentId = null) { return codeColorFor(parentId); }
 /* Glose 4 : harmonise une seule fois les couleurs d'un projet (teinte la plus proche, sans doublon ; sous-codes en nuances) */
 function harmonizeColors(o) {
-  const kids = pid => o.codes.filter(c => (c.parentId || null) === pid).sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9) || String(a.name).localeCompare(b.name, 'fr'));
+  const codes = (o.codes || []).filter(c => c && typeof c === 'object');
+  const ids = new Set(codes.map(c => c.id));
+  // un parent introuvable (ou soi-même) : le code est traité comme un code de premier niveau
+  const par = c => c.parentId && c.parentId !== c.id && ids.has(c.parentId) ? c.parentId : null;
+  const kids = pid => codes.filter(c => par(c) === pid).sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9) || String(a.name).localeCompare(String(b.name), 'fr'));
+  for (const c of codes) if (!/^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(String(c.color || ''))) c.color = '#888888';
   const top = kids(null), pairs = [];
   top.forEach((c, i) => PALETTE.forEach((p, j) => pairs.push([hueDist(c.color, p), i, j])));
   pairs.sort((a, b) => a[0] - b[0]);
   const got = new Map(), taken = new Set();
   for (const [, i, j] of pairs) { if (got.has(i) || taken.has(j)) continue; got.set(i, PALETTE[j]); taken.add(j); }
   top.forEach((c, i) => { c.color = got.get(i) || nuance(PALETTE[i % PALETTE.length], Math.floor(i / PALETTE.length) - 1); });
-  const down = p => kids(p.id).forEach((c, k) => { c.color = nuance(p.color, k); down(c); });
+  const seen = new Set();
+  const down = p => { if (seen.has(p.id)) return; seen.add(p.id); kids(p.id).forEach((c, k) => { if (!seen.has(c.id)) c.color = nuance(p.color, k); down(c); }); };
   top.forEach(down);
 }
 function docOrder(id) { return P.documents.findIndex(d => d.id === id); }

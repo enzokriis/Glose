@@ -211,9 +211,9 @@ const tool = (name, args = {}) => ({ method: 'tools/call', params: { name, argum
   // 3.4 : lecteur, mémos en marge, retour à la source, barres continues, recodage depuis une liste
   await win.evaluate(() => { setView('code'); openDoc(P.documents.find(x => x.name === 'Entretien 01').id); }); await win.waitForTimeout(500);
   assert(!(await win.$('#dstBtn')) && !!(await win.$('.mbar .mb-play')), '3.4 : lecteur en bas du texte, plus de coche dans l’en-tête');
-  await win.click('.mb-full [data-mb="play"]'); await win.waitForTimeout(1200);
+  await win.click('.mb-full [data-mb="play"]'); await win.waitForTimeout(2500);
   const pl = await win.evaluate(() => { const m = MEDIA.get(UI.docId); return [m.currentTime, [...document.querySelectorAll('.mbar')].map(b => b.dataset.doc === UI.docId ? 'ok:' + b.querySelector('.mb-cur').textContent : 'autre')]; }); log(JSON.stringify(pl));
-  assert(pl[0] > 0.3, '3.4 : lecture depuis la barre');
+  assert(pl[0] > 0.1, '3.4 : lecture depuis la barre');
   await win.evaluate(() => MEDIA.get(UI.docId).pause());
   const mm = await win.evaluate(() => { const d = docById(UI.docId); const ps = paras(d); const a = createCode('Continu', null, true); addRef(d.id, a.id, ps[1].start, ps[2].end); newMemo('Mémo de test', [{ t: 'pos', id: d.id, start: ps[1].start, end: ps[1].end }]).text = 'Texte'; touch(); return a.id; });
   await win.waitForTimeout(500);

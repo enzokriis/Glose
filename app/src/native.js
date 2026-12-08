@@ -66,8 +66,11 @@ function rememberRecent(dir) {
 }
 /* vignette d'un projet récent : les couleurs de ses codes les plus employés */
 function noteRecentColors() {
+  try { noteRecentColors0(); } catch (e) { console.error('vignette du projet récent', e); }
+}
+function noteRecentColors0() {
   if (!P || !FS.dir?.native) return;
-  const n = new Map(); for (const r of P.refs) { let c = codeById(r.codeId); while (c?.parentId) c = codeById(c.parentId); if (c) n.set(c.id, (n.get(c.id) || 0) + 1); }
+  const n = new Map(); for (const r of P.refs) { let c = codeById(r.codeId), k = 0; while (c?.parentId && k++ < 50) { const p = codeById(c.parentId); if (!p || p === c) break; c = p; } if (c) n.set(c.id, (n.get(c.id) || 0) + 1); }
   const cols = [...n.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id]) => codeById(id).color);
   const l = recentList(); const r = l.find(x => x.path === FS.dir.path); if (!r) return;
   r.cols = cols; localStorage.setItem('glose:recent', JSON.stringify(l));

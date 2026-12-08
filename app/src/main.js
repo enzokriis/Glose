@@ -56,9 +56,17 @@ async function showStart() {
     <p class="muted small ver">Glose ${APP_VERSION} · <a class="lnk" data-act="help">aide</a>${NATIVE ? ' · <a class="lnk" data-act="manual">mode d’emploi</a>' : ''}</p>
   </div>`;
   const go = () => { S.style.display = 'none'; renderAll(); if (!localStorage.getItem('glose:toured') && FS.mode !== 'demo') setTimeout(() => startTour(), 400); };
-  const openNative = async dir => { if (await openProject(dir)) go(); };
+  // ouverture : « Ouverture de … » pendant le chargement ; une erreur est toujours affichée (jamais un clic sans effet)
+  const opening = (on, name) => { S.classList.toggle('busy', !!on); const b = $('.sbox', S); if (b) b.setAttribute('aria-busy', on ? 'true' : 'false'); if (on) toast(`Ouverture de « ${name} »…`, '', 60000); else { const t = $('#toast'); if (t && /^Ouverture de/.test(t.textContent)) t.className = ''; } };
+  const openNative = async dir => {
+    if (S.classList.contains('busy')) return;
+    opening(true, dir.name);
+    try { const ok = await openProject(dir); opening(false); if (ok) go(); }
+    catch (e) { opening(false); console.error('ouverture du projet', e); openFailed(dir, e); }
+  };
   $$('[data-recent]').forEach(b => b.onclick = async () => {
-    const r = recents[+b.dataset.recent]; const st = await NATIVE.stat(r.path);
+    const r = recents[+b.dataset.recent]; let st = null;
+    try { st = await NATIVE.stat(r.path); } catch (e) { console.error(e); }
     if (!st) { toast(`Dossier introuvable : ${r.path}`, 'err', 6000); localStorage.setItem('glose:recent', JSON.stringify(recents.filter(x => x !== r))); return showStart(); }
     openNative(new NDir(r.path));
   });
@@ -112,6 +120,12 @@ function newProjectDialog(defName, cb, onCancel) {
 async function lockOrWarn(o) {
   if (await acquireLock(o.id)) return true;
   return askConfirm('Projet déjà ouvert', 'Ce projet semble déjà ouvert dans une autre fenêtre. Travailler dans deux fenêtres en même temps ferait perdre des modifications. Fermez l’autre fenêtre puis réessayez.', { ok: 'Ouvrir quand même (déconseillé)', danger: true });
+}
+/* une ouverture qui échoue : le dire clairement, avec la cause et une issue (sauvegardes) */
+function openFailed(dir, e) {
+  const msg = String(e?.message || e || 'erreur inconnue').slice(0, 300);
+  askConfirm('Impossible d’ouvrir le projet', `« ${dir?.name || 'Ce projet'} » n’a pas pu être ouvert : ${msg}. Vos fichiers ne sont pas modifiés. Vous pouvez réessayer, ou rouvrir une sauvegarde : Glose en garde dans le dossier « ${BACKUP_DIR} » du projet.`, { ok: 'Voir les sauvegardes', cancel: 'Fermer' })
+    .then(go => { if (go && dir) { FS.dir = dir; FS.mode = 'fs'; showBackups(true); } });
 }
 async function openProject(dir) {
   if (P && FS.mode !== 'demo') await closeProject(true);
@@ -320,7 +334,7 @@ NATIVE?.onMenu(async (cmd, arg) => {
   if (needP && !P) return;
   switch (cmd) {
     case 'newProject': case 'openProject': { try { const d = await showDirectoryPicker(); if (await openProject(d)) { $('#start').style.display = 'none'; renderAll(); } } catch (e) { if (e.name !== 'AbortError') toast(e.message, 'err'); } break; }
-    case 'openRecent': { const st = await NATIVE.stat(arg); if (!st) { toast('Dossier introuvable : ' + arg, 'err'); break; } if (await openProject(new NDir(arg))) { $('#start').style.display = 'none'; renderAll(); } break; }
+    case 'openRecent': { const st = await NATIVE.stat(arg); if (!st) { toast('Dossier introuvable : ' + arg, 'err'); break; } try { if (await openProject(new NDir(arg))) { $('#start').style.display = 'none'; renderAll(); } } catch (e) { console.error('ouverture du projet', e); openFailed(new NDir(arg), e); } break; }
     case 'clearRecent': localStorage.setItem('glose:recent', '[]'); NATIVE.setRecentMenu([]); break;
     case 'save': if (await save(true)) toast('Enregistré'); break;
     case 'reveal': if (FS.dir?.native) NATIVE.showItem(pjoin(FS.dir.path, PROJECT_FILE)); break;

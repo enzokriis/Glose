@@ -1,10 +1,12 @@
 // Glose 4.0 : migration des couleurs, légende repliée, fenêtre de codage, horodatages, pluriels, verre
 const { _electron: electron } = require('playwright'); const fs = require('fs');
-const APP = '/home/claude/glose-app', ELECTRON = require(require.resolve('electron', { paths: [APP] }));
+const path = require('path'), os = require('os');
+const APP = process.env.GLOSE_APP || '/home/claude/glose-app', ELECTRON = require(require.resolve('electron', { paths: [APP] }));
+const TMP = (process.platform === 'win32' ? os.tmpdir().replace(/\\/g, '/') : '/tmp') + '/g40';
 let ok = 0, ko = 0; const T = (c, m, x) => { if (c) { ok++; console.log('✓ ' + m); } else { ko++; console.log('✗ ' + m + (x !== undefined ? ' ' + JSON.stringify(x) : '')); } };
 (async () => {
-  const UD = '/tmp/da/ud-e40'; fs.rmSync(UD, { recursive: true, force: true });
-  const app = await electron.launch({ executablePath: ELECTRON, args: [APP, '--no-sandbox', `--user-data-dir=${UD}`] });
+  fs.rmSync(TMP, { recursive: true, force: true }); fs.mkdirSync(TMP, { recursive: true }); const UD = TMP + '/ud';
+  const app = await electron.launch({ timeout: 90000, executablePath: ELECTRON, args: [APP, '--no-sandbox', `--user-data-dir=${UD}`] });
   const win = await app.firstWindow(); await win.waitForLoadState('domcontentloaded'); await win.setViewportSize({ width: 1440, height: 900 });
   const errs = []; win.on('pageerror', e => errs.push(String(e)));
   await win.evaluate(() => { localStorage.setItem('glose:toured', '1'); localStorage.setItem('glose:prefs', JSON.stringify({ updates: false })); localStorage.setItem('glose:lastVersion', APP_VERSION); localStorage.setItem('glose:lastRelease', APP_RELEASE); });
@@ -70,5 +72,35 @@ let ok = 0, ko = 0; const T = (c, m, x) => { if (c) { ok++; console.log('✓ ' +
   for (const v of ['code', 'search', 'ana', 'cases', 'method', 'export']) { await win.click(`#nav [data-view=${v}]`); await win.waitForTimeout(600); const t = await win.evaluate(() => document.getElementById('app').innerText); const m = t.match(/[^\n]{0,30}\(s\)[^\n]{0,20}/g); if (m) leaks.push(v + ': ' + m.slice(0, 3).join(' | ')); }
   T(!leaks.length, 'aucun « (s) » à l’écran', leaks);
   T(!errs.length, 'aucune erreur JavaScript', errs);
-  console.log(`${ok} ✓, ${ko} ✗`); await app.close(); process.exitCode = ko ? 1 : 0;
+  await app.close();
+
+  // 9. ouvrir depuis l'accueil un projet enregistré par Glose 3.9 (et un projet abîmé)
+  const FIX = path.join(__dirname, 'fixtures', 'projet-3.9.json');
+  const mkProj = (name, mut) => { const d = TMP + '/' + name; fs.mkdirSync(d, { recursive: true }); const o = JSON.parse(fs.readFileSync(FIX, 'utf8')); o.name = name; o.id = 'p-' + name.replace(/\W/g, ''); if (mut) mut(o); fs.writeFileSync(d + '/projet-glose.json', JSON.stringify(o)); return d; };
+  const P39 = mkProj('Projet these');
+  const PCYC = mkProj('Projet cycle', o => { o.codes[1].parentId = o.codes[1].id; o.codes[2].color = 'rgb(1,2,3)'; o.codes[3].parentId = o.codes[4].id; o.codes[4].parentId = o.codes[3].id; });
+  const PBAD = mkProj('Projet abime', o => { o.codes = 'pas une liste'; });
+  const open = async (dir) => {
+    const ud = TMP + '/ud-' + path.basename(dir).replace(/\W/g, '');
+    const a = await electron.launch({ timeout: 90000, executablePath: ELECTRON, args: [APP, '--no-sandbox', `--user-data-dir=${ud}`] });
+    const w = await a.firstWindow(); await w.waitForLoadState('domcontentloaded'); const er = []; w.on('pageerror', e => er.push(String(e)));
+    await a.evaluate(({ dialog }, d) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [d] }); dialog.showMessageBox = async () => ({ response: 0 }); }, dir);
+    await w.evaluate(d => { localStorage.setItem('glose:toured', '1'); localStorage.setItem('glose:prefs', JSON.stringify({ updates: false })); localStorage.setItem('glose:lastVersion', '3.9'); localStorage.setItem('glose:lastRelease', '3.9.1'); localStorage.setItem('glose:recent', JSON.stringify([{ path: d, name: d.split('/').pop(), t: Date.now() - 3600e3 }])); }, dir);
+    await w.reload(); await w.waitForLoadState('domcontentloaded'); await w.waitForTimeout(1500);
+    await w.evaluate(async () => { closeModal?.(); await NATIVE.pickDir(); }); await w.waitForTimeout(300);
+    await w.click('[data-recent="0"]');
+    await w.waitForFunction(() => document.getElementById('start').style.display === 'none' || /Impossible d’ouvrir/.test(document.getElementById('dlg')?.innerText + document.getElementById('modal')?.innerText), null, { timeout: 30000 }).catch(() => { });
+    const st = await w.evaluate(() => ({ start: document.getElementById('start').style.display, opened: !!P && FS.mode === 'fs', pal: P?.palette, top: P ? P.codes.filter(c => !c.parentId || !codeById(c.parentId)).length : 0, inPal: P ? P.codes.filter(c => !c.parentId).every(c => PALETTE.includes(c.color) || /^#/.test(c.color)) : null, app: getComputedStyle(document.getElementById('app')).visibility, msg: (document.getElementById('dlg')?.innerText || '') + (document.getElementById('modal')?.innerText || '') }));
+    const bk = fs.existsSync(dir + '/sauvegardes-glose') ? fs.readdirSync(dir + '/sauvegardes-glose') : [];
+    await a.close(); return { ...st, bk, er };
+  };
+  const r1 = await open(P39);
+  T(r1.opened && r1.start === 'none' && r1.app === 'visible', 'projet de la 3.9 : s’ouvre d’un clic dans les projets récents', r1);
+  T(r1.pal === 4 && r1.bk.some(f => /avant-glose-4/.test(f)), 'projet de la 3.9 : couleurs converties, sauvegarde « avant-glose-4 » faite', { pal: r1.pal, bk: r1.bk });
+  T(!r1.er.length, 'projet de la 3.9 : aucune erreur', r1.er);
+  const r2 = await open(PCYC);
+  T(r2.opened && r2.start === 'none', 'projet aux données inhabituelles (code parent de lui-même, cycle, couleur rgb) : s’ouvre quand même', r2);
+  const r3 = await open(PBAD);
+  T(!r3.opened && /Impossible d’ouvrir le projet/.test(r3.msg), 'projet abîmé : un message clair au lieu d’un clic sans effet', { msg: r3.msg.slice(0, 160), start: r3.start });
+  console.log(`${ok} ✓, ${ko} ✗`); process.exitCode = ko ? 1 : 0;
 })().catch(e => { console.error(e); process.exitCode = 1; });

@@ -22,11 +22,11 @@
   --ink:#24221f; --txt:#2b2926; --ink2:#4f4b46; --mute:#736f69; --faint:#a9a59e;
   --line:rgba(36,32,28,.08); --line2:rgba(36,32,28,.13); --line3:rgba(36,32,28,.05);
   --fill:rgba(36,32,28,.05); --fill2:rgba(36,32,28,.08); --hover:rgba(36,32,28,.045); --chip:rgba(36,32,28,.05);
-  --rub:#b04a33; --rub2:rgba(176,74,51,.10); --sel:rgba(176,74,51,.09);
+  --rub:#b04a33; --rub2:rgba(176,74,51,.10); --sel:rgba(176,74,51,.11);
   --acc:#b04a33; --acc2:rgba(176,74,51,.08); --accb:#24221f; --danger:#b04a33; --ok:#4f8f5a; --warn:#a86a1c; --warnbg:rgba(212,161,63,.12);
   --mark:rgba(212,161,63,.30); --flash:rgba(212,161,63,.22);
-  --window:#f1f0ec; --material:rgba(243,242,238,.72);
-  --glass:rgba(255,255,255,.42); --glass2:rgba(255,255,255,.75); --glasspop:rgba(253,252,250,.86); --solid:#fbfaf8; --seg-on:#fff;
+  --window:#efece6; --material:rgba(242,239,233,.90);
+  --glass:rgba(255,255,255,.66); --glass2:rgba(255,255,255,.82); --glasspop:rgba(253,252,250,.86); --solid:#fbfaf8; --seg-on:#fff;
   --rim:inset 0 .5px 0 rgba(255,255,255,.95),inset 0 0 0 .5px rgba(255,255,255,.35);
   --hair:0 0 0 .5px rgba(36,32,28,.09);
   --lift:0 1px 2px rgba(36,32,28,.05),0 10px 28px -16px rgba(36,32,28,.20);
@@ -52,8 +52,8 @@
   --fill:rgba(255,250,240,.06); --fill2:rgba(255,250,240,.10); --hover:rgba(255,250,240,.06); --chip:rgba(255,250,240,.07);
   --rub:#de7a5f; --rub2:rgba(222,122,95,.14); --sel:rgba(222,122,95,.13); --acc:#de7a5f; --acc2:rgba(222,122,95,.12); --accb:#ece8e1; --danger:#e2836a;
   --mark:rgba(212,161,63,.30); --flash:rgba(212,161,63,.20);
-  --window:#1a1917; --material:rgba(28,27,25,.74);
-  --glass:rgba(255,250,240,.055); --glass2:rgba(255,250,240,.09); --glasspop:rgba(40,38,36,.86); --solid:#272624; --seg-on:#46433f;
+  --window:#1b1a18; --material:rgba(29,27,25,.88);
+  --glass:rgba(255,250,240,.07); --glass2:rgba(255,250,240,.10); --glasspop:rgba(40,38,36,.86); --solid:#272624; --seg-on:#46433f;
   --rim:inset 0 .5px 0 rgba(255,255,255,.10),inset 0 0 0 .5px rgba(255,255,255,.05);
   --hair:0 0 0 .5px rgba(0,0,0,.45);
   --lift:0 1px 2px rgba(0,0,0,.25),0 10px 28px -16px rgba(0,0,0,.55);
@@ -378,3 +378,14 @@
 :root #codeColor{width:22px;height:22px;border:0;padding:0;border-radius:50%;background:none;cursor:pointer}
 /* accueil : l'interface vide ne transparaît pas derrière la fenêtre de bienvenue */
 :root body:has(#start[style*="flex"]) #app{visibility:hidden}
+
+/* colonne de gauche : un panneau clair et net, posé sur la fenêtre (pas un voile gris) */
+:root #left{box-shadow:inset 0 .5px 0 rgba(255,255,255,.9),0 0 0 .5px rgba(36,32,28,.10),0 1px 2px rgba(36,32,28,.05),0 12px 30px -18px rgba(36,32,28,.28)}
+:root.dark #left{box-shadow:inset 0 .5px 0 rgba(255,255,255,.08),0 0 0 .5px rgba(0,0,0,.5),0 12px 30px -18px rgba(0,0,0,.6)}
+:root .lsec.codes{border-top-color:var(--line2)}
+/* un peu plus de présence : surlignages, pastilles de code */
+:root .cnode i,:root .pi i,:root .legpop i{width:10px!important;height:10px!important}
+/* ouverture d'un projet en cours */
+:root #start.busy .sbox{pointer-events:none}
+:root #start.busy .recents,:root #start.busy .srow{opacity:.55;transition:opacity .2s}
+:root #start.busy{cursor:progress}
