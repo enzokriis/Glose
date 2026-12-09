@@ -4,6 +4,9 @@
 
 - Liste des sources : chaque indicateur a son icône (ondes sonores : média associé ; masque : pseudonymisée ; cercle barré : non citable ; robot barré : exclue de Claude). Depuis la 4.0, tous montraient un masque
 - Colonne des sources : le filtre « Toutes / À traiter / ✓ » et le champ « Filtrer les sources » retrouvent leurs marges (ils touchaient les bords)
+- Écrans pleine largeur (Analyses et ses outils, Recherche, Cas, Méthode, Exports) : le contenu est centré dans une colonne (1 200 px ; 900 px pour la Recherche, le Journal et la Fiabilité), au lieu d’être collé à gauche sur un grand écran
+- Cartes de passage (inspecteur d’un code, listes de passages) : l’en-tête (code, source, § et locuteur) passe à la ligne au lieu de déborder sur le texte ; « ± contexte » et « citer » ne se touchent plus
+- Inspecteur d’un code : le nuancier tient sur une ligne ; la pastille « autre couleur » est ronde
 
 ## 4.0.1
 
