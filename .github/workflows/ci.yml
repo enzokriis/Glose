@@ -61,6 +61,12 @@ jobs:
         timeout-minutes: 12
         run: node e2e31.js
         env: { GLOSE_APP: '${{ github.workspace }}/desktop', GLOSE_CORPUS: '${{ github.workspace }}/app/testcorpus', GLOSE_EXT: '${{ github.workspace }}/claude-extension/server/index.js', GLOSE_SHOTS: '${{ runner.temp }}/shots' }
+      - name: "Tests de bout en bout (correctifs d’interface)"
+        if: always()
+        working-directory: e2e
+        timeout-minutes: 10
+        run: node e2e41.js
+        env: { GLOSE_APP: '${{ github.workspace }}/desktop' }
       - name: "Tests de bout en bout (Glose 4 : apparence, ouverture des projets 3.9)"
         if: always()
         working-directory: e2e

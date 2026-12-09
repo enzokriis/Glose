@@ -1,6 +1,6 @@
 {
   "name": "glose",
-  "version": "4.0.2",
+  "version": "4.1.0",
   "description": "Glose — analyse qualitative de données textuelles",
   "main": "main.js",
   "keywords": [],
@@ -16,5 +16,6 @@
     "tesseract.js": "^7.0.0"
   },
   "productName": "Glose",
-  "private": true
+  "private": true,
+  "gloseShell": 2
 }

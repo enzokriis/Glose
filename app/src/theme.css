@@ -420,3 +420,9 @@
 :root #codeColor::-webkit-color-swatch-wrapper{padding:0}
 :root #codeColor::-webkit-color-swatch{border:0;border-radius:50%;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.15)}
 :root #codeColor{width:18px;height:18px;flex:none}
+/* mises à jour : correctif ou mise à jour complète */
+:root .upkind{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;margin:0 0 12px;font:400 var(--t-ui)/1.4 var(--sans);color:var(--ink2)}
+:root .upkind .upk{flex:none;font:600 11.5px var(--sans);padding:3px 9px;border-radius:99px}
+:root .upkind.patch{background:rgba(95,163,106,.10)} :root .upkind.patch .upk{background:rgba(95,163,106,.18);color:#3d7a48}
+:root .upkind.full{background:var(--rub2)} :root .upkind.full .upk{background:rgba(176,74,51,.16);color:var(--rub)}
+:root.dark .upkind.patch .upk{color:#8fd39b}

@@ -21,6 +21,40 @@ function saveState() { if (!win || win.isDestroyed()) return; try { fs.writeFile
 const isWin = process.platform === 'win32';
 const hasMica = isWin && (Number(String(os.release()).split('.')[2]) || 0) >= 22621;
 const glassWanted = () => (isMac || hasMica) && !nativeTheme.prefersReducedTransparency && !process.env.GLOSE_SANS_VERRE;
+/* ---------- correctifs de l'interface (4.1) ----------
+   Glose a deux couches : l'enveloppe (cette fenêtre, l'accès aux fichiers, Electron) et l'interface (un seul fichier,
+   app/index.html). Un correctif remplace l'interface seule, sans retélécharger l'application. Il est publié avec la
+   version sur GitHub (fiche latest.json : adresse, taille, empreinte SHA-256, niveau d'enveloppe requis) ; il n'est
+   installé que sur le clic de l'utilisateur, n'est accepté que s'il vient du dépôt de Glose, que son empreinte
+   correspond et qu'il a été construit pour cette enveloppe. Si l'interface corrigée ne démarre pas, Glose revient de
+   lui-même à l'interface d'origine. */
+const crypto = require('crypto');
+const SHELL = require('./package.json').gloseShell || 1;          // niveau de l'enveloppe : change quand main.js, preload.js ou Electron changent
+const UI_DIR = () => path.join(app.getPath('userData'), 'interface');
+const UI_STATE = () => path.join(UI_DIR(), 'etat.json');
+const SIGN_KEY = null;                                              // clé publique Ed25519 (PEM) : si elle est fixée, une signature est exigée en plus de l'empreinte
+const readUiState = () => { try { return JSON.parse(fs.readFileSync(UI_STATE(), 'utf8')); } catch { return {}; } };
+const writeUiState = o => { fs.mkdirSync(UI_DIR(), { recursive: true }); fs.writeFileSync(UI_STATE(), JSON.stringify(o, null, 2)); };
+const vcmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
+let uiNotice = null;   // message pour l'interface au démarrage (correctif annulé)
+/* l'interface à charger : le correctif installé s'il est valide, sinon celle d'origine */
+function pickUi() {
+  const bundled = { file: path.join(__dirname, 'app', 'index.html'), manual: path.join(__dirname, 'app', 'mode-emploi.pdf'), version: app.getVersion(), patched: false };
+  const st = readUiState(); const c = st.current;
+  if (!c) return bundled;
+  const drop = why => { st.current = null; st.pending = false; if (why) st.bad = c.version; writeUiState(st); try { fs.rmSync(path.join(UI_DIR(), c.version), { recursive: true, force: true }); } catch { } return bundled; };
+  if (st.pending) { uiNotice = { reverted: c.version, why: 'n’a pas pu démarrer' }; return drop(true); }   // le lancement précédent n'a jamais confirmé
+  if (c.shell !== SHELL || vcmp(c.version, app.getVersion()) <= 0) return drop(false);                      // enveloppe changée ou plus récente : le correctif n'a plus lieu d'être
+  const file = path.join(UI_DIR(), c.version, 'index.html');
+  try { const data = fs.readFileSync(file); if (sha256(data) !== c.sha256 || !sigOk(data, c.sig)) { uiNotice = { reverted: c.version, why: 'a été modifié sur le disque' }; return drop(true); } }
+  catch { return drop(false); }
+  const manual = path.join(UI_DIR(), c.version, 'mode-emploi.pdf');
+  st.pending = true; writeUiState(st);
+  return { file, manual: fs.existsSync(manual) ? manual : bundled.manual, version: c.version, patched: true };
+}
+const sha256 = b => crypto.createHash('sha256').update(b).digest('hex');
+const sigOk = (data, sig) => { if (!SIGN_KEY) return true; try { return !!sig && crypto.verify(null, data, SIGN_KEY, Buffer.from(sig, 'base64')); } catch { return false; } };
+let UI = null;
 const solidBg = () => nativeTheme.shouldUseDarkColors ? '#1a1917' : '#f1f0ec';
 function applyGlass() {
   if (!win || win.isDestroyed()) return;
@@ -46,7 +80,8 @@ function createWindow() {
   });
   if (st.max) win.maximize();
   win.once('ready-to-show', () => win.show());
-  win.loadFile(path.join(__dirname, 'app', 'index.html'));
+  UI = pickUi();
+  win.loadFile(UI.file);
   // liens externes (zotero://, http…) : hors de l'application
   win.webContents.setWindowOpenHandler(({ url }) => { if (URL_OK.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { e.preventDefault(); if (URL_OK.test(url)) shell.openExternal(url); });
@@ -55,6 +90,7 @@ function createWindow() {
   win.on('close', e => {
     saveState();
     if (allowClose) return;
+    if (UI?.patched && readUiState().pending) return;   // interface corrigée qui n'a pas démarré : rien à enregistrer, on ferme
     e.preventDefault();
     let answered = false;
     const t = setTimeout(async () => {
@@ -122,20 +158,58 @@ function check(p, mode = 'rw') {
 const OPENABLE = /\.(docx?|pdf|md|txt|srt|vtt|json|tsv|csv|xlsx?|ods|odt|rtf|html?|mp3|m4a|wav|aac|ogg|opus|flac|webm|mp4|mov|m4v|png|jpe?g)$/i;
 const URL_OK = /^(https?:|mailto:|zotero:)/i;
 ipcMain.handle('glass', safe(async () => ({ on: glassWanted(), reduce: !!nativeTheme.prefersReducedTransparency })));
-ipcMain.handle('info', safe(async () => ({ host: os.hostname(), version: app.getVersion(), platform: process.platform, arch: app.runningUnderARM64Translation ? 'arm64' : process.arch, osVersion: process.getSystemVersion?.() || os.release(), home: os.homedir() })));
+ipcMain.handle('info', safe(async () => ({ host: os.hostname(), version: UI?.version || app.getVersion(), shellVersion: app.getVersion(), shell: SHELL, patched: !!UI?.patched, uiNotice, platform: process.platform, arch: app.runningUnderARM64Translation ? 'arm64' : process.arch, osVersion: process.getSystemVersion?.() || os.release(), home: os.homedir() })));
 /* mises à jour : on lit seulement la fiche de la dernière version publiée sur GitHub (aucune donnée envoyée) */
-const UPDATE_URL = 'https://github.com/enzokriis/glose/releases/latest/download/latest.json';
-ipcMain.handle('checkUpdate', safe(async () => {
+const UPDATE_URL = process.env.GLOSE_UPDATE_URL || 'https://github.com/enzokriis/glose/releases/latest/download/latest.json';
+const FROM_REPO = u => typeof u === 'string' && (/^https:\/\/github\.com\/enzokriis\/glose\//i.test(u) || (!!process.env.GLOSE_UPDATE_URL && u.startsWith(new URL(process.env.GLOSE_UPDATE_URL).origin + '/')));
+async function fetchSheet() {
   const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 12000);
   try {
     const r = await net.fetch(UPDATE_URL, { cache: 'no-store', signal: ctl.signal, headers: { 'User-Agent': 'Glose/' + app.getVersion() } });
     if (r.status === 404) return null;   // aucune version publiée
     if (!r.ok) throw new Error('réponse ' + r.status);
-    const o = await r.json();
-    const ok = u => typeof u === 'string' && /^https:\/\/github\.com\/enzokriis\/glose\//.test(u);
-    return { version: String(o.version || ''), date: o.date, notes: Array.isArray(o.notes) ? o.notes.map(String).slice(0, 30) : [], url_arm64: ok(o.url_arm64) ? o.url_arm64 : null, url_x64: ok(o.url_x64) ? o.url_x64 : null, page: ok(o.page) ? o.page : 'https://github.com/enzokriis/glose/releases/latest' };
+    return await r.json();
   } catch (e) { throw new Error(e.name === 'AbortError' ? 'pas de réponse (connexion ?)' : e.message); } finally { clearTimeout(t); }
+}
+/* un correctif est possible si la fiche en décrit un, construit pour cette enveloppe, venant du dépôt, plus récent que l'interface actuelle */
+const patchOf = o => { const u = o && o.ui; if (!u || u.shell !== SHELL || !FROM_REPO(u.url) || !/^[0-9a-f]{64}$/.test(u.sha256 || '') || !(u.size > 0 && u.size < 40e6)) return null; if (vcmp(u.version, UI?.version || app.getVersion()) <= 0) return null; if (SIGN_KEY && !u.sig) return null; return u; };
+ipcMain.handle('checkUpdate', safe(async () => {
+  const o = await fetchSheet(); if (!o) return null;
+  const ok = u => FROM_REPO(u) ? u : null;
+  const p = patchOf(o);
+  return { version: String(o.version || ''), date: o.date, notes: Array.isArray(o.notes) ? o.notes.map(String).slice(0, 30) : [], url_arm64: ok(o.url_arm64), url_x64: ok(o.url_x64), url_win: ok(o.url_win), page: ok(o.page) || 'https://github.com/enzokriis/glose/releases', patch: p ? { version: p.version, size: p.size + (p.manual?.size || 0) } : null };
 }));
+/* installer le correctif décrit par la fiche (relue ici : l'interface ne choisit pas l'adresse) */
+async function download(u, max) {
+  const r = await net.fetch(u, { cache: 'no-store', headers: { 'User-Agent': 'Glose/' + app.getVersion() } });
+  if (!r.ok) throw new Error('téléchargement refusé (' + r.status + ')');
+  const b = Buffer.from(await r.arrayBuffer()); if (b.length > max) throw new Error('fichier trop gros'); return b;
+}
+ipcMain.handle('installPatch', safe(async () => {
+  const p = patchOf(await fetchSheet()); if (!p) throw new Error('aucun correctif disponible pour cette version');
+  const html = await download(p.url, 40e6);
+  if (html.length !== p.size || sha256(html) !== p.sha256) throw new Error('le fichier reçu ne correspond pas à l’empreinte publiée');
+  if (!sigOk(html, p.sig)) throw new Error('signature invalide');
+  let pdf = null;
+  if (p.manual && FROM_REPO(p.manual.url) && /^[0-9a-f]{64}$/.test(p.manual.sha256 || '')) { try { const b = await download(p.manual.url, 80e6); if (sha256(b) === p.manual.sha256) pdf = b; } catch { } }
+  const dir = path.join(UI_DIR(), p.version); await fsp.mkdir(dir, { recursive: true });
+  await fsp.writeFile(path.join(dir, 'index.html'), html); if (pdf) await fsp.writeFile(path.join(dir, 'mode-emploi.pdf'), pdf);
+  const st = readUiState(); const prev = st.current?.version;
+  st.current = { version: p.version, shell: SHELL, sha256: p.sha256, sig: p.sig || null, installed: new Date().toISOString() }; st.pending = false; delete st.bad;
+  writeUiState(st);
+  if (prev && prev !== p.version) fsp.rm(path.join(UI_DIR(), prev), { recursive: true, force: true }).catch(() => { });
+  setTimeout(() => { if (!win || win.isDestroyed()) return; UI = pickUi(); win.loadFile(UI.file); }, 150);
+  return { version: p.version };
+}));
+/* revenir à l'interface d'origine */
+ipcMain.handle('revertPatch', safe(async () => {
+  const st = readUiState(); const v = st.current?.version; st.current = null; st.pending = false; writeUiState(st);
+  if (v) fsp.rm(path.join(UI_DIR(), v), { recursive: true, force: true }).catch(() => { });
+  setTimeout(() => { if (!win || win.isDestroyed()) return; UI = pickUi(); win.loadFile(UI.file); }, 150);
+  return true;
+}));
+/* l'interface a démarré : le correctif est confirmé */
+ipcMain.handle('uiReady', safe(async () => { const st = readUiState(); if (st.pending) { st.pending = false; writeUiState(st); } const n = uiNotice; uiNotice = null; return n; }));
 ipcMain.handle('pickDir', safe(async (o = {}) => {
   const r = await dialog.showOpenDialog(win, { title: o.title, buttonLabel: o.buttonLabel, properties: ['openDirectory', 'createDirectory', 'promptToCreate'] });
   if (r.canceled) return null; grant(r.filePaths[0]); return r.filePaths[0];
@@ -164,7 +238,7 @@ ipcMain.handle('setRecentMenu', safe(async l => {
 }));
 ipcMain.handle('setTitle', safe(async t => { if (win) win.setTitle(t); }));
 ipcMain.handle('setDirty', safe(async d => { dirty = d; if (win && isMac) win.setDocumentEdited(!!d); }));
-ipcMain.handle('manualPath', safe(async () => path.join(__dirname, 'app', 'mode-emploi.pdf')));
+ipcMain.handle('manualPath', safe(async () => UI?.manual || path.join(__dirname, 'app', 'mode-emploi.pdf')));
 /* v3.1 : corbeille, presse-papiers riche, dossier d'échange avec Claude Desktop */
 ipcMain.handle('trash', safe(async p => { await shell.trashItem(check(p)); }));
 ipcMain.handle('clipWrite', safe(async o => {
@@ -264,7 +338,7 @@ function buildMenu() {
     { label: 'Installer l’extension dans Claude Desktop…', click: send('aiInstall') }] });
   T.push({ role: 'windowMenu', label: 'Fenêtre' });
   T.push({ role: 'help', label: 'Aide', submenu: [
-    { label: 'Mode d’emploi (PDF)', click: () => shell.openPath(path.join(__dirname, 'app', 'mode-emploi.pdf')) },
+    { label: 'Mode d’emploi (PDF)', click: () => shell.openPath(UI?.manual || path.join(__dirname, 'app', 'mode-emploi.pdf')) },
     { label: 'Aide rapide et raccourcis', accelerator: 'CmdOrCtrl+/', click: send('help') },
     { label: 'Visite guidée', click: send('tour') }, { type: 'separator' },
     { label: 'Signaler un problème ou une idée…', click: send('report') },

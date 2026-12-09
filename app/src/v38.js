@@ -30,7 +30,7 @@ function stPane(k) {
       stRow('Animations', 'Les transitions et le reflet d’un passage qui vient d’être codé.', stSeg('stAnim', [['auto', 'Comme le système'], ['on', 'Oui'], ['off', 'Non']], pr.anim || 'auto'))) +
       (NATIVE ? stGroup('Mises à jour', 'pc',
         stRow('Vérifier chaque jour', 'Glose demande seulement à GitHub le numéro de la dernière version ; rien d’autre n’est envoyé.', stSwitch('stUpd', pr.updates !== false)) +
-        stRow('Version installée', `Glose ${APP_VERSION}`, `<button class="btn sm" id="stUpdNow">Rechercher maintenant</button>`)) : '');
+        stRow('Version installée', `Glose ${esc(NINFO?.version || APP_RELEASE)}${NINFO?.patched ? ` <span class="muted">· correctif installé (application ${esc(NINFO.shellVersion)})</span>` : ''}`, `${NINFO?.patched ? '<button class="btn sm ghost" id="stUpdRevert" title="Retirer le correctif et revenir à la version de l’application">Revenir à l’origine</button>' : ''}<button class="btn sm" id="stUpdNow">Rechercher maintenant</button>`)) : '');
     case 'lecture': return stGroup('Texte des sources', 'pc',
       stRow('Taille du texte', '', `<div class="srange"><input type="range" id="stSize" min="13" max="22" step="0.5" value="${val('readSize', 16.5)}"><output id="stSizeV">${String(val('readSize', 16.5)).replace('.', ',')}</output></div>`) +
       stRow('Largeur de lecture', 'Une ligne de 60 à 80 signes se lit le plus confortablement.', `<div class="srange"><input type="range" id="stWidth" min="560" max="1200" step="20" value="${val('readWidth', 860)}"><output id="stWidthV">${val('readWidth', 860)}</output></div>`) +
@@ -86,6 +86,7 @@ function stBind(m, k) {
   seg('stMargin', v => set('margin', v, true));
   chk('stUpd', v => savePref('updates', v));
   const un = $('#stUpdNow', pane); if (un) un.onclick = () => checkUpdates(true);
+  const ur = $('#stUpdRevert', pane); if (ur) ur.onclick = async () => { if (!(await askConfirm('Revenir à la version d’origine ?', `Le correctif ${NINFO.version} sera retiré ; Glose redémarre avec la version ${NINFO.shellVersion} de l’application. Votre projet est enregistré et fermé avant.`, { ok: 'Revenir à l’origine' }))) return; closeModal(); if (P) await closeProject(true); await NATIVE.revertPatch(); };
   const sz = $('#stSize', pane); if (sz) sz.oninput = () => { $('#stSizeV', pane).textContent = String(sz.value).replace('.', ','); prev(); set('readSize', +sz.value, true); };
   const wd = $('#stWidth', pane); if (wd) wd.oninput = () => { $('#stWidthV', pane).textContent = wd.value; prev(); set('readWidth', +wd.value, true); };
   chk('stJust', v => { prev(); set('justify', v, true); });

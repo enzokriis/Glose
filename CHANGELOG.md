@@ -1,5 +1,15 @@
 # Journal des versions
 
+## 4.1.0
+
+Mise à jour complète (nouvelle enveloppe) : elle apprend à Glose à installer les correctifs d’interface en un clic.
+
+- Correctifs d’interface : Glose distingue désormais ses deux couches, l’application elle-même (enveloppe : fenêtre, accès aux fichiers, Electron, assistance locale) et son interface (un seul fichier). Quand une version ne change que l’interface, la fiche de version publie aussi ce fichier ; Glose le présente comme un « Correctif » (« s’installe en quelques secondes, sans retélécharger l’application ») avec « Installer et relancer ». Une version qui change l’enveloppe est présentée comme une « Mise à jour complète », à retélécharger
+- Sûreté : le correctif n’est installé que sur le clic ; il n’est accepté que s’il vient du dépôt de Glose, que sa taille et son empreinte SHA-256 correspondent à la fiche de version et qu’il a été construit pour cette enveloppe (niveau d’enveloppe « gloseShell ») ; une signature Ed25519 est prévue (activée quand une clé est enregistrée dans le dépôt). Le projet est enregistré et fermé avant l’installation ; le mode d’emploi est mis à jour avec
+- Retour arrière : une interface corrigée qui ne confirme pas son démarrage est écartée au lancement suivant (Glose revient à l’interface d’origine et le signale) ; un correctif modifié sur le disque est écarté aussi ; une telle interface n’empêche jamais de fermer la fenêtre. Réglages › Général indique le correctif installé et propose « Revenir à l’origine »
+- Publication : un garde-fou refuse de publier si l’enveloppe a changé depuis la version précédente sans que son niveau ait été relevé
+- Tests : installation, lancement suivant, retour à l’origine, correctif défectueux, fichier modifié, empreinte fausse, enveloppe différente (e2e41, aussi sur Mac et Windows)
+
 ## 4.0.2
 
 - Liste des sources : chaque indicateur a son icône (ondes sonores : média associé ; masque : pseudonymisée ; cercle barré : non citable ; robot barré : exclue de Claude). Depuis la 4.0, tous montraient un masque

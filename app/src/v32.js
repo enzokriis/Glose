@@ -100,9 +100,30 @@ async function checkUpdates(manual) {
   if (!manual && p.skip === info.version) return;
   const win = i.platform === 'win32';
   const url = (win ? info.url_win : i.arch === 'arm64' ? info.url_arm64 : info.url_x64) || info.page;
+  const when = info.date ? ` · publiée le ${esc(new Date(info.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }))}` : '';
+  const notes = info.notes?.length ? `<h4>Nouveautés</h4><ul class="small">${info.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : '';
+  if (info.patch) {
+    // correctif : l'interface seule, installée sur le clic, sans retélécharger l'application
+    const mo = Math.max(1, Math.round(info.patch.size / 1e6));
+    openModal(`Correctif Glose ${info.version}`, `
+      <div class="upkind patch"><span class="upk">Correctif</span><span>S’installe en quelques secondes, sans retélécharger l’application (${mo} Mo).</span></div>
+      <p>Vous utilisez la version ${esc(cur)}${when}.</p>${notes}
+      <p class="small muted">Glose enregistre et ferme votre projet, installe le correctif, puis redémarre : vous rouvrez le projet d’un clic. En cas de problème au démarrage, Glose revient de lui-même à la version actuelle.</p>
+      <div class="btnrow"><button class="btn primary" id="upPatch">Installer et relancer</button><button class="btn" id="upLater">Plus tard</button><button class="btn ghost" id="upSkip">Ignorer cette version</button></div>`, m => {
+      $('#upPatch', m).onclick = async e => {
+        const b = e.currentTarget; b.disabled = true; b.textContent = 'Installation…';
+        try { if (P) await closeProject(true); await NATIVE.installPatch(); }
+        catch (err) { b.disabled = false; b.textContent = 'Installer et relancer'; toast('Le correctif n’a pas pu être installé : ' + err.message + '. Vous pouvez télécharger la version complète.', 'err', 9000); if (!P) showStart(); }
+      };
+      $('#upLater', m).onclick = closeModal;
+      $('#upSkip', m).onclick = () => { savePref('skip', info.version); closeModal(); };
+    });
+    return;
+  }
+  // mise à jour complète : l'application elle-même change, il faut la retélécharger
   openModal(`Glose ${info.version} est disponible`, `
-    <p>Vous utilisez la version ${esc(cur)}${info.date ? ` · nouvelle version publiée le ${esc(new Date(info.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }))}` : ''}.</p>
-    ${info.notes?.length ? `<h4>Nouveautés</h4><ul class="small">${info.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
+    <div class="upkind full"><span class="upk">Mise à jour complète</span><span>Cette version modifie l’application elle-même : il faut la retélécharger (environ 470 Mo).</span></div>
+    <p>Vous utilisez la version ${esc(cur)}${when}.</p>${notes}
     <div class="box small"><b>Installer</b><ol>${win ? '<li>Téléchargez l’archive Windows.</li><li>Quittez Glose, puis extrayez l’archive au même endroit que l’ancienne version en remplaçant le dossier « Glose » (vos raccourcis continuent de fonctionner).</li>' : `<li>Téléchargez l’archive (${i.arch === 'arm64' ? 'Mac Apple Silicon' : 'Mac Intel'}) puis ouvrez-la.</li><li>Quittez Glose et glissez la nouvelle Glose.app dans Applications, en remplaçant l’ancienne.</li>`}<li>Vos projets ne bougent pas : ils sont dans vos dossiers.</li></ol></div>
     <div class="btnrow"><button class="btn primary" id="upGo">Télécharger</button><button class="btn" id="upLater">Plus tard</button><button class="btn ghost" id="upSkip">Ignorer cette version</button></div>`, m => {
     $('#upGo', m).onclick = () => { NATIVE.openExternal(url); closeModal(); toast('Téléchargement lancé dans votre navigateur', '', 5000); };
@@ -123,6 +144,7 @@ function askUpdateConsent() {
    À la première ouverture après une mise à jour : la version, une phrase, les nouveautés principales en cartes (avec un
    bouton qui y mène), les améliorations plus petites, et — si l'on a sauté des versions — ce qu'elles apportaient. */
 const NEWS = {
+  '4.1': { title: 'Correctifs en un clic', lead: 'Désormais, quand une version ne change que l’interface, elle s’installe en quelques secondes, sans retélécharger Glose.', items: ['Mises à jour : un correctif est présenté comme tel (« s’installe en quelques secondes »), une mise à jour complète aussi (« à retélécharger ») ; rien ne s’installe sans votre clic', 'Un correctif n’est accepté que s’il vient du dépôt de Glose et que son empreinte correspond ; le mode d’emploi suit', 'Si un correctif ne démarrait pas, Glose reviendrait de lui-même à la version précédente ; Réglages › Général permet aussi de revenir à l’origine', 'Cette version-ci est une mise à jour complète : c’est elle qui apprend à Glose à installer les correctifs'] },
   '4.0.2': { title: 'Finitions', items: ['Écrans d’analyse, de recherche, des cas, de méthode et d’export centrés dans une colonne, au lieu d’être collés à gauche', 'Cartes de passage : l’en-tête passe à la ligne au lieu de déborder sur le texte', 'Liste des sources : une icône par indicateur (média, pseudonymisée, non citable, exclue de Claude) ; le filtre d’état retrouve ses marges', 'Inspecteur d’un code : le nuancier tient sur une ligne'] },
   '4.0.1': { title: 'Correctifs', lead: 'L’ouverture des projets est plus sûre, l’affichage plus net et plus rapide.', items: ['Ouvrir un projet depuis l’accueil : « Ouverture de… » pendant le chargement, et un message clair (avec accès aux sauvegardes) si le projet ne peut pas être ouvert — plus jamais un clic sans effet', 'Projets aux données inhabituelles (un code rangé sous lui-même, des couleurs non standard) : ils s’ouvrent normalement', 'Colonne de gauche plus claire et plus nette ; fenêtre plus chaude sous la translucidité de macOS ; surlignages un peu plus présents', 'Longs entretiens : défilement et affichage plus rapides', 'Mode sombre : titres du livre de codes et bouton principal accordés'] },
   '4.0': { title: 'Une nouvelle allure', lead: 'Glose change de visage : plus calme, plus net, fait pour lire et coder des heures. Vos projets et vos codages ne changent pas.',

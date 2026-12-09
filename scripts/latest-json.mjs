@@ -13,5 +13,14 @@ const notes = sec.split('\n').filter(l => /^\s*[-*] /.test(l)).map(l => l.replac
 const base = `https://github.com/enzokriis/glose/releases/download/v${v}/`;
 const out = { version: v, date: new Date().toISOString().slice(0, 10), notes, url_arm64: base + `Glose-${v}-Mac-AppleSilicon.zip`, url_win: base + `Glose-${v}-Windows.zip`, page: `https://github.com/enzokriis/glose/releases/tag/v${v}` };
 fs.mkdirSync(path.join(ROOT, 'release'), { recursive: true });
+/* correctif : l'interface seule (un fichier) et le mode d'emploi, pour les applications dont l'enveloppe a le même niveau */
+import crypto from 'node:crypto';
+const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'desktop/package.json'), 'utf8'));
+const sha = b => crypto.createHash('sha256').update(b).digest('hex');
+const html = fs.readFileSync(path.join(ROOT, 'app/dist/Glose.html')), pdf = fs.readFileSync(path.join(ROOT, 'docs/Glose-mode-emploi.pdf'));
+fs.writeFileSync(path.join(ROOT, `release/Glose-interface-${v}.html`), html);
+const key = process.env.GLOSE_SIGN_KEY;   // clé privée Ed25519 (PEM), facultative : secret du dépôt
+out.ui = { version: v, shell: pkg.gloseShell || 1, url: base + `Glose-interface-${v}.html`, size: html.length, sha256: sha(html), sig: key ? crypto.sign(null, html, key).toString('base64') : undefined,
+  manual: { url: base + 'Glose-mode-emploi.pdf', size: pdf.length, sha256: sha(pdf) } };
 fs.writeFileSync(path.join(ROOT, 'release/latest.json'), JSON.stringify(out, null, 2));
 console.log(JSON.stringify(out, null, 2));

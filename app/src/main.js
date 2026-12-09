@@ -517,4 +517,10 @@ setInterval(() => { if (P && FS.mode !== 'demo' && Date.now() - SAVE.lastBackup 
 // le moteur de lecture des PDF est installé à son premier usage (voir build.mjs)
 document.getElementById('pname').onclick = async () => { if (!P) return; const n = await askText('Nom du projet', P.name); if (n) { P.name = n.trim(); document.title = P.name + ' — Glose'; NATIVE?.setTitle(P.name + ' — Glose'); touch(); renderTop(); } };
 showStart();
+/* correctifs : l'interface signale qu'elle a démarré (sinon Glose reviendra à l'interface d'origine au prochain lancement) */
+let NINFO = null;
+if (NATIVE) {
+  NATIVE.info().then(i => { NINFO = i; }).catch(() => { });
+  NATIVE.uiReady?.().then(n => { if (n?.reverted) setTimeout(() => toast(`Le correctif ${n.reverted} ${n.why} : Glose est revenu à la version d’origine.`, 'err', 10000), 1200); }).catch(() => { });
+}
 setTimeout(() => startup32().catch(e => console.warn('démarrage', e)), 1500);
