@@ -1,6 +1,6 @@
 {
   "name": "glose",
-  "version": "4.0.1",
+  "version": "4.0.2",
   "description": "Glose — analyse qualitative de données textuelles",
   "main": "main.js",
   "keywords": [],

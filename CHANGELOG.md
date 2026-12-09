@@ -1,6 +1,6 @@
 # Journal des versions
 
-## 4.0.2 (en préparation)
+## 4.0.2
 
 - Liste des sources : chaque indicateur a son icône (ondes sonores : média associé ; masque : pseudonymisée ; cercle barré : non citable ; robot barré : exclue de Claude). Depuis la 4.0, tous montraient un masque
 - Colonne des sources : le filtre « Toutes / À traiter / ✓ » et le champ « Filtrer les sources » retrouvent leurs marges (ils touchaient les bords)
