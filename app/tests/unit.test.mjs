@@ -11,7 +11,7 @@ g.window = g; g.localStorage = { getItem: () => null, setItem() { }, removeItem(
 const el = () => ({ style: {}, setAttribute() { }, appendChild() { }, classList: { add() { }, remove() { }, toggle() { } }, set textContent(v) { }, set className(v) { }, appendChild() { }, remove() { } });
 g.document = { addEventListener() { }, getElementById: () => el(), querySelector: () => el(), querySelectorAll: () => [], createElement: () => ({ style: {} }), body: { classList: { toggle() { } } } };
 const code = ['core', 'search'].map(n => fs.readFileSync(path.join(SRC, n + '.js'), 'utf8')).join('\n');
-(0, eval)(code + `\n;globalThis.G = { txtExtract, transcriptExtract, applyTextEdit, replaceRangeMinimal, paras, citeRef, migrate, newProject, foldedText, foldStr, pushUndo, undo, setP: v => { P = v; }, getP: () => P, SCHEMA, FS, undoLen: () => undoStack.length };`);
+(0, eval)(code + `\n;globalThis.G = { txtExtract, transcriptExtract, applyTextEdit, replaceRangeMinimal, paras, citeRef, migrate, newProject, foldedText, foldStr, pushUndo, undo, setP: v => { P = v; }, getP: () => P, SCHEMA, FS, undoLen: () => undoStack.length, nuance, PALETTE, PALETTE_ORDER };`);
 
 const G = g.G; function G0() { }
 G.FS.mode = 'demo';
@@ -119,4 +119,29 @@ test('édition : la mise en forme ne s’étend pas au texte saisi (appel de not
   const P = G.newProject('R', 'mixte'); P.documents.push({ id: 'r', name: 'R', text: 'Kanner. et qui a été appuyé par des collègues, qui a confirmé', marks: [{ s: 8, e: 45, t: 'sup' }, { s: 8, e: 45, t: 'i' }, { s: 0, e: 6, t: 'i' }, { s: 1, e: 3, t: 'sup' }] });
   const o = G.migrate(P);
   assert.deepEqual((o || P).documents[0].marks.map(m => m.t + m.s), ['i0', 'sup1']);
+});
+test('palette de 50 teintes : passage depuis la 4 (douze teintes)', () => {
+  const base = ['#3579b4', '#d68549', '#439458', '#964b78', '#cfa441', '#1f9197', '#c86678', '#595faf', '#869546', '#875ca5', '#886345', '#657383'];
+  const P = G.newProject('Pal', 'mixte'); P.palette = 4;
+  P.codes = base.map((c, i) => ({ id: 'c' + i, name: 'Code ' + i, color: c, order: i }));
+  P.codes.push({ id: 'd1', name: 'Doublon bleu', color: '#3579b4', order: 20 }, { id: 'd2', name: 'Treizième', color: G.nuance('#3579b4', 0), order: 21 }, { id: 'm', name: 'Couleur à moi', color: '#123456', order: 22 });
+  P.codes.push({ id: 's1', name: 'Sous-code choisi', parentId: 'c0', color: '#a7c3e0', order: 0 }, { id: 's2', name: 'Sous-code du doublon', parentId: 'd1', color: '#3579b4', order: 0 });
+  // la nuance n° 3 choisie à la main pour s1 doit rester : on la reprend de la fonction de l'application
+  P.codes.find(c => c.id === 's1').color = G.nuance('#3579b4', 3);
+  P.refs.push({ id: 'r', docId: 'x', codeId: 'c0', start: 0, end: 1 });
+  const o = G.migrate(P) || P;
+  const by = id => o.codes.find(c => c.id === id).color;
+  assert.deepEqual(base.map((_, i) => by('c' + i)), base, 'les douze teintes d’origine ne bougent pas');
+  const top = o.codes.filter(c => !c.parentId).map(c => c.color);
+  assert.equal(new Set(top).size, top.length, 'plus aucun doublon');
+  assert.equal(by('m'), '#123456', 'couleur choisie à la main : gardée');
+  assert.ok(top.filter(c => c !== '#123456').every(c => G.PALETTE.includes(c)) && G.PALETTE.length === 50 && new Set(G.PALETTE).size === 50);
+  assert.equal(by('s1'), G.nuance('#3579b4', 3), 'nuance choisie gardée quand le parent ne change pas');
+  assert.equal(by('s2'), G.nuance(by('d1'), 0), 'sous-code d’un code recoloré : nuance du nouveau parent');
+  assert.equal(o.palette, 5);
+  assert.ok(o.journal.some(j => /50 teintes : 2 codes/.test(j.text)), JSON.stringify(o.journal.map(j => j.text)));
+  // un projet déjà sans doublon : rien ne change, rien n'est signalé
+  const Q = G.newProject('Q', 'mixte'); Q.palette = 4; Q.codes = base.slice(0, 5).map((c, i) => ({ id: 'q' + i, name: 'Q' + i, color: c })); Q.refs.push({ id: 'r' });
+  const o2 = G.migrate(Q) || Q;
+  assert.deepEqual(o2.codes.map(c => c.color), base.slice(0, 5)); assert.ok(!o2.journal.some(j => /50 teintes/.test(j.text)));
 });

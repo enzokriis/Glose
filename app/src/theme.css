@@ -419,6 +419,11 @@
 /* nuancier : tient sur une ligne ; pastille de couleur ronde */
 :root .swatches{gap:5px}
 :root .swatches .sw{width:18px;height:18px}
+/* nuancier de cinquante teintes : dix colonnes, rangées par teinte ; les teintes déjà prises sont estompées */
+:root .swatches.many{display:grid;grid-template-columns:repeat(10,17px);gap:6px 7px}
+:root .swatches.many .sw{width:17px;height:17px}
+:root .swatches .sw.taken:not(.on){opacity:.32}
+:root .swatches .sw.taken:not(.on):hover{opacity:.7}
 :root #codeColor::-webkit-color-swatch-wrapper{padding:0}
 :root #codeColor::-webkit-color-swatch{border:0;border-radius:50%;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.15)}
 :root #codeColor{width:18px;height:18px;flex:none}

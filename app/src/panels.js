@@ -264,7 +264,11 @@ function renderCodeInspector(R, c) {
   R.innerHTML = `
     <div class="ihead"><span class="eyebrow">Code</span>
       <div class="crow"><input type="color" id="codeColor" value="${c.color}" title="Autre couleur…"><input class="title-in" id="codeName" value="${esc(c.name)}"></div>
-      <div class="swatches" role="radiogroup" aria-label="Couleur du code">${(c.parentId ? NUANCES.map((_, k) => nuance(codeById(c.parentId)?.color || c.color, k)).slice(0, 6) : PALETTE).map((h, i) => `<button class="sw${h.toLowerCase() === String(c.color).toLowerCase() ? ' on' : ''}" data-sw="${h}" style="--c:${h}" title="${c.parentId ? 'Nuance ' + (i + 1) : PALETTE_NAMES[i]}" aria-label="${c.parentId ? 'Nuance ' + (i + 1) : PALETTE_NAMES[i]}"></button>`).join('')}</div>
+      <div class="swatches${c.parentId ? '' : ' many'}" role="radiogroup" aria-label="Couleur du code">${(() => {
+        // teintes déjà prises par un autre code de premier niveau : estompées, avec son nom au survol
+        const taken = new Map(c.parentId ? [] : P.codes.filter(x => !x.parentId && x.id !== c.id).map(x => [String(x.color).toLowerCase(), x.name]));
+        return (c.parentId ? NUANCES.map((_, k) => nuance(codeById(c.parentId)?.color || c.color, k)).slice(0, 6) : PALETTE).map((h, i) => { const nm = c.parentId ? 'Nuance ' + (i + 1) : PALETTE_NAMES[i], by = taken.get(h.toLowerCase()); return `<button class="sw${h.toLowerCase() === String(c.color).toLowerCase() ? ' on' : ''}${by ? ' taken' : ''}" data-sw="${h}" style="--c:${h}" title="${esc(nm + (by ? ' — déjà prise par « ' + by + ' »' : ''))}" aria-label="${esc(nm + (by ? ', déjà prise' : ''))}"></button>`; }).join('');
+      })()}</div>
       ${c.parentId ? `<p class="muted path">${esc(codePath(c.parentId))} ›</p>` : ''}</div>
     <div class="isec"><h4>Définition</h4><textarea id="codeMemo" rows="3" placeholder="Ce que recouvre le code, définition opératoire…">${esc(c.memo || '')}</textarea>
       <h4 class="sub">Critères d’inclusion</h4><textarea id="codeIncl" rows="2" placeholder="Coder quand…">${esc(c.incl || '')}</textarea>

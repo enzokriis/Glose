@@ -1,5 +1,14 @@
 # Journal des versions
 
+## 4.1.1
+
+Correctif d’interface (s’installe depuis la 4.1.0 sans retélécharger l’application).
+
+- Palette des codes : 50 teintes au lieu de 12. Toutes en OKLCH, clarté 0,50 à 0,76, saturation retenue (plus basse pour les bleus-verts clairs, qui criaient), choisies une à une pour être le plus loin possible de toutes les autres et du rouge de la marque ; les douze d’origine en font partie. Nouveaux codes : les douze d’origine d’abord, puis chaque fois la teinte libre la plus éloignée de celles déjà prises. Les périodes suivent le même ordre
+- Nuancier de l’inspecteur : dix colonnes rangées par teinte, nom de chaque teinte au survol ; les teintes déjà prises par un autre code de premier niveau sont estompées, avec son nom
+- Projets existants : à l’ouverture, les codes de premier niveau qui partageaient une couleur (ou en avaient reçu une nuance faute de place) prennent la teinte libre la plus proche, leurs sous-codes des nuances assorties, et les surlignages suivent ; le premier code (dans l’ordre de l’arbre) garde la sienne. Les codes sans doublon, les nuances choisies pour les sous-codes et les couleurs choisies à la main ne bougent pas. Sauvegarde « avant-palette-50 », mention au journal et avertissement
+- Mode d’emploi : section Couleurs
+
 ## 4.1.0
 
 Mise à jour complète (nouvelle enveloppe) : elle apprend à Glose à installer les correctifs d’interface en un clic.

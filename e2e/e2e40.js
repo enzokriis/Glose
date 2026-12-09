@@ -64,7 +64,7 @@ let ok = 0, ko = 0; const T = (c, m, x) => { if (c) { ok++; console.log('✓ ' +
   await win.keyboard.press('Escape'); await win.waitForTimeout(200);
   // 6 bis. nuancier de l'inspecteur d'un code : les sous-codes suivent
   const sw = await win.evaluate(() => { const p = P.codes.find(c => !c.parentId && childrenOf(c.id).length); UI.view = 'code'; UI.insp = { type: 'code', id: p.id }; renderAll(); const n = document.querySelectorAll('#right .swatches .sw').length; const target = PALETTE.find(h => h !== p.color); document.querySelector(`#right [data-sw="${target}"]`).click(); const kids = childrenOf(p.id); return { n, ok: p.color === target, kids: kids.every((k, i) => k.color === nuance(target, i)) }; });
-  T(sw.n === 12 && sw.ok && sw.kids, 'nuancier : douze teintes ; changer la couleur d’un code recolore ses sous-codes en nuances', sw);
+  T(sw.n === 50 && sw.ok && sw.kids, 'nuancier : cinquante teintes ; changer la couleur d’un code recolore ses sous-codes en nuances', sw);
   // 7. verre : opaque hors macOS / Windows 11
   const gl = await win.evaluate(async () => { const g = NATIVE?.glass ? await NATIVE.glass() : { on: false }; const r = document.documentElement.classList; return { g, vib: r.contains('vibrant'), opq: r.contains('opaque'), plat: NATIVE?.platform }; });
   T(gl.vib === !!gl.g.on && gl.opq === !!gl.g.reduce && (gl.plat !== 'linux' || !gl.vib), 'matière de la fenêtre conforme au système (translucide sous macOS et Windows 11, opaque ailleurs ou si « Réduire la transparence »)', gl);
@@ -97,7 +97,7 @@ let ok = 0, ko = 0; const T = (c, m, x) => { if (c) { ok++; console.log('✓ ' +
   };
   const r1 = await open(P39);
   T(r1.opened && r1.start === 'none' && r1.app === 'visible', 'projet de la 3.9 : s’ouvre d’un clic dans les projets récents', r1);
-  T(r1.pal === 4 && r1.bk.some(f => /avant-glose-4/.test(f)), 'projet de la 3.9 : couleurs converties, sauvegarde « avant-glose-4 » faite', { pal: r1.pal, bk: r1.bk });
+  T(r1.pal === 5 && r1.bk.some(f => /avant-glose-4/.test(f)), 'projet de la 3.9 : couleurs converties, sauvegarde « avant-glose-4 » faite', { pal: r1.pal, bk: r1.bk });
   T(!r1.er.length, 'projet de la 3.9 : aucune erreur', r1.er);
   const r2 = await open(PCYC);
   T(r2.opened && r2.start === 'none', 'projet aux données inhabituelles (code parent de lui-même, cycle, couleur rgb) : s’ouvre quand même', r2);

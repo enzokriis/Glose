@@ -163,8 +163,8 @@ async function loadDir(dir) {
   if (!(await lockOrWarn(o))) return false;
   FS.dir = dir; FS.mode = 'fs';
   P = o; afterOpen();
-  await backup(o._recolored ? 'avant-glose-4' : 'ouverture', text);
-  if (o._recolored) toast('Couleurs des codes harmonisées pour Glose 4 ; l’original est gardé dans les sauvegardes.', 'ok', 7000);
+  await backup(o._recolored ? 'avant-' + o._recolored : 'ouverture', text);
+  if (o._recolored) toast(o._recolored === 'glose-4' ? 'Couleurs des codes harmonisées pour Glose 4 ; l’original est gardé dans les sauvegardes.' : 'Palette élargie à 50 teintes : les codes qui partageaient une couleur en ont reçu une propre ; l’original est gardé dans les sauvegardes.', 'ok', 8000);
   await checkSourceChanges();
   if (changedDocs.size) toast(`${pl(changedDocs.size, 'source(s) modifiée(s)')} depuis leur import — point orange dans la liste`, 'err', 6000);
   await save(true);

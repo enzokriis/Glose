@@ -3,20 +3,22 @@
 'use strict';
 
 const APP_VERSION = '4.1';
-const APP_RELEASE = '4.1.0';   // numéro complet (les nouveautés d'une version corrective s'affichent aussi)
+const APP_RELEASE = '4.1.1';   // numéro complet (les nouveautés d'une version corrective s'affichent aussi)
 const SCHEMA = 4;
 const PROJECT_FILE = 'projet-glose.json';
 const BACKUP_DIR = 'sauvegardes-glose';
 const MEDIA_DIR = 'medias-glose';
 const SUPPORTED = ['docx', 'pdf', 'md', 'txt', 'srt', 'vtt', 'json', 'tsv'];
 const AUDIO_EXT = ['mp3', 'm4a', 'wav', 'aac', 'ogg', 'oga', 'opus', 'flac', 'webm', 'mp4', 'mov', 'm4v'];
-/* couleurs des codes (Glose 4) : douze teintes de même intensité (OKLCH), le rouge de rubrique laissé à la marque.
-   Un code de premier niveau prend une teinte libre ; un sous-code, une nuance de la couleur de son parent. */
-const PALETTE = ['#cfa441', '#d68549', '#869546', '#439458', '#1f9197', '#3579b4', '#595faf', '#875ca5', '#964b78', '#c86678', '#886345', '#657383'];
-const PALETTE_NAMES = ['Ocre', 'Abricot', 'Olive', 'Vert', 'Sarcelle', 'Bleu', 'Indigo', 'Violet', 'Prune', 'Rose', 'Brun', 'Ardoise'];
-const PALETTE_V = 4;
-// ordre d'attribution aux nouveaux codes : des teintes bien distinctes d'abord
-const PALETTE_ORDER = [5, 1, 3, 8, 0, 4, 9, 6, 2, 7, 10, 11].map(i => PALETTE[i]);
+/* couleurs des codes : cinquante teintes (Glose 4.1.1), toutes de la même douceur (OKLCH, clarté 0,50 à 0,76, saturation
+   retenue) et choisies pour être le plus loin possible les unes des autres et du rouge de la marque ; les douze d'origine
+   en font partie. Rangées par teinte dans le nuancier. Un code de premier niveau prend une teinte libre ; un sous-code,
+   une nuance de la couleur de son parent. */
+const PALETTE = ['#d88383', '#924b4c', '#b06c54', '#e99b78', '#964d09', '#d68549', '#886345', '#a97416', '#cfa441', '#b48c2b', '#876b01', '#a1a36f', '#869546', '#546e0d', '#a2bd71', '#6b7c4e', '#439458', '#72b781', '#72a58e', '#2b866c', '#05a388', '#69c5ae', '#037465', '#1f9197', '#61c1d7', '#089ac3', '#5aa9ce', '#106c8f', '#3579b4', '#688ad5', '#8e9ad7', '#595faf', '#a4aaf3', '#787caa', '#9274c3', '#6c5984', '#9f87b3', '#875ca5', '#c895d4', '#ae6aa8', '#c67da7', '#964b78', '#9c697c', '#e895ae', '#c86678', '#a38e7d', '#bca695', '#657383', '#8294a7', '#9badc1'];
+const PALETTE_NAMES = ['Saumon', 'Grenat', 'Terre cuite', 'Pêche', 'Cuivre', 'Abricot', 'Brun', 'Ambre', 'Ocre', 'Moutarde', 'Bronze', 'Lichen', 'Olive', 'Mousse', 'Tilleul', 'Kaki', 'Vert', 'Vert tendre', 'Sauge', 'Émeraude', 'Jade', 'Menthe', 'Sapin', 'Sarcelle', 'Lagon', 'Céruléen', 'Azur', 'Pétrole', 'Bleu', 'Bleuet', 'Pervenche', 'Indigo', 'Lavande', 'Iris', 'Améthyste', 'Raisin', 'Glycine', 'Violet', 'Lilas', 'Orchidée', 'Pivoine', 'Prune', 'Vieux rose', 'Dragée', 'Rose', 'Taupe', 'Grège', 'Ardoise', 'Gris bleu', 'Brume'];
+const PALETTE_V = 5;
+// ordre d'attribution aux nouveaux codes : les douze teintes d'origine, puis chaque fois la plus éloignée de toutes celles déjà prises
+const PALETTE_ORDER = ['#3579b4', '#d68549', '#439458', '#964b78', '#cfa441', '#1f9197', '#c86678', '#595faf', '#869546', '#875ca5', '#886345', '#657383', '#a4aaf3', '#69c5ae', '#e895ae', '#9f87b3', '#546e0d', '#5aa9ce', '#037465', '#bca695', '#a97416', '#688ad5', '#72a58e', '#a2bd71', '#a38e7d', '#9c697c', '#6b7c4e', '#e99b78', '#c895d4', '#ae6aa8', '#106c8f', '#6c5984', '#d88383', '#9badc1', '#b06c54', '#787caa', '#a1a36f', '#089ac3', '#c67da7', '#b48c2b', '#05a388', '#924b4c', '#876b01', '#61c1d7', '#964d09', '#8e9ad7', '#9274c3', '#72b781', '#2b866c', '#8294a7'];
 const ROLES = { '': '—', enqueteur: 'Enquêteur', enquete: 'Enquêté', autre: 'Autre' };
 
 let P = null;
@@ -103,7 +105,16 @@ function migrate(o) {
   }
   for (const c of o.codes) { c.incl = c.incl || ''; c.excl = c.excl || ''; }
   if ((o.palette || 0) < PALETTE_V) {
-    if (o.codes.length) { try { harmonizeColors(o); } catch (e) { console.error('harmonisation des couleurs', e); } if (o.refs.length) { o.journal.push({ t: Date.now(), kind: 'auto', text: 'Couleurs des codes harmonisées pour Glose 4 (sous-codes en nuances de leur parent).' }); Object.defineProperty(o, '_recolored', { value: true, configurable: true }); } }
+    // avant Glose 4 : toutes les couleurs sont converties ; depuis la 4 (douze teintes) : seuls les codes qui partageaient une
+    // teinte, ou n'en avaient pas de la palette, en reçoivent une propre parmi les cinquante
+    const old = (o.palette || 0) < 4;
+    if (o.codes.length) {
+      let n = 0; try { n = harmonizeColors(o, !old); } catch (e) { console.error('harmonisation des couleurs', e); }
+      if (o.refs.length && (old || n)) {
+        o.journal.push({ t: Date.now(), kind: 'auto', text: old ? 'Couleurs des codes harmonisées pour Glose 4 (sous-codes en nuances de leur parent).' : `Palette des codes élargie à 50 teintes : ${n} code${n > 1 ? 's' : ''} qui partageai${n > 1 ? 'en' : ''}t une teinte en ${n > 1 ? 'ont' : 'a'} reçu une propre (sous-codes en nuances assorties).` });
+        Object.defineProperty(o, '_recolored', { value: old ? 'glose-4' : 'palette-50', configurable: true });
+      }
+    }
     o.palette = PALETTE_V;
   }
   if (o.schema < SCHEMA) { o.journal.push({ t: Date.now(), kind: 'auto', text: `Projet migré vers le format ${SCHEMA} de Glose (version ${APP_VERSION}).` }); }
@@ -146,23 +157,35 @@ function codeColorFor(parentId, codes = P.codes) {
   return PALETTE_ORDER.find(c => !used.includes(c)) || PALETTE_ORDER[used.length % PALETTE.length];
 }
 function nextColor(parentId = null) { return codeColorFor(parentId); }
-/* Glose 4 : harmonise une seule fois les couleurs d'un projet (teinte la plus proche, sans doublon ; sous-codes en nuances) */
-function harmonizeColors(o) {
+/* écart de deux couleurs pour l'harmonisation : la teinte d'abord, puis la clarté (la palette a plusieurs clartés par teinte) */
+function colorDist(a, b) { return hueDist(a, b) + Math.abs(hexLab(a)[0] - hexLab(b)[0]) * 4; }
+/* harmonise une seule fois les couleurs d'un projet : chaque code de premier niveau prend la teinte de la palette la plus
+   proche de la sienne, sans doublon (celui qui vient en premier garde la sienne) ; sous-codes en nuances du parent.
+   keep (passage de 12 à 50 teintes) : un sous-code garde sa nuance si son parent n'a pas changé. Rend le nombre de codes recolorés. */
+function harmonizeColors(o, keep) {
   const codes = (o.codes || []).filter(c => c && typeof c === 'object');
-  const ids = new Set(codes.map(c => c.id));
+  const ids = new Set(codes.map(c => c.id)), before = new Map(codes.map(c => [c, c.color]));
   // un parent introuvable (ou soi-même) : le code est traité comme un code de premier niveau
   const par = c => c.parentId && c.parentId !== c.id && ids.has(c.parentId) ? c.parentId : null;
   const kids = pid => codes.filter(c => par(c) === pid).sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9) || String(a.name).localeCompare(String(b.name), 'fr'));
   for (const c of codes) if (!/^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(String(c.color || ''))) c.color = '#888888';
   const top = kids(null), pairs = [];
-  top.forEach((c, i) => PALETTE.forEach((p, j) => pairs.push([hueDist(c.color, p), i, j])));
-  pairs.sort((a, b) => a[0] - b[0]);
+  // keep : une couleur choisie à la main (ni de la palette, ni nuance automatique d'une des douze d'origine) reste telle quelle
+  const auto = col => { col = String(col).toLowerCase(); return PALETTE.includes(col) || PALETTE_ORDER.slice(0, 12).some(b => NUANCES.some((_, k) => nuance(b, k).toLowerCase() === col)); };
+  const free = keep ? top.filter(c => auto(c.color)) : top;
+  free.forEach((c, i) => PALETTE.forEach((p, j) => pairs.push([String(c.color).toLowerCase() === p ? 0 : colorDist(c.color, p) + 1e-6, i, j])));
+  pairs.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   const got = new Map(), taken = new Set();
   for (const [, i, j] of pairs) { if (got.has(i) || taken.has(j)) continue; got.set(i, PALETTE[j]); taken.add(j); }
-  top.forEach((c, i) => { c.color = got.get(i) || nuance(PALETTE[i % PALETTE.length], Math.floor(i / PALETTE.length) - 1); });
+  free.forEach((c, i) => { c.color = got.get(i) || nuance(PALETTE_ORDER[i % PALETTE.length], Math.floor(i / PALETTE.length) - 1); });
   const seen = new Set();
-  const down = p => { if (seen.has(p.id)) return; seen.add(p.id); kids(p.id).forEach((c, k) => { if (!seen.has(c.id)) c.color = nuance(p.color, k); down(c); }); };
+  const down = p => {
+    if (seen.has(p.id)) return; seen.add(p.id);
+    const same = keep && String(before.get(p)).toLowerCase() === String(p.color).toLowerCase(), ok = same ? NUANCES.map((_, k) => nuance(p.color, k).toLowerCase()) : [];
+    kids(p.id).forEach((c, k) => { if (!seen.has(c.id) && !ok.includes(String(c.color).toLowerCase())) c.color = nuance(p.color, k); down(c); });
+  };
   top.forEach(down);
+  return top.filter(c => String(before.get(c)).toLowerCase() !== String(c.color).toLowerCase()).length;   // codes de premier niveau recolorés
 }
 function docOrder(id) { return P.documents.findIndex(d => d.id === id); }
 

@@ -307,7 +307,7 @@ function managePeriods() {
       $$('.erow', m).forEach(r => { const ev = P.events.find(x => x.id === r.dataset.eid); r.querySelector('.ed').onchange = e => { ev.date = e.target.value; touch(); }; r.querySelector('.el').onchange = e => { ev.label = e.target.value; touch(); }; });
       $$('[data-pdel]', m).forEach(b => b.onclick = () => { P.periods = P.periods.filter(x => x.id !== b.dataset.pdel); touch(); refresh(); });
       $$('[data-edel]', m).forEach(b => b.onclick = () => { P.events = P.events.filter(x => x.id !== b.dataset.edel); touch(); refresh(); });
-      $('#addPer', m).onclick = () => { P.periods.push({ id: 'p_' + uid(), name: 'Nouvelle période', start: '', end: '', color: PALETTE[P.periods.length % PALETTE.length] }); touch(); refresh(); };
+      $('#addPer', m).onclick = () => { P.periods.push({ id: 'p_' + uid(), name: 'Nouvelle période', start: '', end: '', color: PALETTE_ORDER[P.periods.length % PALETTE.length] }); touch(); refresh(); };
       $('#addEv', m).onclick = () => { P.events.push({ id: 'e_' + uid(), date: '', label: 'Événement' }); touch(); refresh(); };
     };
     bind();
