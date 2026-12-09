@@ -50,7 +50,7 @@ function statusFilterHtml() {
   if (!P.documents.some(d => d.status)) return '';
   const n = P.documents.filter(d => d.status === 'done').length;
   const f = UI.docStatus || '';
-  return `<div class="dstf">${[['', 'Toutes'], ['todo', `À traiter ${P.documents.length - n}`], ['done', `✓ ${n}`]].map(([k, l]) => `<button class="${f === k ? 'on' : ''}" data-dstf="${k}">${l}</button>`).join('')}</div>`;
+  return `<div class="stfilter"><div class="dstf">${[['', 'Toutes', 'Toutes les sources'], ['todo', `À traiter ${P.documents.length - n}`, 'Sources à traiter ou en cours'], ['done', `✓ ${n}`, 'Sources traitées']].map(([k, l, t]) => `<button class="${f === k ? 'on' : ''}" data-dstf="${k}" title="${t}">${l}</button>`).join('')}</div></div>`;
 }
 
 /* ---------- menu contextuel des sources ---------- */
