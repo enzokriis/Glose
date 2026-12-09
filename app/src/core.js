@@ -99,6 +99,7 @@ function migrate(o) {
   for (const d of o.documents) {
     d.marks = d.marks || []; d.ptypes = d.ptypes || {}; d.attrs = d.attrs || {}; d.caseIds = d.caseIds || [];
     d.speakers = d.speakers || null; d.privacy = d.privacy || 'normal';
+    try { if (repairMarks(d)) o.journal.push({ t: Date.now(), kind: 'auto', text: `Mise en forme réparée dans « ${d.name} » : un appel de note en exposant s’était étendu à tout un passage modifié.` }); } catch (e) { console.warn('réparation de la mise en forme', e); }
   }
   for (const c of o.codes) { c.incl = c.incl || ''; c.excl = c.excl || ''; }
   if ((o.palette || 0) < PALETTE_V) {
@@ -877,7 +878,7 @@ function applyTextEdit(doc, s, e, ins, label) {
       if (b <= a || (e > s && x.start >= s && x.end <= e)) { x.orphan = true; x.orphanText = doc.text.slice(x.start, x.end); } else { x.start = a; x.end = b; }
     }
   }
-  doc.marks = (doc.marks || []).map(m => ({ ...m, s: map(m.s, 'start'), e: map(m.e, 'end') })).filter(m => m.e > m.s);
+  doc.marks = (doc.marks || []).map(m => ({ ...m, ...markMap(m, s, e, ins.length, map) })).filter(m => m.e > m.s);
   if (doc.pageStarts) doc.pageStarts = doc.pageStarts.map(p => map(p, 'start'));
   // types de paragraphes : recalés sur l'index du paragraphe
   const oldParas = paras(doc).map(p => p.start);
@@ -887,6 +888,28 @@ function applyTextEdit(doc, s, e, ins, label) {
   if (label !== false) doc.edited = { n: (doc.edited?.n || 0) + 1, last: Date.now() };
   if (label !== false) log(`Texte modifié dans Glose — « ${doc.name} » : « ${old.slice(0, 80).replace(/\n/g, ' ¶ ')}${old.length > 80 ? '…' : ''} » → « ${ins.slice(0, 80).replace(/\n/g, ' ¶ ')}${ins.length > 80 ? '…' : ''} »${label ? ' (' + label + ')' : ''}`);
   return delta;
+}
+/* une mise en forme (italique, exposant…) ne s'étend au texte saisi que si elle couvrait tout le passage remplacé, comme
+   dans un traitement de texte ; celle qui n'en touchait qu'une partie s'arrête au bord, celle qui était dedans disparaît.
+   Avant, une mise en forme comprise dans le passage remplacé s'étendait à tout le texte saisi (un appel de note en
+   exposant devenait une phrase entière en petits caractères). */
+function markMap(m, s, e, n, map) {
+  if (e === s) return { s: map(m.s, 'start'), e: map(m.e, 'end') };
+  const d = n - (e - s);
+  if (m.e <= s) return { s: m.s, e: m.e };
+  if (m.s >= e) return { s: m.s + d, e: m.e + d };
+  if (m.s <= s && m.e >= e && (m.s < s || m.e > e || n <= (e - s) + 12)) return { s: m.s, e: m.e + d };   // couvrait tout : le texte saisi en hérite
+  if (m.s >= s && m.e <= e) return { s: 0, e: 0 };                                             // comprise dans le passage remplacé : disparaît
+  if (m.s < s) return { s: m.s, e: s };                                                         // débordait à gauche : s'arrête avant
+  return { s: s + n, e: m.e + d };                                                              // débordait à droite : reprend après
+}
+/* réparation : un exposant de plusieurs mots ne vient que de ce défaut ; il est retiré, avec les mises en forme qui
+   avaient exactement la même étendue (nées du même appel de note) */
+function repairMarks(d) {
+  const bad = (d.marks || []).filter(m => m.t === 'sup' && m.e - m.s > 15 && /\s\S+\s/.test((d.text || '').slice(m.s, m.e)));
+  if (!bad.length) return 0;
+  const k = new Set(bad.map(m => m.s + ':' + m.e)); const n = d.marks.length;
+  d.marks = d.marks.filter(m => !k.has(m.s + ':' + m.e)); return n - d.marks.length;
 }
 /* modification minimale : on ne remplace que la partie réellement changée */
 function replaceRangeMinimal(doc, s, e, neu) {

@@ -101,3 +101,22 @@ test('3.3 : correspondances recalées après une édition, dossiers et liens ann
   const M = G.migrate({ app: 'glose', schema: 4, id: 'x', name: 'x', documents: [], codes: [], refs: [] });
   assert.deepEqual([M.folders, M.xlinks, M.xends], [[], [], []]);
 });
+test('édition : la mise en forme ne s’étend pas au texte saisi (appel de note en exposant)', () => {
+  const t = 'Patrick Kanner[8] et la suite.';
+  const { d } = project(t); const a = t.indexOf('[8]');
+  d.marks = [{ s: a, e: a + 3, t: 'sup' }, { s: a, e: a + 3, t: 'i' }, { s: 0, e: 7, t: 'b' }, { s: t.indexOf('suite'), e: t.indexOf('suite') + 5, t: 'i' }];
+  // on remplace « [8] et la » par une phrase entière contenant l'appel
+  G.replaceRangeMinimal(d, 0, t.length, 'Patrick Kanner, et qui a été appuyé [8] par des collègues en séance, et la suite.');
+  const sup = d.marks.filter(m => m.t === 'sup' || (m.t === 'i' && d.text.slice(m.s, m.e) !== 'suite'));
+  assert.ok(sup.every(m => m.e - m.s <= 3), 'aucun exposant ni italique étendu : ' + JSON.stringify(sup.map(m => d.text.slice(m.s, m.e))));
+  assert.equal(d.text.slice(...[d.marks.find(m => m.t === 'b')].map(m => [m.s, m.e])[0]), 'Patrick');
+  assert.ok(d.marks.some(m => m.t === 'i' && d.text.slice(m.s, m.e) === 'suite'), 'mise en forme après le passage : recalée');
+  // correction à l'intérieur d'un mot en italique : le mot reste en italique
+  const { d: d2 } = project('le Journl officiel'); d2.marks = [{ s: 3, e: 18, t: 'i' }];
+  G.replaceRangeMinimal(d2, 0, d2.text.length, 'le Journal officiel');
+  assert.equal(d2.text.slice(d2.marks[0].s, d2.marks[0].e), 'Journal officiel');
+  // réparation des projets touchés
+  const P = G.newProject('R', 'mixte'); P.documents.push({ id: 'r', name: 'R', text: 'Kanner. et qui a été appuyé par des collègues, qui a confirmé', marks: [{ s: 8, e: 45, t: 'sup' }, { s: 8, e: 45, t: 'i' }, { s: 0, e: 6, t: 'i' }, { s: 1, e: 3, t: 'sup' }] });
+  const o = G.migrate(P);
+  assert.deepEqual((o || P).documents[0].marks.map(m => m.t + m.s), ['i0', 'sup1']);
+});

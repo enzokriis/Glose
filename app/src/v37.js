@@ -440,7 +440,7 @@ async function iaPopSuggest() {
     rpl.apply(this, arguments);
     const st = popState; const list = $('#poplist'); if (!st || !list) return;
     const q = ($('#popq')?.value || '').trim(); const sug = st.sug || [];
-    if (st.mode !== 'code' || q || !sug.length) { iaWhy(null); return; }
+    if (st.mode !== 'code' || q || !sug.length) { iaWhy(null, true); return; }
     const ids = new Set(sug.filter(s => s.t === 'code').map(s => s.id));
     $$('.pi[data-code]', list).forEach(el => { if (ids.has(el.dataset.code)) el.remove(); });
     const rows = sug.map(s => {
@@ -451,15 +451,22 @@ async function iaPopSuggest() {
     const items = $$('#poplist .pi[data-code], #poplist .pi[data-new]'); items.forEach(x => x.classList.remove('hi'));
     const hi = items[Math.min(st.hi, items.length - 1)]; if (hi) hi.classList.add('hi');
     iaWhy(hi?.dataset.sug ? hi : null);
+    // le survol ne fait que changer le texte de l'encart, jamais la hauteur de la fenêtre : sinon, quand elle s'ouvre
+    // au-dessus de la sélection, la liste se déplace sous la souris et la fenêtre « sursaute » en boucle
     list.onmouseover = e => { const p = e.target.closest('.pi'); iaWhy(p?.dataset.sug ? p : ($$('#poplist .pi.hi')[0]?.dataset.sug ? $$('#poplist .pi.hi')[0] : null)); };
   };
 }
-function iaWhy(row) {
+function iaWhy(row, off) {
   let el = $('#pop .pop-why'); const st = popState;
-  if (!row || !st) { if (el) el.remove(); return; }
+  // l'encart montre le passage qui justifie la proposition survolée, sinon celui de la première : il reste en place tant
+  // qu'une proposition en a un, et sa hauteur est fixe (deux lignes)
+  const withWhy = (st?.sug || []).filter(x => x.t === 'code' && x.why && docById(x.why.docId));
+  const s = off || !st ? null : withWhy.find(x => x.id === row?.dataset.code) || withWhy[0];
+  if (!s) { if (el) el.remove(); return; }
   if (!el) { el = document.createElement('div'); el.className = 'pop-why'; $('#pop .pop-foot')?.before(el); }
-  const s = (st.sug || []).find(x => x.t === 'code' && x.id === row.dataset.code); if (!s) { el.remove(); return; }
-  if (s.t === 'code' && s.why) { const d = docById(s.why.docId); const t = iaNorm(d.text.slice(s.why.start, s.why.end)); el.innerHTML = `${SPARK}<span>${s.fort ? 'Proche de' : 'Peut-être : ressemble à'} « ${esc(t.length > 150 ? t.slice(0, 150) + '…' : t)} » <b>${esc(d.name)}, § ${paraIndexAt(d, s.why.start) + 1}</b></span>`; }
+  const k = s.id + '@' + s.why.docId + ':' + s.why.start; if (el.dataset.k === k) return; el.dataset.k = k;
+  const d = docById(s.why.docId); const t = iaNorm(d.text.slice(s.why.start, s.why.end));
+  el.innerHTML = `${SPARK}<span>${s.fort ? 'Proche de' : 'Peut-être : ressemble à'} <b>${esc(d.name)}, § ${paraIndexAt(d, s.why.start) + 1}</b> : « ${esc(t.length > 150 ? t.slice(0, 150) + '…' : t)} »</span>`;
 }
 {
   const sm = setPopMode;

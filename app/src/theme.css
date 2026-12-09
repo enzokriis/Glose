@@ -285,7 +285,9 @@
 :root .pop-foot{background:var(--fill);border-top:.5px solid var(--line);padding:10px 12px;gap:6px 10px;flex-wrap:nowrap}
 :root .pop-foot .pf-l{font:500 var(--t-meta) var(--sans);color:var(--mute);margin-right:2px}
 :root .pop-foot .ext{display:flex;gap:5px;align-items:center}
-:root .pop-why{background:transparent;border-top:.5px solid var(--line)}
+:root .pop-why{background:transparent;border-top:.5px solid var(--line);box-sizing:border-box;height:calc(2 * 1.45em + 14px);overflow:hidden;animation:none}
+:root .pop-why>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+:root .pop-why b{white-space:normal}
 
 /* ───────── fenêtres, menus, notifications ───────── */
 :root .mbox{border:0;border-radius:22px;background:var(--solid);box-shadow:var(--rim),var(--float)}

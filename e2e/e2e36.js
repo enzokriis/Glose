@@ -76,6 +76,27 @@ function mcp(msgs) {
   await win.screenshot({ path: SHOTS + '/36-proposition.png' });
   assert(row.name === pick.th && !row.hiIsSug && row.n === 1, 'fenêtre de codage : une seule suggestion, le bon code, sans être présélectionné (Entrée garde son effet habituel)');
   assert(/Proche de/.test(why), 'au survol : le passage qui justifie la proposition');
+  // ouverte au-dessus de la sélection (bas de l'écran), la fenêtre ne bouge pas quand la souris passe d'une ligne à l'autre
+  const still = async noWhy => {
+    await win.evaluate(p => { closePop?.(); const h = innerHeight; openCodePopover({ docId: p.doc, start: p.s, end: p.e, rect: { left: 300, top: h - 40, bottom: h - 22, width: 200, height: 18, right: 500 } }); }, pick);
+    await win.waitForSelector('#poplist .pi.sug', { timeout: 10000 });
+    if (noWhy) await win.evaluate(() => { popState.sug.forEach(x => delete x.why); renderPopList(); });
+    await win.mouse.move(5, 5); await win.waitForTimeout(250);
+    const tops = [];
+    for (const sel of ['#poplist .pi.sug', '#poplist .pi:not(.sug)[data-code]', '#poplist .pi.sug', '#poplist .pi:not(.sug)[data-code]']) {
+      const b = await win.evaluate(q => { const r = $(q).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, sel);
+      await win.mouse.move(b.x, b.y, { steps: 3 }); await win.waitForTimeout(250);
+      tops.push(await win.evaluate(() => ({ top: $('#pop').getBoundingClientRect().top, above: $('#pop').classList.contains('above'), why: !!$('#pop .pop-why') })));
+    }
+    return tops;
+  };
+  const t1 = await still(false), t2 = await still(true);
+  log('survol, haut de la fenêtre : ' + JSON.stringify(t1.map(t => t.top)) + ' / sans passage : ' + JSON.stringify(t2.map(t => t.top)));
+  assert(t1.every(t => t.above && t.why && Math.abs(t.top - t1[0].top) < 1), 'fenêtre au-dessus de la sélection : le survol des propositions ne la fait pas sursauter');
+  assert(t2.every(t => t.above && !t.why && Math.abs(t.top - t2[0].top) < 1), 'proposition sans passage justificatif : pas d’encart vide, pas de sursaut');
+  await win.evaluate(() => closePop());
+  await win.evaluate(p => { selectOffsets(p.s, p.e, p.doc); const r = getSelection().getRangeAt(0).getBoundingClientRect(); openCodePopover({ docId: p.doc, start: p.s, end: p.e, rect: r }); }, pick);
+  await win.waitForSelector('#poplist .pi.sug', { timeout: 10000 });
   // Tab applique le code mis en avant (Entrée et les chiffres gardent leur effet)
   await win.focus('#popq');
   const nRefs = await win.evaluate(() => P.refs.length);
