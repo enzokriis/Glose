@@ -1,5 +1,9 @@
 # Journal des versions
 
+## 4.0.2 (en préparation)
+
+- Liste des sources : chaque indicateur a son icône (ondes sonores : média associé ; masque : pseudonymisée ; cercle barré : non citable ; robot barré : exclue de Claude). Depuis la 4.0, tous montraient un masque
+
 ## 4.0.1
 
 - Ouverture d’un projet depuis l’accueil : « Ouverture de … » s’affiche pendant le chargement et l’accueil ne réagit plus aux clics répétés ; si le projet ne peut pas être ouvert, un message donne la cause et propose les sauvegardes (auparavant, une erreur pouvait laisser le clic sans effet). Même chose depuis le menu « Ouvrir récent »
