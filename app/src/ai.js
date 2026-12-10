@@ -12,19 +12,10 @@ const AI = { dir: null, timer: null, logPos: 0, sugs: [], lastCtx: '', selTimer:
 const AI_REDACT = '[passage non communiqué]';
 const aiOn = () => !!(P && P.settings.ai && NATIVE && FS.mode !== 'demo');
 const aiDocAllowed = d => d.privacy !== 'nocite' && !d.aiExclude;
-function aiPairs(d) {
-  const pairs = [...(P.settings.pseudoTable || [])];
-  for (const [lab, s] of Object.entries(d?.speakers || {})) if (s.pseudonym) pairs.push({ from: lab, to: s.pseudonym });
-  if (d && d.privacy === 'pseudo') {
-    const alias = d.pseudonym || 'Enquêté anonyme';
-    for (const a of P.attributes) if (/enqu|auteur|nom/i.test(a.name) && d.attrs?.[a.id]) pairs.push({ from: String(d.attrs[a.id]), to: alias });
-  }
-  return pairs.filter(p => p.from).sort((a, b) => b.from.length - a.from.length);
-}
+function aiPairs(d) { return pseudoPairs(d).filter(p => p.from); }
 function aiPseudo(t, d) {
   if (P.settings.aiPseudo === false && d?.privacy !== 'pseudo') return t;
-  for (const { from, to } of aiPairs(d)) t = t.split(from).join(to);
-  return t;
+  return pseudoApply(t, aiPairs(d));
 }
 function aiSlice(d, s, e) {
   const rx = P.restricted.filter(x => x.docId === d.id && !x.orphan && x.start < e && x.end > s).sort((a, b) => a.start - b.start);
@@ -36,7 +27,7 @@ function aiSlice(d, s, e) {
 function aiDocName(d) { return d.privacy === 'pseudo' ? (d.pseudonym || 'Source pseudonymisée') : aiPseudo(d.name, d); }
 function aiAttrs(d) {
   const o = {};
-  for (const a of P.attributes) { const v = d.attrs?.[a.id]; if (!v) continue; if (d.privacy === 'pseudo' && /enqu|auteur|nom/i.test(a.name)) { o[a.name] = d.pseudonym || 'anonyme'; continue; } o[a.name] = aiPseudo(attrDisplay(a, v), d); }
+  for (const a of P.attributes) { const v = d.attrs?.[a.id]; if (!v) continue; const c = attrConf(a, d, true); if (c === '') continue; if (c != null) { o[a.name] = c; continue; } o[a.name] = aiPseudo(attrDisplay(a, v), d); }
   return o;
 }
 function aiContext() {
@@ -239,7 +230,7 @@ function aiLocate(d, citation, para) {
   if (!d || !citation) return null;
   let q = String(citation).replace(/^[«"“\s]+|[»"”\s]+$/g, '').replace(/…$/, '').trim();
   if (q.includes(AI_REDACT)) return { err: 'contient un passage confidentiel' };
-  for (const { from, to } of aiPairs(d)) if (to) q = q.split(to).join(from);
+  q = pseudoApply(q, aiPairs(d).filter(p => p.to).map(p => ({ from: p.to, to: p.from })));
   const hay = foldedText(d, true, false); const ps = paras(d);
   const near = para ? ps[Math.max(0, Math.min(ps.length - 1, para - 1))]?.start ?? 0 : 0;
   const find = frag => { const fq = foldStr(frag, true, false).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'); const re = new RegExp(fq, 'gu'); let m, best = null; while ((m = re.exec(hay))) { if (!best || Math.abs(m.index - near) < Math.abs(best[0] - near)) best = [m.index, m.index + m[0].length]; if (!m[0].length) re.lastIndex++; } return best; };

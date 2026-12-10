@@ -2,14 +2,18 @@ GLOSE — application pour Windows (10 et 11, 64 bits)
 =====================================================
 
 INSTALLATION
-1. Faites un clic droit sur l'archive › « Extraire tout… », et choisissez un dossier durable,
+1. Avant d'extraire : clic droit sur l'archive › Propriétés ; si une case « Débloquer » apparaît
+   en bas, cochez-la puis OK. Windows demandera moins de confirmations au lancement.
+2. Faites un clic droit sur l'archive › « Extraire tout… », et choisissez un dossier durable,
    par exemple Documents ou C:\Utilisateurs\<vous>\Applications (pas le dossier Téléchargements,
    que l'on vide souvent).
-2. Ouvrez le dossier « Glose » et double-cliquez sur Glose.exe.
-3. Première ouverture : Windows affiche « Windows a protégé votre ordinateur » (application non
-   signée par un certificat payant). Cliquez « Informations complémentaires », puis
-   « Exécuter quand même ». Cela ne se produit qu'une fois.
-4. Pour l'avoir sous la main : clic droit sur Glose dans la barre des tâches › « Épingler à la
+3. Ouvrez le dossier « Glose » et double-cliquez sur Glose.exe.
+4. Si Windows affiche « Windows a protégé votre ordinateur » (application non signée par un
+   certificat payant) : cliquez « Informations complémentaires », puis « Exécuter quand même ».
+   Cet avertissement peut revenir à chaque nouvelle version complète.
+   Si Windows bloque Glose sans proposer « Exécuter quand même », c'est le « Contrôle intelligent
+   des applications » de Windows 11 : voir le mode d'emploi, chapitre 2.
+5. Pour l'avoir sous la main : clic droit sur Glose dans la barre des tâches › « Épingler à la
    barre des tâches » (ou clic droit sur Glose.exe › « Épingler à l'écran de démarrage »).
 
 Gardez tout le dossier « Glose » : Glose.exe ne fonctionne pas seul.

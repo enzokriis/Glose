@@ -5,7 +5,9 @@ window.addEventListener('error', e => { ERRLOG.push(`${new Date().toISOString().
 window.addEventListener('unhandledrejection', e => { ERRLOG.push(`${new Date().toISOString().slice(11, 19)} ${e.reason?.message || e.reason}`); if (ERRLOG.length > 20) ERRLOG.shift(); });
 async function techInfo() {
   const i = NATIVE ? await NATIVE.info().catch(() => ({})) : {};
-  return [`Glose ${APP_VERSION}${i.version ? ' (application ' + i.version + ')' : ''} · format ${SCHEMA}`, `Système : ${i.platform || navigator.platform}${i.arch ? ' ' + i.arch : ''}${i.osVersion ? ' ' + i.osVersion : ''}`, `Écran : ${screen.width}×${screen.height} · ${document.documentElement.classList.contains('dark') ? 'sombre' : 'clair'}`,
+  return [`Glose ${APP_RELEASE} · format ${SCHEMA}`,
+    NATIVE ? `Application ${i.shellVersion || '?'} · enveloppe niveau ${i.shell ?? '?'} · ${i.patched ? 'correctif d’interface ' + (i.version || APP_RELEASE) + ' installé' : 'interface d’origine'}` : 'Version web (sans application)',
+    `Système : ${i.platform || navigator.platform}${i.arch ? ' ' + i.arch : ''}${i.osVersion ? ' ' + i.osVersion : ''}`, `Écran : ${screen.width}×${screen.height} · ${document.documentElement.classList.contains('dark') ? 'sombre' : 'clair'}`,
     P ? `Projet ouvert : ${pl(P.documents.length, 'source(s)')}, ${pl(P.codes.length, 'code(s)')}, ${pl(P.refs.length, 'passage(s)')} — aucun contenu transmis` : 'Aucun projet ouvert',
     ERRLOG.length ? 'Dernières erreurs :\n' + ERRLOG.join('\n') : 'Aucune erreur enregistrée'].join('\n');
 }
@@ -30,46 +32,73 @@ async function reportProblem() {
 
 /* ---------- mises à jour : une fiche latest.json publiée avec chaque version sur GitHub ---------- */
 const cmpVer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); } return 0; };
+/* taille réelle des archives complètes (4.1.3 : 133 Mo Mac, 162 Mo Windows) ; la fiche de version ne la transmet pas */
+const FULL_MO = { mac: 135, win: 165 };
+const WEEK = 7 * 864e5;
+// correctif urgent (données, sécurité) : une note de la fiche commence par « Important : », « Sécurité : » ou « Données : »
+const urgentUpdate = info => (info.notes || []).some(n => /^\s*(important|s[ée]curit[ée]|donn[ée]es)\s*:/i.test(n));
+/* décide si la vérification automatique présente cette version maintenant (la vérification manuelle présente toujours) */
+function updateDue(info, p = prefs(), now = Date.now()) {
+  if (p.skip === info.version) return false;                                        // « Ignorer cette version » des versions précédentes
+  if (p.remind?.v === info.version && now < p.remind.until) return false;           // « Me le rappeler dans une semaine »
+  if (info.patch && !urgentUpdate(info) && now - (p.patchShown || 0) < WEEK) return false;   // correctifs ordinaires : au plus une fois par semaine
+  return true;
+}
+const frDate = d => new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+function updateNotes(info) {
+  const n = (info.notes || []).map(String).filter(Boolean);
+  if (!n.length) return '';
+  const li = xs => xs.map(x => { const t = x.replace(/^\s*(important|s[ée]curit[ée]|donn[ée]es)\s*:\s*/i, ''); return `<li>${esc(t.charAt(0).toLocaleUpperCase('fr') + t.slice(1))}</li>`; }).join('');
+  return `<h4>Pour vous</h4><ul class="small upnotes">${li(n.slice(0, 3))}</ul>${n.length > 3 ? `<details class="small" style="margin:0 0 12px"><summary>${pl(n.length - 3, 'autre(s) changement(s)')}</summary><ul class="upnotes">${li(n.slice(3))}</ul></details>` : ''}`;
+}
 async function checkUpdates(manual) {
   if (!NATIVE?.checkUpdate) { if (manual) toast('Les mises à jour se vérifient dans l’application Glose (Mac ou Windows)'); return; }
   const p = prefs();
   if (!manual && (p.updates === false || Date.now() - (p.lastCheck || 0) < 20 * 3600e3)) return;
   savePref('lastCheck', Date.now());
   let info; try { info = await NATIVE.checkUpdate(); } catch (e) { if (manual) toast('Impossible de vérifier les mises à jour : ' + e.message, 'err', 6000); return; }
-  const i = await NATIVE.info(); const cur = i.version || APP_VERSION;
+  const i = await NATIVE.info(); const cur = i.version || APP_RELEASE;
   if (!info?.version || cmpVer(info.version, cur) <= 0) { if (manual) toast(`Glose est à jour (version ${cur})`); return; }
-  if (!manual && p.skip === info.version) return;
+  if (!manual && !updateDue(info, p)) return;
+  if (info.patch) savePref('patchShown', Date.now());
   const win = i.platform === 'win32';
   const url = (win ? info.url_win : i.arch === 'arm64' ? info.url_arm64 : info.url_x64) || info.page;
-  const when = info.date ? ` · publiée le ${esc(new Date(info.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }))}` : '';
-  const notes = info.notes?.length ? `<h4>Nouveautés</h4><ul class="small">${info.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : '';
+  const head = `<p>Glose ${esc(info.version)}${info.date ? `, publiée le ${esc(frDate(info.date))}` : ''}. Vous utilisez la ${esc(cur)}.</p>${updateNotes(info)}`;
+  const later = `<button class="btn" id="upLater" title="Glose vous la représentera dans une semaine ; Aide › Rechercher des mises à jour la montre à tout moment">Me le rappeler dans une semaine</button>`;
+  const bindLater = m => { $('#upLater', m).onclick = () => { savePref('remind', { v: info.version, until: Date.now() + WEEK }); closeModal(); }; };
   if (info.patch) {
     // correctif : l'interface seule, installée sur le clic, sans retélécharger l'application
     const mo = Math.max(1, Math.round(info.patch.size / 1e6));
     openModal(`Correctif Glose ${info.version}`, `
       <div class="upkind patch"><span class="upk">Correctif</span><span>S’installe en quelques secondes, sans retélécharger l’application (${mo} Mo).</span></div>
-      <p>Vous utilisez la version ${esc(cur)}${when}.</p>${notes}
+      ${head}
       <p class="small muted">Glose enregistre et ferme votre projet, installe le correctif, puis redémarre : vous rouvrez le projet d’un clic. En cas de problème au démarrage, Glose revient de lui-même à la version actuelle.</p>
-      <div class="btnrow"><button class="btn primary" id="upPatch">Installer et relancer</button><button class="btn" id="upLater">Plus tard</button><button class="btn ghost" id="upSkip">Ignorer cette version</button></div>`, m => {
+      <div class="btnrow"><button class="btn primary" id="upPatch">Installer et relancer</button>${later}</div>`, m => {
       $('#upPatch', m).onclick = async e => {
         const b = e.currentTarget; b.disabled = true; b.textContent = 'Installation…';
         try { if (P) await closeProject(true); await NATIVE.installPatch(); }
         catch (err) { b.disabled = false; b.textContent = 'Installer et relancer'; toast('Le correctif n’a pas pu être installé : ' + err.message + '. Vous pouvez télécharger la version complète.', 'err', 9000); if (!P) showStart(); }
       };
-      $('#upLater', m).onclick = closeModal;
-      $('#upSkip', m).onclick = () => { savePref('skip', info.version); closeModal(); };
+      bindLater(m);
     });
     return;
   }
   // mise à jour complète : l'application elle-même change, il faut la retélécharger
+  const mo = win ? FULL_MO.win : FULL_MO.mac;
+  const steps = win ? `
+      <li>Téléchargez l’archive Windows. Avant de l’ouvrir : clic droit sur l’archive › <b>Propriétés</b>, cochez <b>Débloquer</b> en bas si la case est présente, puis OK.</li>
+      <li>Quittez Glose. Clic droit sur l’archive › <b>Extraire tout…</b>, choisissez le dossier qui contient déjà le dossier « Glose » et remplacez-le (vos raccourcis continuent de fonctionner).</li>
+      <li>Ouvrez Glose. Si Windows affiche « Windows a protégé votre ordinateur » : <b>Informations complémentaires</b> › <b>Exécuter quand même</b>. Cela peut revenir à chaque version complète, tant que Glose n’est pas signée.</li>` : `
+      <li>Téléchargez l’archive (${i.arch === 'arm64' ? 'Mac Apple Silicon' : 'Mac Intel'}), puis ouvrez-la d’un double-clic.</li>
+      <li>Quittez Glose et glissez la nouvelle Glose dans <b>Applications</b>, en choisissant « Remplacer ».</li>
+      <li>Ouvrez Glose. Si macOS la bloque : cliquez <b>Terminé</b>, ouvrez <b>Réglages Système › Confidentialité et sécurité</b>, et en bas cliquez <b>Ouvrir quand même</b> (le mot de passe du Mac est demandé). Cela revient à chaque version complète, tant que Glose n’est pas signée par Apple.</li>`;
   openModal(`Glose ${info.version} est disponible`, `
-    <div class="upkind full"><span class="upk">Mise à jour complète</span><span>Cette version modifie l’application elle-même : il faut la retélécharger (environ 470 Mo).</span></div>
-    <p>Vous utilisez la version ${esc(cur)}${when}.</p>${notes}
-    <div class="box small"><b>Installer</b><ol>${win ? '<li>Téléchargez l’archive Windows.</li><li>Quittez Glose, puis extrayez l’archive au même endroit que l’ancienne version en remplaçant le dossier « Glose » (vos raccourcis continuent de fonctionner).</li>' : `<li>Téléchargez l’archive (${i.arch === 'arm64' ? 'Mac Apple Silicon' : 'Mac Intel'}) puis ouvrez-la.</li><li>Quittez Glose et glissez la nouvelle Glose.app dans Applications, en remplaçant l’ancienne.</li>`}<li>Vos projets ne bougent pas : ils sont dans vos dossiers.</li></ol></div>
-    <div class="btnrow"><button class="btn primary" id="upGo">Télécharger</button><button class="btn" id="upLater">Plus tard</button><button class="btn ghost" id="upSkip">Ignorer cette version</button></div>`, m => {
+    <div class="upkind full"><span class="upk">Version complète</span><span>Cette version modifie l’application elle-même : il faut la retélécharger (environ ${mo} Mo).</span></div>
+    ${head}
+    <div class="box small"><b>Installer</b><ol>${steps}<li>Vos projets, vos réglages et le modèle d’assistance déjà installé ne bougent pas.</li></ol>${win ? '' : '<p class="muted">Si macOS dit « Glose est endommagée », c’est le même blocage : la parade est dans le mode d’emploi, chapitre 2 « Installer l’application ».</p>'}</div>
+    <div class="btnrow"><button class="btn primary" id="upGo">Télécharger</button>${later}</div>`, m => {
     $('#upGo', m).onclick = () => { NATIVE.openExternal(url); closeModal(); toast('Téléchargement lancé dans votre navigateur', '', 5000); };
-    $('#upLater', m).onclick = closeModal;
-    $('#upSkip', m).onclick = () => { savePref('skip', info.version); closeModal(); };
+    bindLater(m);
   });
 }
 function askUpdateConsent() {
@@ -85,6 +114,7 @@ function askUpdateConsent() {
    À la première ouverture après une mise à jour : la version, une phrase, les nouveautés principales en cartes (avec un
    bouton qui y mène), les améliorations plus petites, et — si l'on a sauté des versions — ce qu'elles apportaient. */
 const NEWS = {
+  '4.1.5': { title: 'Confidentialité tenue', items: ['Confidentialité : quand « respecter la confidentialité » est cochée, le livre de codes (exemple type), le journal, le tableau des passages (.csv), les figures, l’export Obsidian et le rapport l’appliquent aussi ; le lieu, l’établissement ou le contact d’une personne pseudonymisée ne sortent plus', 'Pseudonymisation par mot entier : « Paul » ne transforme plus « Paulette », et « PAUL » ou « paul » sont remplacés aussi (y compris dans ce que lit Claude)', 'Mises à jour : la fenêtre donne la vraie taille à télécharger, les changements qui vous concernent et les étapes exactes pour macOS et Windows', 'Les correctifs ordinaires sont proposés au plus une fois par semaine, ceux qui protègent vos données tout de suite ; « Me le rappeler dans une semaine » remplace « Ignorer »', 'Texte d’aide plus lisible et contour bien visible autour de l’élément actif au clavier', 'Un seul numéro de version partout ; « Signaler un problème » précise l’application et le correctif installés', 'Barre du haut : l’indicateur « Enregistré · heure » n’est plus coupé quand la fenêtre est moyennement large'] },
   '4.1.4': { title: 'Retouche', items: ['Liste des passages : au survol d’un passage, les boutons Déplacer, Code et Retirer se rangent sur la ligne de « ± contexte » et « citer » au lieu de les recouvrir ; « citer » redevient cliquable'] },
   '4.1.3': { title: 'Sauvegardes protégées', items: ['Sauvegardes : celles prises avant une opération risquée (suppression de code, fusion, import…) ne sont plus effacées au bout de quelques heures ; les sauvegardes courantes s’espacent avec le temps au lieu de disparaître', 'Jalons : « Créer un jalon… », dans la fenêtre des sauvegardes, garde pour toujours une version nommée du projet (version envoyée au directeur, avant la soutenance…)', 'Fusionner ou supprimer un code ne détache plus en silence les mémos qui lui étaient liés ; l’exemple type suit la fusion', 'Écran Cas : la colonne « Passages codés » compte aussi la parole du locuteur rattaché au cas', 'Inspecteur : le rôle « Enquêteur » s’affiche en entier', 'Sélection : un horodatage [00:01:05] coupé au bord de la sélection n’est plus codé', 'Import PDF : protection contre une faille connue de la bibliothèque qui lit les PDF'] },
   '4.1.2': { title: 'Retouche', items: ['Marge : l’étiquette d’un code proposé, au survol de sa bande pointillée, n’est plus coupée au bord du paragraphe'] },

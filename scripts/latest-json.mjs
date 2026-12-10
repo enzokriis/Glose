@@ -9,7 +9,9 @@ const v = JSON.parse(fs.readFileSync(path.join(ROOT, 'desktop/package.json'), 'u
 const log = fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8');
 const sec = log.split(/\n## /).find(s => s.startsWith(v) || s.startsWith('[' + v));
 if (!sec) throw new Error(`pas de section ${v} dans CHANGELOG.md`);
-const notes = sec.split('\n').filter(l => /^\s*[-*] /.test(l)).map(l => l.replace(/^\s*[-*] /, '').replace(/\*\*/g, '').trim());
+// notes de la fenêtre de mise à jour : la rubrique « ### Pour vous » si elle existe (quelques lignes pour l'utilisateur), sinon toute la section
+const forYou = sec.split(/\n### /).find(s => /^Pour vous/i.test(s));
+const notes = (forYou || sec).split('\n').filter(l => /^\s*[-*] /.test(l)).map(l => l.replace(/^\s*[-*] /, '').replace(/\*\*/g, '').trim());
 const base = `https://github.com/enzokriis/glose/releases/download/v${v}/`;
 const out = { version: v, date: new Date().toISOString().slice(0, 10), notes, url_arm64: base + `Glose-${v}-Mac-AppleSilicon.zip`, url_win: base + `Glose-${v}-Windows.zip`, page: `https://github.com/enzokriis/glose/releases/tag/v${v}` };
 fs.mkdirSync(path.join(ROOT, 'release'), { recursive: true });

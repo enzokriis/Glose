@@ -57,7 +57,7 @@ async function showStart() {
       <button class="btn big" id="newLocal">Nouveau projet</button>`}
     <div class="srow sec"><button class="btn ghost" id="demo">${lu('sparkles')}Projet d’exemple</button>
     <label class="btn ghost">${lu('history')}Ouvrir une sauvegarde…<input type="file" id="openJson" accept=".json" hidden></label></div>
-    <p class="muted small ver">Glose ${APP_VERSION} · <a class="lnk" data-act="help">aide</a>${NATIVE ? ' · <a class="lnk" data-act="manual">mode d’emploi</a>' : ''}</p>
+    <p class="muted small ver">Glose ${APP_RELEASE} · <a class="lnk" data-act="help">aide</a>${NATIVE ? ' · <a class="lnk" data-act="manual">mode d’emploi</a>' : ''}</p>
   </div>`;
   const go = () => { S.style.display = 'none'; renderAll(); if (!localStorage.getItem('glose:toured') && FS.mode !== 'demo') setTimeout(() => startTour(), 400); };
   // ouverture : « Ouverture de … » pendant le chargement ; une erreur est toujours affichée (jamais un clic sans effet)
@@ -267,7 +267,7 @@ function showHelp() {
     <h4>Enregistrement</h4><p>Tout est enregistré automatiquement (indicateur en haut à droite ; cliquez-le pour voir et restaurer les sauvegardes).</p>
     <div class="btnrow"><button class="btn sm" data-act="tour">Revoir la visite guidée</button>${NATIVE ? '<button class="btn sm" data-act="manual">Mode d’emploi (PDF)</button>' : ''}</div></div>`);
 }
-async function showAbout() { const i = NATIVE ? await NATIVE.info() : {}; openModal('À propos de Glose', `<div class="about"><div class="brand-big">Glose<span>.</span></div><p>Version ${APP_VERSION}${i.version ? ` (application ${i.version})` : ''} · format de projet ${SCHEMA}</p><p class="muted">Analyse qualitative de données textuelles. Fonctionne entièrement sur votre ordinateur : aucune donnée n’est transmise, sauf à Claude si vous l’activez pour un projet (et seulement ce que vous autorisez).</p><p class="muted small">© Enzo Jadot. Logiciel libre sous licence CeCILL v2.1, fourni tel quel, sans garantie.</p><p class="muted small">Composants libres intégrés : Electron, PDF.js, Mammoth, docx, SheetJS, JSZip, Tesseract.js, ONNX Runtime ; modèle de langue bge-m3 (BAAI, licence MIT).</p></div>`); }
+async function showAbout() { const i = NATIVE ? await NATIVE.info() : {}; openModal('À propos de Glose', `<div class="about"><div class="brand-big">Glose<span>.</span></div><p>Version ${esc(i.version || APP_RELEASE)} · format de projet ${SCHEMA}</p><p class="muted">Analyse qualitative de données textuelles. Fonctionne entièrement sur votre ordinateur : aucune donnée n’est transmise, sauf à Claude si vous l’activez pour un projet (et seulement ce que vous autorisez).</p><p class="muted small">© Enzo Jadot. Logiciel libre sous licence CeCILL v2.1, fourni tel quel, sans garantie.</p><p class="muted small">Composants libres intégrés : Electron, PDF.js, Mammoth, docx, SheetJS, JSZip, Tesseract.js, ONNX Runtime ; modèle de langue bge-m3 (BAAI, licence MIT).</p></div>`); }
 function pickSplit() {
   const others = P.documents.filter(d => d.id !== UI.docId);
   if (!others.length) { toast('Il faut au moins deux sources'); return; }

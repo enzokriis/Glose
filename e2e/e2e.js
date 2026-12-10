@@ -99,8 +99,10 @@ const dlgOk = async win => { await win.waitForSelector('#dlg [data-dok], #dlg [d
   assert(await win.$$eval('.acard[data-atab]', b => b.length) === 8, 'accueil des analyses : 8 outils en cartes');
   await win.click('.acard[data-atab="matrix"]'); await win.waitForTimeout(300);
   await win.selectOption('#qpct', 'row'); await win.waitForTimeout(200);
-  await win.click('[data-fig="svg"]'); await win.waitForTimeout(500); await win.click('[data-fig="png"]'); await win.waitForTimeout(1500);
+  await win.click('[data-fig="svg"]'); await win.waitForTimeout(500); await win.click('[data-fig="png"]');
   const outs = () => fs.readdirSync(OUT);
+  // le PNG est rendu puis enregistré de façon asynchrone : sur un runner macOS chargé, cela dépasse parfois 1,5 s
+  for (let i = 0; i < 40 && !(outs().some(f => f.endsWith('.svg')) && outs().some(f => f.endsWith('.png'))); i++) await win.waitForTimeout(250);
   assert(outs().some(f => f.endsWith('.svg')) && outs().some(f => f.endsWith('.png')), 'figures SVG et PNG exportées');
   await win.click('td[data-cell]:not(.z) >> nth=0'); await win.waitForTimeout(300);
   assert(await win.evaluate(() => UI.insp?.type === 'list'), 'passages d’une case affichés dans l’inspecteur');
@@ -179,9 +181,9 @@ const dlgOk = async win => { await win.waitForSelector('#dlg [data-dok], #dlg [d
   const nw1 = await news('3.8', null, '70-nouveautes'); log('depuis la 3.8 : ' + JSON.stringify(nw1));
   assert(nw1.shown && nw1.news && nw1.title.includes('4.1') && nw1.cards === 4 && nw1.past && nw1.again === false, 'nouveautés depuis la 3.8 : la 4.0 en cartes, les 3.9 repliées');
   const nw2 = await news('3.9', '3.9.1', '72-nouveautes-corrective'); log('depuis la 3.9.1 : ' + JSON.stringify(nw2));
-  assert(nw2.shown && nw2.cards === 4 && nw2.items === 34 && nw2.h5.some(h => h.startsWith('Et dans la 4.0.1')) && !nw2.past, 'nouveautés depuis la 3.9.1 : la 4.0 en cartes et sa liste, la 4.0.1 en dessous');
+  assert(nw2.shown && nw2.cards === 4 && nw2.items === 41 && nw2.h5.some(h => h.startsWith('Et dans la 4.0.1')) && !nw2.past, 'nouveautés depuis la 3.9.1 : la 4.0 en cartes et sa liste, la 4.0.1 en dessous');
   const nw2b = await news('4.0', '4.0.0', '73-nouveautes-401'); log('depuis la 4.0.0 : ' + JSON.stringify(nw2b));
-  assert(nw2b.shown && nw2b.cards === 0 && nw2b.items === 28 && nw2b.title.includes('4.1') && nw2b.h5.some(h => h.startsWith('4.0.1')), 'nouveautés depuis la 4.0.0 : la 4.1.4 en tête, puis les 4.1.3, 4.1.2, 4.1.1, 4.1, 4.0.2 et 4.0.1');
+  assert(nw2b.shown && nw2b.cards === 0 && nw2b.items === 35 && nw2b.title.includes('4.1') && nw2b.h5.some(h => h.startsWith('4.0.1')), 'nouveautés depuis la 4.0.0 : la 4.1.5 en tête, puis les 4.1.4, 4.1.3, 4.1.2, 4.1.1, 4.1, 4.0.2 et 4.0.1');
   const nw3 = await news('3.6', null, '71-nouveautes-sautees'); log('depuis la 3.6 : ' + JSON.stringify(nw3));
   assert(nw3.shown && nw3.cards === 4 && nw3.past, 'nouveautés depuis la 3.6 : la 4.0 en cartes, les versions sautées repliées');
   const nw4 = await win.evaluate(() => { localStorage.setItem('glose:lastVersion', APP_VERSION); localStorage.setItem('glose:lastRelease', APP_RELEASE); return whatsNew(); });
