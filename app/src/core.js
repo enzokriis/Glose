@@ -3,7 +3,7 @@
 'use strict';
 
 const APP_VERSION = '4.1';
-const APP_RELEASE = '4.1.1';   // numéro complet (les nouveautés d'une version corrective s'affichent aussi)
+const APP_RELEASE = '4.1.2';   // numéro complet (les nouveautés d'une version corrective s'affichent aussi)
 const SCHEMA = 4;
 const PROJECT_FILE = 'projet-glose.json';
 const BACKUP_DIR = 'sauvegardes-glose';

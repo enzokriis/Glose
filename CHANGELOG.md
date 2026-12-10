@@ -2,7 +2,7 @@
 
 ## 4.1.2
 
-Correctif d’interface (en préparation).
+Correctif d’interface (s’installe depuis la 4.1.0 ou la 4.1.1 sans retélécharger l’application).
 
 - Marge en bandes : l’étiquette qui s’affiche au survol d’un code proposé (bande pointillée) était coupée au bord du paragraphe. Le paragraphe la laisse désormais dépasser le temps du survol ; elle se replie sur plusieurs lignes dans la place qui reste à droite, ou s’ouvre vers la gauche quand il n’en reste pas assez (test e2e40 à 1440, 1100 et 900 px)
 
