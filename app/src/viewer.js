@@ -158,7 +158,10 @@ function rerenderRange(docId, start, end) {
   }
   if (FIND.open && FIND.docId === docId) findPaint(false);
 }
-function seekMedia(sec, slot = 1) { const m = $(`.media[data-slot="${slot}"]`) || $('.media'); if (!m) return toast('Le média n’est pas encore chargé'); m.currentTime = sec; m.play().catch(() => { }); }
+function seekMedia(sec, slot = 1) {
+  const d = docById(+slot === 2 ? UI.docId2 : UI.docId) || shownMediaDoc(); if (!d?.media) return toast('Pas de média associé à cette source');
+  mediaEl(d).then(m => { if (!m) return toast('Le fichier média est introuvable'); m.currentTime = sec; m.play().catch(() => { }); });
+}
 function rerenderViewerKeep() {
   const sc = $('#docscroll'); if (sc) UI._scrollKeep = { doc: UI.docId, top: sc.scrollTop };
   const sc2 = $('#docscroll2'); if (sc2) UI._scrollKeep2 = { doc: UI.docId2, top: sc2.scrollTop };

@@ -88,7 +88,13 @@ function openPalette() {
 /* ---------- inspecteur contextuel ---------- */
 const INSP_DEFAULT = { code: true, search: true, ana: true, cases: true, method: false, export: false };
 function inspPref() { try { return JSON.parse(localStorage.getItem('glose:insp') || 'null') || INSP_DEFAULT; } catch { return INSP_DEFAULT; } }
-function applyInspVisibility() { document.body.classList.toggle('noinsp', !inspPref()[UI.view]); }
+function applyInspVisibility() {
+  const v = UI.view;
+  document.body.classList.toggle('noinsp', !inspShownFor(v));
+  document.body.classList.toggle('noleft', !leftPref()[v]);
+  $$('[data-act="toggleleft"]').forEach(b => b.classList.toggle('on', !!leftPref()[v]));
+  $$('[data-act="toggleinsp"]').forEach(b => b.classList.toggle('on', inspShownFor(v)));
+}
 function toggleInspector() { const p = { ...inspPref() }; p[UI.view] = !p[UI.view]; localStorage.setItem('glose:insp', JSON.stringify(p)); applyInspVisibility(); }
 function showInspector() { if (document.body.classList.contains('noinsp')) { const p = { ...inspPref() }; p[UI.view] = true; localStorage.setItem('glose:insp', JSON.stringify(p)); applyInspVisibility(); } }
 

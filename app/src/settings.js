@@ -68,11 +68,6 @@ function iaSettingsPane() {
     stGroup('Ce que l’assistance garde', '', stRow('Analyse de chaque projet', 'Des nombres, pas du texte, rangés dans le dossier du projet (sous-dossier caché « .glose-ia ») : rien n’est recalculé à la réouverture.', '') +
       (iaAvail() && IA.etat.phase === 'pret' ? stRow('Modèle', 'Libérer la place sur cet ordinateur. L’assistance sera désactivée.', `<button class="btn sm danger" id="stIaDel">Supprimer</button>`) : ''));
 }
-iaUpdateStatus = function () {
-  const el = $('#stIaState'); if (el) el.textContent = iaStatusText();
-  const rl = $('#stIaRel'); if (rl) rl.textContent = iaReliabilityText();
-  const bar = $('#stIaBar'); if (bar) { const e = IA.etat || {}; const p = e.phase === 'telechargement' && e.total ? 100 * e.recu / e.total : (iaReady() && P ? 100 * IA.done / Math.max(1, IA.todo) : 0); bar.style.width = Math.round(p) + '%'; }
-};
 
 const STV = { tab: null };
 function stBind(m, k) {
@@ -115,13 +110,3 @@ function stShow(m, k) {
   $('.stpane', m).innerHTML = `<h2>${t[1]}</h2>${stPane(k)}`; $('.stpane', m).scrollTop = 0;
   stBind(m, k);
 }
-showSettings = function (tab) {
-  const tabs = ST_TABS.filter(([k]) => P || !['claude', 'projet'].includes(k));
-  let k = typeof tab === 'string' ? tab : (localStorage.getItem('glose:stTab') || 'general'); if (!tabs.some(t => t[0] === k)) k = 'general';
-  openModal('Réglages', `<div class="stwrap"><nav class="stnav" role="tablist" aria-label="Rubriques">${tabs.map(([key, l]) => `<button role="tab" data-st="${key}">${stIco(key)}<span>${l}</span></button>`).join('')}</nav><div class="stpane" role="tabpanel"></div></div>`, m => {
-    $('.mbox', m).classList.add('settings');
-    $$('.stnav button', m).forEach(b => b.onclick = () => stShow(m, b.dataset.st));
-    $('.stnav', m).onkeydown = e => { if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return; e.preventDefault(); const bs = $$('.stnav button', m); const i = bs.findIndex(b => b.classList.contains('on')); const n = bs[(i + (e.key === 'ArrowDown' ? 1 : bs.length - 1)) % bs.length]; n.focus(); stShow(m, n.dataset.st); };
-    stShow(m, k);
-  }, null, true);
-};

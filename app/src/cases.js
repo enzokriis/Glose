@@ -6,45 +6,73 @@ function ensureCaseType(name) {
   if (!t) { t = { id: 't_' + uid(), name, attrs: [] }; P.cases.types.push(t); log(`Type de cas créé : « ${name} »`); touch(); }
   return t;
 }
+const CS = { sort: 'name', dir: 1, sel: new Set() };
 function renderCases() {
   const C = $('#center');
   if (!UI.caseType || !caseTypeById(UI.caseType)) UI.caseType = P.cases.types[0]?.id || null;
   const t = caseTypeById(UI.caseType);
   const items = t ? P.cases.items.filter(k => k.typeId === t.id) : [];
   const f = norm(UI.caseFilter || '');
-  const shown = items.filter(k => !f || norm(k.name).includes(f) || Object.values(k.attrs || {}).some(v => norm(v).includes(f))).sort((a, b) => collator.compare(a.name, b.name));
-  const cnt = new Map(); for (const l of P.caseLinks) cnt.set(l.caseId, (cnt.get(l.caseId) || 0) + 1);
-  for (const d of P.documents) { for (const k of d.caseIds) cnt.set(k, (cnt.get(k) || 0) + 1); for (const s of Object.values(d.speakers || {})) if (s.caseId) cnt.set(s.caseId, (cnt.get(s.caseId) || 0) + 1); }
-  C.innerHTML = `<div class="pane">
+  const cnt = new Map(), pas = new Map();
+  for (const l of P.caseLinks) { cnt.set(l.caseId, (cnt.get(l.caseId) || 0) + 1); pas.set(l.caseId, (pas.get(l.caseId) || 0) + 1); }
+  const srcs = new Map(); const addSrc = (k, id) => { if (!srcs.has(k)) srcs.set(k, new Set()); srcs.get(k).add(id); };
+  for (const d of P.documents) { for (const k of d.caseIds) { cnt.set(k, (cnt.get(k) || 0) + 1); addSrc(k, d.id); } for (const s of Object.values(d.speakers || {})) if (s.caseId) { cnt.set(s.caseId, (cnt.get(s.caseId) || 0) + 1); addSrc(s.caseId, d.id); } }
+  for (const l of P.caseLinks) addSrc(l.caseId, l.docId);
+  const val = (k, key) => key === 'name' ? k.name : key === 'srcs' ? (srcs.get(k.id)?.size || 0) : key === 'pas' ? (pas.get(k.id) || 0) : (k.attrs?.[key] || '');
+  let shown = items.filter(k => !f || norm(k.name).includes(f) || Object.values(k.attrs || {}).some(v => norm(v).includes(f)));
+  shown.sort((a, b) => { const x = val(a, CS.sort), y = val(b, CS.sort); return CS.dir * (typeof x === 'number' ? x - y : collator.compare(String(x), String(y))) || collator.compare(a.name, b.name); });
+  for (const id of [...CS.sel]) if (!items.some(k => k.id === id)) CS.sel.delete(id);
+  const th = (key, label, cls = '') => `<th class="${cls}${CS.sort === key ? ' sorted' : ''}" data-csort="${key}" aria-sort="${CS.sort === key ? (CS.dir > 0 ? 'ascending' : 'descending') : 'none'}">${label}<i class="sar">${CS.sort === key ? (CS.dir > 0 ? '↑' : '↓') : ''}</i></th>`;
+  const nsel = CS.sel.size;
+  C.innerHTML = `<div class="pane cases2">
     <div class="panehead"><h1>Cas</h1>
-      <div class="tabs2">${P.cases.types.map(x => `<button data-ctype="${x.id}" class="${x.id === UI.caseType ? 'on' : ''}">${esc(x.name)} <span class="muted">${P.cases.items.filter(k => k.typeId === x.id).length}</span></button>`).join('')}<button data-act="newcasetype">＋ type</button></div></div>
-    <p class="muted">Un cas est une unité d’analyse : une personne, une institution, une affaire, un événement… Il porte des attributs (parti, date, type…) et peut être rattaché à une source entière, à un locuteur ou à des passages. Les attributs des cas servent ensuite de colonnes, de filtres et de dates dans les analyses.</p>
-    <div class="qctl">
-      <label class="btn sm">Importer un tableau (CSV, Excel)…<input type="file" id="caseImport" accept=".csv,.tsv,.txt,.xlsx,.xlsm,.ods" hidden></label>
-      ${t ? `${t.source ? `<button class="btn sm" id="caseResync" title="${esc(t.source.path || '')}">⟳ Resynchroniser depuis « ${esc(t.source.name)} »</button>` : ''}<button class="btn sm" id="caseDups">Doublons…</button><button class="btn sm" data-act="newcaserow">＋ Nouveau cas</button><button class="btn sm" data-act="casetypes">Attributs de « ${esc(t.name)} »…</button><button class="btn sm" id="caseCsv">Exporter (CSV)</button><input class="filter" id="caseFilter" placeholder="Filtrer…" value="${esc(UI.caseFilter || '')}">` : ''}
+      <div class="tabs2">${P.cases.types.map(x => `<button data-ctype="${x.id}" class="${x.id === UI.caseType ? 'on' : ''}">${esc(x.name)} <span class="muted">${P.cases.items.filter(k => k.typeId === x.id).length}</span></button>`).join('')}<button data-act="newcasetype" title="Nouveau type de cas">＋ Type</button></div></div>
+    <p class="anadesc">Une personne, une institution, une affaire, un événement… Chaque cas porte des attributs et se rattache à une source, à un locuteur ou à des passages ; ses attributs servent ensuite de colonnes et de filtres dans les analyses.</p>
+    <div class="ctool">
+      <div class="cfilter">${SV('<circle cx="10.8" cy="10.8" r="6.3"/><path d="M15.4 15.4l4.6 4.6"/>')}<input id="caseFilter" placeholder="Filtrer les cas…" value="${esc(UI.caseFilter || '')}" aria-label="Filtrer les cas"></div>
+      ${t ? `<button class="btn sm primary" data-act="newcaserow">＋ Nouveau cas</button>` : ''}
+      <span class="grow"></span>
+      ${t ? `<button class="btn sm" data-act="casetypes" title="Nom du type, attributs">Attributs de « ${esc(t.name)} »…</button>` : ''}
+      <details class="cmore"><summary class="btn sm" title="Importer, exporter, doublons">⋯</summary><div class="cmenu">
+        <label class="cmi">Importer un tableau (CSV, Excel)…<input type="file" id="caseImport" accept=".csv,.tsv,.txt,.xlsx,.xlsm,.ods" hidden></label>
+        ${t?.source ? `<button class="cmi" id="caseResync" title="${esc(t.source.path || '')}">Resynchroniser depuis « ${esc(t.source.name)} »</button>` : ''}
+        ${t ? `<button class="cmi" id="caseDups">Chercher les doublons…</button><button class="cmi" id="caseCsv">Exporter ce tableau (CSV)</button>` : ''}
+      </div></details>
     </div>
-    ${t ? `<div class="qwrap ctab"><table class="cases"><thead><tr><th>Nom</th>${t.attrs.map(a => `<th>${esc(a.name)}</th>`).join('')}<th title="Rattachements">⛓</th><th></th></tr></thead><tbody>
-      ${shown.slice(0, 1500).map(k => `<tr data-krow="${k.id}" class="${k.id === UI.caseId ? 'on' : ''}"><td><input class="kn" value="${esc(k.name)}"></td>${t.attrs.map(a => `<td>${attrInput(a, k.attrs?.[a.id], 'kcell')}</td>`).join('')}<td class="num"><button class="lnk txt" data-kopen="${k.id}">${cnt.get(k.id) || 0}</button></td><td><button class="icon danger" data-kdel="${k.id}" title="Supprimer">✕</button></td></tr>`).join('')}
-      </tbody></table>${shown.length > 1500 ? `<p class="muted pad">${shown.length - 1500} cas supplémentaires non affichés : utilisez le filtre.</p>` : ''}</div>` : '<p class="muted pad">Créez un type de cas (« Personne », « Sanction », « Institution »…) ou importez un tableau.</p>'}
+    ${nsel ? `<div class="cbulk"><b>${nsel} cas sélectionné${nsel > 1 ? 's' : ''}</b>
+      ${t.attrs.length ? `<span>Donner à « <select id="cbAttr">${t.attrs.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select> » la valeur <input id="cbVal" placeholder="valeur"> <button class="btn sm" id="cbSet">Appliquer</button></span>` : ''}
+      <button class="btn sm danger" id="cbDel">Supprimer</button><button class="lnk" id="cbClear">Désélectionner</button></div>` : ''}
+    ${t ? (items.length ? `<div class="cgrid"><table class="cases2t"><thead><tr><th class="ck"><input type="checkbox" id="cAll"${nsel && nsel === shown.length ? ' checked' : ''} aria-label="Tout sélectionner"></th>${th('name', 'Nom')}${t.attrs.map(a => th(a.id, esc(a.name))).join('')}${th('srcs', 'Sources', 'num')}${th('pas', 'Passages', 'num')}<th class="ck"></th></tr></thead><tbody>
+      ${shown.slice(0, 2000).map(k => `<tr data-krow="${k.id}" class="${k.id === UI.caseId ? 'on' : ''}${CS.sel.has(k.id) ? ' sel' : ''}"><td class="ck"><input type="checkbox" data-ksel="${k.id}"${CS.sel.has(k.id) ? ' checked' : ''} aria-label="Sélectionner ${esc(k.name)}"></td><td class="nm"><input class="kn" value="${esc(k.name)}" aria-label="Nom"></td>${t.attrs.map(a => `<td>${attrInput(a, k.attrs?.[a.id], 'kcell')}</td>`).join('')}<td class="num">${srcs.get(k.id)?.size || '<span class="muted">0</span>'}</td><td class="num">${pas.get(k.id) || '<span class="muted">0</span>'}</td><td class="ck"><button class="rowx" data-kdel="${k.id}" title="Supprimer ce cas" aria-label="Supprimer ${esc(k.name)}">${SV('<path d="M5 7h14M10 7V5h4v2M7 7l.8 12h8.4L17 7"/>')}</button></td></tr>`).join('')}
+      </tbody></table>${shown.length > 2000 ? `<p class="muted pad">${shown.length - 2000} cas supplémentaires : affinez le filtre.</p>` : ''}${!shown.length ? '<p class="muted pad">Aucun cas ne correspond au filtre.</p>' : ''}</div>`
+      : `<div class="empty">${SV('<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.8-3.2 3-5 5.5-5s4.7 1.8 5.5 5"/><path d="M16 11h5M18.5 8.5v5"/>')}<h3>Aucun cas « ${esc(t.name)} »</h3><p>Ajoutez-les un par un, ou importez un tableau (une ligne par cas, une colonne par attribut).</p><div class="btnrow"><button class="btn primary" data-act="newcaserow">＋ Nouveau cas</button><label class="btn">Importer un tableau…<input type="file" id="caseImport2" accept=".csv,.tsv,.txt,.xlsx,.xlsm,.ods" hidden></label></div></div>`)
+      : `<div class="empty">${SV('<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.8-3.2 3-5 5.5-5s4.7 1.8 5.5 5"/>')}<h3>Pas encore de cas</h3><p>Créez un type (« Personne », « Sanction », « Institution »…) ou importez un tableau.</p><div class="btnrow"><button class="btn primary" data-act="newcasetype">＋ Nouveau type de cas</button><label class="btn">Importer un tableau…<input type="file" id="caseImport2" accept=".csv,.tsv,.txt,.xlsx,.xlsm,.ods" hidden></label></div></div>`}
   </div>`;
-  $$('[data-ctype]').forEach(b => b.onclick = () => { UI.caseType = b.dataset.ctype; renderCases(); });
-  const fi = $('#caseFilter'); if (fi) fi.oninput = debounce(() => { UI.caseFilter = fi.value; renderCases(); const x = $('#caseFilter'); x.focus(); x.setSelectionRange(x.value.length, x.value.length); }, 250);
-  $('#caseImport').onchange = e => { const file = e.target.files[0]; if (file) importCaseTable(file); };
+  $$('[data-ctype]').forEach(b => b.onclick = () => { UI.caseType = b.dataset.ctype; CS.sel.clear(); renderCases(); });
+  const fi = $('#caseFilter'); fi.oninput = debounce(() => { UI.caseFilter = fi.value; renderCases(); const x = $('#caseFilter'); x.focus(); x.setSelectionRange(x.value.length, x.value.length); }, 200);
+  for (const id of ['#caseImport', '#caseImport2']) { const el = $(id); if (el) el.onchange = e => { const file = e.target.files[0]; if (file) importCaseTable(file); }; }
+  $$('[data-csort]').forEach(h => h.onclick = () => { const k = h.dataset.csort; if (CS.sort === k) CS.dir = -CS.dir; else { CS.sort = k; CS.dir = 1; } renderCases(); });
   $$('tr[data-krow]').forEach(tr => {
     const k = caseById(tr.dataset.krow);
     tr.querySelector('.kn').onchange = e => { k.name = e.target.value.trim() || k.name; touch(); renderLeft(); };
-    $$('[data-kcell]', tr).forEach(el => el.onchange = async () => { const a = t.attrs.find(x => x.id === el.dataset.kcell); let v = el.value; if (v === '__new') { v = ((await askText(`Nouvelle valeur pour « ${a.name} »`)) || '').trim(); if (v && !a.options.includes(v)) a.options.push(v); k.attrs[a.id] = v; touch(); renderCases(); return; } k.attrs[a.id] = v; touch(); });
-    tr.onclick = e => { if (e.target.closest('input,select,button')) return; UI.caseId = k.id; UI.insp = { type: 'case', id: k.id }; $$('tr.on').forEach(x => x.classList.remove('on')); tr.classList.add('on'); renderInspector(); };
+    $$('[data-kcell]', tr).forEach(el => el.onchange = async () => { const a = t.attrs.find(x => x.id === el.dataset.kcell); let v = el.value; if (v === '__new') { v = ((await askText(`Nouvelle valeur pour « ${a.name} »`)) || '').trim(); if (v && !a.options.includes(v)) a.options.push(v); k.attrs = k.attrs || {}; k.attrs[a.id] = v; touch(); renderCases(); return; } k.attrs = k.attrs || {}; k.attrs[a.id] = v; touch(); });
+    tr.onclick = e => { if (e.target.closest('input,select,button,label')) return; UI.caseId = k.id; UI.insp = { type: 'case', id: k.id }; $$('tr.on').forEach(x => x.classList.remove('on')); tr.classList.add('on'); showInspector(); renderInspector(); };
   });
-  $$('[data-kopen]').forEach(b => b.onclick = () => { UI.caseId = b.dataset.kopen; UI.insp = { type: 'case', id: b.dataset.kopen }; renderInspector(); });
+  $$('[data-ksel]').forEach(cb => cb.onchange = () => { cb.checked ? CS.sel.add(cb.dataset.ksel) : CS.sel.delete(cb.dataset.ksel); renderCases(); });
+  const all = $('#cAll'); if (all) { all.indeterminate = nsel > 0 && nsel < shown.length; all.onchange = () => { if (all.checked) shown.forEach(k => CS.sel.add(k.id)); else CS.sel.clear(); renderCases(); }; }
   $$('[data-kdel]').forEach(b => b.onclick = () => deleteCase(b.dataset.kdel));
   const rs = $('#caseResync'); if (rs) rs.onclick = () => resyncCases(t).catch(e => toast('Resynchronisation impossible : ' + e.message, 'err', 8000));
   const dp = $('#caseDups'); if (dp) dp.onclick = () => showDuplicates(t);
   const csv = $('#caseCsv'); if (csv) csv.onclick = () => {
     const q = s => `"${String(s ?? '').replace(/"/g, '""')}"`;
-    const lines = [['Nom', ...t.attrs.map(a => a.name), 'Rattachements'].map(q).join(';'), ...items.map(k => [k.name, ...t.attrs.map(a => k.attrs?.[a.id] || ''), cnt.get(k.id) || 0].map(q).join(';'))];
+    const lines = [['Nom', ...t.attrs.map(a => a.name), 'Sources', 'Passages'].map(q).join(';'), ...items.map(k => [k.name, ...t.attrs.map(a => k.attrs?.[a.id] || ''), srcs.get(k.id)?.size || 0, pas.get(k.id) || 0].map(q).join(';'))];
     downloadBlob(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }), `cas-${safeName(t.name)}.csv`);
   };
+  const cs = $('#cbSet'); if (cs) cs.onclick = () => { const aid = $('#cbAttr').value, v = $('#cbVal').value.trim(); const a = t.attrs.find(x => x.id === aid); if (a?.options && v && !a.options.includes(v) && a.type === 'list') a.options.push(v); pushUndo(); for (const id of CS.sel) { const k = caseById(id); if (k) { k.attrs = k.attrs || {}; k.attrs[aid] = v; } } log(`Cas : « ${a?.name} » = « ${v} » pour ${CS.sel.size} cas`); touch(); toastUndo(`« ${a?.name} » mis à jour pour ${CS.sel.size} cas`); renderCases(); };
+  const cd = $('#cbDel'); if (cd) cd.onclick = async () => { const ids = [...CS.sel]; if (!(await askConfirm(`Supprimer ${ids.length} cas ?`, 'Leurs rattachements aux sources, locuteurs et passages seront supprimés. Vous pourrez annuler.', { ok: 'Supprimer', danger: true }))) return; pushUndo(); const set = new Set(ids); P.cases.items = P.cases.items.filter(k => !set.has(k.id)); P.caseLinks = P.caseLinks.filter(l => !set.has(l.caseId)); for (const d of P.documents) { d.caseIds = d.caseIds.filter(k => !set.has(k)); for (const s of Object.values(d.speakers || {})) if (set.has(s.caseId)) s.caseId = null; } log(`${ids.length} cas supprimés`); CS.sel.clear(); touch(); renderLeft(); toastUndo(`${ids.length} cas supprimés`); renderCases(); };
+  const cc = $('#cbClear'); if (cc) cc.onclick = () => { CS.sel.clear(); renderCases(); };
+  // menu « ⋯ » : se referme au clic ailleurs
+  const det = $('.cmore'); if (det) document.addEventListener('mousedown', function f(e) { if (!det.isConnected) return document.removeEventListener('mousedown', f); if (!det.contains(e.target)) det.open = false; });
 }
 function manageCaseTypes() {
   const t = caseTypeById(UI.caseType) || caseTypeById(caseById(UI.caseId)?.typeId) || P.cases.types[0];
