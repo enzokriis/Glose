@@ -1,8 +1,8 @@
 # Journal des versions
 
-## 4.1.4
+## 4.1.5
 
-Correctif d’interface (s’installe depuis la 4.1.0 à la 4.1.3 sans retélécharger l’application). Ne modifie pas vos projets à l’ouverture.
+Correctif d’interface (s’installe depuis la 4.1.0 à la 4.1.4 sans retélécharger l’application). Ne modifie pas vos projets à l’ouverture.
 
 ### Pour vous
 
@@ -21,6 +21,12 @@ Correctif d’interface (s’installe depuis la 4.1.0 à la 4.1.3 sans retéléc
 - Accessibilité : compteurs, références des passages, numéro de version et titres de la palette passent du gris pâle (2,4:1) au gris secondaire (5,6:1, au-dessus du seuil de 4,5:1) ; le gris pâle restant (horodatages, numéros de paragraphe, séparateurs) passe de 2,4:1 à 3,8:1 ; contour de focus plein (5,3:1) au lieu d’un halo à 1,5:1, visible aussi en mode de contraste élevé
 - Version : un seul numéro (celui de l’interface installée) sur l’accueil et dans « À propos » ; « Signaler un problème » indique la version de l’application, le niveau d’enveloppe et le correctif installé
 - LISEZ-MOI Windows et mode d’emploi : l’avertissement SmartScreen peut revenir à chaque version complète (et non « une seule fois ») ; case « Débloquer » ; blocage par le Contrôle intelligent des applications de Windows 11 ; sous macOS Sequoia, le passage par Confidentialité et sécurité revient à chaque version complète
+
+## 4.1.4
+
+Correctif d’interface (s’installe depuis la 4.1.0, la 4.1.1, la 4.1.2 ou la 4.1.3 sans retélécharger l’application). Ne modifie pas vos projets à l’ouverture.
+
+- Liste des passages (ouverte depuis les analyses ou l’écran Cas) : au survol d’un passage, la barre Déplacer · Code · Retirer recouvrait le bouton « citer », qu’on ne pouvait donc plus atteindre à la souris. Elle se range désormais au bout de la ligne « ± contexte · citer » ; quand le volet est étroit, ses boutons n’affichent que leur icône (le nom reste en infobulle). Test de bout en bout ajouté
 
 ## 4.1.3
 
