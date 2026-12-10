@@ -38,6 +38,13 @@ const dlgOk = async win => { await win.waitForSelector('#dlg [data-dok], #dlg [d
   assert(scan && scan.ocr && /censure|Cachin|président/i.test(await win.evaluate(() => P.documents.find(d => d.name.includes('scannées')).text)), 'OCR du PDF scanné : texte reconnu');
   assert(fs.existsSync(PROJ + '/projet-glose.json'), 'fichier projet écrit sur le disque');
   assert(fs.existsSync(PROJ + '/.glose-verrou.json'), 'verrou de dossier présent pendant le travail');
+  // barre du haut : l'indicateur d'enregistrement ne doit jamais être coupé net (« Enregistré · 00:0 »)
+  for (const w of [1380, 1440]) {
+    await win.setViewportSize({ width: w, height: 900 }).catch(() => { }); await win.waitForTimeout(150);
+    const st = await win.evaluate(() => { setStatus('Enregistré · 00:05', 'ok'); const s = $('#status'); return { cw: s.clientWidth, sw: s.scrollWidth, iw: innerWidth }; });
+    assert(st.sw <= st.cw, `indicateur « Enregistré · heure » entier à ${st.iw} px de large (${st.cw}/${st.sw})`);
+  }
+  await win.setViewportSize({ width: 1440, height: 900 }).catch(() => { });
   assert(fs.readdirSync(PROJ + '/sauvegardes-glose').length >= 1, 'sauvegarde horodatée créée');
   // codage clavier : favoris et R
   await win.evaluate(() => { const d = P.documents.find(x => x.name.includes('riche')); openDoc(d.id); });

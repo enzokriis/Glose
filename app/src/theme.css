@@ -80,7 +80,7 @@
 :root main{grid-template-columns:270px minmax(0,1fr) 340px}
 
 /* ───────── barre d'outils ───────── */
-:root header{display:grid;grid-template-columns:minmax(0,1.45fr) auto minmax(0,1fr);gap:16px;align-items:center;padding:0 14px 0 18px;background:transparent;border:0;box-shadow:none!important;-webkit-app-region:drag}
+:root header{display:grid;grid-template-columns:minmax(0,1.45fr) auto minmax(max-content,1fr);gap:16px;align-items:center;padding:0 14px 0 18px;background:transparent;border:0;box-shadow:none!important;-webkit-app-region:drag}
 :root.native.plat-darwin header{padding-left:84px}
 :root header button,:root header #pname,:root header nav{-webkit-app-region:no-drag}
 :root .hleft{display:flex;align-items:center;gap:10px;min-width:0}
@@ -96,8 +96,8 @@
 :root #nav button.on{background:var(--seg-on);color:var(--ink);box-shadow:var(--seg-lift),0 3px 8px -4px rgba(36,32,28,.16)}
 :root .hright{display:flex;justify-content:flex-end;align-items:center;gap:8px;min-width:0;margin:0}
 :root #modeinfo{display:none}
-:root #status{max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:0 1 auto;font:500 var(--t-meta) var(--sans);color:var(--mute);padding:0 10px;height:26px;border-radius:99px;display:inline-flex;align-items:center;gap:6px;background:none}
-:root #status::before{content:""!important;flex:none;width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px rgba(79,143,90,.16)}
+:root #status{max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:0 1 auto;font:500 var(--t-meta) var(--sans);color:var(--mute);padding:0 10px;height:26px;line-height:26px;border-radius:99px;display:inline-block;background:none}
+:root #status::before{content:""!important;display:inline-block;vertical-align:middle;margin:-2px 6px 0 0;width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px rgba(79,143,90,.16)}
 :root #status.pending::before{background:#d4a13f;box-shadow:0 0 0 3px rgba(212,161,63,.16)}
 :root #status.err{color:var(--danger);background:var(--rub2)} :root #status.err::before{background:var(--danger)}
 :root #status:hover{background:var(--hover)}
@@ -109,7 +109,7 @@
 :root header .icon.on{color:var(--ink)}
 :root header svg.hi,:root .pal svg.hi{width:17px;height:17px}
 :root svg.gi,:root svg.hi{stroke-width:1.6}
-@media (max-width:1360px){ :root #status{font-size:0;padding:0 8px;gap:0} :root #nav button{padding:0 11px} }
+@media (max-width:1360px){ :root #status{font-size:0;padding:0 8px} :root #status::before{margin:0} :root #nav button{padding:0 11px} }
 
 /* ───────── colonnes ───────── */
 :root #left{margin:2px 0 12px 12px;border:0;border-radius:var(--r-lg);background:var(--glass);box-shadow:var(--rim),var(--hair),var(--lift);overflow:hidden}
