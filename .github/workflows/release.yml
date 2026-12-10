@@ -29,6 +29,7 @@ jobs:
       - run: ./scripts/package-mac.sh
       - run: node scripts/package-win.mjs
       - run: node scripts/check-shell.mjs
+      # fiche latest.json, correctif signé (Ed25519) avec le secret GLOSE_SIGN_KEY ; échoue s'il manque ou ne correspond pas à desktop/signature.js
       - run: node scripts/latest-json.mjs
         env: { GLOSE_SIGN_KEY: '${{ secrets.GLOSE_SIGN_KEY }}' }
       - name: Notes de version

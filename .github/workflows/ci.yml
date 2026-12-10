@@ -22,7 +22,7 @@ jobs:
         working-directory: app
       - run: npm run build
         working-directory: app
-      - run: node --check claude-extension/server/index.js && node --check desktop/main.js && node --check desktop/preload.js
+      - run: node --check claude-extension/server/index.js && node --check desktop/main.js && node --check desktop/preload.js && node --check desktop/signature.js
   appli:
     name: Application sur ${{ matrix.nom }} (tests de bout en bout)
     strategy:
