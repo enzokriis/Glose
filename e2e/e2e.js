@@ -99,8 +99,10 @@ const dlgOk = async win => { await win.waitForSelector('#dlg [data-dok], #dlg [d
   assert(await win.$$eval('.acard[data-atab]', b => b.length) === 8, 'accueil des analyses : 8 outils en cartes');
   await win.click('.acard[data-atab="matrix"]'); await win.waitForTimeout(300);
   await win.selectOption('#qpct', 'row'); await win.waitForTimeout(200);
-  await win.click('[data-fig="svg"]'); await win.waitForTimeout(500); await win.click('[data-fig="png"]'); await win.waitForTimeout(1500);
+  await win.click('[data-fig="svg"]'); await win.waitForTimeout(500); await win.click('[data-fig="png"]');
   const outs = () => fs.readdirSync(OUT);
+  // le PNG est rendu puis enregistré de façon asynchrone : sur un runner macOS chargé, cela dépasse parfois 1,5 s
+  for (let i = 0; i < 40 && !(outs().some(f => f.endsWith('.svg')) && outs().some(f => f.endsWith('.png'))); i++) await win.waitForTimeout(250);
   assert(outs().some(f => f.endsWith('.svg')) && outs().some(f => f.endsWith('.png')), 'figures SVG et PNG exportées');
   await win.click('td[data-cell]:not(.z) >> nth=0'); await win.waitForTimeout(300);
   assert(await win.evaluate(() => UI.insp?.type === 'list'), 'passages d’une case affichés dans l’inspecteur');
