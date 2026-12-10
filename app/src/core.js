@@ -3,7 +3,7 @@
 'use strict';
 
 const APP_VERSION = '4.1';
-const APP_RELEASE = '4.1.3';   // numéro complet (les nouveautés d'une version corrective s'affichent aussi)
+const APP_RELEASE = '4.1.4';   // numéro complet (les nouveautés d'une version corrective s'affichent aussi)
 const SCHEMA = 4;
 const PROJECT_FILE = 'projet-glose.json';
 const BACKUP_DIR = 'sauvegardes-glose';
@@ -320,7 +320,29 @@ function createCase(name, typeId) {
 
 /* ---------- citation, pseudonymisation ---------- */
 function attrDisplay(a, v, mod) { if (a?.type === 'date' && v) { const d = new Date(v.length === 10 ? v + 'T12:00:00' : v); return mod === 'long' ? d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).replace(/^1 /, '1er ') : d.toLocaleDateString('fr-FR'); } return v || ''; }
-function docDisplayName(d, pseudo) { return pseudo && d.privacy === 'pseudo' && d.pseudonym ? d.pseudonym : d.name; }
+/* attributs d'une source pseudonymisée quand la confidentialité est demandée : un nom devient le pseudonyme ; ce qui situe
+   ou permet de joindre la personne (lieu, adresse, établissement, employeur, contact, date de naissance) est masqué ;
+   le reste (âge, profession, genre…) sort tel quel, utile à l'analyse. null = valeur inchangée */
+const ATTR_NAME_RE = /(^|[^a-z])(nom|prenom|patronyme)([^a-z]|$)|enquet|auteur/;
+const ATTR_HIDE_RE = /lieu|ville|commune|village|adresse|domicile|residence|quartier|etablissement|entreprise|employeur|organisation|structure|courriel|e-?mail|telephone|(^|[^a-z])tel([^a-z]|$)|naissance|contact/;
+const isNameAttr = a => { const n = norm(a.name); return ATTR_NAME_RE.test(n) && !/enqueteu/.test(n); };   // « Enquêteur » : le chercheur, pas la personne
+function attrConf(a, d, pseudo) {
+  if (!pseudo || d?.privacy !== 'pseudo') return null;
+  const n = norm(a.name);
+  return isNameAttr(a) ? (d.pseudonym || 'anonyme') : ATTR_HIDE_RE.test(n) ? '' : null;
+}
+/* texte libre (journal, mémo, annotation) quand la confidentialité est demandée : noms des sources pseudonymisées remplacés
+   par leur pseudonyme, ceux des sources « ne jamais citer » masqués, puis la table de pseudonymisation */
+function confText(t) {
+  if (!t) return t;
+  for (const d of [...P.documents].sort((a, b) => b.name.length - a.name.length)) {
+    if (!d.name || d.name.length < 3) continue;
+    if (d.privacy === 'nocite') t = t.split(d.name).join('[source non citable]');
+    else if (d.privacy === 'pseudo') t = t.split(d.name).join(d.pseudonym || 'source pseudonymisée');
+  }
+  return pseudonymize(t, null);
+}
+function docDisplayName(d, pseudo) { return pseudo && d.privacy === 'pseudo' ? (d.pseudonym || 'Source ' + (P.documents.findIndex(x => x.id === d.id) + 1 || 'pseudonymisée')) : d.name; }
 function citeRef(r, tpl, pseudo) {
   const d = docById(r.docId); if (!d) return '';
   tpl = tpl ?? P.settings.citeTpl;
@@ -330,22 +352,51 @@ function citeRef(r, tpl, pseudo) {
     if (k === '§') return String(paraIndexAt(d, r.start) + 1);
     if (k === 'page') return pageAt(d, r.start);
     if (k === 'citekey') return d.citekey || '';
-    if (k === 'locuteur') { const l = speakerAt(d, r.start); return l ? (pseudo && d.speakers[l]?.pseudonym ? d.speakers[l].pseudonym : l) : ''; }
+    if (k === 'locuteur') return speakerOut(d, speakerAt(d, r.start), pseudo);
     const head = s => norm(s).split(/[\s\/]+/)[0];
     const a = P.attributes.find(a => collator.compare(a.name, k) === 0) || P.attributes.find(a => head(a.name) === head(k));
-    if (a) { if (pseudo && d.privacy === 'pseudo' && /enqu|auteur|nom/i.test(a.name)) return d.pseudonym || 'anonyme'; return attrDisplay(a, d.attrs?.[a.id], mod); }
+    if (a) { const c = attrConf(a, d, pseudo); if (c != null) return c; return attrDisplay(a, d.attrs?.[a.id], mod); }
     return m;
   });
   return out.replace(/\(\s*\)|\[\s*\]/g, '').replace(/\s*,(\s*,)+/g, ',').replace(/,\s*\./g, '.').replace(/\s+([,.])/g, '$1').replace(/(\s*[,;·]\s*)+$/, '').replace(/^\s*[,;·]\s*/, '').replace(/\s{2,}/g, ' ').replace(/\b(avec|le|du)\s*([,.]|$)/g, '$2').trim();
 }
-function pseudonymize(text, d) {
-  let t = text;
-  const pairs = [...(P.settings.pseudoTable || [])];
-  if (d) { for (const [lab, s] of Object.entries(d.speakers || {})) if (s.pseudonym) pairs.push({ from: lab, to: s.pseudonym }); }
-  pairs.sort((a, b) => b.from.length - a.from.length);
-  for (const { from, to } of pairs) if (from) t = t.split(from).join(to);
-  return t;
+/* pseudonymisation : par mot entier (« Paul » ne touche pas « Paulette »), sans tenir compte de la casse (« PAUL », « paul »),
+   en une passe (un pseudonyme n'est jamais remplacé à son tour) ; le plus long gagne (« Jean-Paul » avant « Paul ») ;
+   une forme écrite en capitales (« PAUL ») reçoit son pseudonyme en capitales, sauf si la table l’écrit déjà ainsi (« CHU »). Apostrophes droite et typographique équivalentes. */
+const PSEUDO_W = '[\\p{L}\\p{M}\\p{N}_]';
+const pseudoKey = s => String(s).normalize('NFC').toLocaleLowerCase('fr').replace(/’/g, "'");
+function pseudoRegex(froms) {
+  const lit = f => f.normalize('NFC').replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/['’]/g, "['’]");
+  const wl = new RegExp('^' + PSEUDO_W, 'u'), wr = new RegExp(PSEUDO_W + '$', 'u');
+  return new RegExp(froms.map(f => `${wl.test(f) ? `(?<!${PSEUDO_W})` : ''}${lit(f)}${wr.test(f) ? `(?!${PSEUDO_W})` : ''}`).join('|'), 'giu');
 }
+function pseudoApply(text, pairs) {
+  if (!text) return text;
+  const map = new Map();
+  for (const { from, to } of pairs) { const f = String(from || '').trim(); if (f && !map.has(pseudoKey(f))) map.set(pseudoKey(f), { f, to: String(to ?? '') }); }
+  if (!map.size) return text;
+  const froms = [...map.values()].map(x => x.f).sort((a, b) => b.length - a.length);
+  return text.normalize('NFC').replace(pseudoRegex(froms), m => {
+    const hit = map.get(pseudoKey(m)); if (!hit) return m;
+    const caps = x => x.length > 1 && x === x.toLocaleUpperCase('fr') && x !== x.toLocaleLowerCase('fr'), up = caps(m) && !caps(hit.f);
+    return up ? hit.to.toLocaleUpperCase('fr') : hit.to;
+  });
+}
+/* paires d'une source : la table du projet, les pseudonymes des locuteurs ; pour une source pseudonymisée, aussi le nom de
+   l'enquêté (attribut « Enquêté », « Nom »…) et le libellé du locuteur enquêté qui n'a pas de pseudonyme propre */
+function pseudoPairs(d) {
+  const pairs = [...(P.settings.pseudoTable || [])];
+  for (const [lab, s] of Object.entries(d?.speakers || {})) if (s.pseudonym) pairs.push({ from: lab, to: s.pseudonym });
+  if (d?.privacy === 'pseudo') {
+    const alias = d.pseudonym || 'Enquêté anonyme';
+    for (const a of P.attributes) if (isNameAttr(a) && d.attrs?.[a.id]) pairs.push({ from: String(d.attrs[a.id]), to: alias });
+    for (const [lab, s] of Object.entries(d.speakers || {})) if (!s.pseudonym && s.role === 'enquete') pairs.push({ from: lab, to: alias });
+  }
+  return pairs;
+}
+function pseudonymize(text, d) { return pseudoApply(text, pseudoPairs(d)); }
+/* nom d'un locuteur tel qu'il peut sortir */
+function speakerOut(d, lab, pseudo) { if (!lab || !pseudo) return lab || ''; return d.speakers?.[lab]?.pseudonym || pseudonymize(lab, d); }
 function attrValue(doc, attrId) {
   const a = P.attributes.find(x => x.id === attrId); const v = doc.attrs?.[attrId] || '';
   if (a?.type === 'date' && v) return v.slice(0, 4);

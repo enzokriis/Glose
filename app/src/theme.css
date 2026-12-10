@@ -19,7 +19,7 @@
 /* ───────── jetons ───────── */
 :root{
   --paper:#fdfcfa; --card:#fdfcfa; --sub:#f6f5f2; --panel:#faf9f6; --side:#faf9f6;
-  --ink:#24221f; --txt:#2b2926; --ink2:#4f4b46; --mute:#736f69; --faint:#a9a59e;
+  --ink:#24221f; --txt:#2b2926; --ink2:#4f4b46; --mute:#69655e; --faint:#86817a;
   --line:rgba(36,32,28,.08); --line2:rgba(36,32,28,.13); --line3:rgba(36,32,28,.05);
   --fill:rgba(36,32,28,.05); --fill2:rgba(36,32,28,.08); --hover:rgba(36,32,28,.045); --chip:rgba(36,32,28,.05);
   --rub:#b04a33; --rub2:rgba(176,74,51,.10); --sel:rgba(176,74,51,.11);
@@ -47,7 +47,7 @@
 }
 :root.dark{
   --paper:#232220; --card:#232220; --sub:#2a2927; --panel:#262523; --side:#262523;
-  --ink:#ece8e1; --txt:#e3dfd8; --ink2:#c2bcb3; --mute:#97918a; --faint:#6f6a64;
+  --ink:#ece8e1; --txt:#e3dfd8; --ink2:#c2bcb3; --mute:#97918a; --faint:#837d76;
   --line:rgba(255,250,240,.08); --line2:rgba(255,250,240,.14); --line3:rgba(255,250,240,.05);
   --fill:rgba(255,250,240,.06); --fill2:rgba(255,250,240,.10); --hover:rgba(255,250,240,.06); --chip:rgba(255,250,240,.07);
   --rub:#de7a5f; --rub2:rgba(222,122,95,.14); --sel:rgba(222,122,95,.13); --acc:#de7a5f; --acc2:rgba(222,122,95,.12); --accb:#ece8e1; --danger:#e2836a;
@@ -70,7 +70,7 @@
 :root ::-webkit-scrollbar{width:11px;height:11px} :root ::-webkit-scrollbar-track,:root ::-webkit-scrollbar-corner{background:transparent}
 :root ::-webkit-scrollbar-thumb{background:rgba(127,120,110,.30);border-radius:99px;border:3px solid transparent;background-clip:padding-box}
 :root ::-webkit-scrollbar-button{display:none}
-:root :focus-visible{outline:none;box-shadow:0 0 0 3px rgba(176,74,51,.24)!important}
+:root :focus-visible{outline:2px solid var(--rub);outline-offset:2px}
 :root ::placeholder{color:var(--mute);font-style:normal!important}
 :root #app,:root #start{background-color:var(--window);background-image:var(--grain);background-blend-mode:soft-light}
 /* translucidité native (macOS) : la fenêtre laisse voir la matière du système */
@@ -120,7 +120,7 @@
 :root .dstf,:root .ltabs,:root .pop-tabs,:root .tabs2,:root .seg3{display:flex;gap:0;padding:2px;border:0;border-radius:var(--r-sm);background:var(--fill);box-shadow:inset 0 0 0 .5px var(--line3)}
 :root .dstf button,:root .ltabs button:not(.icon),:root .pop-tabs button,:root .tabs2 button,:root .seg3 button{flex:1;height:24px;border:0!important;border-radius:6.5px!important;background:none!important;font:500 12.5px var(--sans)!important;color:var(--ink2)!important;text-transform:none!important;letter-spacing:0!important;padding:0 9px!important;display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;box-shadow:none!important;cursor:pointer;transition:background .15s,box-shadow .15s}
 :root .dstf button.on,:root .ltabs button.on,:root .pop-tabs button.on,:root .tabs2 button.on,:root .seg3 button.on{background:var(--seg-on)!important;color:var(--ink)!important;box-shadow:var(--seg-lift)!important}
-:root .ltabs button span,:root .tabs2 button .muted{font:500 11px var(--sans)!important;color:var(--faint)!important;margin:0}
+:root .ltabs button span,:root .tabs2 button .muted{font:500 11px var(--sans)!important;color:var(--mute)!important;margin:0}
 :root .tabs2 button{flex:0 1 auto}
 
 /* ───────── pilules, champs, menus ───────── */
@@ -150,18 +150,18 @@
 :root .lsec.codes{border-top:.5px solid var(--line)}
 :root .lhead{display:flex;align-items:center;padding:14px 10px 8px 16px}
 :root .lhead h3{font:600 var(--t-ui) var(--sans);color:var(--ink);letter-spacing:-.01em;text-transform:none}
-:root .lhead h3 .muted{font-weight:500;color:var(--faint);margin-left:3px}
+:root .lhead h3 .muted{font-weight:500;color:var(--mute);margin-left:3px}
 :root .lhead .icon,:root .ltabs .icon,:root .ctools .icon{width:26px;height:26px;border-radius:99px;color:var(--mute);display:inline-flex;align-items:center;justify-content:center}
 :root .srcmode{padding:0 12px 6px}
 :root .dstf{margin:0}
 :root .grp{font:600 11.5px var(--sans);color:var(--mute);padding:12px 18px 4px;text-transform:none;letter-spacing:0}
-:root .grp span{color:var(--faint);font-weight:500;margin-left:2px}
+:root .grp span{color:var(--mute);font-weight:500;margin-left:2px}
 :root #left .ditem{margin:0 8px;padding:0 8px!important;height:30px;border:0;border-radius:var(--r-sm);gap:8px}
 :root #left .ditem:hover{background:var(--hover)}
 :root #left .ditem.on{background:var(--sel);border:0}
 :root #left .ditem .dn{font:400 var(--t-ui) var(--sans);color:var(--ink)}
 :root #left .ditem.on .dn{font-weight:600}
-:root .ditem .cnt,:root .cnode .cnt{font:500 11.5px var(--sans);font-variant-numeric:tabular-nums;color:var(--faint)}
+:root .ditem .cnt,:root .cnode .cnt{font:500 11.5px var(--sans);font-variant-numeric:tabular-nums;color:var(--mute)}
 :root .kind{display:inline-block;width:15px;height:15px;flex:none;padding:0!important;font-size:0!important;color:transparent!important;background:var(--mute)!important;-webkit-mask:var(--i-doc) center/15px no-repeat;mask:var(--i-doc) center/15px no-repeat;border-radius:0}
 :root .kind.pdf,:root .kind.image{-webkit-mask-image:var(--i-pdf);mask-image:var(--i-pdf)}
 :root .kind.md,:root .kind.txt,:root .kind.note{-webkit-mask-image:var(--i-note);mask-image:var(--i-note)}
@@ -199,7 +199,7 @@
 :root .legpop .lrow{display:flex;align-items:center;gap:9px;width:100%;height:30px;padding:0 10px;border:0;border-radius:8px;background:none;font:400 var(--t-ui) var(--sans);color:var(--ink);cursor:pointer;text-align:left}
 :root .legpop .lrow:hover{background:var(--hover)}
 :root .legpop .lrow.on{background:var(--fill2);font-weight:600}
-:root .legpop .lrow em{margin-left:auto;font:500 11.5px var(--sans);color:var(--faint);font-style:normal}
+:root .legpop .lrow em{margin-left:auto;font:500 11.5px var(--sans);color:var(--mute);font-style:normal}
 :root .legpop .lfoot{font:400 11.5px var(--sans);color:var(--mute);margin:6px 10px 2px;padding-top:8px;border-top:.5px solid var(--line)}
 @keyframes g4pop{from{opacity:0;transform:translateY(-4px) scale(.98)}to{opacity:1;transform:none}}
 :root .ptext,:root .docview.just .ptext{font-family:var(--serif);font-size:var(--rs);line-height:1.72;color:var(--txt);font-variation-settings:"opsz" 18}
@@ -244,7 +244,7 @@
 :root .rmeta{display:flex;flex-wrap:nowrap;align-items:center;gap:8px;margin-bottom:10px}
 :root .tag{display:inline-flex;align-items:center;gap:6px;height:22px;min-width:0;padding:0 9px 0 8px;border-radius:99px;font:600 11.5px var(--sans);background:color-mix(in srgb,var(--c) 13%,var(--paper))!important;color:color-mix(in srgb,var(--c) 72%,var(--ink))!important}
 :root .tag::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--c)}
-:root .rmeta .src{font:500 var(--t-meta) var(--sans);color:var(--faint)}
+:root .rmeta .src{font:500 var(--t-meta) var(--sans);color:var(--mute)}
 :root .rmeta .btn.danger{flex:none;margin-left:auto;width:26px;height:26px;padding:0;justify-content:center;background:transparent;box-shadow:none;color:var(--mute)}
 :root .rmeta .btn.danger:hover{color:var(--danger);background:var(--rub2)}
 :root .refedit blockquote{font:400 15px/1.6 var(--serif);color:var(--txt);background:none;border:0;border-left:2px solid var(--c,var(--line2));border-radius:0;padding:0 0 0 12px;margin:0 0 12px}
@@ -336,7 +336,7 @@
 :root #start .srow.sec .btn{background:transparent;box-shadow:none;padding:0;height:24px;color:var(--ink2);font:500 var(--t-ui) var(--sans);border-radius:0}
 :root #start .srow.sec .btn:hover{color:var(--rub)}
 :root #start .srow.sec svg.gi{width:15px;height:15px;color:var(--mute);margin-right:3px}
-:root #start .ver{font:400 var(--t-meta) var(--sans);color:var(--faint);margin-top:48px;margin-bottom:34px}
+:root #start .ver{font:400 var(--t-meta) var(--sans);color:var(--mute);margin-top:48px;margin-bottom:34px}
 :root #start .ver a{color:var(--mute)}
 :root #start .recents{grid-column:2!important;grid-row:1 / span 9;align-self:stretch;margin:0!important;padding:34px 22px 22px;display:flex!important;flex-direction:column;gap:2px;background:var(--fill);border-left:.5px solid var(--line)}
 :root #start .recents h4{font:600 var(--t-meta) var(--sans);text-transform:none;letter-spacing:0;color:var(--mute);margin:0 10px 10px}
@@ -369,7 +369,7 @@
 :root .nw-card{border:0;background:var(--paper);box-shadow:var(--hair),0 1px 2px rgba(36,32,28,.04);border-radius:14px}
 :root .nw-ic{background:var(--rub2);color:var(--rub)}
 /* palette de commandes */
-:root #palette .pt{text-transform:none!important;letter-spacing:0!important;font:500 var(--t-meta) var(--sans)!important;color:var(--faint)!important}
+:root #palette .pt{text-transform:none!important;letter-spacing:0!important;font:500 var(--t-meta) var(--sans)!important;color:var(--mute)!important}
 :root #palette .pli.on,:root #palette .pli.hi{background:var(--sel)}
 :root #palette .pli i{border-radius:50%!important}
 /* inspecteur d'un code : nuancier */
@@ -431,5 +431,6 @@
 :root .upkind{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;margin:0 0 12px;font:400 var(--t-ui)/1.4 var(--sans);color:var(--ink2)}
 :root .upkind .upk{flex:none;font:600 11.5px var(--sans);padding:3px 9px;border-radius:99px}
 :root .upkind.patch{background:rgba(95,163,106,.10)} :root .upkind.patch .upk{background:rgba(95,163,106,.18);color:#3d7a48}
-:root .upkind.full{background:var(--rub2)} :root .upkind.full .upk{background:rgba(176,74,51,.16);color:var(--rub)}
+:root .upkind.full{background:rgba(120,110,95,.09)} :root .upkind.full .upk{background:rgba(120,110,95,.16);color:var(--ink2)}
+:root .upnotes{margin:4px 0 8px;padding-left:20px} :root .upnotes li{margin:2px 0}
 :root.dark .upkind.patch .upk{color:#8fd39b}
