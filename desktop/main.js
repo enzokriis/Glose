@@ -26,15 +26,21 @@ const glassWanted = () => (isMac || hasMica) && !nativeTheme.prefersReducedTrans
    app/index.html). Un correctif remplace l'interface seule, sans retélécharger l'application. Il est publié avec la
    version sur GitHub (fiche latest.json : adresse, taille, empreinte SHA-256, niveau d'enveloppe requis) ; il n'est
    installé que sur le clic de l'utilisateur, n'est accepté que s'il vient du dépôt de Glose, que son empreinte
-   correspond et qu'il a été construit pour cette enveloppe. Si l'interface corrigée ne démarre pas, Glose revient de
+   correspond, qu'il a été construit pour cette enveloppe et (4.2) qu'il porte une signature Ed25519 de la clé de Glose
+   (voir signature.js). Si l'interface corrigée ne démarre pas, Glose revient de
    lui-même à l'interface d'origine. */
 const crypto = require('crypto');
 const SHELL = require('./package.json').gloseShell || 1;          // niveau de l'enveloppe : change quand main.js, preload.js ou Electron changent
 const UI_DIR = () => path.join(app.getPath('userData'), 'interface');
 const UI_STATE = () => path.join(UI_DIR(), 'etat.json');
-const SIGN_KEY = null;                                              // clé publique Ed25519 (PEM) : si elle est fixée, une signature est exigée en plus de l'empreinte
+const SIGNATURE = require('./signature.js');
+/* clé publique Ed25519 (PEM) : si elle est fixée, une signature est exigée en plus de l'empreinte.
+   Les tests (application non empaquetée) peuvent en fournir une autre ; l'application publiée n'accepte que celle de signature.js. */
+const SIGN_KEY = (!app.isPackaged && process.env.GLOSE_SIGN_KEY_TEST) || SIGNATURE.PUBLIC_KEY;
 const readUiState = () => { try { return JSON.parse(fs.readFileSync(UI_STATE(), 'utf8')); } catch { return {}; } };
 const writeUiState = o => { fs.mkdirSync(UI_DIR(), { recursive: true }); fs.writeFileSync(UI_STATE(), JSON.stringify(o, null, 2)); };
+/* un numéro de version sert de nom de dossier (et de dossier à supprimer) : chiffres et points seulement */
+const VERSION_OK = v => typeof v === 'string' && /^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(v);
 const vcmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
 let uiNotice = null;   // message pour l'interface au démarrage (correctif annulé)
 /* l'interface à charger : le correctif installé s'il est valide, sinon celle d'origine */
@@ -42,18 +48,19 @@ function pickUi() {
   const bundled = { file: path.join(__dirname, 'app', 'index.html'), manual: path.join(__dirname, 'app', 'mode-emploi.pdf'), version: app.getVersion(), patched: false };
   const st = readUiState(); const c = st.current;
   if (!c) return bundled;
+  if (!VERSION_OK(c.version)) { st.current = null; st.pending = false; writeUiState(st); return bundled; }   // état illisible : rien à supprimer
   const drop = why => { st.current = null; st.pending = false; if (why) st.bad = c.version; writeUiState(st); try { fs.rmSync(path.join(UI_DIR(), c.version), { recursive: true, force: true }); } catch { } return bundled; };
   if (st.pending) { uiNotice = { reverted: c.version, why: 'n’a pas pu démarrer' }; return drop(true); }   // le lancement précédent n'a jamais confirmé
   if (c.shell !== SHELL || vcmp(c.version, app.getVersion()) <= 0) return drop(false);                      // enveloppe changée ou plus récente : le correctif n'a plus lieu d'être
   const file = path.join(UI_DIR(), c.version, 'index.html');
-  try { const data = fs.readFileSync(file); if (sha256(data) !== c.sha256 || !sigOk(data, c.sig)) { uiNotice = { reverted: c.version, why: 'a été modifié sur le disque' }; return drop(true); } }
+  try { const data = fs.readFileSync(file); if (sha256(data) !== c.sha256 || !sigOk(SIGNATURE.uiMessage(c.version, c.shell, data), c.sig)) { uiNotice = { reverted: c.version, why: 'a été modifié sur le disque' }; return drop(true); } }
   catch { return drop(false); }
   const manual = path.join(UI_DIR(), c.version, 'mode-emploi.pdf');
   st.pending = true; writeUiState(st);
   return { file, manual: fs.existsSync(manual) ? manual : bundled.manual, version: c.version, patched: true };
 }
 const sha256 = b => crypto.createHash('sha256').update(b).digest('hex');
-const sigOk = (data, sig) => { if (!SIGN_KEY) return true; try { return !!sig && crypto.verify(null, data, SIGN_KEY, Buffer.from(sig, 'base64')); } catch { return false; } };
+const sigOk = (msg, sig) => { if (!SIGN_KEY) return true; try { return typeof sig === 'string' && !!sig && crypto.verify(null, msg, SIGN_KEY, Buffer.from(sig, 'base64')); } catch { return false; } };
 let UI = null;
 const solidBg = () => nativeTheme.shouldUseDarkColors ? '#1a1917' : '#f1f0ec';
 function applyGlass() {
@@ -172,7 +179,7 @@ async function fetchSheet() {
   } catch (e) { throw new Error(e.name === 'AbortError' ? 'pas de réponse (connexion ?)' : e.message); } finally { clearTimeout(t); }
 }
 /* un correctif est possible si la fiche en décrit un, construit pour cette enveloppe, venant du dépôt, plus récent que l'interface actuelle */
-const patchOf = o => { const u = o && o.ui; if (!u || u.shell !== SHELL || !FROM_REPO(u.url) || !/^[0-9a-f]{64}$/.test(u.sha256 || '') || !(u.size > 0 && u.size < 40e6)) return null; if (vcmp(u.version, UI?.version || app.getVersion()) <= 0) return null; if (SIGN_KEY && !u.sig) return null; return u; };
+const patchOf = o => { const u = o && o.ui; if (!u || !VERSION_OK(u.version) || u.shell !== SHELL || !FROM_REPO(u.url) || !/^[0-9a-f]{64}$/.test(u.sha256 || '') || !(u.size > 0 && u.size < 40e6)) return null; if (vcmp(u.version, UI?.version || app.getVersion()) <= 0) return null; if (SIGN_KEY && !u.sig) return null; return u; };
 ipcMain.handle('checkUpdate', safe(async () => {
   const o = await fetchSheet(); if (!o) return null;
   const ok = u => FROM_REPO(u) ? u : null;
@@ -189,22 +196,22 @@ ipcMain.handle('installPatch', safe(async () => {
   const p = patchOf(await fetchSheet()); if (!p) throw new Error('aucun correctif disponible pour cette version');
   const html = await download(p.url, 40e6);
   if (html.length !== p.size || sha256(html) !== p.sha256) throw new Error('le fichier reçu ne correspond pas à l’empreinte publiée');
-  if (!sigOk(html, p.sig)) throw new Error('signature invalide');
+  if (!sigOk(SIGNATURE.uiMessage(p.version, p.shell, html), p.sig)) throw new Error('signature invalide : ce correctif n’a pas été signé par Glose');
   let pdf = null;
-  if (p.manual && FROM_REPO(p.manual.url) && /^[0-9a-f]{64}$/.test(p.manual.sha256 || '')) { try { const b = await download(p.manual.url, 80e6); if (sha256(b) === p.manual.sha256) pdf = b; } catch { } }
+  if (p.manual && FROM_REPO(p.manual.url) && /^[0-9a-f]{64}$/.test(p.manual.sha256 || '')) { try { const b = await download(p.manual.url, 80e6); if (sha256(b) === p.manual.sha256 && sigOk(SIGNATURE.manualMessage(p.version, b), p.manual.sig)) pdf = b; } catch { } }
   const dir = path.join(UI_DIR(), p.version); await fsp.mkdir(dir, { recursive: true });
   await fsp.writeFile(path.join(dir, 'index.html'), html); if (pdf) await fsp.writeFile(path.join(dir, 'mode-emploi.pdf'), pdf);
   const st = readUiState(); const prev = st.current?.version;
   st.current = { version: p.version, shell: SHELL, sha256: p.sha256, sig: p.sig || null, installed: new Date().toISOString() }; st.pending = false; delete st.bad;
   writeUiState(st);
-  if (prev && prev !== p.version) fsp.rm(path.join(UI_DIR(), prev), { recursive: true, force: true }).catch(() => { });
+  if (VERSION_OK(prev) && prev !== p.version) fsp.rm(path.join(UI_DIR(), prev), { recursive: true, force: true }).catch(() => { });
   setTimeout(() => { if (!win || win.isDestroyed()) return; UI = pickUi(); win.loadFile(UI.file); }, 150);
   return { version: p.version };
 }));
 /* revenir à l'interface d'origine */
 ipcMain.handle('revertPatch', safe(async () => {
   const st = readUiState(); const v = st.current?.version; st.current = null; st.pending = false; writeUiState(st);
-  if (v) fsp.rm(path.join(UI_DIR(), v), { recursive: true, force: true }).catch(() => { });
+  if (VERSION_OK(v)) fsp.rm(path.join(UI_DIR(), v), { recursive: true, force: true }).catch(() => { });
   setTimeout(() => { if (!win || win.isDestroyed()) return; UI = pickUi(); win.loadFile(UI.file); }, 150);
   return true;
 }));
