@@ -6,8 +6,11 @@
 // Changer la clé (ou ce fichier) change l'enveloppe : relever « gloseShell » dans desktop/package.json.
 'use strict';
 
-/* clé publique Ed25519 (PEM, SPKI). null : pas de signature exigée (empreinte SHA-256 seule) */
-const PUBLIC_KEY = null;
+/* clé publique Ed25519 (PEM, SPKI) de Glose, créée le 10 décembre 2026 (ssh-keygen, empreinte OpenSSH : voir le journal).
+   null : pas de signature exigée (empreinte SHA-256 seule) */
+const PUBLIC_KEY = `-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAZT0zBgvQuaMbyTiYdSVLotBbT14SvmSPQo5EanT89OM=
+-----END PUBLIC KEY-----`;
 
 /* ce qui est signé : la version et le niveau d'enveloppe en tête, puis le fichier lui-même.
    Un correctif signé ne peut donc pas être resservi sous un autre numéro de version ni pour une autre enveloppe. */
