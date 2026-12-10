@@ -47,7 +47,7 @@ Menu **Aide › Signaler un problème ou une idée**, ou bien [ouvrez un ticket]
 | `app/` | l’interface (JavaScript sans cadriciel), assemblée en un seul fichier HTML par `build.mjs` ; tests unitaires (`npm test`) |
 | `desktop/` | l’application Mac et Windows (Electron) : fichiers, menus, OCR, sécurité |
 | `claude-extension/` | l’extension Claude Desktop (serveur MCP sans dépendance) |
-| `e2e/` | tests de bout en bout de l’application |
+| `e2e/` | tests de bout en bout de l’application ; `instantanes.js` compare les écrans de deux constructions de l’interface (sans Electron) |
 | `docs/` | mode d’emploi (sources et PDF) |
 | `scripts/` | assemblage, archives Mac et Windows, fiche de mise à jour |
 
