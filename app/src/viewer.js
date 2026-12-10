@@ -215,6 +215,7 @@ function currentSelectionOffsets(noSnap) {
     while (s > 0 && WORDCH.test(d.text[s - 1]) && WORDCH.test(d.text[s]) && d.text[s - 1] !== '\n') s--;
     while (e < d.text.length && WORDCH.test(d.text[e]) && WORDCH.test(d.text[e - 1])) e++;
   }
+  [s, e] = trimTimestamps(d.text, s, e); if (e <= s) return null;
   return { docId: d.id, start: s, end: e, rect: r.getBoundingClientRect() };
 }
 

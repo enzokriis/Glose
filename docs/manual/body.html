@@ -116,7 +116,7 @@
 <div><h3>Supprimer un projet</h3><p><span class="ui">Fichier › Supprimer le projet…</span>, ou clic droit sur un projet récent de l’écran d’accueil. Par défaut, seul <b>le projet Glose</b> est supprimé (codages, cas, mémos, journal, sauvegardes, copies des enregistrements) : <b>vos fichiers sources restent dans le dossier</b>. Vous pouvez aussi mettre tout le dossier à la Corbeille. Tout passe par la <b>Corbeille</b> : on peut donc encore récupérer le projet tant qu’elle n’est pas vidée. Une sauvegarde complète (.json) peut être exportée juste avant.</p></div></div>
 <table><tr><th style="width:34%">Dans le dossier du projet</th><th>Contenu</th></tr>
 <tr><td><code>projet-glose.json</code></td><td>Le projet : textes, codes, passages, cas, mémos, journal, réglages.</td></tr>
-<tr><td><code>sauvegardes-glose/</code></td><td>Les 60 dernières sauvegardes horodatées.</td></tr>
+<tr><td><code>sauvegardes-glose/</code></td><td>Les sauvegardes horodatées et les jalons.</td></tr>
 <tr><td><code>medias-glose/</code></td><td>Les copies des enregistrements audio et vidéo.</td></tr>
 <tr><td><code>.glose-verrou.json</code></td><td>Fichier caché indiquant que le projet est ouvert (et sur quel ordinateur).</td></tr></table>
 <p>Vos fichiers sources ne sont <b>jamais modifiés</b>. Le dossier peut être synchronisé (iCloud Drive, Dropbox, Nextcloud) : si le projet est déjà ouvert sur un autre ordinateur, Glose vous prévient avant d’ouvrir.</p>
@@ -129,7 +129,8 @@
 <li><b>Écriture atomique, vérifiée et forcée sur le disque.</b> Le projet est écrit dans un fichier temporaire, forcé sur le disque (<i>fsync</i>), contrôlé, puis substitué d’un coup à l’ancien. Une panne pendant l’écriture ne peut pas laisser un fichier à moitié écrit.</li>
 <li><b>Copie de secours.</b> Avant chaque écriture, Glose garde aussi l’état du projet dans sa propre mémoire. Après un plantage ou une coupure, il propose à la réouverture de <b>reprendre la version la plus récente</b>.</li>
 <li><b>Fermeture sûre.</b> Quitter Glose (<kbd>⌘Q</kbd>) ou fermer la fenêtre déclenche d’abord un dernier enregistrement ; si celui-ci échouait, Glose vous le dirait avant de quitter.</li>
-<li><b>Sauvegardes horodatées</b> : à l’ouverture, toutes les 15 minutes de travail (réglable), et <b>avant chaque opération risquée</b> (fusion, suppression, relecture d’une source, OCR, import, resynchronisation, restauration).</li>
+<li><b>Sauvegardes horodatées</b> : à l’ouverture, toutes les 15 minutes de travail (réglable), et <b>avant chaque opération risquée</b> (fusion, suppression, relecture d’une source, OCR, import, resynchronisation, restauration). Les sauvegardes courantes s’espacent avec le temps : les 12 plus récentes, une par heure sur la journée, une par jour pendant un mois, une par semaine pendant six mois, une par mois au-delà. Les 10 dernières de chaque opération risquée sont gardées à part, quel que soit leur âge.</li>
+<li><b>Jalons.</b> <span class="ui">Créer un jalon…</span>, dans la fenêtre des sauvegardes, garde une version nommée du projet que Glose n’efface jamais : version envoyée au directeur, avant la soutenance…</li>
 <li><b>Verrous.</b> Glose ne s’ouvre qu’une fois par ordinateur et signale un projet ouvert sur un autre ordinateur. Un verrou laissé par une session interrompue sur le même ordinateur est ignoré.</li>
 <li><b>Modifications externes.</b> Si le fichier du projet a été remplacé par un autre programme (synchronisation), sa version est mise de côté dans les sauvegardes et un avertissement s’affiche.</li>
 <li><b>Annuler / rétablir</b> : <kbd>⌘Z</kbd> et <kbd>⇧⌘Z</kbd> pour les codes, passages, cas et mémos.</li>

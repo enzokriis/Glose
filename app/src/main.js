@@ -223,11 +223,17 @@ async function showBackups(fromBroken) {
   openModal('Enregistrement et sauvegardes', `
     ${P ? `<p>${FS.mode === 'fs' ? `Le projet est enregistré en continu dans <code>${esc(FS.dir?.path || FS.dir?.name)}/${PROJECT_FILE}</code> (écriture atomique et vérifiée), avec une copie de secours gardée par Glose.` : FS.mode === 'demo' ? 'Projet d’exemple : rien n’est enregistré.' : 'Le projet est enregistré dans ce navigateur. Téléchargez régulièrement une sauvegarde.'}
       ${SAVE.lastOk ? `Dernier enregistrement : ${fmtDate(SAVE.lastOk)}.` : ''}</p>
-      <div class="btnrow"><button class="btn sm" id="bkNow">Enregistrer et créer une sauvegarde maintenant</button><button class="btn sm" data-act="backup">Exporter une sauvegarde (.json)…</button>${FS.dir?.native ? '<button class="btn sm" id="bkReveal">Ouvrir le dossier des sauvegardes</button>' : ''}</div>` : ''}
+      <div class="btnrow"><button class="btn sm" id="bkNow">Enregistrer et créer une sauvegarde maintenant</button>${FS.mode !== 'demo' ? '<button class="btn sm" id="bkMile">Créer un jalon…</button>' : ''}<button class="btn sm" data-act="backup">Exporter une sauvegarde (.json)…</button>${FS.dir?.native ? '<button class="btn sm" id="bkReveal">Ouvrir le dossier des sauvegardes</button>' : ''}</div>` : ''}
     <h4>Sauvegardes horodatées (${list.length})</h4>
-    <p class="muted small">Créées à l’ouverture, toutes les ${P?.settings.backupMin || 15} minutes de travail, et avant chaque opération risquée (fusion, suppression, relecture d’une source, import). Les 60 plus récentes sont gardées.</p>
-    <div class="ilist bk">${list.map((b, i) => `<div class="bkrow"><span>${esc(b.name.replace(/^projet-/, '').replace(/\.json$/, ''))}</span>${b.size ? `<span class="muted small">${(b.size / 1024).toFixed(0)} Ko</span>` : ''}<button class="btn sm" data-bk="${i}">Restaurer</button></div>`).join('') || '<p class="muted">Aucune sauvegarde pour l’instant.</p>'}</div>`, m => {
+    <p class="muted small">Créées à l’ouverture, toutes les ${P?.settings.backupMin || 15} minutes de travail, et avant chaque opération risquée (fusion, suppression, relecture d’une source, import). Les sauvegardes courantes s’espacent avec le temps : les 12 plus récentes, une par heure sur la journée, une par jour pendant un mois, une par semaine pendant six mois, une par mois au-delà. Les 10 dernières de chaque opération risquée sont gardées à part. Les jalons (« version envoyée au directeur »…) ne sont jamais effacés.</p>
+    <div class="ilist bk">${list.map((b, i) => `<div class="bkrow"><span>${bkLabel(b.name).startsWith('jalon-') ? '<b>Jalon</b> · ' : ''}${esc(b.name.replace(/^projet-/, '').replace(/\.json$/, '').replace(/-jalon-/, ' · '))}</span>${b.size ? `<span class="muted small">${(b.size / 1024).toFixed(0)} Ko</span>` : ''}<button class="btn sm" data-bk="${i}">Restaurer</button></div>`).join('') || '<p class="muted">Aucune sauvegarde pour l’instant.</p>'}</div>`, m => {
     const now = $('#bkNow', m); if (now) now.onclick = async () => { await save(true); await backup('manuelle'); closeModal(); toast('Projet enregistré et sauvegarde créée'); };
+    const mi = $('#bkMile', m); if (mi) mi.onclick = async () => {
+      const t = await askText('Créer un jalon', '', 'Un jalon est une sauvegarde que Glose n’efface jamais : version envoyée au directeur, avant la soutenance…', 'Version envoyée au directeur');
+      const slug = String(t || '').normalize('NFC').trim().replace(/[\\/:*?"<>|.\s]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+      if (!slug) return;
+      await save(true); await backup('jalon-' + slug); log(`Jalon créé : « ${String(t).trim()} »`); closeModal(); toast('Jalon créé : cette sauvegarde ne sera jamais effacée');
+    };
     const rv = $('#bkReveal', m); if (rv) rv.onclick = () => NATIVE.openPath(pjoin(FS.dir.path, BACKUP_DIR));
     $$('[data-bk]', m).forEach(b => b.onclick = async () => {
       const it = list[+b.dataset.bk];

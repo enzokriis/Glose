@@ -14,7 +14,9 @@ function renderCases() {
   const items = t ? P.cases.items.filter(k => k.typeId === t.id) : [];
   const f = norm(UI.caseFilter || '');
   const cnt = new Map(), pas = new Map();
-  for (const l of P.caseLinks) { cnt.set(l.caseId, (cnt.get(l.caseId) || 0) + 1); pas.set(l.caseId, (pas.get(l.caseId) || 0) + 1); }
+  for (const l of P.caseLinks) cnt.set(l.caseId, (cnt.get(l.caseId) || 0) + 1);
+  // passages codés attribués au cas, comme dans les analyses : source entière, parole de son locuteur ou passage rattaché
+  for (const r of P.refs) if (!r.orphan) for (const k of casesOfRange(r.docId, r.start, r.end)) pas.set(k, (pas.get(k) || 0) + 1);
   const srcs = new Map(); const addSrc = (k, id) => { if (!srcs.has(k)) srcs.set(k, new Set()); srcs.get(k).add(id); };
   for (const d of P.documents) { for (const k of d.caseIds) { cnt.set(k, (cnt.get(k) || 0) + 1); addSrc(k, d.id); } for (const s of Object.values(d.speakers || {})) if (s.caseId) { cnt.set(s.caseId, (cnt.get(s.caseId) || 0) + 1); addSrc(s.caseId, d.id); } }
   for (const l of P.caseLinks) addSrc(l.caseId, l.docId);
@@ -42,7 +44,7 @@ function renderCases() {
     ${nsel ? `<div class="cbulk"><b>${nsel} cas sélectionné${nsel > 1 ? 's' : ''}</b>
       ${t.attrs.length ? `<span>Donner à « <select id="cbAttr">${t.attrs.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select> » la valeur <input id="cbVal" placeholder="valeur"> <button class="btn sm" id="cbSet">Appliquer</button></span>` : ''}
       <button class="btn sm danger" id="cbDel">Supprimer</button><button class="lnk" id="cbClear">Désélectionner</button></div>` : ''}
-    ${t ? (items.length ? `<div class="cgrid"><table class="cases2t"><thead><tr><th class="ck"><input type="checkbox" id="cAll"${nsel && nsel === shown.length ? ' checked' : ''} aria-label="Tout sélectionner"></th>${th('name', 'Nom')}${t.attrs.map(a => th(a.id, esc(a.name))).join('')}${th('srcs', 'Sources', 'num')}${th('pas', 'Passages', 'num')}<th class="ck"></th></tr></thead><tbody>
+    ${t ? (items.length ? `<div class="cgrid"><table class="cases2t"><thead><tr><th class="ck"><input type="checkbox" id="cAll"${nsel && nsel === shown.length ? ' checked' : ''} aria-label="Tout sélectionner"></th>${th('name', 'Nom')}${t.attrs.map(a => th(a.id, esc(a.name))).join('')}${th('srcs', 'Sources', 'num')}${th('pas', '<span title="Passages codés attribués au cas : source entière, parole de son locuteur ou passage rattaché">Passages codés</span>', 'num')}<th class="ck"></th></tr></thead><tbody>
       ${shown.slice(0, 2000).map(k => `<tr data-krow="${k.id}" class="${k.id === UI.caseId ? 'on' : ''}${CS.sel.has(k.id) ? ' sel' : ''}"><td class="ck"><input type="checkbox" data-ksel="${k.id}"${CS.sel.has(k.id) ? ' checked' : ''} aria-label="Sélectionner ${esc(k.name)}"></td><td class="nm"><input class="kn" value="${esc(k.name)}" aria-label="Nom"></td>${t.attrs.map(a => `<td>${attrInput(a, k.attrs?.[a.id], 'kcell')}</td>`).join('')}<td class="num">${srcs.get(k.id)?.size || '<span class="muted">0</span>'}</td><td class="num">${pas.get(k.id) || '<span class="muted">0</span>'}</td><td class="ck"><button class="rowx" data-kdel="${k.id}" title="Supprimer ce cas" aria-label="Supprimer ${esc(k.name)}">${SV('<path d="M5 7h14M10 7V5h4v2M7 7l.8 12h8.4L17 7"/>')}</button></td></tr>`).join('')}
       </tbody></table>${shown.length > 2000 ? `<p class="muted pad">${shown.length - 2000} cas supplémentaires : affinez le filtre.</p>` : ''}${!shown.length ? '<p class="muted pad">Aucun cas ne correspond au filtre.</p>' : ''}</div>`
       : `<div class="empty">${SV('<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.8-3.2 3-5 5.5-5s4.7 1.8 5.5 5"/><path d="M16 11h5M18.5 8.5v5"/>')}<h3>Aucun cas « ${esc(t.name)} »</h3><p>Ajoutez-les un par un, ou importez un tableau (une ligne par cas, une colonne par attribut).</p><div class="btnrow"><button class="btn primary" data-act="newcaserow">＋ Nouveau cas</button><label class="btn">Importer un tableau…<input type="file" id="caseImport2" accept=".csv,.tsv,.txt,.xlsx,.xlsm,.ods" hidden></label></div></div>`)
@@ -65,7 +67,7 @@ function renderCases() {
   const dp = $('#caseDups'); if (dp) dp.onclick = () => showDuplicates(t);
   const csv = $('#caseCsv'); if (csv) csv.onclick = () => {
     const q = s => `"${String(s ?? '').replace(/"/g, '""')}"`;
-    const lines = [['Nom', ...t.attrs.map(a => a.name), 'Sources', 'Passages'].map(q).join(';'), ...items.map(k => [k.name, ...t.attrs.map(a => k.attrs?.[a.id] || ''), srcs.get(k.id)?.size || 0, pas.get(k.id) || 0].map(q).join(';'))];
+    const lines = [['Nom', ...t.attrs.map(a => a.name), 'Sources', 'Passages codés'].map(q).join(';'), ...items.map(k => [k.name, ...t.attrs.map(a => k.attrs?.[a.id] || ''), srcs.get(k.id)?.size || 0, pas.get(k.id) || 0].map(q).join(';'))];
     downloadBlob(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }), `cas-${safeName(t.name)}.csv`);
   };
   const cs = $('#cbSet'); if (cs) cs.onclick = () => { const aid = $('#cbAttr').value, v = $('#cbVal').value.trim(); const a = t.attrs.find(x => x.id === aid); if (a?.options && v && !a.options.includes(v) && a.type === 'list') a.options.push(v); pushUndo(); for (const id of CS.sel) { const k = caseById(id); if (k) { k.attrs = k.attrs || {}; k.attrs[aid] = v; } } log(`Cas : « ${a?.name} » = « ${v} » pour ${CS.sel.size} cas`); touch(); toastUndo(`« ${a?.name} » mis à jour pour ${CS.sel.size} cas`); renderCases(); };

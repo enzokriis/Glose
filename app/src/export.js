@@ -259,7 +259,7 @@ function obsidianFiles() {
     files.set(`Cas/${nm(k.name)}.md`, md);
   }
   for (const m of P.memos) {
-    const links = m.links.map(l => l.t === 'code' ? `[[${codeNote.get(l.id)}]]` : l.t === 'case' && caseById(l.id) ? `[[${nm(caseById(l.id).name)}]]` : (l.t === 'doc' || l.t === 'pos') && docById(l.id) ? `[[${docNote(docById(l.id))}]]` : '').filter(Boolean);
+    const links = m.links.map(l => l.t === 'code' ? (codeNote.has(l.id) ? `[[${codeNote.get(l.id)}]]` : '') : l.t === 'case' && caseById(l.id) ? `[[${nm(caseById(l.id).name)}]]` : (l.t === 'doc' || l.t === 'pos') && docById(l.id) ? `[[${docNote(docById(l.id))}]]` : '').filter(Boolean);
     files.set(`Mémos/${nm(m.title)}.md`, fm({ type: 'mémo', tags: ['glose/memo'], créé: new Date(m.created).toISOString().slice(0, 10), modifié: new Date(m.modified).toISOString().slice(0, 10), glose_projet: P.name }) + `# ${m.title}\n\n${m.text}\n\n${links.length ? '**Liens :** ' + links.join(', ') + '\n' : ''}`);
   }
   let idx = `# ${P.name} — index Glose\n\n_Exporté le ${fmtDate(Date.now())}._\n\n## Codes\n\n`;
