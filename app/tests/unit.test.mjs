@@ -11,7 +11,7 @@ g.window = g; g.localStorage = { getItem: () => null, setItem() { }, removeItem(
 const el = () => ({ style: {}, setAttribute() { }, appendChild() { }, classList: { add() { }, remove() { }, toggle() { } }, set textContent(v) { }, set className(v) { }, appendChild() { }, remove() { } });
 g.document = { addEventListener() { }, getElementById: () => el(), querySelector: () => el(), querySelectorAll: () => [], createElement: () => ({ style: {} }), body: { classList: { toggle() { } } } };
 const code = ['core', 'search'].map(n => fs.readFileSync(path.join(SRC, n + '.js'), 'utf8')).join('\n');
-(0, eval)(code + `\n;globalThis.G = { txtExtract, transcriptExtract, applyTextEdit, replaceRangeMinimal, paras, citeRef, migrate, newProject, foldedText, foldStr, pushUndo, undo, setP: v => { P = v; }, getP: () => P, SCHEMA, FS, undoLen: () => undoStack.length, nuance, PALETTE, PALETTE_ORDER };`);
+(0, eval)(code + `\n;globalThis.G = { txtExtract, transcriptExtract, applyTextEdit, replaceRangeMinimal, paras, citeRef, migrate, newProject, foldedText, foldStr, pushUndo, undo, setP: v => { P = v; }, getP: () => P, SCHEMA, FS, undoLen: () => undoStack.length, nuance, PALETTE, PALETTE_ORDER, bkKeep, trimTimestamps };`);
 
 const G = g.G; function G0() { }
 G.FS.mode = 'demo';
@@ -85,8 +85,10 @@ test('garde de version', () => {
   assert.throws(() => G.migrate({ schema: G.SCHEMA + 1, documents: [], codes: [], refs: [] }), e => e.name === 'VersionError');
 });
 test('comparaison de versions (mises à jour)', () => {
-  const src = fs.readFileSync(path.join(SRC, 'v32.js'), 'utf8');
-  const cmpVer = (0, eval)('(' + /const cmpVer = (.+);\n/.exec(src)[1] + ')');
+  // cmpVer est cherchée dans tous les modules : elle peut changer de fichier (refonte des couches v31–v38)
+  const src = fs.readdirSync(SRC).filter(f => f.endsWith('.js')).map(f => fs.readFileSync(path.join(SRC, f), 'utf8')).find(t => /^const cmpVer = /m.test(t));
+  assert.ok(src, 'cmpVer introuvable dans app/src');
+  const cmpVer = (0, eval)('(' + /^const cmpVer = (.+);\n/m.exec(src)[1] + ')');
   assert.ok(cmpVer('3.10.0', '3.9.9') > 0); assert.ok(cmpVer('3.2.0', '3.2.0') === 0); assert.ok(cmpVer('3.2', '3.2.1') < 0);
 });
 test('3.3 : correspondances recalées après une édition, dossiers et liens annulables', () => {
@@ -144,4 +146,31 @@ test('palette de 50 teintes : passage depuis la 4 (douze teintes)', () => {
   const Q = G.newProject('Q', 'mixte'); Q.palette = 4; Q.codes = base.slice(0, 5).map((c, i) => ({ id: 'q' + i, name: 'Q' + i, color: c })); Q.refs.push({ id: 'r' });
   const o2 = G.migrate(Q) || Q;
   assert.deepEqual(o2.codes.map(c => c.color), base.slice(0, 5)); assert.ok(!o2.journal.some(j => /50 teintes/.test(j.text)));
+});
+
+test('sauvegardes : les étiquetées et les jalons survivent à la rotation', () => {
+  const now = new Date(2026, 11, 10, 12, 0, 0).getTime(), p = n => String(n).padStart(2, '0');
+  const name = (t, label) => { const d = new Date(t); return `projet-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}h${p(d.getMinutes())}m${p(d.getSeconds())}s-${label}.json`; };
+  const names = [];
+  for (let i = 0; i < 4 * 24 * 60; i++) names.push(name(now - i * 15 * 6e4, 'auto'));          // 60 jours de sauvegardes toutes les 15 min
+  const old = name(now - 40 * 864e5, 'avant-suppression-code'), mile = name(now - 300 * 864e5, 'jalon-envoi-directeur');
+  names.push(old, mile, 'notes-perso.json');
+  for (let i = 0; i < 14; i++) names.push(name(now - i * 3600e3 - 1000, 'avant-fusion'));
+  const keep = G.bkKeep(names, now);
+  assert.ok(keep.has(old), 'une sauvegarde avant suppression de code vieille de 40 jours reste');
+  assert.ok(keep.has(mile), 'un jalon n’est jamais effacé'); assert.ok(keep.has('notes-perso.json'), 'nom inconnu : on n’y touche pas');
+  assert.equal(names.filter(n => n.endsWith('-avant-fusion.json') && keep.has(n)).length, 10, '10 dernières de chaque opération');
+  const autos = names.filter(n => n.endsWith('-auto.json') && keep.has(n));
+  assert.ok(autos.includes(names[0]), 'la plus récente reste');
+  assert.ok(autos.length >= 12 + 20 + 29 && autos.length <= 12 + 24 + 31 + 6, `nombre d’automatiques gardées : ${autos.length}`);
+  assert.ok(autos.some(n => n.startsWith('projet-2026-10-')), 'une sauvegarde de plus d’un mois reste (une par semaine)');
+});
+test('sélection : un horodatage coupé ou au bord est laissé de côté', () => {
+  const t = 'Enquêteur : [00:01:05] Avez-vous observé une évolution ? [00:01:30]';
+  const i = t.indexOf('Avez'), ts = t.indexOf('[00:01:05]');
+  assert.deepEqual(G.trimTimestamps(t, i - 2, i + 9), [i, i + 9], 'début sur le « ] »');
+  assert.deepEqual(G.trimTimestamps(t, ts, i + 9), [i, i + 9], 'début juste avant l’horodatage');
+  const q = t.indexOf('?') + 1;
+  assert.deepEqual(G.trimTimestamps(t, i, t.length), [i, q], 'horodatage final retiré');
+  assert.deepEqual(G.trimTimestamps(t, i, i + 9), [i, i + 9], 'sans horodatage : rien ne change');
 });

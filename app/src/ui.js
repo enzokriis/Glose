@@ -88,7 +88,13 @@ function openPalette() {
 /* ---------- inspecteur contextuel ---------- */
 const INSP_DEFAULT = { code: true, search: true, ana: true, cases: true, method: false, export: false };
 function inspPref() { try { return JSON.parse(localStorage.getItem('glose:insp') || 'null') || INSP_DEFAULT; } catch { return INSP_DEFAULT; } }
-function applyInspVisibility() { document.body.classList.toggle('noinsp', !inspPref()[UI.view]); }
+function applyInspVisibility() {
+  const v = UI.view;
+  document.body.classList.toggle('noinsp', !inspShownFor(v));
+  document.body.classList.toggle('noleft', !leftPref()[v]);
+  $$('[data-act="toggleleft"]').forEach(b => b.classList.toggle('on', !!leftPref()[v]));
+  $$('[data-act="toggleinsp"]').forEach(b => b.classList.toggle('on', inspShownFor(v)));
+}
 function toggleInspector() { const p = { ...inspPref() }; p[UI.view] = !p[UI.view]; localStorage.setItem('glose:insp', JSON.stringify(p)); applyInspVisibility(); }
 function showInspector() { if (document.body.classList.contains('noinsp')) { const p = { ...inspPref() }; p[UI.view] = true; localStorage.setItem('glose:insp', JSON.stringify(p)); applyInspVisibility(); } }
 
@@ -133,3 +139,36 @@ function startTour(i = 0) {
   T.onclick = e => { if (e.target.closest('[data-tnext]')) startTour(i + 1); if (e.target.closest('[data-tskip]')) startTour(TOUR.length); };
   document.addEventListener('keydown', function esc(e) { if (e.key === 'Escape' && T.style.display === 'block') { e.stopPropagation(); document.removeEventListener('keydown', esc, true); startTour(TOUR.length); } }, true);
 }
+
+/* ===== Glose 3.5 — disposition contextuelle des volets (ancienne couche v36) ===== */
+// icône au trait, partagée par les onglets
+const SV = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+
+/* ---------- 1. Disposition : volets contextuels hors codage ---------- */
+const VIEW_INSP = { search: ['list', 'code', 'refs', 'memo', 'case', 'xlink'], ana: ['list', 'code', 'refs', 'memo', 'case', 'xlink'], cases: ['case', 'list', 'code', 'refs'], method: ['code', 'memo', 'list', 'refs'], export: ['list'] };
+const LEFT_DEFAULT = { code: true, search: true, ana: false, cases: false, method: false, export: false };
+UI.inspForce = {};
+function leftPref() { try { return { ...LEFT_DEFAULT, ...JSON.parse(localStorage.getItem('glose:left') || '{}') }; } catch { return { ...LEFT_DEFAULT }; } }
+function inspShownFor(v) {
+  if (v === 'code') return !!inspPref().code;
+  if (UI.inspForce[v] != null) return UI.inspForce[v];
+  return !!(UI.insp && (VIEW_INSP[v] || []).includes(UI.insp.type));
+}
+{ const si = showInspector; showInspector = function () { if (UI.view === 'code') return si.apply(this, arguments); UI.inspForce[UI.view] = null; if (!inspShownFor(UI.view)) UI.inspForce[UI.view] = true; applyInspVisibility(); }; }
+{ const ti = toggleInspector; toggleInspector = function () { if (UI.view === 'code') { ti.apply(this, arguments); applyInspVisibility(); return; } UI.inspForce[UI.view] = !inspShownFor(UI.view); applyInspVisibility(); if (inspShownFor(UI.view)) renderInspector(); }; }
+function toggleLeft() { const p = leftPref(); p[UI.view] = !p[UI.view]; localStorage.setItem('glose:left', JSON.stringify(p)); applyInspVisibility(); }
+UI.inspKey = {};
+{ const ri = renderInspector; renderInspector = function () {
+  const r = ri.apply(this, arguments);
+  if (UI.view !== 'code') { const v = UI.view, k = UI.insp ? UI.insp.type + ':' + UI.insp.id : ''; if (k !== UI.inspKey[v]) { UI.inspKey[v] = k; if (k) UI.inspForce[v] = null; } addInspClose(); }
+  applyInspVisibility(); return r; }; }
+function addInspClose() {
+  const R = $('#right'); if (!R || $('.inspx', R)) return;
+  const b = document.createElement('button'); b.className = 'inspx mb-btn'; b.title = 'Fermer le volet'; b.setAttribute('aria-label', 'Fermer le volet');
+  b.innerHTML = SV('<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>');
+  b.onclick = () => { UI.inspForce[UI.view] = false; applyInspVisibility(); };
+  R.prepend(b);
+}
+{ const sv = setView; setView = function (v) { const r = sv.apply(this, arguments); applyInspVisibility(); return r; }; }
+document.addEventListener('click', e => { const b = e.target.closest('[data-act="toggleleft"]'); if (b) { e.stopPropagation(); toggleLeft(); } }, true);
+document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key === '\\' && P) { e.preventDefault(); toggleLeft(); } });

@@ -1,63 +1,4 @@
 /* Glose — © Enzo Jadot. Logiciel libre sous licence CeCILL v2.1 (voir LICENCE à la racine du dépôt). */
-/* ===================== Glose 3.2 : préférences personnelles, animations, accessibilité, premiers pas, signalement, mises à jour ===================== */
-
-const REPO = 'enzokriis/glose';
-const CONTACT = 'enzokriis@gmail.com';
-
-/* ---------- préférences personnelles (valent pour tous les projets, sur ce Mac) ---------- */
-const PREF_KEYS = ['readSize', 'readWidth', 'justify', 'margin', 'snapWords'];
-function prefs() { try { return JSON.parse(localStorage.getItem('glose:prefs') || '{}'); } catch { return {}; } }
-function savePref(k, v) { const p = prefs(); p[k] = v; try { localStorage.setItem('glose:prefs', JSON.stringify(p)); } catch { } }
-on('open', () => { const p = prefs(); for (const k of PREF_KEYS) if (k in p) P.settings[k] = p[k]; });
-
-/* ---------- animations : sobres, et coupées si macOS demande de « réduire les animations » ---------- */
-const MQ_REDUCE = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : null;
-function applyMotion() { const a = prefs().anim || 'auto'; document.documentElement.classList.toggle('nomotion', a === 'off' || (a === 'auto' && !!MQ_REDUCE?.matches)); }
-MQ_REDUCE?.addEventListener?.('change', applyMotion); applyMotion();
-/* retour visuel : le passage qui vient d'être codé s'illumine brièvement */
-function flashRange(docId, s, e, color) {
-  const art = $(`article.docview[data-doc="${docId}"]`); if (!art || document.documentElement.classList.contains('nomotion')) return;
-  const d = docById(docId); const pa = d ? paraIndexAt(d, s) : -1, pb = d ? paraIndexAt(d, Math.max(s, e - 1)) : -1;
-  const spans = pa >= 0 && pb - pa < 300 ? Array.from({ length: pb - pa + 1 }, (_, k) => $(`.para[data-i="${pa + k}"]`, art)).filter(Boolean).flatMap(p => [...p.querySelectorAll('.ptext span[data-s]')]) : art.querySelectorAll('.ptext span[data-s]');
-  const hit = [];
-  for (const sp of spans) { const a = +sp.dataset.s, b = a + sp.textContent.length; if (b > s && a < e) hit.push(sp); }
-  for (const sp of hit) sp.classList.remove('justcoded');
-  if (hit.length) void art.offsetWidth;
-  for (const sp of hit) { if (color) sp.style.setProperty('--fl', color); sp.classList.add('justcoded'); }
-}
-
-/* ---------- accessibilité : chaque bouton-icône reçoit un nom lisible par VoiceOver ---------- */
-function a11yLabels(root) {
-  for (const b of root.querySelectorAll('button[title]:not([aria-label]), .icon[title]:not([aria-label]), [data-act][title]:not([aria-label])')) {
-    const txt = b.textContent.replace(/[^\p{L}\p{N}]/gu, ''); if (txt.length < 3) b.setAttribute('aria-label', b.title);
-  }
-}
-{ let pend = false; new MutationObserver(() => { if (pend) return; pend = true; requestAnimationFrame(() => { pend = false; a11yLabels(document.body); }); }).observe(document.body, { childList: true, subtree: true }); }
-
-/* ---------- l'en-tête : dans l'application, Aide et Fermer sont dans les menus du Mac ---------- */
-if (NATIVE) document.body.classList.add('native');
-
-/* ---------- premiers pas ---------- */
-function didStep(k) { try { localStorage.setItem('glose:did:' + k, '1'); } catch { } }
-const didS = k => localStorage.getItem('glose:did:' + k) === '1';
-function firstStepsHtml() {
-  if (!P || FS.mode === 'demo' || localStorage.getItem('glose:steps:hidden')) return '';
-  const steps = [
-    [P.documents.length > 0, 'Importer des sources', 'Bouton ＋ en face de « Sources », ou glisser des fichiers .docx, .pdf, .txt, .srt…', 'import'],
-    [P.codes.length > 0 && P.refs.length > 0, 'Coder un premier passage', 'Sélectionnez du texte : la fenêtre de codage s’ouvre ; tapez le nom d’un code.', null],
-    [P.codes.some(c => c.fav), 'Marquer un code favori', 'Étoile ☆ dans l’arbre : ses passages se codent ensuite d’une touche (1 à 9).', null],
-    [didS('cite'), 'Citer un passage', `Sélection puis ⇧${MOD}C : citation et note de bas de page pour Word.`, null],
-    [didS('export'), 'Exporter', 'Espace Exports : citations par code, livre de codes, rapport.', 'export'],
-  ];
-  const n = steps.filter(s => s[0]).length; if (n === steps.length) return '';
-  return `<div class="steps1"><div class="s1h"><h4>Premiers pas <span class="muted">${n} / ${steps.length}</span></h4><button class="lnk small" id="s1hide">masquer</button></div>
-    ${steps.map(([ok, t, d, act]) => `<div class="s1${ok ? ' ok' : ''}"><span class="s1c">${ok ? '✓' : ''}</span><div><b>${t}</b><p class="small muted">${d}</p>${!ok && act ? `<button class="btn sm" data-act="${act === 'export' ? 'viewexport' : act}">${act === 'import' ? 'Importer…' : 'Ouvrir les exports'}</button>` : ''}</div></div>`).join('')}
-    <p class="small muted">Mode d’emploi complet : menu Aide.</p></div>`;
-}
-document.addEventListener('click', e => { if (e.target.id === 's1hide') { localStorage.setItem('glose:steps:hidden', '1'); renderInspector(); } }, true);
-{ const oc = openCite; openCite = function () { didStep('cite'); return oc.apply(this, arguments); }; }
-{ const sb = saveBlob; saveBlob = function () { didStep('export'); return sb.apply(this, arguments); }; }
-
 /* ---------- signaler un problème : jamais de données du projet ---------- */
 const ERRLOG = [];
 window.addEventListener('error', e => { ERRLOG.push(`${new Date().toISOString().slice(11, 19)} ${e.message} (${(e.filename || '').split('/').pop()}:${e.lineno})`); if (ERRLOG.length > 20) ERRLOG.shift(); });
@@ -144,6 +85,8 @@ function askUpdateConsent() {
    À la première ouverture après une mise à jour : la version, une phrase, les nouveautés principales en cartes (avec un
    bouton qui y mène), les améliorations plus petites, et — si l'on a sauté des versions — ce qu'elles apportaient. */
 const NEWS = {
+  '4.1.3': { title: 'Sauvegardes protégées', items: ['Sauvegardes : celles prises avant une opération risquée (suppression de code, fusion, import…) ne sont plus effacées au bout de quelques heures ; les sauvegardes courantes s’espacent avec le temps au lieu de disparaître', 'Jalons : « Créer un jalon… », dans la fenêtre des sauvegardes, garde pour toujours une version nommée du projet (version envoyée au directeur, avant la soutenance…)', 'Fusionner ou supprimer un code ne détache plus en silence les mémos qui lui étaient liés ; l’exemple type suit la fusion', 'Écran Cas : la colonne « Passages codés » compte aussi la parole du locuteur rattaché au cas', 'Inspecteur : le rôle « Enquêteur » s’affiche en entier', 'Sélection : un horodatage [00:01:05] coupé au bord de la sélection n’est plus codé', 'Import PDF : protection contre une faille connue de la bibliothèque qui lit les PDF'] },
+  '4.1.2': { title: 'Retouche', items: ['Marge : l’étiquette d’un code proposé, au survol de sa bande pointillée, n’est plus coupée au bord du paragraphe'] },
   '4.1.1': { title: 'Cinquante couleurs', items: ['Palette des codes : cinquante teintes au lieu de douze, toutes aussi douces et choisies pour se distinguer le plus possible ; le nuancier les range par teinte', 'Dans le nuancier, les teintes déjà prises par un autre code sont estompées (son nom au survol)', 'À l’ouverture d’un projet, les codes qui partageaient une couleur en reçoivent une propre, leurs surlignages avec ; les autres ne bougent pas, les couleurs choisies à la main non plus, et l’original est gardé dans les sauvegardes', 'Premier correctif installé sans retélécharger Glose'] },
   '4.1': { title: 'Correctifs en un clic', lead: 'Désormais, quand une version ne change que l’interface, elle s’installe en quelques secondes, sans retélécharger Glose.', items: ['Mises à jour : un correctif est présenté comme tel (« s’installe en quelques secondes »), une mise à jour complète aussi (« à retélécharger ») ; rien ne s’installe sans votre clic', 'Un correctif n’est accepté que s’il vient du dépôt de Glose et que son empreinte correspond ; le mode d’emploi suit', 'Si un correctif ne démarrait pas, Glose reviendrait de lui-même à la version précédente ; Réglages › Général permet aussi de revenir à l’origine', 'Cette version-ci est une mise à jour complète : c’est elle qui apprend à Glose à installer les correctifs', 'Fenêtre de codage : elle ne sursaute plus au survol d’un code proposé quand elle s’ouvre au-dessus du passage', 'Modifier un paragraphe : un appel de note en exposant (ou un italique) ne s’étend plus à tout le texte saisi ; les passages déjà touchés sont réparés à l’ouverture du projet'] },
   '4.0.2': { title: 'Finitions', items: ['Écrans d’analyse, de recherche, des cas, de méthode et d’export centrés dans une colonne, au lieu d’être collés à gauche', 'Cartes de passage : l’en-tête passe à la ligne au lieu de déborder sur le texte', 'Liste des sources : une icône par indicateur (média, pseudonymisée, non citable, exclue de Claude) ; le filtre d’état retrouve ses marges', 'Inspecteur d’un code : le nuancier tient sur une ligne'] },

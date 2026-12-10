@@ -259,7 +259,7 @@ function obsidianFiles() {
     files.set(`Cas/${nm(k.name)}.md`, md);
   }
   for (const m of P.memos) {
-    const links = m.links.map(l => l.t === 'code' ? `[[${codeNote.get(l.id)}]]` : l.t === 'case' && caseById(l.id) ? `[[${nm(caseById(l.id).name)}]]` : (l.t === 'doc' || l.t === 'pos') && docById(l.id) ? `[[${docNote(docById(l.id))}]]` : '').filter(Boolean);
+    const links = m.links.map(l => l.t === 'code' ? (codeNote.has(l.id) ? `[[${codeNote.get(l.id)}]]` : '') : l.t === 'case' && caseById(l.id) ? `[[${nm(caseById(l.id).name)}]]` : (l.t === 'doc' || l.t === 'pos') && docById(l.id) ? `[[${docNote(docById(l.id))}]]` : '').filter(Boolean);
     files.set(`Mémos/${nm(m.title)}.md`, fm({ type: 'mémo', tags: ['glose/memo'], créé: new Date(m.created).toISOString().slice(0, 10), modifié: new Date(m.modified).toISOString().slice(0, 10), glose_projet: P.name }) + `# ${m.title}\n\n${m.text}\n\n${links.length ? '**Liens :** ' + links.join(', ') + '\n' : ''}`);
   }
   let idx = `# ${P.name} — index Glose\n\n_Exporté le ${fmtDate(Date.now())}._\n\n## Codes\n\n`;
@@ -349,4 +349,75 @@ ${s.rs.map(r => `<blockquote>« ${quoteSegs(r).map(x => (x.i ? '<i>' : '') + (x.
 </body></html>`;
   await saveBlob(new Blob([html], { type: 'text/html' }), `Rapport — ${safeName(P.name)}.html`, 'Page HTML', { 'text/html': ['.html'] });
   log('Rapport HTML exporté'); touch();
+}
+
+/* ===== Glose 3.5 — galerie des exports (ancienne couche v36) ===== */
+/* ---------- 6. Exports : une galerie, puis la sortie choisie ---------- */
+const XP = { cur: null };
+const X_INFO = [
+  ['quotes', 'Banque de citations', 'Les passages codés, classés par code, avec leur référence : à citer dans la thèse.', 'Word · Markdown', '<path d="M10 7.5c-2.8.6-4.5 2.6-4.5 5.6V17h4.3v-4.3H7.2"/><path d="M18.5 7.5c-2.8.6-4.5 2.6-4.5 5.6V17h4.3v-4.3h-2.6"/>'],
+  ['obsidian', 'Coffre Obsidian', 'Une note par code, source, cas et mémo, reliées entre elles.', 'Dossier Markdown', '<path d="M12 3l6.5 4.5-1.5 10L12 21l-5-3.5-1.5-10z"/><path d="M12 3v18M5.5 7.5L12 12l6.5-4.5" opacity=".5"/>'],
+  ['method', 'Annexes de méthode', 'Livre de codes, journal de codage, tableau de synthèse.', 'Word · Markdown', '<path d="M5 4.5h11a2 2 0 0 1 2 2V20H7a2 2 0 0 1-2-2z"/><path d="M5 18a2 2 0 0 1 2-2h11M9 8.5h6M9 11.5h4"/>'],
+  ['data', 'Données et autres logiciels', 'Tous les passages pour un tableur ou R ; échange avec NVivo, ATLAS.ti, MAXQDA.', 'CSV · REFI-QDA', '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9.5h16M4 14.5h16M9.5 4v16"/>'],
+  ['report', 'Rapport à partager', 'Une page autonome, lisible dans un navigateur : pour le directeur de thèse.', 'HTML', '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M3.5 9h17M7 13h6M7 16h9"/>'],
+  ['pseudo', 'Pseudonymes et enquêtés', 'Les remplacements appliqués aux exports, et la table confidentielle des enquêtés.', 'Réglages · Excel', '<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.8-3.2 3-5 5.5-5s4.7 1.8 5.5 5"/><path d="M15.5 9.5h5M15.5 13h4" opacity=".6"/>'],
+];
+{
+  const rx = renderExport;
+  renderExport = function () {
+    const C = $('#center');
+    if (!XP.cur) {
+      C.innerHTML = `<div class="pane exports2"><div class="pcenter"><div class="panehead"><h1>Exports</h1></div>
+        <p class="anadesc">Que voulez-vous produire ? Chaque sortie respecte la confidentialité du projet quand vous le lui demandez (pseudonymes, passages non citables).</p>
+        <div class="xcards">${X_INFO.map(([k, t, d, f, ic]) => `<button class="acard xcard" data-xp="${k}"><span class="aico">${SV(ic)}</span><span class="atx"><b>${t}</b><span>${d}</span><em>${f}</em></span></button>`).join('')}</div></div></div>`;
+      $$('[data-xp]', C).forEach(b => b.onclick = () => { XP.cur = b.dataset.xp; renderExport(); });
+      return;
+    }
+    rx.apply(this, arguments);
+    const pane = $('.pane', C); pane.classList.add('exports2', 'xone');
+    const cards = $$('.xgrid > section.card', C);
+    const pick = { quotes: 0, pseudo: 1, obsidian: 2, method: 3, data: 4, report: 5 }[XP.cur];
+    cards.forEach((s, i) => { if (i !== pick) s.remove(); });
+    const info = X_INFO.find(x => x[0] === XP.cur);
+    const head = $('.panehead', C);
+    head.className = 'panehead anahead';
+    head.innerHTML = `<button class="crumb" data-xp="" title="Toutes les sorties">${SV('<path d="M14.5 6l-6 6 6 6"/>')}<span>Exports</span></button><span class="crsep">›</span><h1>${info[1]}</h1>
+      <div class="toolsw">${X_INFO.map(([k, t, , , ic]) => `<button data-xp="${k}" class="${k === XP.cur ? 'on' : ''}" title="${esc(t)}">${SV(ic)}<span>${t.split(' ')[0]}</span></button>`).join('')}</div>`;
+    $$('[data-xp]', head).forEach(b => b.onclick = () => { XP.cur = b.dataset.xp || null; renderExport(); });
+    const card = cards[pick]; if (card) { const h2 = $('h2', card); if (h2) h2.remove(); }
+    if (XP.cur === 'quotes') { const prev = $('#xprev'); if (prev) prev.closest('p').classList.add('xprevbox'); }
+  };
+}
+
+/* exports « annexes de méthode » : une ligne par document, avec ce qu'il contient */
+function xRows(card, rows) {
+  const box = document.createElement('div'); box.className = 'xrows';
+  for (const [sel, t, d] of rows) { const b = $(sel, card); if (!b) continue; const r = document.createElement('div'); r.className = 'xrow'; r.innerHTML = `<div><b>${t}</b><span>${d}</span></div>`; b.classList.remove('primary'); b.textContent = /import/i.test(sel) ? 'Importer…' : 'Exporter'; r.appendChild(b); box.appendChild(r); }
+  $$('.btnrow', card).forEach(x => { if (!x.children.length) x.remove(); });
+  card.appendChild(box);
+}
+{
+  const re = renderExport;
+  renderExport = function () {
+    re.apply(this, arguments);
+    const card = $('.exports2.xone .xgrid > section.card'); if (!card) return;
+    if (XP.cur === 'method') {
+      $$('p.muted', card).forEach(p => p.remove());
+      xRows(card, [
+        ['[data-act="cbdocx"]', 'Livre de codes · Word', 'Chaque code avec sa définition, ses critères d’inclusion et d’exclusion, ses effectifs.'],
+        ['[data-act="cbmd"]', 'Livre de codes · Markdown', 'La même chose en texte simple, pour Obsidian ou un dépôt.'],
+        ['#jmd2', 'Journal de codage · Markdown', 'Toutes les décisions datées et vos notes réflexives, dans l’ordre.'],
+        ['#fwx', 'Tableau de synthèse · Word', 'Le résumé de chaque source pour chaque thème (onglet Synthèse des analyses).'],
+      ]);
+    }
+    if (XP.cur === 'data') {
+      xRows(card, [
+        ['#xcsv', 'Passages codés · CSV', 'Une ligne par passage : code, source, attributs, locuteur, cas, texte. Pour un tableur ou R.'],
+        ['#xqdpx', 'Projet REFI-QDA · .qdpx', 'Le format d’échange lu par NVivo, ATLAS.ti et MAXQDA.'],
+        ['[data-act="importQdpx"]', 'Importer un projet REFI-QDA', 'Reprendre un codage commencé dans un autre logiciel.'],
+        ['[data-act="backup"]', 'Sauvegarde complète · .json', 'Tout le projet en un fichier, à garder en lieu sûr.'],
+      ]);
+      $$('p.muted', card).forEach(p => p.remove());
+    }
+  };
 }

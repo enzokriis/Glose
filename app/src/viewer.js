@@ -158,7 +158,10 @@ function rerenderRange(docId, start, end) {
   }
   if (FIND.open && FIND.docId === docId) findPaint(false);
 }
-function seekMedia(sec, slot = 1) { const m = $(`.media[data-slot="${slot}"]`) || $('.media'); if (!m) return toast('Le média n’est pas encore chargé'); m.currentTime = sec; m.play().catch(() => { }); }
+function seekMedia(sec, slot = 1) {
+  const d = docById(+slot === 2 ? UI.docId2 : UI.docId) || shownMediaDoc(); if (!d?.media) return toast('Pas de média associé à cette source');
+  mediaEl(d).then(m => { if (!m) return toast('Le fichier média est introuvable'); m.currentTime = sec; m.play().catch(() => { }); });
+}
 function rerenderViewerKeep() {
   const sc = $('#docscroll'); if (sc) UI._scrollKeep = { doc: UI.docId, top: sc.scrollTop };
   const sc2 = $('#docscroll2'); if (sc2) UI._scrollKeep2 = { doc: UI.docId2, top: sc2.scrollTop };
@@ -212,6 +215,7 @@ function currentSelectionOffsets(noSnap) {
     while (s > 0 && WORDCH.test(d.text[s - 1]) && WORDCH.test(d.text[s]) && d.text[s - 1] !== '\n') s--;
     while (e < d.text.length && WORDCH.test(d.text[e]) && WORDCH.test(d.text[e - 1])) e++;
   }
+  [s, e] = trimTimestamps(d.text, s, e); if (e <= s) return null;
   return { docId: d.id, start: s, end: e, rect: r.getBoundingClientRect() };
 }
 

@@ -838,7 +838,11 @@ function iaReliabilityText() {
   const k = Math.round(10 * st.ok / st.hi);
   return `Sur ce projet, le code mis en avant est celui que vous aviez choisi ${k >= 10 ? 'presque toujours' : `${k} fois sur 10`} (mesuré en relisant vos ${st.loo} passages codés). Chaque proposition acceptée ou écartée l’affine.`;
 }
-function iaUpdateStatus() { const el = $('#stIaState'); if (el) el.textContent = iaStatusText(); }
+function iaUpdateStatus() {
+  const el = $('#stIaState'); if (el) el.textContent = iaStatusText();
+  const rl = $('#stIaRel'); if (rl) rl.textContent = iaReliabilityText();
+  const bar = $('#stIaBar'); if (bar) { const e = IA.etat || {}; const p = e.phase === 'telechargement' && e.total ? 100 * e.recu / e.total : (iaReady() && P ? 100 * IA.done / Math.max(1, IA.todo) : 0); bar.style.width = Math.round(p) + '%'; }
+}
 async function iaSetPref(v) {
   localStorage.setItem('glose:ia', v);
   if (v === 'on') { iaBoot(); }
