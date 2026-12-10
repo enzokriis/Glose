@@ -2,7 +2,7 @@
 
 ## 4.2.0
 
-Mise à jour complète (nouvelle enveloppe), en préparation.
+Mise à jour complète (nouvelle enveloppe), prévue le 1er janvier 2027 avec les autres changements d’enveloppe.
 
 - Correctifs d’interface signés : Glose n’installe plus un correctif que s’il porte une signature Ed25519 de la clé de Glose, en plus de l’empreinte SHA-256. La signature couvre aussi le numéro de version et le niveau d’enveloppe (un correctif ne peut pas être resservi sous un autre numéro) ; le mode d’emploi qui l’accompagne est signé aussi (mal signé, il est écarté et celui d’origine reste). Au démarrage, une interface corrigée dont le fichier et l’empreinte ont été modifiés ensemble sur le disque est écartée grâce à la signature
 - Publication : la fiche latest.json est signée avec le secret GLOSE_SIGN_KEY du dépôt ; la publication s’arrête si ce secret manque ou ne correspond pas à la clé publique de l’application (desktop/signature.js), et vérifie la signature produite avant de publier
