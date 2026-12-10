@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 4.1.4
+
+Correctif d’interface (s’installe depuis la 4.1.0, la 4.1.1, la 4.1.2 ou la 4.1.3 sans retélécharger l’application). Ne modifie pas vos projets à l’ouverture.
+
+- Liste des passages (ouverte depuis les analyses ou l’écran Cas) : au survol d’un passage, la barre Déplacer · Code · Retirer recouvrait le bouton « citer », qu’on ne pouvait donc plus atteindre à la souris. Elle se range désormais au bout de la ligne « ± contexte · citer » ; quand le volet est étroit, ses boutons n’affichent que leur icône (le nom reste en infobulle). Test de bout en bout ajouté
+
 ## 4.1.3
 
 Correctif d’interface (s’installe depuis la 4.1.0, la 4.1.1 ou la 4.1.2 sans retélécharger l’application). Ne modifie pas vos projets à l’ouverture.
