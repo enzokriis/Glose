@@ -798,11 +798,22 @@ function iaMarginPaint() {
       const b = document.createElement('button'); b.className = 'iasug' + (lab ? ' lab' : ''); b.style.setProperty('--c', c.color);
       b.dataset.label = c.name + ' ?'; b.title = `Pourrait relever de « ${c.name} » — cliquer pour coder`; b.setAttribute('aria-label', b.title);
       if (lab) b.innerHTML = `<i style="background:${c.color}"></i>${esc(c.name)} ?`;
+      // l'étiquette du survol ne doit pas déborder de la page : elle se replie sur plusieurs lignes dans la place qui reste
+      // à droite, ou s'ouvre vers la gauche quand il n'en reste pas assez
+      if (!lab) { b.onmouseenter = b.onfocus = () => iaSugRoom(b); b.onmouseleave = b.onblur = () => iaSugRoom(b, true); }
       b.onclick = e => { e.stopPropagation(); selectOffsets(m.s, m.e, d.id); const sel = getSelection(); const rect = sel.rangeCount ? sel.getRangeAt(0).getBoundingClientRect() : b.getBoundingClientRect(); openCodePopover({ docId: d.id, start: m.s, end: m.e, rect }); };
       if (lab) { const x = $('.mextra', mg) || mg; x.prepend(b); }
       else { const st = $('.stripes', mg); if (st) st.after(b); else mg.prepend(b); }
     }
   }
+}
+// le paragraphe (content-visibility) rogne ce qui dépasse de sa boîte : le temps du survol, il laisse voir l'étiquette
+function iaSugRoom(b, out) {
+  const para = b.closest('.para'); if (para) para.classList.toggle('peek', !out); if (out) return;
+  const box = (b.closest('.pane') || b.closest('#center') || document.body).getBoundingClientRect(), r = b.getBoundingClientRect();
+  const room = Math.floor(Math.min(box.right, innerWidth) - r.left - 12 - 8);   // l'étiquette part à 12 px de la bande
+  const back = Math.floor(r.right - 12 - Math.max(box.left, 0) - 8), flip = room < 110 && back > room;
+  b.classList.toggle('flip', flip); b.style.setProperty('--lw', Math.max(Math.min(flip ? back : room, 240), 0) + 'px');
 }
 const iaMarginSoon = debounce(iaMarginPaint, 400);
 { const rv = renderViewer; renderViewer = function () { const r = rv.apply(this, arguments); if (iaMarges() && iaReady()) iaMarginSoon(); return r; }; }

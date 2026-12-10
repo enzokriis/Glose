@@ -294,7 +294,7 @@ header{overflow:hidden;min-width:0} #app{width:100vw;overflow:hidden} #pname{max
 @media (max-width:1280px){#nav button{padding:4px 9px}}
 .panes{display:flex;height:100%;min-height:0} .pane-doc{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0} .panes.split .pane-doc+.pane-doc{border-left:1px solid var(--line2)}
 .panes.split .docview{font-size:calc(var(--rs) * .93)} .panes.split .para{grid-template-columns:34px minmax(0,1fr) 92px}
-.para{content-visibility:auto;contain-intrinsic-size:auto 64px}
+.para{content-visibility:auto;contain-intrinsic-size:auto 64px} .para.peek{content-visibility:visible}
 .legend{display:flex;flex-wrap:wrap;gap:4px 10px;padding:6px 22px;border-bottom:1px solid var(--line);background:var(--paper)}
 .lg{border:0;background:none;font-size:11.5px;color:var(--ink2);cursor:pointer;display:flex;gap:5px;align-items:center;padding:1px 4px;border-radius:4px} .lg:hover{background:var(--hover)} .lg i{width:6px;height:12px;border-radius:2px}
 .margin{display:flex;flex-direction:row;gap:8px;align-items:stretch;padding-top:0} .stripes{display:flex;gap:2px;flex:none} .st{width:5px;border-radius:2px} .st.on{cursor:pointer} .st.on:hover{filter:brightness(1.2);width:7px}
@@ -746,7 +746,8 @@ header .icon.on{color:var(--acc)}
 /* 3.9.2 : proposition dans la marge — pointillé = proposé, à côté des bandes pleines des codages */
 .iasug{position:relative;flex:none;align-self:stretch;width:5px;min-height:1.6em;margin:2px 0;padding:0;border:0;border-radius:2px;cursor:pointer;background:repeating-linear-gradient(to bottom,var(--c) 0 4px,transparent 4px 7px);opacity:.75;transition:opacity .15s,width .15s}
 .iasug:hover,.iasug:focus-visible{opacity:1;width:7px;outline:none}
-.iasug:not(.lab):hover::after,.iasug:not(.lab):focus-visible::after{content:attr(data-label);position:absolute;left:12px;top:-1px;z-index:5;white-space:nowrap;font:500 11.5px/1.2 var(--sans);color:var(--ink);background:var(--card);border:1px dashed var(--c);border-radius:6px;padding:3px 8px;box-shadow:0 4px 14px rgba(30,28,25,.12);pointer-events:none}
+.iasug:not(.lab):hover::after,.iasug:not(.lab):focus-visible::after{content:attr(data-label);position:absolute;left:12px;top:-1px;z-index:5;white-space:normal;box-sizing:border-box;width:max-content;max-width:var(--lw,180px);overflow-wrap:break-word;line-height:1.3;font:500 11.5px/1.2 var(--sans);color:var(--ink);background:var(--card);border:1px dashed var(--c);border-radius:6px;padding:3px 8px;box-shadow:0 4px 14px rgba(30,28,25,.12);pointer-events:none}
+.iasug.flip:not(.lab):hover::after,.iasug.flip:not(.lab):focus-visible::after{left:auto;right:12px}
 .iasug.lab{width:auto;align-self:flex-start;min-height:0;display:inline-flex;align-items:center;gap:5px;max-width:100%;padding:2px 7px;margin:0;border:1px dashed var(--c);border-radius:6px;background:transparent;font:500 11px/1.3 var(--sans);color:var(--ink2);opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .iasug.lab i{width:7px;height:7px;border-radius:50%;flex:none}
 .iasug.lab:hover{opacity:1;width:auto;background:color-mix(in srgb,var(--c) 10%,transparent)}
