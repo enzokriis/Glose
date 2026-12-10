@@ -3,7 +3,7 @@
 'use strict';
 
 const APP_VERSION = '4.1';
-const APP_RELEASE = '4.1.2';   // numéro complet (les nouveautés d'une version corrective s'affichent aussi)
+const APP_RELEASE = '4.1.3';   // numéro complet (les nouveautés d'une version corrective s'affichent aussi)
 const SCHEMA = 4;
 const PROJECT_FILE = 'projet-glose.json';
 const BACKUP_DIR = 'sauvegardes-glose';
@@ -483,6 +483,35 @@ async function save(force) {
     return false;
   } finally { SAVE.saving = false; if (SAVE.dirty && SAVE.failures === 0) saveSoon(); }
 }
+/* rotation des sauvegardes horodatées. Les sauvegardes courantes (« auto », « ouverture ») s'espacent avec le temps :
+   les 12 plus récentes, une par heure sur le dernier jour, une par jour sur 30 jours, une par semaine sur 6 mois, une par mois au-delà.
+   Celles prises avant une opération risquée (« avant-… », « version-externe », « manuelle »…) sont gardées à part :
+   les 10 dernières de chaque sorte. Les jalons (« jalon-… ») ne sont jamais effacés, ni les fichiers au nom inconnu. */
+const BK_RE = /^projet-(\d{4})-(\d\d)-(\d\d)_(\d\d)h(\d\d)m(\d\d)s-(.+)\.json$/;
+const BK_ROUTINE = new Set(['auto', 'ouverture']);
+function bkKeep(names, now = Date.now()) {
+  const keep = new Set(), routine = [], tagged = new Map(), DAY = 864e5;
+  for (const n of names) {
+    const m = BK_RE.exec(n); if (!m) { keep.add(n); continue; }
+    const t = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime(), label = m[7];
+    if (label.startsWith('jalon-')) keep.add(n);
+    else if (BK_ROUTINE.has(label)) routine.push({ n, t });
+    else { if (!tagged.has(label)) tagged.set(label, []); tagged.get(label).push({ n, t }); }
+  }
+  for (const l of tagged.values()) l.sort((a, b) => b.t - a.t).slice(0, 10).forEach(x => keep.add(x.n));
+  routine.sort((a, b) => b.t - a.t);
+  const seen = new Set(); let recent = 0;
+  for (const { n, t } of routine) {
+    const age = now - t, d = new Date(t);
+    if (age < DAY && recent++ < 12) { keep.add(n); continue; }
+    const bucket = age < DAY ? 'h' + Math.floor(t / 36e5) : age < 30 * DAY ? 'j' + d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate()
+      : age < 182 * DAY ? 's' + Math.floor((t - d.getTimezoneOffset() * 6e4 + 3 * DAY) / (7 * DAY))
+      : 'm' + d.getFullYear() + '-' + d.getMonth();
+    if (!seen.has(bucket)) { seen.add(bucket); keep.add(n); }   // la plus récente de chaque heure, jour, semaine ou mois
+  }
+  return keep;
+}
+const bkLabel = n => { const m = BK_RE.exec(n); return m ? m[7] : ''; };
 async function backup(label, data) {
   if (FS.mode === 'demo') return;
   data = data || (P && serialize()); if (!data) return;
@@ -492,11 +521,12 @@ async function backup(label, data) {
       const bd = await FS.dir.getDirectoryHandle(BACKUP_DIR, { create: true });
       await writeFile(bd, name, data);
       const names = []; for await (const [n, h] of bd.entries()) if (h.kind === 'file' && n.endsWith('.json')) names.push(n);
-      names.sort(); while (names.length > 60) await bd.removeEntry(names.shift());
+      const keep = bkKeep(names);
+      for (const n of names) if (!keep.has(n)) await bd.removeEntry(n);
     } else {
       const pid = P?.id || 'x';
       await idbSet('bk:' + pid + ':' + name, data);
-      const ks = (await idbKeys()).filter(k => String(k).startsWith('bk:' + pid + ':')).sort();
+      const ks = (await idbKeys()).filter(k => String(k).startsWith('bk:' + pid + ':') && !/-jalon-/.test(String(k))).sort();
       while (ks.length > 15) await idbDel(ks.shift());
     }
     SAVE.lastBackup = Date.now();
@@ -632,7 +662,8 @@ function mdExtract(src) {
   return { kind: 'md', text: paras.join('\n'), marks, ptypes };
 }
 async function extractPdf(file) {
-  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  // isEvalSupported:false : pdf.js 3.x ne compile alors aucune police en code (parade à la faille CVE-2024-4367)
+  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise;
   const outParas = [], pageStarts = []; let off = 0;
   for (let i = 1; i <= pdf.numPages; i++) {
     const page = await pdf.getPage(i); const tc = await page.getTextContent();
@@ -668,7 +699,7 @@ async function extractPdf(file) {
 }
 /* reconnaissance de texte (application Mac) : rendu de chaque page puis OCR local */
 async function ocrPdf(file, progress) {
-  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise;
   const outParas = [], pageStarts = []; let off = 0, conf = 0;
   for (let i = 1; i <= pdf.numPages; i++) {
     progress?.(`Reconnaissance de texte : page ${i} / ${pdf.numPages}…`);
@@ -798,6 +829,19 @@ async function mediaURL(doc) {
   const u = URL.createObjectURL(blob); mediaURLs.set(doc.id, u); return u;
 }
 const TS_RE = /[\[(]?\b((?:\d{1,2}:)?\d{1,2}:\d{2})\b[\])]?/g;
+/* une sélection qui commence ou finit au milieu d'un horodatage entre crochets (« [00:01:05] ») n'en garde aucun morceau, et un horodatage placé tout au bord est laissé de côté :
+   un clic sur la moitié gauche du « ] » plaçait le début de la sélection avant lui */
+function trimTimestamps(t, s, e) {
+  const from = Math.max(0, s - 16), re = new RegExp(TS_RE.source, 'g'), seg = t.slice(from, Math.min(t.length, e + 16));
+  for (const m of seg.matchAll(re)) {
+    if (!/^[\[(].*[\])]$/.test(m[0])) continue;
+    const a = from + m.index, b = a + m[0].length;
+    if (a <= s && s < b && b < e) s = b;   // commence dans l'horodatage, ou juste avant lui
+    if (a < e && e <= b && a > s) e = a;
+  }
+  while (s < e && /\s/.test(t[s])) s++; while (e > s && /\s/.test(t[e - 1])) e--;
+  return [s, e];
+}
 function tsToSec(s) { return s.split(':').map(Number).reduce((a, b) => a * 60 + b, 0); }
 
 /* ---------- transcriptions (Whisper : .txt, .srt, .vtt, .json, .tsv) ---------- */

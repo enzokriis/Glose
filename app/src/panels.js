@@ -97,6 +97,7 @@ async function deleteCode(id) {
   if (n > 0) backup('avant-suppression-code');
   pushUndo(); log(`Code supprimé : « ${codePath(id)} » (${pl(ids.length, 'code(s)')}, ${pl(n, 'passage(s)')})`);
   P.codes = P.codes.filter(c => !ids.includes(c.id)); P.refs = P.refs.filter(r => !ids.includes(r.codeId));
+  for (const m of P.memos || []) m.links = (m.links || []).filter(l => !(l.t === 'code' && ids.includes(l.id)));   // un mémo lié au code supprimé reste, sans ce lien
   if (ids.includes(UI.codeId)) UI.codeId = null; UI.insp = UI.docId ? { type: 'doc', id: UI.docId } : null;
   touch(); renderAll(); toastUndo(`« ${name} » supprimé${ids.length > 1 ? ` avec ${pl(ids.length - 1, 'sous-code(s)')}` : ''}${n ? ` (${pl(n, 'passage(s)')})` : ''}`);
 }
@@ -108,8 +109,16 @@ async function mergeCode(id, into) {
   pushUndo(); log(`Fusion de codes : « ${codePath(id)} » → « ${codePath(into)} »`);
   const moving = P.refs.filter(r => r.codeId === id);
   P.refs = P.refs.filter(r => r.codeId !== id);
+  const ex = [b, a].map(c => c.exampleRefId && [...moving, ...P.refs].find(r => r.id === c.exampleRefId)).find(Boolean);
   for (const r of moving) { const n = addRef(r.docId, into, r.start, r.end, { noUndo: true }); if (n && r.comment) n.comment = [n.comment, r.comment].filter(Boolean).join('\n'); }
+  // l'exemple type (celui du code d'arrivée, sinon celui du code absorbé) suit le passage, même s'il a été réuni à un passage voisin
+  if (ex) b.exampleRefId = P.refs.find(r => r.codeId === into && r.docId === ex.docId && r.start <= ex.start && r.end >= ex.end)?.id || null;
   for (const c of P.codes) if (c.parentId === id) c.parentId = into;
+  for (const m of P.memos || []) {   // les mémos liés au code absorbé passent au code d'arrivée
+    if (!(m.links || []).some(l => l.t === 'code' && l.id === id)) continue;
+    const had = m.links.some(l => l.t === 'code' && l.id === into);
+    m.links = m.links.filter(l => !(l.t === 'code' && l.id === id)); if (!had) m.links.push({ t: 'code', id: into });
+  }
   for (const k of ['memo', 'incl', 'excl']) if (a[k]) b[k] = [b[k], `[depuis « ${a.name} »] ${a[k]}`].filter(Boolean).join('\n\n');
   P.codes = P.codes.filter(c => c.id !== id);
   UI.codeId = into; UI.insp = { type: 'code', id: into }; touch(); renderAll(); toastUndo(`« ${a.name} » fusionné dans « ${b.name} »`);

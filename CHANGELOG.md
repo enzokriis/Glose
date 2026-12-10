@@ -1,5 +1,19 @@
 # Journal des versions
 
+## 4.1.3
+
+Correctif d’interface (s’installe depuis la 4.1.0, la 4.1.1 ou la 4.1.2 sans retélécharger l’application). Ne modifie pas vos projets à l’ouverture.
+
+- Sauvegardes : la rotation ne garde plus « les 60 plus récentes, toutes confondues », qui effaçait au bout d’environ 15 heures de travail les sauvegardes prises avant une suppression de code, une fusion ou un import. Les sauvegardes courantes (« auto », « ouverture ») s’espacent avec le temps : les 12 plus récentes, une par heure sur le dernier jour, une par jour sur 30 jours, une par semaine sur 6 mois, une par mois au-delà. Les 10 dernières de chaque opération risquée sont gardées à part, quel que soit leur âge ; un fichier au nom inconnu n’est jamais touché (tests unitaires)
+- Jalons : « Créer un jalon… » dans la fenêtre des sauvegardes enregistre une version nommée du projet (« version envoyée au directeur ») que la rotation n’efface jamais ; le jalon est noté au journal
+- Fusion d’un code : les mémos liés au code absorbé lui restent liés via le code d’arrivée (ils perdaient leur lien sans rien dire) ; l’exemple type suit le passage, même réuni à un passage voisin. Suppression d’un code : les mémos liés restent, sans ce lien. Export Obsidian : plus de lien `[[undefined]]` vers un code disparu
+- Écran Cas : la colonne « Passages » devient « Passages codés » et compte, comme les analyses, les passages codés de la source entière, de la parole du locuteur rattaché au cas et des passages rattachés (elle affichait 0 pour une personne rattachée par son locuteur)
+- Inspecteur d’une source : le rôle d’un locuteur s’affiche en entier (« Enquêteur » était coupé en « Enquête », presque identique à « Enquêté »)
+- Sélection : un horodatage entre crochets coupé au début ou à la fin de la sélection, ou posé tout au bord, n’est plus inclus dans le passage codé ou cité (« ] Avez-vous… ») (tests unitaires)
+- Import PDF : pdf.js ne compile plus de code pour les polices (`isEvalSupported: false`), parade à la faille CVE-2024-4367 de la version 3.11 embarquée, en attendant sa mise à jour
+- Code : les couches v31–v38 deviennent des modules par fonctionnalité (aucun changement visible ; écrans comparés par instantanés en CI)
+- Mode d’emploi : rotation des sauvegardes et jalons
+
 ## 4.1.2
 
 Correctif d’interface (s’installe depuis la 4.1.0 ou la 4.1.1 sans retélécharger l’application).
