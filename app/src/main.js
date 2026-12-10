@@ -242,42 +242,15 @@ async function showBackups(fromBroken) {
     });
   });
 }
-function showSettings() {
-  if (!P) return;
-  const s = P.settings; const th = localStorage.getItem('glose:theme') || 'auto'; const pr = prefs();
-  const set = (k, v, rerender) => { s[k] = v; savePref(k, v); touch(); if (rerender && UI.view === 'code') rerenderViewerKeep(); };
-  openModal('Réglages', `
-    <h4 class="sthead">Vos préférences <span class="muted small">— valent pour tous vos projets, sur ${THIS_PC}</span></h4>
-    <div class="attrs">
-      <label><span>Thème</span><select id="stTheme">${optList([['auto', 'automatique (comme macOS)'], ['light', 'clair'], ['dark', 'sombre']], th)}</select></label>
-      <label><span>Taille du texte</span><input type="range" id="stSize" min="13" max="22" step="0.5" value="${s.readSize}"></label>
-      <label><span>Largeur de lecture</span><input type="range" id="stWidth" min="560" max="1200" step="20" value="${s.readWidth}"></label>
-      <label><span>Alignement</span><label class="chk"><input type="checkbox" id="stJust"${s.justify ? ' checked' : ''}> texte justifié (avec césure)</label></label>
-      <label><span>Marge</span><select id="stMargin">${optList([['stripes', 'bandes de codage'], ['labels', 'étiquettes des codes']], s.margin || 'stripes')}</select></label>
-      <label><span>Sélection</span><label class="chk"><input type="checkbox" id="stSnap"${s.snapWords !== false ? ' checked' : ''}> ajuster au mot entier (Alt pour s’en dispenser)</label></label>
-      <label><span>Animations</span><select id="stAnim">${optList([['auto', 'comme macOS (Réduire les animations)'], ['on', 'activées'], ['off', 'désactivées']], pr.anim || 'auto')}</select></label>
-      ${NATIVE ? `<label><span>Mises à jour</span><label class="chk"><input type="checkbox" id="stUpd"${pr.updates !== false ? ' checked' : ''}> vérifier une fois par jour s’il existe une nouvelle version</label></label>` : ''}
-    </div>
-    <h4 class="sthead">Ce projet <span class="muted small">— enregistré avec le projet, partagé avec qui l’ouvre</span></h4>
-    <div class="attrs">
-      <label><span>Locuteurs</span><label class="chk"><input type="checkbox" id="stSpk"${s.speakers !== false ? ' checked' : ''}> détecter les tours de parole</label></label>
-      <label><span>OCR</span><select id="stOcr">${optList([['fra', 'français'], ['eng', 'anglais'], ['fra+eng', 'français + anglais']], s.ocrLang || 'fra')}</select></label>
-      <label><span>Sauvegardes</span><select id="stBk">${optList([[5, 'toutes les 5 min'], [15, 'toutes les 15 min'], [30, 'toutes les 30 min'], [60, 'toutes les heures']], s.backupMin)}</select></label>
-      ${NATIVE ? `<label><span>Claude</span><button class="btn sm" id="stAi">${s.ai ? 'Activé — réglages…' : 'Désactivé — réglages…'}</button></label>` : ''}
-    </div>`, m => {
-    $('#stTheme', m).onchange = e => { localStorage.setItem('glose:theme', e.target.value); applyTheme(); };
-    $('#stSize', m).oninput = e => set('readSize', +e.target.value, true);
-    $('#stWidth', m).oninput = e => set('readWidth', +e.target.value, true);
-    $('#stMargin', m).onchange = e => set('margin', e.target.value, true);
-    $('#stSnap', m).onchange = e => set('snapWords', e.target.checked);
-    $('#stJust', m).onchange = e => set('justify', e.target.checked, true);
-    $('#stAnim', m).onchange = e => { savePref('anim', e.target.value); applyMotion(); };
-    const u = $('#stUpd', m); if (u) u.onchange = e => savePref('updates', e.target.checked);
-    $('#stSpk', m).onchange = e => { s.speakers = e.target.checked; touch(); renderAll(); };
-    $('#stOcr', m).onchange = e => { s.ocrLang = e.target.value; touch(); };
-    $('#stBk', m).onchange = e => { s.backupMin = +e.target.value; touch(); };
-    const ai = $('#stAi', m); if (ai) ai.onclick = () => aiSettings();
-  });
+function showSettings(tab) {
+  const tabs = ST_TABS.filter(([k]) => P || !['claude', 'projet'].includes(k));
+  let k = typeof tab === 'string' ? tab : (localStorage.getItem('glose:stTab') || 'general'); if (!tabs.some(t => t[0] === k)) k = 'general';
+  openModal('Réglages', `<div class="stwrap"><nav class="stnav" role="tablist" aria-label="Rubriques">${tabs.map(([key, l]) => `<button role="tab" data-st="${key}">${stIco(key)}<span>${l}</span></button>`).join('')}</nav><div class="stpane" role="tabpanel"></div></div>`, m => {
+    $('.mbox', m).classList.add('settings');
+    $$('.stnav button', m).forEach(b => b.onclick = () => stShow(m, b.dataset.st));
+    $('.stnav', m).onkeydown = e => { if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return; e.preventDefault(); const bs = $$('.stnav button', m); const i = bs.findIndex(b => b.classList.contains('on')); const n = bs[(i + (e.key === 'ArrowDown' ? 1 : bs.length - 1)) % bs.length]; n.focus(); stShow(m, n.dataset.st); };
+    stShow(m, k);
+  }, null, true);
 }
 function showHelp() {
   const k = s => s.split('+').map(x => `<kbd>${x === 'Mod' ? MOD : x}</kbd>`).join('+');

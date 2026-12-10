@@ -99,10 +99,6 @@ function mpSkip(docId, s) { const m = MEDIA.get(docId); if (!m) return; m.curren
 /* la source affichée qui a un média (le volet gauche d'abord) */
 function shownMediaDoc() { for (const id of [UI.docId, UI.docId2]) { const d = id && docById(id); if (d?.media && $(`.mbar[data-doc="${id}"]`)) return d; } return null; }
 
-seekMedia = function (sec, slot = 1) {
-  const d = docById(+slot === 2 ? UI.docId2 : UI.docId) || shownMediaDoc(); if (!d?.media) return toast('Pas de média associé à cette source');
-  mediaEl(d).then(m => { if (!m) return toast('Le fichier média est introuvable'); m.currentTime = sec; m.play().catch(() => { }); });
-};
 
 function mountPlayers() {
   for (const pane of $$('.pane-doc')) {

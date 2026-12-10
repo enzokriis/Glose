@@ -5,23 +5,23 @@ const M_TABS = [['codebook', 'Livre de codes'], ['journal', 'Journal'], ['memos'
 function renderMethod() {
   const C = $('#center'); const T = UI.method.tab;
   const body = { codebook: codebookView, journal: journalView, memos: memosView, rel: relView }[T]();
-  C.innerHTML = `<div class="pane"><div class="panehead"><h1>Méthode</h1><div class="tabs2">${M_TABS.map(([k, l]) => `<button data-mtab="${k}" class="${T === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>${body}</div>`;
+  const ico = { codebook: '<path d="M5 4.5h11a2 2 0 0 1 2 2V20H7a2 2 0 0 1-2-2z"/><path d="M5 18a2 2 0 0 1 2-2h11M9 8.5h6M9 11.5h4"/>', journal: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>', memos: '<path d="M6 3.8h8.6l4.4 4.4v12H6z"/><path d="M14.4 3.8v4.6H19M8.8 12.6h7.4M8.8 16h5"/>', rel: '<path d="M4 12.5l4.5 4.5L20 6.5"/><path d="M4 7.5l3 3" opacity=".5"/>' };
+  C.innerHTML = `<div class="pane method2 m-${T}"><div class="panehead"><h1>Méthode</h1><div class="tabs2">${M_TABS.map(([k, l]) => `<button data-mtab="${k}" class="${T === k ? 'on' : ''}">${SV(ico[k])}${l}</button>`).join('')}</div></div>${body}</div>`;
   $$('[data-mtab]').forEach(b => b.onclick = () => { UI.method.tab = b.dataset.mtab; renderMethod(); });
   ({ codebook: bindCodebook, journal: bindJournal, memos: bindMemos, rel: bindRel }[T])();
 }
 
 /* livre de codes */
+/* livre de codes : un document qu'on édite en cliquant dans le texte */
 function codebookView() {
   const rows = codesInTreeOrder(); const nodef = rows.filter(x => !x.code.memo).length;
-  return `<p class="muted">Le livre de codes documente chaque code : définition, critères d’inclusion et d’exclusion, exemple type. ${nodef ? `<b>${pl(nodef, 'code(s)')} sans définition.</b>` : 'Tous les codes sont définis.'}</p>
-    <div class="qctl"><button class="btn sm" data-act="cbdocx">Exporter (Word)</button><button class="btn sm" data-act="cbmd">Exporter (Markdown)</button><span class="sep"></span><button class="btn sm" id="snapNew">Figer une version…</button>${P.snapshots.length ? `<button class="btn sm" id="snapCmp">Comparer les versions (${P.snapshots.length})…</button>` : ''}</div>
-    <div class="qwrap"><table class="cbook"><colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c4"><col class="c5"></colgroup><thead><tr><th>Code</th><th>Définition</th><th>Inclusion</th><th>Exclusion</th><th>Passages</th></tr></thead><tbody>
-    ${rows.map(({ code, depth }) => { const st = codeStats(code.id, true); return `<tr><th style="padding-left:${10 + depth * 16}px"><i style="background:${code.color}"></i><a class="lnk" data-cbcode="${code.id}">${esc(code.name)}</a></th>
-      <td><textarea data-cb="${code.id}|memo" rows="3" class="${code.memo ? '' : 'warnfield'}">${esc(code.memo || '')}</textarea></td>
-      <td><textarea data-cb="${code.id}|incl" rows="3">${esc(code.incl || '')}</textarea></td>
-      <td><textarea data-cb="${code.id}|excl" rows="3">${esc(code.excl || '')}</textarea></td>
-      <td class="num">${st.refs}<br><span class="muted small">${st.docs} src</span></td></tr>`; }).join('') || '<tr><td class="muted pad">Aucun code.</td></tr>'}
-    </tbody></table></div>`;
+  const fld = (code, k, label, ph) => `<div class="cbf"><span class="cbl">${label}</span><textarea data-cb="${code.id}|${k}" rows="1" placeholder="${esc(ph)}" class="${k === 'memo' && !code.memo ? 'warnfield' : ''}">${esc(code[k] || '')}</textarea></div>`;
+  return `<div class="cbtool"><p class="anadesc">${pl(rows.length, 'code(s)')} · ${nodef ? `<b class="warn">${nodef} sans définition</b>` : 'tous définis'}. Cliquez dans un texte pour le modifier ; l’enregistrement est automatique.</p>
+    <span class="grow"></span><button class="btn sm" data-act="cbdocx">Word</button><button class="btn sm" data-act="cbmd">Markdown</button><button class="btn sm" id="snapNew" title="Garder une copie datée de la grille, pour la comparer plus tard">Figer une version…</button>${P.snapshots.length ? `<button class="btn sm" id="snapCmp">Comparer les versions…</button>` : ''}</div>
+    <nav class="cbtoc">${rows.map(({ code, depth }) => `<a href="#cb-${code.id}" style="padding-left:${8 + depth * 12}px" class="${code.memo ? '' : 'nodef'}"><i style="background:${code.color}"></i>${esc(code.name)}</a>`).join('')}</nav>
+    <div class="cbdoc">${rows.map(({ code, depth }) => { const st = codeStats(code.id, true); const ex = (code.exemplars || []).length;
+      return `<article class="cbent d${Math.min(depth, 3)}" id="cb-${code.id}"><div class="cbh"><i style="background:${code.color}"></i><h3><a class="lnk" data-cbcode="${code.id}" title="Ouvrir le code">${esc(code.name)}</a></h3>${code.parentId ? `<span class="cbpath">${esc(codePath(code.parentId))}</span>` : ''}<span class="cbst">${st.refs} passage${st.refs > 1 ? 's' : ''} · ${st.docs} source${st.docs > 1 ? 's' : ''}${ex ? ` · ★ ${ex}` : ''}</span></div>
+        ${fld(code, 'memo', 'Définition', 'Ce que recouvre ce code…')}${fld(code, 'incl', 'Inclure', 'Critères d’inclusion, cas limites à coder ici…')}${fld(code, 'excl', 'Exclure', 'Ce qui relève d’un autre code…')}</article>`; }).join('') || '<div class="empty"><h3>Aucun code</h3><p>Les codes créés pendant le codage apparaîtront ici.</p></div>'}</div>`;
 }
 function bindCodebook() {
   $('#snapNew').onclick = takeSnapshot; const sc = $('#snapCmp'); if (sc) sc.onclick = () => compareSnapshots();
@@ -30,14 +30,22 @@ function bindCodebook() {
 }
 
 /* journal */
+/* journal : une chronologie par jour */
 function journalView() {
-  const f = UI.method.jf || 'all';
-  const items = [...P.journal].reverse().filter(j => f === 'all' || j.kind === f);
-  return `<p class="muted">Le journal garde la trace datée des décisions de codage (créations, fusions, redéfinitions, imports…) et accueille vos notes réflexives. Il documente la démarche pour le chapitre méthodologique.</p>
-    <div class="jadd"><textarea id="jNote" rows="3" placeholder="Note réflexive datée (décision, doute, changement d’orientation…)"></textarea><button class="btn primary sm" id="jAdd">Ajouter au journal</button></div>
-    <div class="qctl"><label>Afficher <select id="jFilter">${optList([['all', 'tout'], ['note', 'mes notes'], ['auto', 'événements automatiques']], f)}</select></label>
-      <button class="btn sm" id="jMd">Exporter (Markdown)</button><span class="muted small">${pl(P.journal.length, 'entrée(s)')}</span></div>
-    <div class="journal">${items.slice(0, 600).map(j => `<div class="jent ${j.kind}"><span class="jt">${fmtDate(j.t)}</span><span class="jx">${esc(j.text).replace(/\n/g, '<br>')}</span></div>`).join('') || '<p class="muted">Journal vide.</p>'}</div>`;
+  const f = UI.method.jf || 'all'; const q = norm(UI.method.jq || '');
+  const items = [...P.journal].reverse().filter(j => (f === 'all' || j.kind === f) && (!q || norm(j.text).includes(q)));
+  const day = t => new Date(t).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  let cur = '', html = '';
+  for (const j of items.slice(0, 800)) { const d = day(j.t); if (d !== cur) { if (cur) html += '</div>'; cur = d; html += `<h4 class="jday">${d}</h4><div class="jlist">`; }
+    html += `<div class="jent2 ${j.kind}"><span class="jdot"></span><span class="jt">${new Date(j.t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span><span class="jx">${j.kind === 'note' ? '<b class="jtag">Note</b>' : ''}${esc(j.text).replace(/\n/g, '<br>')}</span></div>`; }
+  if (cur) html += '</div>';
+  const nn = P.journal.filter(j => j.kind === 'note').length;
+  return `<p class="anadesc">La trace datée des décisions de codage (créations, fusions, redéfinitions, imports…) et vos notes réflexives : la matière du chapitre méthodologique.</p>
+    <div class="jadd2"><textarea id="jNote" rows="2" placeholder="Une décision, un doute, un changement d’orientation… (⌘↵ pour ajouter)"></textarea><button class="btn primary sm" id="jAdd">Ajouter</button></div>
+    <div class="jtool"><div class="seg">${[['all', `Tout <span>${P.journal.length}</span>`], ['note', `Mes notes <span>${nn}</span>`], ['auto', `Événements <span>${P.journal.length - nn}</span>`]].map(([k, l]) => `<button data-jf="${k}" class="${f === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <div class="cfilter">${SV('<circle cx="10.8" cy="10.8" r="6.3"/><path d="M15.4 15.4l4.6 4.6"/>')}<input id="jq" placeholder="Chercher dans le journal…" value="${esc(UI.method.jq || '')}"></div><span class="grow"></span><button class="btn sm" id="jMd">Exporter (Markdown)</button>
+      <select id="jFilter" hidden>${optList([['all', 'tout'], ['note', 'mes notes'], ['auto', 'événements automatiques']], f)}</select></div>
+    <div class="journal2">${html || '<div class="empty"><h3>Rien à afficher</h3><p>Le journal se remplit au fil du travail ; vos notes s’y ajoutent ici.</p></div>'}</div>`;
 }
 function bindJournal() {
   $('#jAdd').onclick = () => { const v = $('#jNote').value.trim(); if (!v) return; log(v, 'note'); touch(); renderMethod(); };
