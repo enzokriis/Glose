@@ -447,3 +447,55 @@ async function exportFigure(fmt) {
   const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
   return saveBlob(blob, base + '.png', 'Image PNG', { 'image/png': ['.png'] });
 }
+
+/* ===== Glose 3.5 — accueil des analyses et sélecteur d’outils (ancienne couche v36) ===== */
+/* ---------- 2. Analyses : accueil en cartes, sélecteur d'outils ---------- */
+const ANA_INFO = {
+  matrix: { t: 'Matrice', d: 'Codes croisés avec les sources, dossiers, attributs ou cas : où chaque thème pèse.', ico: '<rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M3.5 9h17M3.5 14.5h17M9 4v16M14.5 4v16"/><rect x="9.6" y="9.6" width="4.3" height="4.3" fill="currentColor" stroke="none" opacity=".45"/>' },
+  cooc: { t: 'Co-occurrences', d: 'Les codes qui vont ensemble dans un même passage, paragraphe ou tour de parole.', ico: '<path d="M4 4h16v16H4z"/><path d="M4 20L20 4" opacity=".35"/><rect x="11" y="5" width="4" height="4" fill="currentColor" stroke="none" opacity=".5"/><rect x="15.5" y="9.5" width="3.5" height="3.5" fill="currentColor" stroke="none" opacity=".3"/>' },
+  net: { t: 'Réseau', d: 'La carte des codes et de leurs liens, à réorganiser à la main.', ico: '<circle cx="6" cy="7" r="2.4"/><circle cx="17.5" cy="6" r="2"/><circle cx="12" cy="17" r="2.8"/><path d="M8 8.3l2.8 6.4M15.9 7.4l-2.7 7.3M8.4 6.7l7.1-.6"/>' },
+  query: { t: 'Requête', d: 'Combiner des codes : « Sanction ET Réaction SAUF Humour », par paragraphe ou par source.', ico: '<circle cx="9.5" cy="12" r="5.5"/><circle cx="14.5" cy="12" r="5.5"/><path d="M12 7.3a5.5 5.5 0 0 1 0 9.4a5.5 5.5 0 0 1 0-9.4z" fill="currentColor" stroke="none" opacity=".4"/>' },
+  time: { t: 'Frise', d: 'Les thèmes au fil du temps, par période et avec vos événements repères.', ico: '<path d="M3.5 17h17"/><path d="M6 17v-3M10 17V9M14 17v-6M18 17V7" stroke-width="2.6"/><path d="M10 5.5l1.5-1.5 1.5 1.5" opacity=".5"/>' },
+  lex: { t: 'Lexique', d: 'Les mots les plus employés, dans tout le corpus ou dans les passages d’un code.', ico: '<path d="M4 6h12M4 10h9M4 14h14M4 18h6" stroke-width="2.2"/>' },
+  cmp: { t: 'Comparer', d: 'Correspondances entre passages, tableau par thème, proximité, convergences et silences.', ico: '<rect x="3.5" y="5" width="7" height="14" rx="1.5"/><rect x="13.5" y="5" width="7" height="14" rx="1.5"/><path d="M8.5 12h7M13.5 10l2 2-2 2" opacity=".6"/>' },
+  frame: { t: 'Synthèse', d: 'Résumer, pour chaque source, ce qui relève de chaque thème (framework matrix).', ico: '<rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M3.5 9h17M9 4v16"/><path d="M11.5 12.5h6M11.5 15.5h4" opacity=".6"/>' },
+};
+const ANA_GROUPS = [['Croiser', 'Faire se rencontrer codes, sources et cas', ['matrix', 'cooc', 'net', 'query']], ['Situer', 'Placer dans le temps, mesurer les mots', ['time', 'lex']], ['Comparer et synthétiser', 'Mettre les entretiens face à face', ['cmp', 'frame']]];
+const anaIco = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ANA_INFO[k].ico}</svg>`;
+if (!A.tab || A.tab === 'matrix') A.tab = localStorage.getItem('glose:anaLast') || 'home';
+{
+  const ra = renderAnalyses;
+  renderAnalyses = function () {
+    const C = $('#center');
+    if (A.tab === 'home' || !ANA_INFO[A.tab]) { A.tab = 'home'; return renderAnaHome(C); }
+    try { localStorage.setItem('glose:anaLast', A.tab); } catch { }
+    ra.apply(this, arguments);
+    const head = $('.panehead', C); if (!head) return;
+    head.className = 'panehead anahead';
+    head.innerHTML = `<button class="crumb" data-atab="home" title="Toutes les analyses">${SV('<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>')}<span>Analyses</span></button>
+      <span class="crsep">›</span><h1>${ANA_INFO[A.tab].t}</h1>
+      <div class="toolsw" role="tablist" aria-label="Outils d’analyse">${ANA_GROUPS.map(([, , ks]) => ks.map(k => `<button role="tab" aria-selected="${A.tab === k}" data-atab="${k}" class="${A.tab === k ? 'on' : ''}" title="${esc(ANA_INFO[k].t)} — ${esc(ANA_INFO[k].d)}">${anaIco(k)}<span>${ANA_INFO[k].t}</span></button>`).join('')).join('<i class="tsep"></i>')}</div>`;
+    $$('[data-atab]', head).forEach(b => b.onclick = () => { A.tab = b.dataset.atab; A.sel = null; renderAnalyses(); });
+    const desc = document.createElement('p'); desc.className = 'anadesc'; desc.textContent = ANA_INFO[A.tab].d; head.after(desc);
+  };
+}
+function renderAnaHome(C) {
+  const last = localStorage.getItem('glose:anaLast');
+  const nref = P.refs.filter(r => !r.orphan).length;
+  C.innerHTML = `<div class="pane anahome"><div class="pcenter">
+    <div class="panehead"><h1>Analyses</h1></div>
+    <p class="anadesc">${pl(P.documents.length, 'source(s)')} · ${pl(P.codes.length, 'code(s)')} · ${pl(nref, 'passage(s) codé(s)')}. Choisissez un outil ; Glose rouvrira le dernier utilisé.</p>
+    ${!nref ? '<div class="empty">' + SV('<path d="M4 19V5M4 19h16"/><path d="M8 15l3-4 3 2 4-6"/>') + '<h3>Rien à analyser pour l’instant</h3><p>Codez quelques passages dans l’onglet Codage : les analyses se rempliront d’elles-mêmes.</p></div>' : ''}
+    <div class="agrid">${ANA_GROUPS.map(([g, sub, ks]) => `<section class="agrp" style="--n:${ks.length}"><h2>${g}<span>${sub}</span></h2><div class="acards">${ks.map(k => `<button class="acard${k === last ? ' last' : ''}" data-atab="${k}"><span class="aico">${anaIco(k)}</span><span class="atx"><b>${ANA_INFO[k].t}${k === last ? '<em>dernier utilisé</em>' : ''}</b><span>${ANA_INFO[k].d}</span></span></button>`).join('')}</div></section>`).join('')}</div></div>
+  </div>`;
+  $$('[data-atab]', C).forEach(b => b.onclick = () => { A.tab = b.dataset.atab; A.sel = null; renderAnalyses(); });
+}
+
+/* ---------- performances : le lexique se prépare pendant les temps morts ---------- */
+function lexWarm() {
+  const queue = (P?.documents || []).slice(); const pid = P?.id;
+  const step = dl => { while (queue.length && (!dl || dl.timeRemaining() > 4)) { if (!P || P.id !== pid) return; const d = queue.shift(); try { lexDoc(d); } catch { } } if (queue.length) idle(step); };
+  const idle = f => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 4000 }) : setTimeout(() => f(null), 200));
+  setTimeout(() => idle(step), 2500);
+}
+on('open', lexWarm);
