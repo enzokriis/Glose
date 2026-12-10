@@ -9,6 +9,9 @@ INSTALLATION
 3. Première ouverture : Windows affiche « Windows a protégé votre ordinateur » (application non
    signée par un certificat reconnu). Cliquez « Informations complémentaires », puis
    « Exécuter quand même ». Cela ne se produit qu'une fois.
+   Si Windows affiche « Le Contrôle intelligent des applications a bloqué… », il n'y a pas de bouton
+   pour passer outre : utilisez en attendant la version navigateur (fichier Glose-interface-….html de la
+   page de téléchargement, à ouvrir dans Chrome ou Edge) et signalez-le-nous.
 4. Pour l'avoir sous la main : clic droit sur Glose dans la barre des tâches › « Épingler à la
    barre des tâches » (ou clic droit sur Glose.exe › « Épingler à l'écran de démarrage »).
 

@@ -111,6 +111,9 @@ jobs:
       - name: Archive Windows (fabrication et contrôle)
         if: matrix.cle == 'windows'
         run: node scripts/package-win.mjs
+      - name: Archive Mac (fabrication et contrôle de la signature)
+        if: matrix.cle == 'mac'
+        run: ./scripts/package-mac.sh && ./scripts/verifier-mac.sh release/Glose-*-Mac-*.zip
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'captures-${{ matrix.cle }}', path: '${{ runner.temp }}/shots', if-no-files-found: ignore }
