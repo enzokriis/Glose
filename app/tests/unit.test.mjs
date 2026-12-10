@@ -85,8 +85,10 @@ test('garde de version', () => {
   assert.throws(() => G.migrate({ schema: G.SCHEMA + 1, documents: [], codes: [], refs: [] }), e => e.name === 'VersionError');
 });
 test('comparaison de versions (mises à jour)', () => {
-  const src = fs.readFileSync(path.join(SRC, 'v32.js'), 'utf8');
-  const cmpVer = (0, eval)('(' + /const cmpVer = (.+);\n/.exec(src)[1] + ')');
+  // cmpVer est cherchée dans tous les modules : elle peut changer de fichier (refonte des couches v31–v38)
+  const src = fs.readdirSync(SRC).filter(f => f.endsWith('.js')).map(f => fs.readFileSync(path.join(SRC, f), 'utf8')).find(t => /^const cmpVer = /m.test(t));
+  assert.ok(src, 'cmpVer introuvable dans app/src');
+  const cmpVer = (0, eval)('(' + /^const cmpVer = (.+);\n/m.exec(src)[1] + ')');
   assert.ok(cmpVer('3.10.0', '3.9.9') > 0); assert.ok(cmpVer('3.2.0', '3.2.0') === 0); assert.ok(cmpVer('3.2', '3.2.1') < 0);
 });
 test('3.3 : correspondances recalées après une édition, dossiers et liens annulables', () => {

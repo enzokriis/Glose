@@ -23,6 +23,35 @@ jobs:
       - run: npm run build
         working-directory: app
       - run: node --check claude-extension/server/index.js && node --check desktop/main.js && node --check desktop/preload.js
+  interface:
+    # filet de la refonte des couches v31–v38 : les écrans du projet d'exemple doivent rester identiques à ceux de
+    # la branche visée. Une PR qui change l'interface exprès le fait échouer : les écarts sont joints en artefact.
+    name: Écrans inchangés par rapport à la branche visée
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: '${{ github.event.pull_request.base.sha }}', path: base }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci && npm run build
+        working-directory: base/app
+      - run: npm ci && npm run build
+        working-directory: app
+      - run: npm install && npx playwright install --with-deps chromium
+        working-directory: e2e
+      - name: Écrans de la branche visée
+        working-directory: e2e
+        run: node instantanes.js --enregistrer="$RUNNER_TEMP/avant"
+        env: { GLOSE_HTML: '${{ github.workspace }}/base/app/dist/Glose.html' }
+      - name: Écrans de la PR, comparés
+        working-directory: e2e
+        run: node instantanes.js --comparer="$RUNNER_TEMP/avant"
+        env: { GLOSE_SHOTS: '${{ runner.temp }}/ecarts' }
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: ecarts-interface, path: '${{ runner.temp }}/ecarts', if-no-files-found: ignore }
   appli:
     name: Application sur ${{ matrix.nom }} (tests de bout en bout)
     strategy:
