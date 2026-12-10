@@ -12,7 +12,9 @@ On y code des passages de textes, on les rattache à des cas, on interroge le co
 - **Mac** : décompressez, glissez **Glose** dans Applications. L’application n’est pas signée par un compte développeur Apple : à la première ouverture, macOS la bloque ; ouvrez **Réglages Système › Confidentialité et sécurité** et cliquez **Ouvrir quand même**.
 - **Windows** : clic droit sur l’archive › **Extraire tout…** dans un dossier durable, puis lancez **Glose.exe** dans le dossier « Glose ». Au premier lancement, Windows affiche « Windows a protégé votre ordinateur » : **Informations complémentaires › Exécuter quand même**.
 
-Détails dans `LISEZ-MOI.txt` et au chapitre 2 du mode d’emploi.
+Détails (installation et désinstallation) dans `LISEZ-MOI.txt` et au chapitre 2 du mode d’emploi.
+
+[Politique de signature du code (Code signing policy)](CODE_SIGNING.md) · [Confidentialité (Privacy)](CONFIDENTIALITE.md)
 
 Glose vérifie ensuite une fois par jour, si vous l’acceptez, qu’une nouvelle version existe.
 

@@ -7,7 +7,7 @@ INSTALLATION
    que l'on vide souvent).
 2. Ouvrez le dossier « Glose » et double-cliquez sur Glose.exe.
 3. Première ouverture : Windows affiche « Windows a protégé votre ordinateur » (application non
-   signée par un certificat payant). Cliquez « Informations complémentaires », puis
+   signée par un certificat reconnu). Cliquez « Informations complémentaires », puis
    « Exécuter quand même ». Cela ne se produit qu'une fois.
 4. Pour l'avoir sous la main : clic droit sur Glose dans la barre des tâches › « Épingler à la
    barre des tâches » (ou clic droit sur Glose.exe › « Épingler à l'écran de démarrage »).
@@ -19,6 +19,15 @@ Glose peut vérifier une fois par jour s'il existe une nouvelle version (vous ch
 lancement ; réglable ensuite). Menu Aide › Rechercher des mises à jour. Pour installer : quittez
 Glose, extrayez la nouvelle archive au même endroit en remplaçant le dossier « Glose ».
 Vos projets ne bougent pas : ils sont dans vos propres dossiers.
+
+DÉSINSTALLER
+1. Quittez Glose, détachez-le de la barre des tâches s'il y est épinglé, puis supprimez le dossier
+   « Glose ».
+2. Pour effacer aussi les réglages, l'interface mise à jour et le modèle d'assistance locale : tapez
+   %APPDATA%\Glose dans la barre d'adresse de l'Explorateur de fichiers et supprimez ce dossier.
+3. Si vous aviez installé l'extension « Glose pour Claude » : retirez-la dans Claude Desktop
+   (Paramètres › Extensions).
+Vos projets ne sont pas touchés : ce sont vos propres dossiers, à garder ou à supprimer vous-même.
 
 AIDE
 Mode d'emploi : menu Aide › Mode d'emploi (PDF). Les raccourcis notés ⌘ sur Mac se font avec Ctrl.
