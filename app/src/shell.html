@@ -539,9 +539,11 @@ html.dark .mmpop{background:#2a2620}
 .plchk{padding-top:12px;display:flex;justify-content:center;opacity:.3;transition:opacity .15s;cursor:pointer} .plitem:hover .plchk,.plitem.sel .plchk,.reflist.selmode .plchk{opacity:1}
 .plbody{position:relative;min-width:0} .plbody>.ref{margin:0}
 .plitem.sel .ref{border-color:var(--acc);background:color-mix(in srgb,var(--acc2) 45%,var(--card))}
-.plbody .ref{position:relative} .placts{position:absolute;bottom:6px;right:6px;z-index:2;display:flex;gap:2px;padding:2px;border-radius:8px;background:var(--card);border:1px solid var(--line2);box-shadow:0 2px 10px rgba(30,28,25,.1);opacity:0;transform:translateY(2px);transition:opacity .12s,transform .12s;pointer-events:none}
+.plbody{container-type:inline-size} .plfoot{display:flex;flex-wrap:wrap;align-items:center;column-gap:10px;row-gap:4px;margin-top:2px} .plbody .plfoot .ctxb{padding:0} .plbody .plfoot .ctxb+.ctxb{margin-left:0}
+.placts{margin:-3px -7px -5px auto;display:flex;flex:none;gap:2px;padding:2px;border-radius:8px;background:var(--card);border:1px solid var(--line2);box-shadow:0 2px 10px rgba(30,28,25,.1);opacity:0;transform:translateY(2px);transition:opacity .12s,transform .12s;pointer-events:none}
 .plbody:hover .placts,.plbody:focus-within .placts{opacity:1;transform:none;pointer-events:auto}
 .plbody .placts button{opacity:1;display:inline-flex;align-items:center;gap:4px;border:0;background:none;border-radius:6px;padding:4px 7px;font-size:12px;font-weight:500;color:var(--ink);cursor:pointer} .plbody .placts button:hover{background:var(--hover);color:var(--ink)} .plbody .placts button[data-pla="del"]:hover{color:var(--danger)} .placts svg{width:14px;height:14px}
+@container (max-width:300px){.plbody .placts button span{display:none} .plbody .placts button{padding:4px 5px}}
 .plfrom{font-size:11.5px;color:var(--acc);display:flex;align-items:center;gap:4px;margin:0 0 4px 2px} .plfrom svg{width:12px;height:12px}
 .plgone{grid-column:2;font-size:12.5px;color:var(--mute);border:1px dashed var(--line2);border-radius:10px;padding:9px 12px;display:flex;gap:10px;align-items:center} .plgone .lnk{margin-left:auto}
 .cpk{position:fixed;z-index:70;width:300px;background:var(--card);border:1px solid var(--line2);border-radius:12px;box-shadow:0 14px 44px rgba(30,28,25,.2);overflow:hidden}

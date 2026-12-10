@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "glose",
   "display_name": "Glose",
-  "version": "4.1.3",
+  "version": "4.1.4",
   "description": "Donne à Claude un accès en lecture, filtré et contrôlé, au projet ouvert dans Glose (codage qualitatif).",
   "long_description": "Glose est un logiciel de codage qualitatif pour Mac. Cette extension permet à Claude Desktop de lire le projet ouvert dans Glose **uniquement si le chercheur l'a activé pour ce projet**, et seulement dans sa version filtrée : les sources « ne jamais citer » et les sources exclues ne sont jamais transmises, les passages non citables sont masqués et la pseudonymisation est appliquée. Claude ne modifie rien : il propose des codages, des définitions ou des mémos, que le chercheur accepte ou refuse dans Glose. Chaque lecture est notée dans le journal du projet.",
   "author": {

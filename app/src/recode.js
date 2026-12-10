@@ -27,7 +27,9 @@ function plCardHtml(x, i) {
   const acts = live
     ? `<button data-pla="move" data-i="${i}" title="Déplacer vers un autre code">${ICO.swap}<span>Déplacer</span></button><button data-pla="add" data-i="${i}" title="Coder aussi sous un autre code">${ICO.plus}<span>Code</span></button><button data-pla="del" data-i="${i}" title="Retirer ce code du passage" aria-label="Retirer ce code du passage">${ICO.trash}</button>`
     : `<button data-pla="add" data-i="${i}" title="Coder ce passage">${ICO.plus}<span>Coder</span></button>`;
-  const k = card.lastIndexOf('</div>'); const card2 = card.slice(0, k) + `<span class="placts">${acts}</span>` + card.slice(k);
+  // la barre de recodage rejoint la ligne « ± contexte · citer » au lieu de la recouvrir (elle masquait « citer » au survol)
+  const k = card.lastIndexOf('</div>'), f = card.indexOf('<button class="ctxb"'); const a = f >= 0 && f < k ? f : k;
+  const card2 = card.slice(0, a) + `<div class="plfoot">${card.slice(a, k)}<span class="placts">${acts}</span></div>` + card.slice(k);
   return `<div class="plitem${sel ? ' sel' : ''}" data-pli="${i}"><label class="plchk" title="Sélectionner"><input type="checkbox" data-plc="${i}"${sel ? ' checked' : ''} aria-label="Sélectionner ce passage"></label><div class="plbody">${from ? `<div class="plfrom">${ICO.swap} déplacé depuis « ${esc(from)} »</div>` : ''}${card2}</div></div>`;
 }
 function renderPassageList(R, I) {
