@@ -39,6 +39,8 @@ const SIGNATURE = require('./signature.js');
 const SIGN_KEY = (!app.isPackaged && process.env.GLOSE_SIGN_KEY_TEST) || SIGNATURE.PUBLIC_KEY;
 const readUiState = () => { try { return JSON.parse(fs.readFileSync(UI_STATE(), 'utf8')); } catch { return {}; } };
 const writeUiState = o => { fs.mkdirSync(UI_DIR(), { recursive: true }); fs.writeFileSync(UI_STATE(), JSON.stringify(o, null, 2)); };
+/* un numéro de version sert de nom de dossier (et de dossier à supprimer) : chiffres et points seulement */
+const VERSION_OK = v => typeof v === 'string' && /^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(v);
 const vcmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
 let uiNotice = null;   // message pour l'interface au démarrage (correctif annulé)
 /* l'interface à charger : le correctif installé s'il est valide, sinon celle d'origine */
@@ -46,6 +48,7 @@ function pickUi() {
   const bundled = { file: path.join(__dirname, 'app', 'index.html'), manual: path.join(__dirname, 'app', 'mode-emploi.pdf'), version: app.getVersion(), patched: false };
   const st = readUiState(); const c = st.current;
   if (!c) return bundled;
+  if (!VERSION_OK(c.version)) { st.current = null; st.pending = false; writeUiState(st); return bundled; }   // état illisible : rien à supprimer
   const drop = why => { st.current = null; st.pending = false; if (why) st.bad = c.version; writeUiState(st); try { fs.rmSync(path.join(UI_DIR(), c.version), { recursive: true, force: true }); } catch { } return bundled; };
   if (st.pending) { uiNotice = { reverted: c.version, why: 'n’a pas pu démarrer' }; return drop(true); }   // le lancement précédent n'a jamais confirmé
   if (c.shell !== SHELL || vcmp(c.version, app.getVersion()) <= 0) return drop(false);                      // enveloppe changée ou plus récente : le correctif n'a plus lieu d'être
@@ -176,7 +179,7 @@ async function fetchSheet() {
   } catch (e) { throw new Error(e.name === 'AbortError' ? 'pas de réponse (connexion ?)' : e.message); } finally { clearTimeout(t); }
 }
 /* un correctif est possible si la fiche en décrit un, construit pour cette enveloppe, venant du dépôt, plus récent que l'interface actuelle */
-const patchOf = o => { const u = o && o.ui; if (!u || u.shell !== SHELL || !FROM_REPO(u.url) || !/^[0-9a-f]{64}$/.test(u.sha256 || '') || !(u.size > 0 && u.size < 40e6)) return null; if (vcmp(u.version, UI?.version || app.getVersion()) <= 0) return null; if (SIGN_KEY && !u.sig) return null; return u; };
+const patchOf = o => { const u = o && o.ui; if (!u || !VERSION_OK(u.version) || u.shell !== SHELL || !FROM_REPO(u.url) || !/^[0-9a-f]{64}$/.test(u.sha256 || '') || !(u.size > 0 && u.size < 40e6)) return null; if (vcmp(u.version, UI?.version || app.getVersion()) <= 0) return null; if (SIGN_KEY && !u.sig) return null; return u; };
 ipcMain.handle('checkUpdate', safe(async () => {
   const o = await fetchSheet(); if (!o) return null;
   const ok = u => FROM_REPO(u) ? u : null;
@@ -201,14 +204,14 @@ ipcMain.handle('installPatch', safe(async () => {
   const st = readUiState(); const prev = st.current?.version;
   st.current = { version: p.version, shell: SHELL, sha256: p.sha256, sig: p.sig || null, installed: new Date().toISOString() }; st.pending = false; delete st.bad;
   writeUiState(st);
-  if (prev && prev !== p.version) fsp.rm(path.join(UI_DIR(), prev), { recursive: true, force: true }).catch(() => { });
+  if (VERSION_OK(prev) && prev !== p.version) fsp.rm(path.join(UI_DIR(), prev), { recursive: true, force: true }).catch(() => { });
   setTimeout(() => { if (!win || win.isDestroyed()) return; UI = pickUi(); win.loadFile(UI.file); }, 150);
   return { version: p.version };
 }));
 /* revenir à l'interface d'origine */
 ipcMain.handle('revertPatch', safe(async () => {
   const st = readUiState(); const v = st.current?.version; st.current = null; st.pending = false; writeUiState(st);
-  if (v) fsp.rm(path.join(UI_DIR(), v), { recursive: true, force: true }).catch(() => { });
+  if (VERSION_OK(v)) fsp.rm(path.join(UI_DIR(), v), { recursive: true, force: true }).catch(() => { });
   setTimeout(() => { if (!win || win.isDestroyed()) return; UI = pickUi(); win.loadFile(UI.file); }, 150);
   return true;
 }));

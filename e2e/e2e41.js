@@ -1,6 +1,7 @@
 // Correctifs d'interface (4.1) : installation sur le clic, retour à l'origine, correctif qui ne démarre pas,
 // fichier modifié sur le disque, empreinte fausse, enveloppe d'un autre niveau ;
-// signature Ed25519 (4.2) : absente, d'une autre clé, d'une autre version, mode d'emploi mal signé, fichier et empreinte modifiés.
+// signature Ed25519 (4.2) : absente, d'une autre clé, d'une autre version, mode d'emploi mal signé, fichier et empreinte modifiés ;
+// numéro de version qui sort du dossier des correctifs.
 const { _electron: electron } = require('playwright'); const fs = require('fs'), path = require('path'), os = require('os'), http = require('http'), crypto = require('crypto');
 const APP = process.env.GLOSE_APP || '/home/claude/glose-app', ELECTRON = require(require.resolve('electron', { paths: [APP] }));
 const TMP = (process.platform === 'win32' ? os.tmpdir().replace(/\\/g, '/') : '/tmp') + '/g41', UD = TMP + '/ud';
@@ -112,6 +113,17 @@ const state = () => { try { return JSON.parse(fs.readFileSync(UD + '/interface/e
   ({ a, w } = await launch()); await w.waitForTimeout(1800);
   const i12 = await w.evaluate(async () => ({ info: await NATIVE.info(), toast: document.getElementById('toast')?.textContent || '' }));
   T(!i12.info.patched && /modifié/.test(i12.toast), 'fichier et empreinte modifiés sur le disque : écartés grâce à la signature', i12);
+  // 13. un numéro de version qui sort du dossier des correctifs (« ../ ») n'est jamais proposé
+  publish('9.9.9/../../..', withVersion('9.9.9'));
+  const e13 = await tryInstall();
+  T(/aucun correctif/.test(e13) && fs.existsSync(UD), 'numéro de version avec « ../ » : refusé', e13);
+  await a.close();
+  // 14. etat.json désignant un dossier hors des correctifs : ignoré, rien n'est supprimé
+  const bait = TMP + '/appat'; fs.mkdirSync(bait, { recursive: true }); fs.writeFileSync(bait + '/garder.txt', 'x');
+  fs.writeFileSync(UD + '/interface/etat.json', JSON.stringify({ current: { version: '../../appat', shell: SHELL, sha256: 'f'.repeat(64) }, pending: true }));
+  ({ a, w } = await launch());
+  const i14 = await w.evaluate(async () => ({ info: await NATIVE.info() }));
+  T(!i14.info.patched && fs.existsSync(bait + '/garder.txt') && !state().current, 'état avec « ../ » : interface d’origine, aucun dossier supprimé', i14);
   await a.close(); srv.close();
   console.log(`${ok} ✓, ${ko} ✗`); process.exitCode = ko ? 1 : 0;
 })().catch(e => { console.error(e); srv.close(); process.exitCode = 1; });
