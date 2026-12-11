@@ -1,5 +1,34 @@
 # Journal des versions
 
+## 4.1.5
+
+Correctif d’interface (s’installe depuis la 4.1.0 à la 4.1.4 sans retélécharger l’application). Ne modifie pas vos projets à l’ouverture.
+
+### Pour vous
+
+- Important : quand « respecter la confidentialité » est cochée, tous les exports l’appliquent vraiment (livre de codes, journal, tableau .csv, figures, Obsidian, rapport)
+- Pseudonymisation par mot entier : « Paul » ne change plus « Paulette », et « PAUL » est remplacé aussi
+- Fenêtre de mise à jour plus claire : vraie taille, étapes exactes, au plus une fois par semaine pour les correctifs ordinaires
+
+### Détail
+
+- Confidentialité (option « respecter la confidentialité » cochée ; le comportement sans l’option ne change pas) : l’exemple type du livre de codes (Markdown et Word) était exporté brut, même non citable ; il est désormais omis s’il est non citable, pseudonymisé sinon, avec sa référence pseudonymisée. Le journal exporté depuis l’écran Exports remplace les noms des sources pseudonymisées par leur pseudonyme et masque ceux des sources « ne jamais citer » (les noms de fichiers importés y apparaissaient). Le tableau des passages (.csv) exclut les passages non citables et pseudonymise source, attributs, locuteurs, texte et annotations. Les figures (matrice par source) portent les pseudonymes. Export Obsidian : mémos, titres de mémos, mémos de cas et annotations pseudonymisés. Rapport, Obsidian, références de citation et Claude : pour une source pseudonymisée, les attributs qui situent ou permettent de joindre la personne (lieu, ville, adresse, établissement, entreprise, employeur, structure, contact, téléphone, date de naissance) sont masqués ; l’âge, la profession, etc. restent. Une source pseudonymisée sans pseudonyme sort comme « Source n », plus jamais sous son vrai nom. Export .qdpx : un avertissement rappelle que ce format contient le corpus brut (tests unitaires)
+- Attributs : « Nombre d’enfants » (ou tout attribut commençant par « nom… ») n’est plus pris pour un nom de personne : il était remplacé par le pseudonyme dans les citations, et sa valeur (« 2 ») remplacée partout dans le texte transmis à Claude
+- Pseudonymisation (exports et Claude) : par mot entier, sans tenir compte de la casse, en une seule passe (un pseudonyme n’est plus remplacé à son tour, « Paul → Marc » puis « Marc → Luc » ne donne plus « Luc » pour Paul) ; l’entrée la plus longue gagne (« Jean-Paul » avant « Paul ») ; une forme en capitales reçoit son pseudonyme en capitales ; apostrophes droite et courbe équivalentes (tests unitaires)
+- Mises à jour : la fenêtre annonce la vraie taille d’une version complète (environ 135 Mo sur Mac, 165 Mo sur Windows, et non « 470 Mo », la taille du modèle d’assistance), sépare la date de la nouvelle version de la version utilisée, montre trois changements « Pour vous » (les autres repliés), donne les étapes exactes (macOS Sequoia : Réglages Système › Confidentialité et sécurité › « Ouvrir quand même » ; Windows : « Débloquer » l’archive, « Exécuter quand même ») et précise que projets, réglages et modèle d’assistance ne bougent pas. Badge neutre au lieu du rouge pour une version complète
+- Rythme : la vérification automatique ne présente un correctif ordinaire qu’une fois par semaine au plus ; un correctif dont une note commence par « Important : », « Sécurité : » ou « Données : » est présenté tout de suite. « Me le rappeler dans une semaine » remplace « Plus tard » et « Ignorer cette version » ; Aide › Rechercher des mises à jour montre toujours la dernière version (tests unitaires)
+- Fiche de version : les notes de mise à jour sont prises dans la rubrique « Pour vous » du journal des versions quand elle existe (trois lignes au lieu de tout le détail technique)
+- Accessibilité : compteurs, références des passages, numéro de version et titres de la palette passent du gris pâle (2,4:1) au gris secondaire (5,6:1, au-dessus du seuil de 4,5:1) ; le gris pâle restant (horodatages, numéros de paragraphe, séparateurs) passe de 2,4:1 à 3,8:1 ; contour de focus plein (5,3:1) au lieu d’un halo à 1,5:1, visible aussi en mode de contraste élevé
+- Barre du haut : l’indicateur « Enregistré · heure » n’est plus coupé quand la fenêtre est moyennement large (entre 1 360 et 1 450 px environ) ; c’est le nom du projet qui raccourcit
+- Version : un seul numéro (celui de l’interface installée) sur l’accueil et dans « À propos » ; « Signaler un problème » indique la version de l’application, le niveau d’enveloppe et le correctif installé
+- LISEZ-MOI Windows et mode d’emploi : l’avertissement SmartScreen peut revenir à chaque version complète (et non « une seule fois ») ; case « Débloquer » ; blocage par le Contrôle intelligent des applications de Windows 11 ; sous macOS Sequoia, le passage par Confidentialité et sécurité revient à chaque version complète
+
+## 4.1.4
+
+Correctif d’interface (s’installe depuis la 4.1.0, la 4.1.1, la 4.1.2 ou la 4.1.3 sans retélécharger l’application). Ne modifie pas vos projets à l’ouverture.
+
+- Liste des passages (ouverte depuis les analyses ou l’écran Cas) : au survol d’un passage, la barre Déplacer · Code · Retirer recouvrait le bouton « citer », qu’on ne pouvait donc plus atteindre à la souris. Elle se range désormais au bout de la ligne « ± contexte · citer » ; quand le volet est étroit, ses boutons n’affichent que leur icône (le nom reste en infobulle). Test de bout en bout ajouté
+
 ## 4.1.3
 
 Correctif d’interface (s’installe depuis la 4.1.0, la 4.1.1 ou la 4.1.2 sans retélécharger l’application). Ne modifie pas vos projets à l’ouverture.

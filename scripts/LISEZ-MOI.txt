@@ -4,9 +4,9 @@ GLOSE — application pour macOS
 INSTALLATION
 1. Décompressez l'archive (double-clic), puis glissez « Glose.app » dans le dossier Applications
    (en remplaçant l'ancienne version si vous en aviez une : vos projets ne bougent pas).
-2. Première ouverture (une seule fois, sans Terminal) : double-cliquez sur Glose. macOS indique qu'il
-   n'a pas pu vérifier l'application (Glose n'est pas signé par un compte développeur Apple, payant) :
-   cliquez « Terminé », surtout pas « Placer dans la corbeille ».
+2. Première ouverture (sans Terminal ; à refaire à chaque version complète) : double-cliquez sur
+   Glose. macOS indique qu'il n'a pas pu vérifier l'application (Glose n'est pas signé par un compte
+   développeur Apple, payant) : cliquez « Terminé », surtout pas « Placer dans la corbeille ».
 3. Ouvrez Réglages Système › Confidentialité et sécurité, descendez jusqu'à « Sécurité » et cliquez
    « Ouvrir quand même » à côté de « Glose a été bloqué » (bouton visible environ une heure ; sinon,
    refaites l'étape 2). Confirmez par « Ouvrir quand même » et votre mot de passe ou Touch ID.

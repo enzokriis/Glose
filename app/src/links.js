@@ -199,7 +199,7 @@ async function exportCompareDocx() {
 async function exportPseudoTable() {
   const ok = await askConfirm('Exporter la table des enquêtés et de leurs pseudonymes ?', 'Ce fichier associe les noms réels aux pseudonymes : il lève l’anonymat de vos enquêtés. Conservez-le à part du manuscrit et des exports, dans un emplacement protégé (dossier chiffré, FileVault ou BitLocker), et ne le transmettez pas.', { ok: 'Exporter quand même', danger: true });
   if (!ok) return;
-  const nameAttr = P.attributes.find(a => /enqu|auteur|nom/i.test(a.name));
+  const nameAttr = P.attributes.find(isNameAttr);
   const fn = P.attributes.find(a => /fonction|profession/i.test(a.name)); const dateA = P.attributes.find(a => a.type === 'date');
   const docs = P.documents.filter(d => d.privacy === 'pseudo' || d.pseudonym || Object.values(d.speakers || {}).some(s => s.pseudonym) || (nameAttr && d.attrs?.[nameAttr.id]));
   const conf = { normal: 'citable', pseudo: 'pseudonymisée', nocite: 'ne jamais citer' };

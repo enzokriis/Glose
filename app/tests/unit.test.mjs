@@ -11,7 +11,7 @@ g.window = g; g.localStorage = { getItem: () => null, setItem() { }, removeItem(
 const el = () => ({ style: {}, setAttribute() { }, appendChild() { }, classList: { add() { }, remove() { }, toggle() { } }, set textContent(v) { }, set className(v) { }, appendChild() { }, remove() { } });
 g.document = { addEventListener() { }, getElementById: () => el(), querySelector: () => el(), querySelectorAll: () => [], createElement: () => ({ style: {} }), body: { classList: { toggle() { } } } };
 const code = ['core', 'search'].map(n => fs.readFileSync(path.join(SRC, n + '.js'), 'utf8')).join('\n');
-(0, eval)(code + `\n;globalThis.G = { txtExtract, transcriptExtract, applyTextEdit, replaceRangeMinimal, paras, citeRef, migrate, newProject, foldedText, foldStr, pushUndo, undo, setP: v => { P = v; }, getP: () => P, SCHEMA, FS, undoLen: () => undoStack.length, nuance, PALETTE, PALETTE_ORDER, bkKeep, trimTimestamps };`);
+(0, eval)(code + `\n;globalThis.G = { txtExtract, transcriptExtract, applyTextEdit, replaceRangeMinimal, paras, citeRef, migrate, newProject, foldedText, foldStr, pushUndo, undo, setP: v => { P = v; }, getP: () => P, SCHEMA, FS, undoLen: () => undoStack.length, nuance, PALETTE, PALETTE_ORDER, bkKeep, trimTimestamps, pseudonymize, attrConf, confText, docDisplayName, speakerOut };`);
 
 const G = g.G; function G0() { }
 G.FS.mode = 'demo';
@@ -173,4 +173,57 @@ test('sélection : un horodatage coupé ou au bord est laissé de côté', () =>
   const q = t.indexOf('?') + 1;
   assert.deepEqual(G.trimTimestamps(t, i, t.length), [i, q], 'horodatage final retiré');
   assert.deepEqual(G.trimTimestamps(t, i, i + 9), [i, i + 9], 'sans horodatage : rien ne change');
+});
+test('pseudonymisation : mot entier, sans tenir compte de la casse, en une passe', () => {
+  const { P, d } = project('x');
+  P.settings.pseudoTable = [{ from: 'Paul', to: 'Marc' }, { from: 'Marc', to: 'Luc' }, { from: 'Jean-Paul', to: 'Jacques' }, { from: 'Saint-Étienne', to: 'Ville A' }, { from: 'C.H.U.', to: 'l’hôpital' }];
+  d.speakers = { 'E1': { pseudonym: 'Enquêtée 1' } };
+  const t = G.pseudonymize('Paul et paul, PAUL ; Paulette et Jean-Paul ; Marc ; Saint-étienne ; au C.H.U. ; E1 : oui ; E12 non', d);
+  assert.equal(t, 'Marc et Marc, MARC ; Paulette et Jacques ; Luc ; Ville A ; au l’hôpital ; Enquêtée 1 : oui ; E12 non');
+  assert.equal(G.pseudonymize('l’entretien de Paul, d’Paul', null), 'l’entretien de Marc, d’Marc');
+  P.settings.pseudoTable = []; assert.equal(G.pseudonymize('Paul', null), 'Paul');
+});
+test('mises à jour : correctifs ordinaires au plus une fois par semaine, urgents tout de suite', () => {
+  const src = fs.readFileSync(path.join(SRC, 'updates.js'), 'utf8');
+  const part = src.slice(src.indexOf('const WEEK'), src.indexOf('const frDate'));
+  const { updateDue } = new Function('prefs', part + '; return { updateDue };')(() => ({}));
+  const now = 1e12, day = 864e5, patch = { version: '4.1.5', patch: { size: 4e6 }, notes: ['Recherche plus rapide'] };
+  assert.equal(updateDue(patch, {}, now), true, 'premier correctif : présenté');
+  assert.equal(updateDue(patch, { patchShown: now - 2 * day }, now), false, 'un correctif présenté il y a 2 jours : on attend');
+  assert.equal(updateDue(patch, { patchShown: now - 8 * day }, now), true, 'une semaine après : présenté');
+  assert.equal(updateDue({ ...patch, notes: ['Important : protège vos sauvegardes'] }, { patchShown: now - day }, now), true, 'urgent : tout de suite');
+  assert.equal(updateDue({ version: '4.2.0', notes: [] }, { patchShown: now - day }, now), true, 'version complète : pas de délai');
+  assert.equal(updateDue(patch, { remind: { v: '4.1.5', until: now + day } }, now), false, '« Me le rappeler dans une semaine »');
+  assert.equal(updateDue(patch, { remind: { v: '4.1.4', until: now + day } }, now), true, 'le rappel ne vaut que pour sa version');
+  assert.equal(updateDue(patch, { skip: '4.1.5' }, now), false, 'ancien « Ignorer cette version » respecté');
+});
+test('confidentialité : attributs, texte libre et nom des sources', () => {
+  const { P, d } = project('x');
+  d.name = 'Entretien Marie Dupont'; d.privacy = 'pseudo'; d.pseudonym = 'Hélène';
+  const A = n => ({ name: n });
+  assert.equal(G.attrConf(A('Nom de l’enquêtée'), d, true), 'Hélène');
+  assert.equal(G.attrConf(A('Prénom'), d, true), 'Hélène');
+  assert.equal(G.attrConf(A('Nombre d’enfants'), d, true), null, '« Nombre » n’est pas un nom');
+  assert.equal(G.attrConf(A('Enquêteur'), d, true), null, 'l’enquêteur est le chercheur');
+  assert.equal(G.attrConf(A('Lieu de l’entretien'), d, true), '', 'lieu masqué');
+  assert.equal(G.attrConf(A('Établissement'), d, true), '');
+  assert.equal(G.attrConf(A('Âge'), d, true), null, 'âge gardé');
+  assert.equal(G.attrConf(A('Profession'), d, true), null);
+  assert.equal(G.attrConf(A('Lieu'), d, false), null, 'sans confidentialité : rien ne change');
+  assert.equal(G.attrConf(A('Lieu'), { ...d, privacy: 'normal' }, true), null, 'source citable : rien ne change');
+  const n = { id: 'd2', name: 'Archives Martin', privacy: 'nocite', text: '', speakers: {}, attrs: {} }; P.documents.push(n);
+  P.settings.pseudoTable = [{ from: 'Dupont', to: 'D.' }];
+  assert.equal(G.confText('Source importée : « Entretien Marie Dupont.docx » ; « Archives Martin » ; Mme Dupont'), 'Source importée : « Hélène.docx » ; « [source non citable] » ; Mme D.');
+  assert.equal(G.docDisplayName({ ...d, pseudonym: '' }, true), 'Source 1', 'pseudonymisée sans pseudonyme : jamais le vrai nom');
+  assert.equal(G.docDisplayName(d, false), 'Entretien Marie Dupont');
+});
+test('source pseudonymisée : le nom de l’enquêté et son libellé de locuteur sont remplacés partout', () => {
+  const { P, d } = project('Claire Ardent : Bonjour. Enquêteur : Merci, madame Ardent.');
+  P.attributes = [{ id: 'a1', name: 'Enquêté / auteur' }, { id: 'a2', name: 'Enquêteur' }];
+  d.attrs = { a1: 'Claire Ardent', a2: 'Jean Martin' }; d.privacy = 'pseudo'; d.pseudonym = 'Hélène';
+  d.speakers = { 'Claire Ardent': { role: 'enquete' }, 'Enquêteur': { role: 'enqueteur' } };
+  assert.equal(G.pseudonymize(d.text, d), 'Hélène : Bonjour. Enquêteur : Merci, madame Ardent.');
+  assert.equal(G.speakerOut(d, 'Claire Ardent', true), 'Hélène'); assert.equal(G.speakerOut(d, 'Enquêteur', true), 'Enquêteur');
+  assert.equal(G.speakerOut(d, 'Claire Ardent', false), 'Claire Ardent');
+  d.privacy = 'normal'; assert.equal(G.pseudonymize(d.text, d), d.text, 'source citable : rien sans la table');
 });
