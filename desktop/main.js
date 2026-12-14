@@ -1,7 +1,9 @@
 /* Glose — © Enzo Jadot. Logiciel libre sous licence CeCILL v2.1 (voir LICENCE à la racine du dépôt). */
 // Glose — processus principal (Electron)
 'use strict';
-const { app, BrowserWindow, ipcMain, dialog, Menu, shell, nativeTheme, clipboard, net } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Menu, shell, nativeTheme, clipboard, session } = require('electron');
+const RESEAU = require('./reseau.js');
+const COMPLETE = require('./complete.js');   // l'interface coupée du réseau ; l'enveloppe télécharge par une session à part
 const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
@@ -34,11 +36,35 @@ const SHELL = require('./package.json').gloseShell || 1;          // niveau de l
 const UI_DIR = () => path.join(app.getPath('userData'), 'interface');
 const UI_STATE = () => path.join(UI_DIR(), 'etat.json');
 const SIGNATURE = require('./signature.js');
-/* clé publique Ed25519 (PEM) : si elle est fixée, une signature est exigée en plus de l'empreinte.
-   Les tests (application non empaquetée) peuvent en fournir une autre ; l'application publiée n'accepte que celle de signature.js. */
-const SIGN_KEY = (!app.isPackaged && process.env.GLOSE_SIGN_KEY_TEST) || SIGNATURE.PUBLIC_KEY;
+/* clés publiques Ed25519 : dès qu'il y en a une, une signature est exigée en plus de l'empreinte.
+   Les tests (application non empaquetée) peuvent fournir les leurs ; l'application publiée n'accepte que celles de signature.js. */
+const TEST_KEYS = !app.isPackaged && process.env.GLOSE_SIGN_KEY_TEST ? [{ id: 'glose-1', role: 'courante', pem: process.env.GLOSE_SIGN_KEY_TEST }, ...(process.env.GLOSE_SIGN_KEY_SECOURS_TEST ? [{ id: 'secours-1', role: 'secours', pem: process.env.GLOSE_SIGN_KEY_SECOURS_TEST }] : [])] : null;
+const KEYS = TEST_KEYS || SIGNATURE.KEYS;
+const SIGN_KEY = KEYS.length > 0;   // signature exigée
+/* clés révoquées : une révocation n'est acceptée que signée par la clé de secours, et seulement pour la clé courante.
+   Elle est gardée pour toujours dans le dossier de réglages (et revient de toute façon avec chaque fiche de version). */
+const REVOKED_FILE = () => path.join(app.getPath('userData'), 'cles-revoquees.json');
+let REVOKED = null;
+const revoked = () => { if (!REVOKED) { try { REVOKED = new Set(JSON.parse(fs.readFileSync(REVOKED_FILE(), 'utf8')).filter(x => typeof x === 'string')); } catch { REVOKED = new Set(); } } return REVOKED; };
+const liveKeys = () => KEYS.filter(k => !revoked().has(k.id));
+function applyRevocations(list) {
+  if (!Array.isArray(list)) return;
+  for (const r of list.slice(0, 10)) {
+    const target = KEYS.find(k => k.id === r?.cle && k.role === 'courante');
+    if (!target || revoked().has(target.id) || typeof r.sig !== 'string') continue;
+    const by = liveKeys().filter(k => k.role === 'secours');
+    if (by.some(k => { try { return crypto.verify(null, SIGNATURE.revocationMessage(target.id), k.pem, Buffer.from(r.sig, 'base64')); } catch { return false; } })) {
+      revoked().add(target.id); writeJsonAtomic(REVOKED_FILE(), [...revoked()]);
+    }
+  }
+}
+/* écriture atomique (fichier temporaire puis renommage) : une coupure ne laisse jamais un fichier à moitié écrit */
+function writeJsonAtomic(p, o) {
+  fs.mkdirSync(path.dirname(p), { recursive: true });
+  const tmp = p + '.' + process.pid + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(o, null, 2)); fs.renameSync(tmp, p);
+}
 const readUiState = () => { try { return JSON.parse(fs.readFileSync(UI_STATE(), 'utf8')); } catch { return {}; } };
-const writeUiState = o => { fs.mkdirSync(UI_DIR(), { recursive: true }); fs.writeFileSync(UI_STATE(), JSON.stringify(o, null, 2)); };
+const writeUiState = o => writeJsonAtomic(UI_STATE(), o);
 /* un numéro de version sert de nom de dossier (et de dossier à supprimer) : chiffres et points seulement */
 const VERSION_OK = v => typeof v === 'string' && /^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(v);
 const vcmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
@@ -60,7 +86,7 @@ function pickUi() {
   return { file, manual: fs.existsSync(manual) ? manual : bundled.manual, version: c.version, patched: true };
 }
 const sha256 = b => crypto.createHash('sha256').update(b).digest('hex');
-const sigOk = (msg, sig) => { if (!SIGN_KEY) return true; try { return typeof sig === 'string' && !!sig && crypto.verify(null, msg, SIGN_KEY, Buffer.from(sig, 'base64')); } catch { return false; } };
+const sigOk = (msg, sig) => { if (!SIGN_KEY) return true; if (typeof sig !== 'string' || !sig) return false; const b = Buffer.from(sig, 'base64'); return liveKeys().some(k => { try { return crypto.verify(null, msg, k.pem, b); } catch { return false; } }); };
 let UI = null;
 const solidBg = () => nativeTheme.shouldUseDarkColors ? '#1a1917' : '#f1f0ec';
 function applyGlass() {
@@ -85,6 +111,7 @@ function createWindow() {
     titleBarStyle: isMac ? 'hiddenInset' : 'default', ...(isMac ? { trafficLightPosition: { x: 20, y: 21 } } : { icon: path.join(__dirname, 'icons', 'Glose.ico'), autoHideMenuBar: false }),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: true, webSecurity: true },
   });
+  RESEAU.couperWebRTC(win.webContents);
   if (st.max) win.maximize();
   win.once('ready-to-show', () => win.show());
   UI = pickUi();
@@ -165,42 +192,66 @@ function check(p, mode = 'rw') {
 const OPENABLE = /\.(docx?|pdf|md|txt|srt|vtt|json|tsv|csv|xlsx?|ods|odt|rtf|html?|mp3|m4a|wav|aac|ogg|opus|flac|webm|mp4|mov|m4v|png|jpe?g)$/i;
 const URL_OK = /^(https?:|mailto:|zotero:)/i;
 ipcMain.handle('glass', safe(async () => ({ on: glassWanted(), reduce: !!nativeTheme.prefersReducedTransparency })));
-ipcMain.handle('info', safe(async () => ({ host: os.hostname(), version: UI?.version || app.getVersion(), shellVersion: app.getVersion(), shell: SHELL, patched: !!UI?.patched, uiNotice, platform: process.platform, arch: app.runningUnderARM64Translation ? 'arm64' : process.arch, osVersion: process.getSystemVersion?.() || os.release(), home: os.homedir() })));
+ipcMain.handle('info', safe(async () => ({ host: os.hostname(), offline: true, fullDownload: true, keys: liveKeys().map(k => k.id), version: UI?.version || app.getVersion(), shellVersion: app.getVersion(), shell: SHELL, patched: !!UI?.patched, uiNotice, platform: process.platform, arch: app.runningUnderARM64Translation ? 'arm64' : process.arch, osVersion: process.getSystemVersion?.() || os.release(), home: os.homedir() })));
 /* mises à jour : on lit seulement la fiche de la dernière version publiée sur GitHub (aucune donnée envoyée) */
 const UPDATE_URL = process.env.GLOSE_UPDATE_URL || 'https://github.com/enzokriis/glose/releases/latest/download/latest.json';
 const FROM_REPO = u => typeof u === 'string' && (/^https:\/\/github\.com\/enzokriis\/glose\//i.test(u) || (!!process.env.GLOSE_UPDATE_URL && u.startsWith(new URL(process.env.GLOSE_UPDATE_URL).origin + '/')));
 async function fetchSheet() {
   const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 12000);
   try {
-    const r = await net.fetch(UPDATE_URL, { cache: 'no-store', signal: ctl.signal, headers: { 'User-Agent': 'Glose/' + app.getVersion() } });
+    const r = await RESEAU.fetch(UPDATE_URL, { signal: ctl.signal });
     if (r.status === 404) return null;   // aucune version publiée
     if (!r.ok) throw new Error('réponse ' + r.status);
-    return await r.json();
+    const o = await r.json();
+    if (o && typeof o === 'object') applyRevocations(o.revocations);
+    return o;
   } catch (e) { throw new Error(e.name === 'AbortError' ? 'pas de réponse (connexion ?)' : e.message); } finally { clearTimeout(t); }
 }
 /* un correctif est possible si la fiche en décrit un, construit pour cette enveloppe, venant du dépôt, plus récent que l'interface actuelle */
-const patchOf = o => { const u = o && o.ui; if (!u || !VERSION_OK(u.version) || u.shell !== SHELL || !FROM_REPO(u.url) || !/^[0-9a-f]{64}$/.test(u.sha256 || '') || !(u.size > 0 && u.size < 40e6)) return null; if (vcmp(u.version, UI?.version || app.getVersion()) <= 0) return null; if (SIGN_KEY && !u.sig) return null; return u; };
+const patchOf = o => { const u = o && o.ui; if (!u || !VERSION_OK(u.version) || u.shell !== SHELL || !FROM_REPO(u.url) || !/^[0-9a-f]{64}$/.test(u.sha256 || '') || !(u.size > 0 && u.size < 40e6)) return null; if (vcmp(u.version, UI?.version || app.getVersion()) <= 0) return null; if (SIGN_KEY && !u.sig) return null; if (readUiState().bad === u.version) return null; return u; };
+/* version complète pour cet ordinateur (4.2) : archive décrite par la fiche, signée, venant du dépôt */
+const PLATFORM = () => `${process.platform}-${app.runningUnderARM64Translation ? 'arm64' : process.arch}`;
+const HEX64 = x => /^[0-9a-f]{64}$/.test(x || '');
+function fullOf(o) {
+  const c = o && o.complete && o.complete[PLATFORM()]; const v = o && o.version;
+  if (!c || !VERSION_OK(v) || vcmp(v, app.getVersion()) <= 0 || !FROM_REPO(c.url) || !HEX64(c.sha256) || !Number.isInteger(c.size) || !(c.size > 1e6 && c.size < 1.5e9) || !Number.isInteger(c.shell)) return null;
+  if (SIGN_KEY && !sigOk(SIGNATURE.appMessage(v, c.shell, PLATFORM(), c.size, c.sha256), c.sig)) return null;
+  return { version: v, url: c.url, size: c.size, sha256: c.sha256, shell: c.shell };
+}
+/* champ libre de la fiche, transmis à l'interface après filtrage : textes courts, nombres, oui/non, listes de textes.
+   Il permet à un correctif d'interface d'afficher des informations nouvelles (tailles, messages) sans nouvelle enveloppe. */
+function cleanExtra(x) {
+  if (!x || typeof x !== 'object' || Array.isArray(x)) return {};
+  const out = {}; const val = v => typeof v === 'string' ? v.slice(0, 600) : typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'boolean' ? v : undefined;
+  for (const [k, v] of Object.entries(x).slice(0, 40)) {
+    if (!/^[a-z][a-z0-9_]{0,31}$/i.test(k)) continue;
+    const w = Array.isArray(v) ? v.slice(0, 20).map(val).filter(y => typeof y === 'string') : val(v);
+    if (w !== undefined) out[k] = w;
+  }
+  return out;
+}
 ipcMain.handle('checkUpdate', safe(async () => {
   const o = await fetchSheet(); if (!o) return null;
   const ok = u => FROM_REPO(u) ? u : null;
-  const p = patchOf(o);
-  return { version: String(o.version || ''), date: o.date, notes: Array.isArray(o.notes) ? o.notes.map(String).slice(0, 30) : [], url_arm64: ok(o.url_arm64), url_x64: ok(o.url_x64), url_win: ok(o.url_win), page: ok(o.page) || 'https://github.com/enzokriis/glose/releases', patch: p ? { version: p.version, size: p.size + (p.manual?.size || 0) } : null };
+  const p = patchOf(o), u = o.ui;
+  const failed = !p && u && VERSION_OK(u.version) && u.shell === SHELL && readUiState().bad === u.version ? u.version : null;   // ce correctif n'a pas démarré ici
+  const f = p || failed ? null : fullOf(o);
+  return { version: String(o.version || ''), date: o.date, notes: Array.isArray(o.notes) ? o.notes.map(String).slice(0, 30) : [], url_arm64: ok(o.url_arm64), url_x64: ok(o.url_x64), url_win: ok(o.url_win), page: ok(o.page) || 'https://github.com/enzokriis/glose/releases',
+    patch: p ? { version: p.version, size: p.size + (p.manual?.size || 0) } : null,
+    full: f ? { version: f.version, size: f.size, assisted: true } : null,
+    failed, extra: cleanExtra(o.extra), location: COMPLETE.appLocation() };
 }));
-/* installer le correctif décrit par la fiche (relue ici : l'interface ne choisit pas l'adresse) */
-async function download(u, max) {
-  const r = await net.fetch(u, { cache: 'no-store', headers: { 'User-Agent': 'Glose/' + app.getVersion() } });
-  if (!r.ok) throw new Error('téléchargement refusé (' + r.status + ')');
-  const b = Buffer.from(await r.arrayBuffer()); if (b.length > max) throw new Error('fichier trop gros'); return b;
-}
+/* téléchargement d'un fichier publié, plafonné et à taille attendue (fiche relue ici : l'interface ne choisit pas l'adresse) */
+const download = (u, max, expect) => RESEAU.download(u, { max, expect }).then(r => r.data);
 ipcMain.handle('installPatch', safe(async () => {
   const p = patchOf(await fetchSheet()); if (!p) throw new Error('aucun correctif disponible pour cette version');
-  const html = await download(p.url, 40e6);
+  const html = await download(p.url, 40e6, p.size);
   if (html.length !== p.size || sha256(html) !== p.sha256) throw new Error('le fichier reçu ne correspond pas à l’empreinte publiée');
   if (!sigOk(SIGNATURE.uiMessage(p.version, p.shell, html), p.sig)) throw new Error('signature invalide : ce correctif n’a pas été signé par Glose');
   let pdf = null;
-  if (p.manual && FROM_REPO(p.manual.url) && /^[0-9a-f]{64}$/.test(p.manual.sha256 || '')) { try { const b = await download(p.manual.url, 80e6); if (sha256(b) === p.manual.sha256 && sigOk(SIGNATURE.manualMessage(p.version, b), p.manual.sig)) pdf = b; } catch { } }
+  if (p.manual && FROM_REPO(p.manual.url) && /^[0-9a-f]{64}$/.test(p.manual.sha256 || '')) { try { const b = await download(p.manual.url, 80e6, Number.isInteger(p.manual.size) ? p.manual.size : undefined); if (sha256(b) === p.manual.sha256 && sigOk(SIGNATURE.manualMessage(p.version, b), p.manual.sig)) pdf = b; } catch { } }
   const dir = path.join(UI_DIR(), p.version); await fsp.mkdir(dir, { recursive: true });
-  await fsp.writeFile(path.join(dir, 'index.html'), html); if (pdf) await fsp.writeFile(path.join(dir, 'mode-emploi.pdf'), pdf);
+  await writeAtomic(path.join(dir, 'index.html'), html); if (pdf) await writeAtomic(path.join(dir, 'mode-emploi.pdf'), pdf);
   const st = readUiState(); const prev = st.current?.version;
   st.current = { version: p.version, shell: SHELL, sha256: p.sha256, sig: p.sig || null, installed: new Date().toISOString() }; st.pending = false; delete st.bad;
   writeUiState(st);
@@ -267,6 +318,13 @@ ipcMain.handle('installExtension', safe(async () => {
 
 /* ---------- assistance locale (modèle de sens, calcul sur l'ordinateur) ---------- */
 require('./ia/gestion').register(ipcMain, safe, (ch, v) => { if (win && !win.isDestroyed()) win.webContents.send(ch, v); });
+
+/* ---------- version complète : téléchargement assisté (4.2) ---------- */
+COMPLETE.register(ipcMain, safe, {
+  offer: async () => { const f = fullOf(await fetchSheet()); if (!f) throw new Error('aucune version complète vérifiable pour cet ordinateur'); return f; },
+  download: RESEAU.download,
+  send: (ch, v) => { if (win && !win.isDestroyed()) win.webContents.send(ch, v); },
+});
 
 /* ---------- reconnaissance de texte (OCR), entièrement locale ---------- */
 let ocrWorker = null, ocrLang = null;
@@ -359,8 +417,10 @@ if (!gotLock) app.quit();
 else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
   if (process.platform === 'win32') app.setAppUserModelId('fr.glose.app');
-  app.whenReady().then(() => { buildMenu(); createWindow(); });
-  app.on('activate', () => { if (!win) createWindow(); });
+  // l'interface n'a pas accès au réseau : posé avant d'ouvrir la moindre fenêtre
+  let started = false;
+  app.whenReady().then(async () => { await RESEAU.couperInterface(session.defaultSession).catch(e => console.error('réseau :', e)); buildMenu(); started = true; createWindow(); });
+  app.on('activate', () => { if (started && !win) createWindow(); });
   app.on('window-all-closed', () => { app.quit(); });
   app.on('before-quit', () => { if (ocrWorker) ocrWorker.terminate().catch(() => { }); });
 }

@@ -1,0 +1,174 @@
+// Enveloppe 4.2 : interface coupée du réseau ; téléchargement assisté d'une version complète (empreinte, taille, signature,
+// décompression dans Téléchargements) ; clé de secours et révocation de la clé courante ; correctif qui n'a pas démarré ;
+// champ libre de la fiche filtré.
+const { _electron: electron } = require('playwright'); const fs = require('fs'), path = require('path'), os = require('os'), http = require('http'), crypto = require('crypto'), zlib = require('zlib');
+const APP = process.env.GLOSE_APP || '/home/claude/glose-app', ELECTRON = require(require.resolve('electron', { paths: [APP] }));
+const TMP = (process.platform === 'win32' ? os.tmpdir().replace(/\\/g, '/') : '/tmp') + '/g42', UD = TMP + '/ud', DL = TMP + '/telechargements';
+let ok = 0, ko = 0; const T = (c, m, x) => { if (c) { ok++; console.log('✓ ' + m); } else { ko++; console.log('✗ ' + m + (x !== undefined ? ' ' + JSON.stringify(x) : '')); } };
+const sha = b => crypto.createHash('sha256').update(b).digest('hex');
+const PKG = JSON.parse(fs.readFileSync(path.join(APP, 'package.json'), 'utf8')), SHELL = PKG.gloseShell || 1, BUNDLED = PKG.version;
+const base = fs.readFileSync(path.join(APP, 'app', 'index.html'), 'utf8');
+const SIG = require(path.join(APP, 'signature.js'));
+const KEY = crypto.generateKeyPairSync('ed25519'), SECOURS = crypto.generateKeyPairSync('ed25519'), OTHER = crypto.generateKeyPairSync('ed25519');
+const pem = k => k.publicKey.export({ type: 'spki', format: 'pem' });
+const sign = (msg, k = KEY) => crypto.sign(null, msg, k.privateKey).toString('base64');
+const bump = (v, n = 1) => { const p = v.split('.').map(Number); p[2] += n; return p.join('.'); };
+const withVersion = v => base.replace(/const APP_RELEASE = '[^']*'/, `const APP_RELEASE = '${v}'`);
+
+/* une archive zip minimale (sans compression), avec l'application attendue sur chaque système */
+const CRC = (() => { const t = new Int32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c; } return b => { let c = -1; for (const x of b) c = t[(c ^ x) & 255] ^ (c >>> 8); return (c ^ -1) >>> 0; }; })();
+function zip(entries) {
+  const locals = [], centrals = []; let off = 0;
+  for (const [name, content] of entries) {
+    const n = Buffer.from(name), d = Buffer.from(content), crc = CRC(d);
+    const h = Buffer.alloc(30); h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(20, 4); h.writeUInt16LE(0x800, 6); h.writeUInt32LE(crc, 14); h.writeUInt32LE(d.length, 18); h.writeUInt32LE(d.length, 22); h.writeUInt16LE(n.length, 26);
+    const c = Buffer.alloc(46); c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(0x031e, 4); c.writeUInt16LE(20, 6); c.writeUInt16LE(0x800, 8); c.writeUInt32LE(crc, 16); c.writeUInt32LE(d.length, 20); c.writeUInt32LE(d.length, 24); c.writeUInt16LE(n.length, 28); c.writeUInt32LE((0o100755 << 16) >>> 0, 38); c.writeUInt32LE(off, 42);
+    locals.push(h, n, d); centrals.push(c, n); off += 30 + n.length + d.length;
+  }
+  const cd = Buffer.concat(centrals), e = Buffer.alloc(22); e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(entries.length, 8); e.writeUInt16LE(entries.length, 10); e.writeUInt32LE(cd.length, 12); e.writeUInt32LE(off, 16);
+  return Buffer.concat([...locals, cd, e]);
+}
+const filler = crypto.randomBytes(1.2e6);   // une « version complète » doit faire plus de 1 Mo
+const ARCHIVE = zip([['Glose.app/Contents/MacOS/Glose', '#!/bin/sh\necho Glose\n'], ['Glose.app/Contents/Resources/remplissage.bin', filler], ['Glose/Glose.exe', 'MZ Glose'], ['LISEZ-MOI.txt', 'Glose']]);
+
+const files = {}; let sheet = null; const hits = [];
+const srv = http.createServer((q, r) => {
+  const u = q.url.split('?')[0]; hits.push(u);
+  if (u === '/latest.json') { r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify(sheet)); }
+  if (files[u]) { r.writeHead(200, { 'content-length': files[u].length }); return r.end(files[u]); }
+  r.writeHead(404); r.end();
+});
+const U = () => `http://127.0.0.1:${srv.address().port}`;
+let PLAT = null;
+/* fiche : une version complète (archive signée pour cet ordinateur), éventuellement un correctif */
+function publish(v, o = {}) {
+  const arch = o.archive || ARCHIVE; files['/full.zip'] = o.serve || arch;
+  const size = arch.length, h = o.badsha ? 'f'.repeat(64) : sha(arch), sh = SHELL + 1;
+  sheet = { version: v, date: '2026-12-20', notes: ['Version complète de test ' + v], page: U() + '/page', url_arm64: U() + '/full.zip', url_win: U() + '/full.zip',
+    complete: { [PLAT]: { url: U() + '/full.zip', size, sha256: h, shell: sh, sig: o.nosig ? undefined : sign(SIG.appMessage(v, sh, PLAT, size, h), o.key || KEY) } },
+    extra: o.extra, revocations: o.revocations };
+  if (o.patch) {
+    const b = Buffer.from(withVersion(v)); files[`/Glose-interface-${v}.html`] = b;
+    sheet.ui = { version: v, shell: SHELL, url: U() + `/Glose-interface-${v}.html`, size: b.length, sha256: sha(b), sig: sign(SIG.uiMessage(v, SHELL, b), o.patchKey || KEY) };
+  }
+}
+async function launch() {
+  const a = await electron.launch({ timeout: 90000, executablePath: ELECTRON, args: [APP, '--no-sandbox', `--user-data-dir=${UD}`], env: { ...process.env, GLOSE_UPDATE_URL: U() + '/latest.json', GLOSE_SIGN_KEY_TEST: pem(KEY), GLOSE_SIGN_KEY_SECOURS_TEST: pem(SECOURS) } });
+  await a.evaluate(({ app }, d) => app.setPath('downloads', d), DL);
+  if (!PLAT) PLAT = await a.evaluate(({ app }) => `${process.platform}-${app.runningUnderARM64Translation ? 'arm64' : process.arch}`);
+  const w = await a.firstWindow(); await w.waitForLoadState('domcontentloaded');
+  await w.evaluate(() => { localStorage.setItem('glose:toured', '1'); localStorage.setItem('glose:prefs', JSON.stringify({ updates: false })); localStorage.setItem('glose:lastVersion', '9.9'); localStorage.setItem('glose:lastRelease', '99.0.0'); });
+  await w.waitForTimeout(1200); return { a, w };
+}
+const dlDirs = () => fs.existsSync(DL) ? fs.readdirSync(DL) : [];
+const msg = e => String(e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+(async () => {
+  fs.rmSync(TMP, { recursive: true, force: true }); fs.mkdirSync(DL, { recursive: true });
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  let { a, w } = await launch();
+  const V = bump(BUNDLED, 10);
+
+  // 1. l'interface n'a aucun accès au réseau, l'enveloppe si (fiche des versions)
+  hits.length = 0;
+  const net = await w.evaluate(async u => {
+    const r = {};
+    r.fetch = await fetch(u + '/fuite?fetch').then(() => 'passé', e => 'bloqué');
+    r.xhr = await new Promise(res => { const x = new XMLHttpRequest(); x.onload = () => res('passé'); x.onerror = () => res('bloqué'); x.open('GET', u + '/fuite?xhr'); x.send(); });
+    r.img = await new Promise(res => { const i = new Image(); i.onload = () => res('passé'); i.onerror = () => res('bloqué'); i.src = u + '/fuite.png'; });
+    r.ws = await new Promise(res => { try { const s = new WebSocket(u.replace('http', 'ws') + '/fuite'); s.onopen = () => res('passé'); s.onerror = () => res('bloqué'); } catch { res('bloqué'); } });
+    r.beacon = navigator.sendBeacon(u + '/fuite?beacon', 'x');
+    return r;
+  }, U());
+  await w.waitForTimeout(800);
+  T(net.fetch === 'bloqué' && net.xhr === 'bloqué' && net.img === 'bloqué' && net.ws === 'bloqué' && !hits.some(h => h.startsWith('/fuite')), 'l’interface ne peut rien envoyer sur le réseau (fetch, XHR, image, WebSocket, beacon)', { net, hits });
+  publish(V);
+  const c1 = await w.evaluate(() => NATIVE.checkUpdate());
+  T(c1 && c1.version === V && hits.includes('/latest.json'), 'l’enveloppe lit toujours la fiche des versions', c1);
+  T(c1.full?.assisted && c1.full.size === ARCHIVE.length && !c1.patch, 'version complète signée : téléchargement assisté proposé, avec sa vraie taille', c1.full);
+  T(c1.location && typeof c1.location.path === 'string' && 'translocated' in c1.location, 'la fiche transmise dit aussi où est l’application', c1.location);
+  const info = await w.evaluate(() => NATIVE.info());
+  T(info.offline === true && info.fullDownload === true && info.keys.join() === 'glose-1,secours-1', 'l’enveloppe annonce interface hors ligne, téléchargement assisté et ses deux clés', info);
+
+  // 2. la fenêtre de mise à jour : télécharger, vérifier, décompresser dans Téléchargements
+  await w.evaluate(() => checkUpdates(true)); await w.waitForSelector('#upFullGo', { timeout: 15000 });
+  const m2 = await w.evaluate(() => document.querySelector('#modal .upkind')?.textContent);
+  T(/vérifie pour vous/.test(m2) && /\b1 Mo|\b2 Mo/.test(m2), 'la fenêtre propose « Télécharger et vérifier », avec la taille de la fiche', m2);
+  await w.click('#upFullGo');
+  await w.waitForSelector('#upQuit', { timeout: 60000 }).catch(() => { });
+  const r2 = await w.evaluate(() => document.getElementById('upFull')?.textContent || '');
+  const d2 = dlDirs();
+  const exe = PLAT.startsWith('darwin') ? 'Glose.app/Contents/MacOS/Glose' : PLAT.startsWith('win32') ? 'Glose/Glose.exe' : 'Glose/Glose.exe';
+  T(/est prête/.test(r2) && d2.includes(`Glose ${V}`) && fs.existsSync(path.join(DL, `Glose ${V}`, exe)), 'la nouvelle version est téléchargée, vérifiée et décompressée dans Téléchargements', { r2, d2 });
+  T(fs.readdirSync(os.tmpdir()).every(f => !f.startsWith(`Glose-${V}-`)), 'l’archive temporaire est supprimée');
+  if (PLAT.startsWith('darwin')) {
+    const q = require('child_process').spawnSync('xattr', ['-p', 'com.apple.quarantine', path.join(DL, `Glose ${V}`, 'Glose.app')]).status;
+    T(q !== 0, 'macOS : pas de quarantaine sur l’application décompressée');
+  }
+  await w.evaluate(() => closeModal());
+  // un deuxième téléchargement ne remplace pas le premier
+  const r2b = await w.evaluate(() => NATIVE.fullDownload().then(r => r.folder, e => 'erreur ' + e.message));
+  T(/\(2\)$/.test(r2b) && fs.existsSync(path.join(DL, `Glose ${V}`, exe)), 'un second téléchargement va dans « Glose x.y.z (2) », sans toucher au premier', r2b);
+
+  // 3. archive altérée, empreinte fausse, archive plus grosse qu'annoncé, signature d'une autre clé, pas de signature
+  const before = dlDirs().length;
+  publish(V, { serve: Buffer.concat([ARCHIVE.subarray(0, 1000), Buffer.from('X'), ARCHIVE.subarray(1001)]) });
+  const e3 = await w.evaluate(() => NATIVE.fullDownload().then(() => 'accepté', e => e.message)).then(msg);
+  T(/empreinte/.test(e3) && dlDirs().length === before, 'archive altérée en route : refusée, rien n’est décompressé', e3);
+  publish(V, { serve: Buffer.concat([ARCHIVE, Buffer.from('en trop')]) });
+  const e3b = await w.evaluate(() => NATIVE.fullDownload().then(() => 'accepté', e => e.message)).then(msg);
+  T(/taille|gros/.test(e3b) && dlDirs().length === before, 'archive plus grosse qu’annoncé : refusée', e3b);
+  publish(V, { key: OTHER });
+  const c3 = await w.evaluate(() => NATIVE.checkUpdate());
+  const e3c = await w.evaluate(() => NATIVE.fullDownload().then(() => 'accepté', e => e.message)).then(msg);
+  T(!c3.full && /aucune version complète/.test(e3c), 'archive signée par une autre clé : pas de téléchargement assisté', { full: c3.full, e3c });
+  await w.evaluate(() => checkUpdates(true)); await w.waitForSelector('#upGo', { timeout: 15000 }).catch(() => { });
+  T(await w.evaluate(() => !!document.getElementById('upGo') && !document.getElementById('upFullGo')), 'sans archive vérifiable, la fenêtre revient au téléchargement par le navigateur');
+  await w.evaluate(() => closeModal());
+  publish(V, { nosig: true });
+  T(!(await w.evaluate(() => NATIVE.checkUpdate())).full, 'archive non signée : pas de téléchargement assisté');
+
+  // 4. champ libre de la fiche : filtré
+  publish(V, { extra: { taille_mac: 135e6, message: 'x'.repeat(5000), liste: ['a', 2, 'b', { c: 1 }], objet: { a: 1 }, 'mauvaise clé': 1, fn: 'ok', inf: Infinity } });
+  const x4 = (await w.evaluate(() => NATIVE.checkUpdate())).extra;
+  T(x4.taille_mac === 135e6 && x4.message.length === 600 && x4.liste.join() === 'a,b' && !('objet' in x4) && !('mauvaise clé' in x4) && !('inf' in x4) && x4.fn === 'ok', 'champ libre filtré : textes courts, nombres, listes de textes seulement', x4);
+
+  // 5. clé de secours : un correctif signé par elle est accepté ; une révocation signée par la clé courante est ignorée
+  const P1 = bump(BUNDLED, 1);
+  publish(P1, { patch: true, patchKey: SECOURS, revocations: [{ cle: 'secours-1', sig: sign(SIG.revocationMessage('secours-1'), KEY) }] });
+  const c5 = await w.evaluate(() => NATIVE.checkUpdate());
+  T(c5.patch?.version === P1 && (await w.evaluate(() => NATIVE.info())).keys.join() === 'glose-1,secours-1', 'correctif signé par la clé de secours : proposé ; la clé courante ne peut pas révoquer la clé de secours', c5.patch);
+  // 6. révocation de la clé courante, signée par la clé de secours : enregistrée pour toujours
+  publish(P1, { patch: true, revocations: [{ cle: 'glose-1', sig: sign(SIG.revocationMessage('glose-1'), SECOURS) }] });
+  const e6 = await w.evaluate(() => NATIVE.installPatch().then(() => 'installé', e => e.message)).then(msg);
+  T(/aucun correctif|signature/.test(e6) && JSON.parse(fs.readFileSync(UD + '/cles-revoquees.json', 'utf8')).includes('glose-1'), 'révocation de la clé courante par la clé de secours : ses signatures sont désormais refusées', e6);
+  publish(P1, { patch: true, patchKey: SECOURS });
+  await w.evaluate(() => NATIVE.installPatch()); await w.waitForFunction(v => typeof APP_RELEASE !== 'undefined' && APP_RELEASE === v, P1, { timeout: 30000 }).catch(() => { }); await w.waitForTimeout(800);
+  const i6 = await w.evaluate(async () => ({ rel: APP_RELEASE, info: await NATIVE.info() }));
+  T(i6.rel === P1 && i6.info.patched && i6.info.keys.join() === 'secours-1', 'après révocation, la clé de secours prend le relais', i6);
+  await a.close();
+  ({ a, w } = await launch());
+  T((await w.evaluate(() => NATIVE.info())).keys.join() === 'secours-1', 'la révocation tient au lancement suivant, sans fiche');
+  await w.evaluate(() => NATIVE.revertPatch()); await w.waitForTimeout(1500);
+  await a.close();
+
+  // 7. un correctif qui n'a pas démarré n'est plus reproposé, ni présenté comme une version complète
+  fs.rmSync(UD, { recursive: true, force: true });
+  ({ a, w } = await launch());
+  const P2 = bump(BUNDLED, 2);
+  publish(P2, { patch: true }); files[`/Glose-interface-${P2}.html`] = Buffer.from('<!doctype html><title>cassé</title>'); sheet.ui.size = files[`/Glose-interface-${P2}.html`].length; sheet.ui.sha256 = sha(files[`/Glose-interface-${P2}.html`]); sheet.ui.sig = sign(SIG.uiMessage(P2, SHELL, files[`/Glose-interface-${P2}.html`]));
+  await w.evaluate(() => NATIVE.installPatch()); await w.waitForTimeout(2500);
+  await a.close().catch(() => { });
+  ({ a, w } = await launch()); await w.waitForTimeout(1500);
+  const c7 = await w.evaluate(() => NATIVE.checkUpdate());
+  T(!c7.patch && !c7.full && c7.failed === P2, 'correctif qui n’a pas démarré : il n’est plus proposé (ni comme version complète)', c7);
+  await w.evaluate(() => checkUpdates(true)); await w.waitForTimeout(800);
+  const t7 = await w.evaluate(() => ({ toast: document.getElementById('toast')?.textContent || '', modal: !!document.querySelector('#modal .upkind') }));
+  T(/n’a pas pu démarrer/.test(t7.toast) && !t7.modal, 'la vérification manuelle le dit, sans fenêtre de mise à jour', t7);
+  // 8. un nouveau correctif, plus récent, est de nouveau proposé
+  publish(bump(BUNDLED, 3), { patch: true });
+  T(!!(await w.evaluate(() => NATIVE.checkUpdate())).patch, 'un correctif plus récent est de nouveau proposé');
+  // 9. état des correctifs écrit de façon atomique : aucun fichier temporaire ne traîne
+  T(fs.readdirSync(UD + '/interface').every(f => !f.endsWith('.tmp')), 'état des correctifs écrit sans fichier temporaire restant');
+  await a.close(); srv.close();
+  console.log(`${ok} ✓, ${ko} ✗`); process.exitCode = ko ? 1 : 0;
+})().catch(e => { console.error(e); srv.close(); process.exit(1); });

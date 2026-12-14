@@ -96,6 +96,12 @@ jobs:
         timeout-minutes: 10
         run: node e2e41.js
         env: { GLOSE_APP: '${{ github.workspace }}/desktop' }
+      - name: "Tests de bout en bout (enveloppe 4.2 : interface hors ligne, version complète assistée, clé de secours)"
+        if: always()
+        working-directory: e2e
+        timeout-minutes: 10
+        run: node e2e42.js
+        env: { GLOSE_APP: '${{ github.workspace }}/desktop' }
       - name: "Tests de bout en bout (Glose 4 : apparence, ouverture des projets 3.9)"
         if: always()
         working-directory: e2e

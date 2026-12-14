@@ -59,6 +59,8 @@ async function checkUpdates(manual) {
   let info; try { info = await NATIVE.checkUpdate(); } catch (e) { if (manual) toast('Impossible de vérifier les mises à jour : ' + e.message, 'err', 6000); return; }
   const i = await NATIVE.info(); const cur = i.version || APP_RELEASE;
   if (!info?.version || cmpVer(info.version, cur) <= 0) { if (manual) toast(`Glose est à jour (version ${cur})`); return; }
+  // 4.2 : ce correctif a déjà été essayé ici et n'a pas démarré (Glose est revenue d'elle-même à la version d'avant)
+  if (info.failed) { if (manual) toast(`Le correctif ${info.failed} n’a pas pu démarrer sur cet ordinateur : Glose garde la version ${cur}. Aide › Signaler un problème nous aide à le corriger.`, 'err', 9000); return; }
   if (!manual && !updateDue(info, p)) return;
   if (info.patch) savePref('patchShown', Date.now());
   const win = i.platform === 'win32';
@@ -83,22 +85,86 @@ async function checkUpdates(manual) {
     });
     return;
   }
-  // mise à jour complète : l'application elle-même change, il faut la retélécharger
-  const mo = win ? FULL_MO.win : FULL_MO.mac;
-  const steps = win ? `
+  // mise à jour complète : l'application elle-même change
+  if (info.full?.assisted && NATIVE.fullDownload) return showFullAssisted(info, i, head, later, bindLater);
+  const mo = info.full?.size ? Math.round(info.full.size / 1e6) : win ? FULL_MO.win : FULL_MO.mac;
+  openModal(`Glose ${info.version} est disponible`, `
+    <div class="upkind full"><span class="upk">Version complète</span><span>Cette version modifie l’application elle-même : il faut la retélécharger (environ ${mo} Mo).</span></div>
+    ${head}
+    <div class="box small"><b>Installer</b><ol>${manualSteps(i)}<li>Vos projets, vos réglages et le modèle d’assistance déjà installé ne bougent pas.</li></ol>${win ? '' : '<p class="muted">Si macOS dit « Glose est endommagée », c’est le même blocage : la parade est dans le mode d’emploi, chapitre 2 « Installer l’application ».</p>'}</div>
+    <div class="btnrow"><button class="btn primary" id="upGo">Télécharger</button>${later}</div>`, m => {
+    $('#upGo', m).onclick = () => { NATIVE.openExternal(url); closeModal(); toast('Téléchargement lancé dans votre navigateur', '', 5000); };
+    bindLater(m);
+  });
+}
+/* étapes à la main (téléchargement par le navigateur) : versions sans téléchargement assisté, ou en secours */
+function manualSteps(i) {
+  return i.platform === 'win32' ? `
       <li>Téléchargez l’archive Windows. Avant de l’ouvrir : clic droit sur l’archive › <b>Propriétés</b>, cochez <b>Débloquer</b> en bas si la case est présente, puis OK.</li>
       <li>Quittez Glose. Clic droit sur l’archive › <b>Extraire tout…</b>, choisissez le dossier qui contient déjà le dossier « Glose » et remplacez-le (vos raccourcis continuent de fonctionner).</li>
       <li>Ouvrez Glose. Si Windows affiche « Windows a protégé votre ordinateur » : <b>Informations complémentaires</b> › <b>Exécuter quand même</b>. Cela peut revenir à chaque version complète, tant que Glose n’est pas signée.</li>` : `
       <li>Téléchargez l’archive (${i.arch === 'arm64' ? 'Mac Apple Silicon' : 'Mac Intel'}), puis ouvrez-la d’un double-clic.</li>
       <li>Quittez Glose et glissez la nouvelle Glose dans <b>Applications</b>, en choisissant « Remplacer ».</li>
       <li>Ouvrez Glose. Si macOS la bloque : cliquez <b>Terminé</b>, ouvrez <b>Réglages Système › Confidentialité et sécurité</b>, et en bas cliquez <b>Ouvrir quand même</b> (le mot de passe du Mac est demandé). Cela revient à chaque version complète, tant que Glose n’est pas signée par Apple.</li>`;
+}
+/* 4.2 : version complète téléchargée, vérifiée (empreinte et signature) et décompressée par Glose dans Téléchargements ;
+   l'utilisateur la glisse à la place de l'ancienne. Rien n'est remplacé sans lui. */
+let fullProgressBound = false;
+function showFullAssisted(info, i, head, later, bindLater) {
+  const win = i.platform === 'win32', mo = Math.max(1, Math.round(info.full.size / 1e6));
+  const loc = info.location || {};
+  const browserUrl = (win ? info.url_win : i.arch === 'arm64' ? info.url_arm64 : info.url_x64) || info.page;
   openModal(`Glose ${info.version} est disponible`, `
-    <div class="upkind full"><span class="upk">Version complète</span><span>Cette version modifie l’application elle-même : il faut la retélécharger (environ ${mo} Mo).</span></div>
+    <div class="upkind full"><span class="upk">Version complète</span><span>Elle modifie l’application elle-même (${mo} Mo). Glose la télécharge et la vérifie pour vous.</span></div>
     ${head}
-    <div class="box small"><b>Installer</b><ol>${steps}<li>Vos projets, vos réglages et le modèle d’assistance déjà installé ne bougent pas.</li></ol>${win ? '' : '<p class="muted">Si macOS dit « Glose est endommagée », c’est le même blocage : la parade est dans le mode d’emploi, chapitre 2 « Installer l’application ».</p>'}</div>
-    <div class="btnrow"><button class="btn primary" id="upGo">Télécharger</button>${later}</div>`, m => {
-    $('#upGo', m).onclick = () => { NATIVE.openExternal(url); closeModal(); toast('Téléchargement lancé dans votre navigateur', '', 5000); };
+    <div id="upFull">
+      <p class="small">Glose télécharge la nouvelle version depuis GitHub, vérifie qu’elle est bien signée par Glose, puis la dépose dans votre dossier <b>Téléchargements</b>. Vous la mettez ensuite à la place de l’ancienne d’un glisser-déposer : ${win ? 'Windows' : 'macOS'} ne devrait plus afficher d’avertissement à l’ouverture.</p>
+      <p class="small muted">Vous pouvez continuer à travailler pendant le téléchargement. Vos projets, vos réglages et le modèle d’assistance ne bougent pas.</p>
+      <div class="btnrow"><button class="btn primary" id="upFullGo">Télécharger et vérifier</button>${later}</div>
+    </div>`, m => {
     bindLater(m);
+    const box = $('#upFull', m);
+    const fail = msg => {
+      box.innerHTML = `<p class="small"><b>Le téléchargement n’a pas abouti</b> : ${esc(msg)}.</p>
+        <p class="small muted">Vous pouvez réessayer, ou télécharger la version avec votre navigateur (les étapes sont alors celles d’avant, avertissement de ${win ? 'Windows' : 'macOS'} compris).</p>
+        <div class="btnrow"><button class="btn primary" id="upFullGo">Réessayer</button><button class="btn" id="upFullBrowser">Télécharger avec le navigateur</button></div>`;
+      $('#upFullGo', box).onclick = go;
+      $('#upFullBrowser', box).onclick = () => { NATIVE.openExternal(browserUrl); closeModal(); toast('Téléchargement lancé dans votre navigateur', '', 5000); };
+    };
+    const ready = r => {
+      const cur = r.current || loc;
+      const warnPlace = !win && (cur.translocated || cur.inDownloads) ? `<p class="small warnbox">La Glose que vous utilisez n’est pas dans <b>Applications</b>${cur.translocated ? ' (macOS la fait tourner depuis un emplacement provisoire)' : ''} : glissez la nouvelle directement dans <b>Applications</b>, puis supprimez l’ancienne.</p>` : '';
+      box.innerHTML = `<p class="small"><b>Glose ${esc(r.version)} est prête</b>, vérifiée, dans Téléchargements › « ${esc(String(r.folder).split(/[\\/]/).pop())} ». ${win ? 'L’Explorateur' : 'Le Finder'} vient de l’afficher.</p>
+        ${warnPlace}
+        <ol class="small">${win ? `
+          <li>Enregistrez votre travail et cliquez <b>Quitter Glose</b> ci-dessous.</li>
+          <li>Remplacez votre dossier « Glose » actuel${cur.parent ? ` (dans <code>${esc(cur.parent)}</code>)` : ''} par le nouveau dossier « Glose ». Vos raccourcis continuent de fonctionner.</li>
+          <li>Ouvrez Glose : c’est la ${esc(r.version)}.</li>` : `
+          <li>Enregistrez votre travail et cliquez <b>Quitter Glose</b> ci-dessous.</li>
+          <li>Dans la fenêtre du Finder, glissez la nouvelle Glose dans <b>Applications</b> et choisissez « Remplacer ».</li>
+          <li>Ouvrez Glose depuis Applications : c’est la ${esc(r.version)}.</li>`}
+        </ol>
+        <div class="btnrow"><button class="btn primary" id="upQuit">Quitter Glose</button><button class="btn" id="upShow">Montrer la nouvelle version</button>${win ? '<button class="btn ghost" id="upShowCur">Montrer l’actuelle</button>' : ''}</div>`;
+      $('#upQuit', box).onclick = async () => { if (P) await closeProject(true); NATIVE.quitApp(); };
+      $('#upShow', box).onclick = () => NATIVE.fullReveal();
+      if (win) $('#upShowCur', box).onclick = () => NATIVE.appReveal();
+    };
+    async function go() {
+      box.innerHTML = `<p class="small" id="upStep">Téléchargement…</p><div class="prog" role="progressbar" aria-label="Téléchargement de Glose ${esc(info.version)}" aria-valuemin="0" aria-valuemax="100"><i style="width:0%"></i></div>
+        <div class="btnrow" style="margin-top:12px"><button class="btn" id="upCancel">Annuler</button></div>`;
+      $('#upCancel', box).onclick = () => NATIVE.fullCancel();
+      try { ready(await NATIVE.fullDownload()); }
+      catch (e) { const msg = String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''); if (/annulé/.test(msg)) { closeModal(); toast('Téléchargement annulé'); } else fail(msg); }
+    }
+    if (!fullProgressBound && NATIVE.onFullProgress) {
+      fullProgressBound = true;
+      NATIVE.onFullProgress(p => {
+        const st = document.getElementById('upStep'), bar = document.querySelector('#upFull .prog'); if (!st) return;
+        if (p.step === 'download') { const pc = p.total ? Math.floor(100 * p.got / p.total) : 0; st.textContent = `Téléchargement… ${Math.round(p.got / 1e6)} / ${Math.round(p.total / 1e6)} Mo`; if (bar) { bar.firstElementChild.style.width = pc + '%'; bar.setAttribute('aria-valuenow', pc); } }
+        else if (p.step === 'extract') { st.textContent = 'Vérifiée (empreinte et signature). Décompression…'; if (bar) bar.firstElementChild.style.width = '100%'; const c = document.getElementById('upCancel'); if (c) c.disabled = true; }
+      });
+    }
+    $('#upFullGo', m).onclick = go;
   });
 }
 function askUpdateConsent() {
