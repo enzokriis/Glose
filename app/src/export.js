@@ -395,7 +395,7 @@ const X_INFO = [
     const info = X_INFO.find(x => x[0] === XP.cur);
     const head = $('.panehead', C);
     head.className = 'panehead anahead';
-    head.innerHTML = `<button class="crumb" data-xp="" title="Toutes les sorties">${SV('<path d="M14.5 6l-6 6 6 6"/>')}<span>Exports</span></button><span class="crsep">›</span><h1>${info[1]}</h1>
+    head.innerHTML = `<button class="crumb" data-xp="" title="Toutes les sorties">${SV('<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>')}<span>Exports</span></button><span class="crsep">›</span><h1>${info[1]}</h1>
       <div class="toolsw">${X_INFO.map(([k, t, , , ic]) => `<button data-xp="${k}" class="${k === XP.cur ? 'on' : ''}" title="${esc(t)}">${SV(ic)}<span>${t.split(' ')[0]}</span></button>`).join('')}</div>`;
     $$('[data-xp]', head).forEach(b => b.onclick = () => { XP.cur = b.dataset.xp || null; renderExport(); });
     const card = cards[pick]; if (card) { const h2 = $('h2', card); if (h2) h2.remove(); }
