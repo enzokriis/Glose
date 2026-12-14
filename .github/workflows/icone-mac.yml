@@ -37,13 +37,15 @@ jobs:
         run: |
           mkdir -p apercus
           swift design/icone/apercu.swift build/essai/Glose.app apercus/macos26
+          # aussi dans le journal (base64), lisible sans télécharger l'artefact
+          for f in apercus/macos26-*-512.png apercus/macos26-*-128.png; do echo "=== DEBUT $f"; base64 -i "$f" -b 120; echo "=== FIN $f"; done
           (cd build/essai && ditto -c -k --keepParent Glose.app ../../apercus/Glose-essai.zip)
       - uses: actions/upload-artifact@v4
         with: { name: icone-macos-26, path: apercus/ }
   macos-15:
     name: Afficher sur macOS 15 (icône classique)
     needs: macos-26
-    runs-on: macos-15
+    runs-on: macos-15-intel   # les Mac Intel sont moins demandés ; l'app d'essai ne contient pas de code
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -53,5 +55,6 @@ jobs:
           sw_vers
           mkdir -p apercus && ditto -x -k recu/Glose-essai.zip essai
           swift design/icone/apercu.swift essai/Glose.app apercus/macos15
+          for f in apercus/macos15-*-512.png apercus/macos15-*-128.png; do echo "=== DEBUT $f"; base64 -i "$f" -b 120; echo "=== FIN $f"; done
       - uses: actions/upload-artifact@v4
         with: { name: icone-macos-15, path: apercus/ }
