@@ -23,20 +23,21 @@ function renderAnalyses() {
 function showList(title, items) {
   UI.insp = { type: 'list', title, items }; showInspector(); renderInspector(); $('#right').scrollTop = 0;
 }
-/* Quantités : lavis d'encre (jetons --q-* de theme.css). --t = part du maximum (0..1) ; « qa » = case foncée (texte inversé en sombre). */
+/* Quantités : lavis d'encre (jetons --q-* de tables.css). --t = part du maximum (0..1).
+   Le chiffre s'inverse au point où le noir et le blanc se valent (≥ 4,5:1 des deux côtés) : « qa » en sombre, « qb » en clair. */
 const qT = (v, max) => Math.min(1, v / max);
 /* option « couleurs des codes » : la case prend la couleur du code de sa ligne. Le chiffre passe en encre ou en blanc
    selon la teinte, calculé pour le thème clair (--qtl) et sombre (--qtd) : contraste ≥ 4,5:1 quelle que soit la couleur. */
 A.qColor = localStorage.getItem('glose:qColor') === '1';
-const QC = { l: [[253, 252, 250], .10, .62], d: [[35, 34, 32], .12, .60] };
+const QC = { l: [[253, 252, 250], .10, .80], d: [[35, 34, 32], .12, .64] };
 const qLum = c => c.map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }).reduce((s, v, i) => s + v * [.2126, .7152, .0722][i], 0);
 function qcStyle(hex, t) {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return '';
   const c = [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16)); let out = `;--qc:#${m[1]}`;
-  for (const [k, [paper, a, b]] of Object.entries(QC)) { const w = a + (b - a) * t; const L = qLum(c.map((v, i) => v * w + paper[i] * (1 - w))); out += `;--qt${k}:${(L + .05) / .05 >= 1.05 / (L + .05) ? '#0d0a07' : '#fff'}`; }
+  for (const [k, [paper, a, b]] of Object.entries(QC)) { const w = a + (b - a) * t; const L = qLum(c.map((v, i) => v * w + paper[i] * (1 - w))); out += `;--qt${k}:${(L + .05) / .05 >= 1.05 / (L + .05) ? '#000' : '#fff'}`; }
   return out;
 }
-const heatAttr = (v, max, color) => { if (!v) return ' class="z"'; const t = qT(v, max); const qc = A.qColor && color ? qcStyle(color, t) : ''; return ` class="q${t >= .62 ? ' qa' : ''}${qc ? ' qc' : ''}" style="--t:${t.toFixed(3)}${qc}"`; };
+const heatAttr = (v, max, color) => { if (!v) return ' class="z"'; const t = qT(v, max); const qc = A.qColor && color ? qcStyle(color, t) : ''; return ` class="q${t >= .62 ? ' qa' : ''}${t >= .79 ? ' qb' : ''}${qc ? ' qc' : ''}" style="--t:${t.toFixed(3)}${qc}"`; };
 const qColorChk = () => `<label class="chk" title="Chaque case prend la couleur du code de sa ligne"><input type="checkbox" id="qcolor"${A.qColor ? ' checked' : ''}> couleurs des codes</label>`;
 const bindQColor = () => { const el = $('#qcolor'); if (el) el.onchange = () => { A.qColor = el.checked; try { localStorage.setItem('glose:qColor', A.qColor ? '1' : '0'); } catch { } renderAnalyses(); }; };
 const rowHead = (code, depth, num) => `<th class="rh${depth ? ' sub' : ''}" style="padding-left:${depth * 18}px" title="${esc(codePath(code.id))}"><span class="rl">${num ? `<b class="rn">${num}</b>` : ''}<i style="background:${code.color}"></i><span>${esc(code.name)}</span></span></th>`;
@@ -433,10 +434,10 @@ function heatSvg({ title, rows, cols, vals, fmt = v => v || '', note = '' }) {
     const y = top + rh * i;
     s += `<text x="${pad + 4 + 14 * (r.depth || 0)}" y="${y + 16}" font-size="12"${r.depth ? '' : ' font-weight="bold"'}>${xe(r.label)}</text>`;
     vals[i].forEach((v, j) => {
-      // même lavis d'encre que l'écran (--q-ink sur papier blanc, 6 % à 62 %) : lisible en niveaux de gris, chiffres toujours en noir
-      const x = pad + lw + cw * j; const a = typeof v === 'number' && v ? .06 + .56 * Math.min(1, v / max) : 0;
+      // même lavis d'encre que l'écran (--q-ink sur papier blanc, 6 % à 84 %) : lisible en niveaux de gris ; chiffre en blanc sur les cases les plus foncées
+      const x = pad + lw + cw * j; const r = typeof v === 'number' && v ? Math.min(1, v / max) : 0; const a = r ? .06 + .78 * r : 0;
       if (a) s += `<rect x="${x + 1}" y="${y + 1}" width="${cw - 2}" height="${rh - 2}" rx="2" fill="#483222" fill-opacity="${a.toFixed(3)}"/>`;
-      if (v) s += `<text x="${x + cw / 2}" y="${y + 16}" font-size="12" text-anchor="middle" fill="#0d0a07">${xe(fmt(v))}</text>`;
+      if (v) s += `<text x="${x + cw / 2}" y="${y + 16}" font-size="12" text-anchor="middle" fill="${r >= .79 ? '#fff' : '#000'}">${xe(fmt(v))}</text>`;
     });
   });
   const yb = top + rh * rows.length;
