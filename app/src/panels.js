@@ -141,7 +141,7 @@ function refCard(r, opts = {}) {
   const d = docById(r.docId), c = codeById(r.codeId); if (!d || !c) return '';
   const t = refText(r); const lab = speakerAt(d, r.start);
   return `<div class="ref" data-open="${r.id}">
-    <div class="rmeta">${opts.showCode !== false ? `<span class="tag" style="--c:${c.color}">${esc(c.name)}</span>` : ''}
+    <div class="rmeta">${opts.showCode !== false ? `<span class="tag" style="--c:${c.color}" title="${esc(codePath(c.id))}">${esc(c.name)}</span>` : ''}
       <span class="src">${esc(d.name)} · § ${paraIndexAt(d, r.start) + 1}${d.pageStarts ? ' · p. ' + pageAt(d, r.start) : ''}${lab ? ' · ' + esc(lab) : ''}</span>
       ${isRestricted(r.docId, r.start, r.end) ? '<span class="badge red" title="Exclu des exports de citations">non citable</span>' : ''}
       ${opts.pin ? `<button class="lnk pin" data-pin="${r.id}" title="Choisir comme exemple type du code">${opts.pinned ? '★ exemple type' : '☆'}</button>` : ''}</div>
@@ -314,7 +314,7 @@ function renderRefsInspector(R, I) {
   R.innerHTML = `<div class="ihead"><span class="eyebrow">À cet endroit</span><h2>${[rs.length && pl(rs.length, 'codage(s)'), ls.length && ls.length + ' cas', xs.length && 'passage non citable'].filter(Boolean).join(' · ')}</h2></div>
     ${rs.map(r => { const c = codeById(r.codeId); const d = docById(r.docId); return `
       <div class="isec refedit" style="--c:${c.color}">
-        <div class="rmeta"><span class="tag" style="--c:${c.color}" data-code="${c.id}">${esc(codePath(c.id))}</span><span class="src">§ ${paraIndexAt(d, r.start) + 1}</span><button class="btn sm danger" data-delref="${r.id}" title="Décoder ce passage" aria-label="Décoder ce passage">${lu('eraser')}</button></div>
+        <div class="rmeta"><span class="tag" style="--c:${c.color}" data-code="${c.id}" title="${esc(codePath(c.id))}">${codeTagHtml(c.id)}</span><span class="src" title="Paragraphe ${paraIndexAt(d, r.start) + 1}">§ ${paraIndexAt(d, r.start) + 1}</span><button class="btn sm danger" data-delref="${r.id}" title="Décoder ce passage" aria-label="Décoder ce passage">${lu('eraser')}</button></div>
         <blockquote>${esc(refText(r))}</blockquote>
         ${boundsHtml(r)}
         <textarea data-com="${r.id}" rows="2" placeholder="Annotation sur ce passage…">${esc(r.comment || '')}</textarea>

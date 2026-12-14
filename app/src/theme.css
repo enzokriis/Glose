@@ -412,6 +412,11 @@
 :root .refedit .rmeta{flex-wrap:nowrap}
 :root .rmeta .tag{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
 :root .rmeta .src{min-width:0;overflow-wrap:anywhere}
+/* inspecteur « À cet endroit » : le n° de § garde sa largeur et tient sur une ligne ; c'est le libellé du code qui se tronque, avec « … » (impossible tant que la pastille est en inline-flex) */
+:root .refedit .rmeta .src{flex:none;white-space:nowrap}
+:root .rmeta .tag{display:block;line-height:22px}
+:root .rmeta .tag::before{display:inline-block;vertical-align:1px;margin-right:6px}
+:root .tag .tagpar{font-weight:500;opacity:.68}
 :root .ref{min-width:0;overflow-wrap:break-word}
 :root .ref blockquote{min-width:0;overflow-wrap:break-word}
 :root .ctxb{display:inline-flex;align-items:center;gap:4px;font:500 11.5px var(--sans)}
