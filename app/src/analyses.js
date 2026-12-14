@@ -421,7 +421,7 @@ function netSvg() {
   const svg = $('#net'); if (!svg) return null;
   const c = svg.cloneNode(true); c.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); const vb = svg.viewBox.baseVal;
   c.setAttribute('width', vb.width); c.setAttribute('height', vb.height + 40); c.setAttribute('viewBox', `0 0 ${vb.width} ${vb.height + 40}`);
-  c.insertAdjacentHTML('afterbegin', `<style>.edge{stroke:#7d8fa8;stroke-opacity:.6}.node circle{stroke:#fff;stroke-width:2}.node text{font:12px 'Times New Roman',serif;text-anchor:middle;fill:#111;paint-order:stroke;stroke:#fff;stroke-width:3px}</style><rect width="100%" height="100%" fill="#fff"/>`);
+  c.insertAdjacentHTML('afterbegin', `<style>.edge{stroke:#24221f;stroke-opacity:.2}.node circle{stroke:#fff;stroke-width:2}.node text{font:12px 'Times New Roman',serif;text-anchor:middle;fill:#111;paint-order:stroke;stroke:#fff;stroke-width:3px}</style><rect width="100%" height="100%" fill="#fff"/>`);
   c.insertAdjacentHTML('beforeend', `<text x="20" y="${vb.height + 24}" font-family="Times New Roman" font-size="11" fill="#444">${xe(scopeNote())}Taille des nœuds : passages codés ; épaisseur des liens : co-occurrences (${({ overlap: 'chevauchement', para: 'même paragraphe', turn: 'même tour de parole' })[A.coMode]}). Source : Glose.</text>`);
   return new XMLSerializer().serializeToString(c);
 }
