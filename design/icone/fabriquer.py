@@ -91,6 +91,9 @@ def svg(contenu, defs=''):
             f'<defs>{defs}</defs>{contenu}</svg>\n')
 
 
+RELIEF = 1.3   # intensité du relief « sorti »
+
+
 def icone(relief=True, petit=False, boite=(100, 100, 824), ombre_plaque=True, grille=None):
     x0, y0, S = boite
     if grille:   # plaque aussi calée sur les pixels : bords nets
@@ -115,20 +118,26 @@ def icone(relief=True, petit=False, boite=(100, 100, 824), ombre_plaque=True, gr
     if not relief:
         # version plate : un liseré net, pour que la plaque crème reste visible sur fond blanc
         return svg(corps + m + f'<path d="{P}" fill="none" stroke="{LISERE}" stroke-width="{S*0.012:.1f}"/>', defs)
-    # relief « sorti » : ombre portée douce et ombre de contact sous le G et la bande, reflet sur leurs bords hauts,
-    # bord bas un peu plus sombre ; plaque : halo clair en haut et liseré de verre (clair en haut, plus discret en bas)
+    # relief « sorti » (fini macOS Tahoe) : le G et la bande sont modelés comme des objets bombés posés sur la plaque.
+    # - élévation : ombre portée ample et décalée vers le bas (l'objet est soulevé) + ombre de contact serrée ;
+    # - modelé : carte de hauteur = alpha flouté ; éclairage diffus venu du haut (bords bas assombris, haut éclairci)
+    #   et reflet spéculaire sur les bords hauts, le tout limité à l'intérieur des formes.
+    k = RELIEF
     defs += (f'<filter id="sorti" x="-20%" y="-20%" width="140%" height="150%" color-interpolation-filters="sRGB">'
-             f'<feGaussianBlur in="SourceAlpha" stdDeviation="{S*0.017:.1f}"/><feOffset dy="{S*0.0194:.1f}" result="o1"/>'
-             '<feFlood flood-color="#4a3a28" flood-opacity=".24"/><feComposite in2="o1" operator="in" result="sh1"/>'
-             f'<feGaussianBlur in="SourceAlpha" stdDeviation="{S*0.003:.1f}"/><feOffset dy="{S*0.0036:.1f}" result="o2"/>'
-             '<feFlood flood-color="#3a2a18" flood-opacity=".35"/><feComposite in2="o2" operator="in" result="sh2"/>'
-             f'<feOffset in="SourceAlpha" dy="{S*0.005:.1f}" result="dn"/><feComposite in="SourceAlpha" in2="dn" operator="out"/>'
-             f'<feGaussianBlur stdDeviation="{S*0.0022:.1f}" result="tb"/><feFlood flood-color="#fff" flood-opacity=".28"/>'
-             '<feComposite in2="tb" operator="in"/><feComposite in2="SourceAlpha" operator="in" result="hi"/>'
-             f'<feOffset in="SourceAlpha" dy="{-S*0.0085:.1f}" result="up"/><feComposite in="SourceAlpha" in2="up" operator="out"/>'
-             f'<feGaussianBlur stdDeviation="{S*0.0036:.1f}" result="bb"/><feFlood flood-color="#000" flood-opacity=".25"/>'
-             '<feComposite in2="bb" operator="in"/><feComposite in2="SourceAlpha" operator="in" result="lo"/>'
-             '<feMerge><feMergeNode in="sh1"/><feMergeNode in="sh2"/><feMergeNode in="SourceGraphic"/><feMergeNode in="hi"/><feMergeNode in="lo"/></feMerge></filter>'
+             f'<feGaussianBlur in="SourceAlpha" stdDeviation="{S*0.022:.1f}"/><feOffset dy="{S*0.03*k:.1f}" result="o1"/>'
+             f'<feFlood flood-color="#4a3a28" flood-opacity="{min(.42, .26*k):.2f}"/><feComposite in2="o1" operator="in" result="sh1"/>'
+             f'<feGaussianBlur in="SourceAlpha" stdDeviation="{S*0.004:.1f}"/><feOffset dy="{S*0.006*k:.1f}" result="o2"/>'
+             '<feFlood flood-color="#2a1e10" flood-opacity=".38"/><feComposite in2="o2" operator="in" result="sh2"/>'
+             f'<feGaussianBlur in="SourceAlpha" stdDeviation="{S*0.009:.1f}" result="h"/>'
+             f'<feDiffuseLighting in="h" surfaceScale="{S*0.006*k:.2f}" diffuseConstant="1.25" lighting-color="#fff" result="dif">'
+             '<feDistantLight azimuth="270" elevation="53"/></feDiffuseLighting>'
+             '<feBlend in="SourceGraphic" in2="dif" mode="multiply" result="mod"/>'
+             '<feComposite in="mod" in2="SourceAlpha" operator="in" result="mod2"/>'
+             f'<feSpecularLighting in="h" surfaceScale="{S*0.006*k:.2f}" specularConstant="1.1" specularExponent="40" lighting-color="#fff" result="spe">'
+             '<feDistantLight azimuth="270" elevation="34"/></feSpecularLighting>'
+             '<feComposite in="spe" in2="SourceAlpha" operator="in" result="spe2"/>'
+             f'<feComponentTransfer in="spe2" result="hi"><feFuncA type="linear" slope="{min(.85, .5*k):.2f}"/></feComponentTransfer>'
+             '<feMerge><feMergeNode in="sh1"/><feMergeNode in="sh2"/><feMergeNode in="mod2"/><feMergeNode in="hi"/></feMerge></filter>'
              '<linearGradient id="verre" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".95"/>'
              '<stop offset=".25" stop-color="#fff" stop-opacity=".15"/><stop offset=".8" stop-color="#fff" stop-opacity="0"/>'
              '<stop offset="1" stop-color="#fff" stop-opacity=".5"/></linearGradient>'
