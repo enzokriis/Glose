@@ -124,7 +124,7 @@ jobs:
           ./scripts/verifier-mac.sh release/Glose-*-Mac-*.zip
           T=$(mktemp -d) && ditto -x -k release/Glose-*-Mac-AppleSilicon.zip "$T"
           codesign -d -r- "$T/Glose.app" 2>&1 | tee "$RUNNER_TEMP/exigence.txt"
-          grep -q 'certificate leaf' "$RUNNER_TEMP/exigence.txt" || { echo "::error::l'exigence de signature ne repose pas sur le certificat : l'identité ne sera pas stable"; exit 1; }
+          grep -Eq 'certificate (leaf|root) = H"' "$RUNNER_TEMP/exigence.txt" || { echo "::error::l'exigence de signature ne repose pas sur le certificat : l'identité ne sera pas stable"; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'captures-${{ matrix.cle }}', path: '${{ runner.temp }}/shots', if-no-files-found: ignore }
