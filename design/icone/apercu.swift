@@ -5,6 +5,7 @@ import AppKit
 
 let args = CommandLine.arguments
 guard args.count == 3 else { print("usage : apercu.swift App.app prefixe"); exit(2) }
+guard FileManager.default.fileExists(atPath: args[1]) else { print("introuvable : \(args[1])"); exit(1) }
 let icone = NSWorkspace.shared.icon(forFile: args[1])
 
 func enregistrer(_ apparence: NSAppearance.Name, _ cote: Int, _ chemin: String) {
