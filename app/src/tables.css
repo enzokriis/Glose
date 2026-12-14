@@ -1,0 +1,104 @@
+/* ===================== Tableaux d'analyse =====================
+   Matrice, co-occurrences, frise, proximité, synthèse, accord inter-codeurs, grille des cas.
+   Un seul niveau de cadre : le panneau central. Pas de boîte autour des tableaux ni des barres d'options,
+   filets fins, zéros vides, chiffres tabulaires. Les quantités sont un lavis d'encre posé sur le papier :
+   --t (0..1, posé en ligne sur la case) = part du maximum du tableau. */
+:root{
+  --q-ink:#483222; --q-min:6%; --q-max:62%; --q-txt:#0d0a07; --q-txt-hi:#0d0a07;
+  --rule:var(--line); --rule-strong:var(--line2); --rule-v:var(--line);
+  --r-xs:4px; --t-micro:11.5px;
+}
+/* sombre : le lavis devient une lumière chaude ; les cases claires passent le chiffre en encre (contraste ≥ 4,5:1 des deux côtés du seuil .qa) */
+:root.dark{--q-ink:#f0dec8; --q-max:66%; --q-txt:#fff; --q-txt-hi:#0d0a07}
+/* contraste augmenté : lavis plafonné, chiffres en gras, jamais de texte inversé */
+:root.hc{--q-max:48%}
+:root.hc.dark{--q-max:40%}
+
+/* barre d'options : libellés discrets, contrôles posés sur la page */
+:root #anabody>.qctl:first-child,:root #anabody>.ctlrow:first-child{background:none;border:0;border-radius:0;padding:0}
+:root .qctl{gap:10px 16px;margin:2px 0 16px;font:400 var(--t-meta) var(--sans);color:var(--mute)}
+:root .qctl label{display:inline-flex;align-items:center;gap:7px}
+:root .qctl label.chk{color:var(--ink2)}
+:root .figb{display:inline-flex;gap:2px;margin-left:auto}
+:root .figb .btn{background:transparent;box-shadow:none;color:var(--ink2)}
+:root .figb .btn:hover{background:var(--hover);box-shadow:none;color:var(--ink)}
+
+/* conteneur : défile, sans cadre */
+:root .qwrap{border:0;border-radius:0;background:none;max-height:calc(100vh - 300px);padding-bottom:2px}
+:root #anabody .qwrap{width:fit-content;max-width:100%}
+
+/* tableau */
+:root .matrix{border-collapse:separate;border-spacing:0;font:400 var(--t-ui)/1.3 var(--sans);font-variant-numeric:tabular-nums;color:var(--ink)}
+:root .matrix th,:root .matrix td{border:0}
+:root .matrix thead th{position:sticky;top:0;z-index:1;background:var(--paper);vertical-align:bottom;padding:0 6px 9px;font:500 var(--t-meta)/1.3 var(--sans);color:var(--mute);text-align:center;box-shadow:inset 0 -1px 0 var(--rule-strong)}
+:root .matrix thead th div{max-width:132px;min-width:56px;margin:0 auto;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:break-word;hyphens:manual}
+:root .matrix thead th.xh{color:var(--ink)}
+:root .matrix thead th.rh{z-index:3;text-align:left}
+:root .matrix th.rh{position:sticky;left:0;z-index:2;background:var(--paper);text-align:left;font-weight:400;white-space:normal;min-width:220px;max-width:300px;padding-top:4px;padding-bottom:4px;padding-right:18px;box-shadow:inset -1px 0 0 var(--rule-v)}
+:root .matrix th.rh .rl{display:flex;align-items:baseline;gap:9px;margin-left:2px}
+:root .matrix th.rh i{flex:none;display:inline-block;width:8px;height:8px;margin:0;border-radius:2px;transform:translateY(-.5px)}
+:root .matrix th.rh.sub{color:var(--ink2)}
+:root .matrix tr.xh th.rh{color:var(--ink);font-weight:600}
+:root .matrix .rn{flex:none;min-width:16px;text-align:right;font:600 var(--t-micro) var(--sans);color:var(--mute);font-variant-numeric:tabular-nums}
+:root .matrix tbody td{height:32px;min-width:56px;padding:0 10px;text-align:center;cursor:default;border:1.5px solid transparent;border-radius:var(--r-xs);background-clip:padding-box}
+:root .matrix tbody td.q{cursor:pointer;color:var(--q-txt);background-color:color-mix(in srgb,var(--q-ink) calc(var(--q-min) + (var(--q-max) - var(--q-min)) * var(--t)),var(--paper))}
+:root .matrix tbody td.qa{color:var(--q-txt-hi)}
+/* option « couleurs des codes » (désactivée en contraste augmenté : on revient au lavis d'encre) */
+:root:not(.hc) .matrix tbody td.q.qc{background-color:color-mix(in srgb,var(--qc) calc(10% + 52% * var(--t)),var(--paper));color:var(--qtl)}
+:root.dark:not(.hc) .matrix tbody td.q.qc{background-color:color-mix(in srgb,var(--qc) calc(12% + 48% * var(--t)),var(--paper));color:var(--qtd)}
+:root .matrix tbody td.z{color:transparent;background-color:var(--line3)}
+:root .matrix tbody tr.xh td.q,:root .matrix tbody td.q.xh{filter:brightness(.95)}
+:root.dark .matrix tbody tr.xh td.q,:root.dark .matrix tbody td.q.xh{filter:brightness(1.12)}
+:root .matrix tbody tr.xh td.z,:root .matrix tbody td.z.xh{background-color:var(--fill)}
+:root .matrix td:not(.z):hover,:root .matrix td.sel{outline:0}
+:root .matrix td.sel{box-shadow:inset 0 0 0 1.5px var(--rub)}
+:root .matrix td.diag{background:var(--fill);border-radius:var(--r-xs)}
+:root .matrix td.up{background:none;pointer-events:none}
+/* total : chiffre et barre de poids, séparés par un filet */
+:root .matrix .tot{text-align:left;padding:0 6px 0 16px;min-width:76px;font-weight:600;color:var(--ink);box-shadow:inset 1px 0 0 var(--rule-v)}
+:root .matrix tbody td.tot{background:none;border-radius:0;cursor:pointer;line-height:1.1}
+:root .matrix thead th.tot{color:var(--mute);font-weight:500;text-align:left;padding-left:16px}
+:root .matrix .tb{display:block;height:3px;margin-top:3px;border-radius:2px;background:var(--q-ink);opacity:.3;width:calc(var(--t) * 56px);min-width:2px}
+:root .matrix tr.den td,:root .matrix tr.den th{color:var(--mute);font-size:var(--t-micro);background:none;box-shadow:inset 0 1px 0 var(--rule-strong)}
+/* co-occurrences : triangle inférieur, colonnes numérotées */
+:root .matrix.cooc thead th div.cn{min-width:28px;max-width:40px;font-weight:600}
+:root .matrix.cooc tbody td{min-width:38px;padding:0 6px}
+/* frise : la couleur de la période souligne l'en-tête */
+:root .matrix.tl thead th.per{box-shadow:inset 0 -3px 0 var(--pc)}
+:root .matrix.tl tr.evrow th,:root .matrix.tl tr.evrow td{position:static;box-shadow:none;background:none;height:auto;padding-bottom:2px}
+:root .matrix .ev{color:var(--rub)}
+/* carte de proximité (Comparer) et accord inter-codeurs (Méthode) */
+:root .matrix.prox td{min-width:34px;padding:0 4px;font-size:var(--t-micro)}
+:root .matrix.small tbody td{cursor:default;text-align:center;padding:0 12px}
+:root .matrix.small tbody td,:root .matrix.small tbody th.rh{border-radius:0;box-shadow:inset 0 -.5px 0 var(--rule)}
+
+/* synthèse (framework matrix) : filets fins, le texte saisi en serif comme la lecture */
+:root .qwrap.fw{max-height:calc(100vh - 330px)}
+:root .frame{border-collapse:separate;border-spacing:0;font:400 var(--t-ui)/1.35 var(--sans)}
+:root .frame th,:root .frame td{border:0;background:none}
+:root .frame thead th{position:sticky;top:0;z-index:1;background:var(--paper);min-width:220px;padding:0 10px 9px;font:500 var(--t-meta) var(--sans);color:var(--ink2);text-align:left;box-shadow:inset 0 -1px 0 var(--rule-strong)}
+:root .frame thead th i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:8px}
+:root .frame tbody th,:root .frame tbody td{padding:12px 10px;vertical-align:top;box-shadow:inset 0 -.5px 0 var(--rule)}
+:root .frame th.rh{position:sticky;left:0;z-index:2;background:var(--paper);font-weight:600;padding-left:0;min-width:170px;max-width:240px}
+:root .fwc{gap:8px}
+:root .fwc textarea{background:transparent;padding:1px 4px;min-width:200px;font:14px/1.5 var(--serif);color:var(--txt)}
+:root .fwc textarea:hover{background:var(--hover)}
+:root .fwc textarea:focus{background:var(--paper)}
+:root .fwc textarea::placeholder{color:transparent}
+:root .frame tr:hover .fwc textarea::placeholder,:root .fwc textarea:focus::placeholder{color:var(--faint)}
+:root .fwn{flex:none;border:0;background:var(--fill);border-radius:99px;min-width:26px;height:20px;padding:0 7px;font:600 var(--t-micro) var(--sans);color:var(--ink2);font-variant-numeric:tabular-nums}
+:root .fwn:hover{background:var(--fill2);color:var(--ink)}
+:root .fwn.z{background:none;color:var(--faint)}
+:root .chips .lpill{border:0;background:var(--fill);color:var(--ink2);border-radius:99px;padding:2px 6px 2px 9px;box-shadow:inset 3px 0 0 var(--c,transparent)}
+
+/* grille des cas : même grammaire, sans boîte */
+:root .cgrid{border:0;border-radius:0;box-shadow:none;background:none}
+:root .cases2t th{background:var(--paper);box-shadow:inset 0 -1px 0 var(--rule-strong);font:500 var(--t-meta) var(--sans);color:var(--mute)}
+:root .cases2t td{border-bottom:0;box-shadow:inset 0 -.5px 0 var(--rule)}
+
+/* contraste augmenté */
+:root.hc .matrix tbody td.q{font-weight:600}
+:root.hc .matrix tbody td.qa{color:var(--q-txt)}
+:root.hc .matrix tbody td.z{background-color:transparent;box-shadow:inset 0 0 0 1px var(--line2)}
+:root.hc .matrix thead th,:root.hc .frame thead th{color:var(--ink2)}
+@media (forced-colors:active){:root .matrix tbody td.q{forced-color-adjust:none;background:Canvas;color:CanvasText;outline:1px solid CanvasText;outline-offset:-3px}}
