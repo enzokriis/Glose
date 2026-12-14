@@ -452,6 +452,30 @@
 :root .upnotes{margin:4px 0 8px;padding-left:20px} :root .upnotes li{margin:2px 0}
 :root.dark .upkind.patch .upk{color:#8fd39b}
 
+/* ───────── une seule feuille (lot 2) ─────────
+   Le panneau central est le seul cadre : dedans, de l'espace et des filets, pas de boîtes.
+   On n'encadre que ce qui se clique comme un tout (cartes d'outils, mémos) ou ce qui flotte. */
+/* livre de codes : des entrées séparées par un filet */
+:root .cbent{background:transparent;border:0;border-top:.5px solid var(--rule-strong);border-radius:0;padding:18px 0 10px}
+:root .cbent .cbf{border-top:.5px solid var(--rule)}
+/* requête, réseau : la construction et le graphe posés sur la feuille */
+:root .qbuild{background:transparent;border:0;border-radius:0;padding:0 0 14px;border-bottom:.5px solid var(--rule);margin-bottom:18px}
+:root .netwrap{background:transparent;border:0;border-radius:0;border-top:.5px solid var(--rule)}
+/* fiabilité : formulaire et résultats sans carte, liste des codes sans cadre, paragraphe à recoder en citation */
+:root .method2 .card{background:transparent;border:0;border-radius:0;padding:18px 0 0;border-top:.5px solid var(--rule-strong)}
+:root .method2 .card h2{font:600 var(--t-head) var(--display);font-variation-settings:"opsz" 24}
+:root .xtree{border:0;border-radius:0;padding:0}
+:root .relpara{background:transparent;border:0;border-left:2px solid var(--rule-strong);border-radius:0;padding:2px 0 2px 18px}
+/* inspecteur : les locuteurs en lignes, pas en cartes */
+:root .spk-b{background:transparent;border:0;border-top:.5px solid var(--rule);border-radius:0;padding:10px 0}
+/* recherche : un seul cadre autour du champ ; astuces en colonnes sous un filet */
+:root .sbar input:not([type=checkbox]):not([type=radio]):not([type=range]):focus{box-shadow:none!important}
+:root .stips{gap:0 32px}
+:root .stips>div{background:transparent;border:0;border-radius:0;border-top:.5px solid var(--rule);padding:12px 0}
+/* toutes les pages partent du même bord ; recherche, journal et fiabilité gardent une colonne de lecture plus étroite */
+:root #center .pane.search2,:root #center .pane.method2.m-journal,:root #center .pane.method2.m-rel{--colw:1200px}
+:root #center .pane.search2>*,:root #center .pane.method2.m-journal>*,:root #center .pane.method2.m-rel>*{max-width:900px}
+
 /* ───────── contraste augmenté (Réglages › Général › Contraste ; désactivé par défaut) ─────────
    Visé : texte au niveau AAA des WCAG (7:1, 4,5:1 pour les titres), contours des contrôles et
    repères de couleur à 3:1 au moins (critère 1.4.11), aucune transparence sous le texte, sélection
