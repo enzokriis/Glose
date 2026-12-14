@@ -30,6 +30,13 @@ jobs:
       - name: Vérifier que l'étiquette correspond à la version
         if: startsWith(github.ref, 'refs/tags/')
         run: test "v$(node -p "require('./desktop/package.json').version")" = "${GITHUB_REF_NAME}"
+      - name: Certificat Mac de Glose (identité stable d'une version à l'autre)
+        env: { P12: '${{ secrets.GLOSE_MAC_CERT_P12 }}', PASS: '${{ secrets.GLOSE_MAC_CERT_PASSWORD }}' }
+        run: |
+          if [ -z "$P12" ]; then echo "::warning::secret GLOSE_MAC_CERT_P12 absent : signature ad hoc (macOS redemandera ses autorisations après la mise à jour)"; exit 0; fi
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/glose-mac.p12"
+          ./scripts/trousseau-mac.sh "$RUNNER_TEMP/glose-mac.p12" "$PASS"
+          rm -f "$RUNNER_TEMP/glose-mac.p12"
       - run: ./scripts/package-mac.sh
       - name: Vérifier la signature des archives Mac
         run: ./scripts/verifier-mac.sh release/Glose-*-Mac-*.zip
