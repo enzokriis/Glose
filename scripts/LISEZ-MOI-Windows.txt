@@ -8,11 +8,13 @@ INSTALLATION
    par exemple Documents ou C:\Utilisateurs\<vous>\Applications (pas le dossier Téléchargements,
    que l'on vide souvent).
 3. Ouvrez le dossier « Glose » et double-cliquez sur Glose.exe.
-4. Si Windows affiche « Windows a protégé votre ordinateur » (application non signée par un
-   certificat payant) : cliquez « Informations complémentaires », puis « Exécuter quand même ».
+4. Si Windows affiche « Windows a protégé votre ordinateur » (application pas encore signée par un
+   certificat reconnu) : cliquez « Informations complémentaires », puis « Exécuter quand même ».
    Cet avertissement peut revenir à chaque nouvelle version complète.
    Si Windows bloque Glose sans proposer « Exécuter quand même », c'est le « Contrôle intelligent
-   des applications » de Windows 11 : voir le mode d'emploi, chapitre 2.
+   des applications » de Windows 11 : voir le mode d'emploi, chapitre 2. En attendant, la version
+   navigateur (fichier Glose-interface-….html de la page de téléchargement, à ouvrir dans Chrome
+   ou Edge) dépanne.
 5. Pour l'avoir sous la main : clic droit sur Glose dans la barre des tâches › « Épingler à la
    barre des tâches » (ou clic droit sur Glose.exe › « Épingler à l'écran de démarrage »).
 
@@ -23,6 +25,15 @@ Glose peut vérifier une fois par jour s'il existe une nouvelle version (vous ch
 lancement ; réglable ensuite). Menu Aide › Rechercher des mises à jour. Pour installer : quittez
 Glose, extrayez la nouvelle archive au même endroit en remplaçant le dossier « Glose ».
 Vos projets ne bougent pas : ils sont dans vos propres dossiers.
+
+DÉSINSTALLER
+1. Quittez Glose, détachez-le de la barre des tâches s'il y est épinglé, puis supprimez le dossier
+   « Glose ».
+2. Pour effacer aussi les réglages, l'interface mise à jour et le modèle d'assistance locale : tapez
+   %APPDATA%\Glose dans la barre d'adresse de l'Explorateur de fichiers et supprimez ce dossier.
+3. Si vous aviez installé l'extension « Glose pour Claude » : retirez-la dans Claude Desktop
+   (Paramètres › Extensions).
+Vos projets ne sont pas touchés : ce sont vos propres dossiers, à garder ou à supprimer vous-même.
 
 AIDE
 Mode d'emploi : menu Aide › Mode d'emploi (PDF). Les raccourcis notés ⌘ sur Mac se font avec Ctrl.

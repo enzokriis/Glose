@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Configuration d'artefact à recopier dans SignPath (projet « glose ») : l'artefact du flux Publication est
+     un zip contenant le dossier « Glose » ; on signe Glose.exe et toutes les bibliothèques de ce dossier,
+     après avoir vérifié le nom du produit. -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <zip-file>
+    <directory path="Glose">
+      <pe-file path="Glose.exe" product-name="Glose">
+        <authenticode-sign />
+      </pe-file>
+      <pe-file-set>
+        <include path="*.dll" min-matches="1" max-matches="unbounded" />
+        <include path="**/*.node" min-matches="0" max-matches="unbounded" />
+        <for-each>
+          <authenticode-sign />
+        </for-each>
+      </pe-file-set>
+    </directory>
+  </zip-file>
+</artifact-configuration>

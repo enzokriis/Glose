@@ -10,9 +10,13 @@ on:
         default: macos-latest
 permissions:
   contents: write
+  actions: read   # SignPath lit l'archive Windows déposée comme artefact du flux
 jobs:
   publier:
     runs-on: ${{ inputs.machine || 'macos-latest' }}
+    env:
+      # signature Windows par SignPath Foundation (voir CODE_SIGNING.md) : active dès que le secret existe
+      SIGNER_WINDOWS: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -27,7 +31,34 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         run: test "v$(node -p "require('./desktop/package.json').version")" = "${GITHUB_REF_NAME}"
       - run: ./scripts/package-mac.sh
+      - name: Vérifier la signature des archives Mac
+        run: ./scripts/verifier-mac.sh release/Glose-*-Mac-*.zip
       - run: node scripts/package-win.mjs
+      - name: Déposer l'application Windows à signer
+        id: win-non-signe
+        if: env.SIGNER_WINDOWS == 'true'
+        uses: actions/upload-artifact@v4
+        with: { name: glose-windows-non-signe, path: build/stage-win/, if-no-files-found: error }
+      - name: Signer l'application Windows (SignPath, approbation manuelle)
+        if: env.SIGNER_WINDOWS == 'true'
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b   # v3.2
+        with:
+          api-token: '${{ secrets.SIGNPATH_API_TOKEN }}'
+          organization-id: '${{ vars.SIGNPATH_ORGANIZATION_ID }}'
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'glose' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG || 'initial' }}
+          github-artifact-id: '${{ steps.win-non-signe.outputs.artifact-id }}'
+          wait-for-completion-timeout-in-seconds: 3600   # le temps d'approuver la demande dans SignPath
+          output-artifact-directory: build/stage-win-signe
+      - name: Archive Windows signée
+        if: env.SIGNER_WINDOWS == 'true'
+        run: |
+          V=$(node -p "require('./desktop/package.json').version")
+          test -f build/stage-win-signe/Glose/Glose.exe
+          rm -f "release/Glose-$V-Windows.zip"
+          (cd build/stage-win-signe && zip -qry -9 "$GITHUB_WORKSPACE/release/Glose-$V-Windows.zip" Glose LISEZ-MOI.txt LICENCE.txt)
+          ls -la release
       - run: node scripts/check-shell.mjs
       - run: node scripts/latest-json.mjs
         env: { GLOSE_SIGN_KEY: '${{ secrets.GLOSE_SIGN_KEY }}' }
