@@ -26,16 +26,24 @@ ENCRE, ROUGE, OCRE, BLEU = '#1E1C19', '#C8553D', '#E0A100', '#2F6690'
 CREME_HAUT, CREME_BAS, LISERE = '#FCF8F1', '#EFE6D7', '#CDBFAA'
 
 
-def plaque(x0, y0, s):
-    """Carré à coins arrondis continus, proche du gabarit d'Apple (rayon 22,45 % du côté)."""
-    r = s * 0.2245; k = r * 0.45
-    return (f'M{x0+r:.1f},{y0} H{x0+s-r:.1f} C{x0+s-k:.1f},{y0} {x0+s},{y0+k:.1f} {x0+s},{y0+r:.1f} '
-            f'V{y0+s-r:.1f} C{x0+s},{y0+s-k:.1f} {x0+s-k:.1f},{y0+s} {x0+s-r:.1f},{y0+s} '
-            f'H{x0+r:.1f} C{x0+k:.1f},{y0+s} {x0},{y0+s-k:.1f} {x0},{y0+s-r:.1f} '
-            f'V{y0+r:.1f} C{x0},{y0+k:.1f} {x0+k:.1f},{y0} {x0+r:.1f},{y0}Z')
+def plaque(x0, y0, s, rayon=0.2237, lissage=0.6):
+    """Carré à coins continus, comme le gabarit d'Apple (rayon 22,37 % du côté, lissage 60 %) : la courbure
+    s'installe progressivement au lieu de casser net comme un arrondi au compas."""
+    import math
+    R = s * rayon; p = min((1 + lissage) * R, s / 2)
+    alpha, beta = math.radians(45 * lissage), math.radians(90 * (1 - lissage))
+    arc = math.sin(beta / 2) * R * math.sqrt(2)
+    theta = (math.pi / 2 - beta) / 2
+    c = R * math.tan(theta / 2) * math.cos(alpha); d = c * math.tan(alpha)
+    b = (p - arc - c - d) / 3; a = 2 * b
+    f = lambda *v: ' '.join(f'{x:.2f}' for x in v)
+    return (f'M{x0+s-p:.2f},{y0:.2f} c{f(a,0,a+b,0,a+b+c,d)} a{f(R,R)} 0 0 1 {f(arc,arc)} c{f(d,c,d,b+c,d,a+b+c)} '
+            f'L{x0+s:.2f},{y0+s-p:.2f} c{f(0,a,0,a+b,-d,a+b+c)} a{f(R,R)} 0 0 1 {f(-arc,arc)} c{f(-c,d,-(b+c),d,-(a+b+c),d)} '
+            f'L{x0+p:.2f},{y0+s:.2f} c{f(-a,0,-(a+b),0,-(a+b+c),-d)} a{f(R,R)} 0 0 1 {f(-arc,-arc)} c{f(-d,-c,-d,-(b+c),-d,-(a+b+c))} '
+            f'L{x0:.2f},{y0+p:.2f} c{f(0,-a,0,-(a+b),d,-(a+b+c))} a{f(R,R)} 0 0 1 {f(arc,-arc)} c{f(c,-d,b+c,-d,a+b+c,-d)} Z')
 
 
-def motifs(x0, y0, S, petit=False):
+def motifs(x0, y0, S, petit=False, filets=False, grille=None):
     """Place le G et la bande dans un carré (x0, y0, S). Renvoie (chemin du G, transformation, segments de bande).
 
     - hauteur de capitale du G : 58 % du carré (l'ancien logo : environ 46 %)
@@ -52,17 +60,28 @@ def motifs(x0, y0, S, petit=False):
     aire_g, aire_b = gw * H * 0.42, sw * H
     masse = ((G['cx'] - b0) * s * aire_g + (gw + gap + sw / 2) * aire_b) / (aire_g + aire_b)
     cx = 0.5 * (total / 2) + 0.5 * masse
-    gauche = x0 + S / 2 - cx
+    gauche = x0 + S / 2 - cx + S * 0.008   # le G pèse à gauche : on rééquilibre d'un cheveu
     base = y0 + S / 2 + H / 2 - S * 0.012
     transfo = f'translate({gauche - b0*s:.2f},{base:.2f}) scale({s:.5f},{-s:.5f})'
-    bx, haut, seg, r = gauche + gw + gap, base - H, H / 3, sw / 2
+    bx, haut, seg = gauche + gw + gap, base - H, H / 3
+    if grille:
+        # petites tailles : la bande tombe pile sur les pixels (largeur entière, bords et changements de couleur
+        # alignés), sinon elle devient une traînée floue ; grille = taille finale en pixels
+        u = 1024 / grille; cale = lambda v: round(v / u) * u
+        sw = max(1, round(sw / u)) * u; bx = cale(bx); haut = cale(haut); base_b = cale(base); seg = (base_b - haut) / 3
+    else:
+        base_b = base
+    r = sw / 2
     k = r * 0.5523
-    # segment du haut (bout arrondi en haut), du milieu (droit), du bas (bout arrondi en bas)
-    y1, y2, y3 = haut + seg, haut + 2 * seg, base
-    haut_d = (f'M{bx:.2f},{y1+0.5:.2f} V{haut+r:.2f} C{bx:.2f},{haut+r-k:.2f} {bx+r-k:.2f},{haut:.2f} {bx+r:.2f},{haut:.2f} '
-              f'C{bx+r+k:.2f},{haut:.2f} {bx+sw:.2f},{haut+r-k:.2f} {bx+sw:.2f},{haut+r:.2f} V{y1+0.5:.2f}Z')
-    milieu_d = f'M{bx:.2f},{y1:.2f} H{bx+sw:.2f} V{y2+0.5:.2f} H{bx:.2f}Z'
-    bas_d = (f'M{bx:.2f},{y2:.2f} H{bx+sw:.2f} V{y3-r:.2f} C{bx+sw:.2f},{y3-r+k:.2f} {bx+r+k:.2f},{y3:.2f} {bx+r:.2f},{y3:.2f} '
+    # segment du haut (bout arrondi en haut), du milieu (droit), du bas (bout arrondi en bas). Option filets : un filet
+    # couleur de plaque entre les segments ; essayé et écarté (avec le relief, la bande devenait un thermomètre)
+    e = S * 0.007 if filets and not petit else -0.5
+    y1, y2, y3 = haut + seg, haut + 2 * seg, base_b
+    if grille: y1, y2 = cale(y1), cale(y2)
+    haut_d = (f'M{bx:.2f},{y1-e:.2f} V{haut+r:.2f} C{bx:.2f},{haut+r-k:.2f} {bx+r-k:.2f},{haut:.2f} {bx+r:.2f},{haut:.2f} '
+              f'C{bx+r+k:.2f},{haut:.2f} {bx+sw:.2f},{haut+r-k:.2f} {bx+sw:.2f},{haut+r:.2f} V{y1-e:.2f}Z')
+    milieu_d = f'M{bx:.2f},{y1+e:.2f} H{bx+sw:.2f} V{y2-e:.2f} H{bx:.2f}Z'
+    bas_d = (f'M{bx:.2f},{y2+e:.2f} H{bx+sw:.2f} V{y3-r:.2f} C{bx+sw:.2f},{y3-r+k:.2f} {bx+r+k:.2f},{y3:.2f} {bx+r:.2f},{y3:.2f} '
              f'C{bx+r-k:.2f},{y3:.2f} {bx:.2f},{y3-r+k:.2f} {bx:.2f},{y3-r:.2f}Z')
     return transfo, [(haut_d, ROUGE), (milieu_d, OCRE), (bas_d, BLEU)]
 
@@ -72,13 +91,19 @@ def svg(contenu, defs=''):
             f'<defs>{defs}</defs>{contenu}</svg>\n')
 
 
-def icone(relief=True, petit=False, boite=(100, 100, 824), ombre_plaque=True):
+def icone(relief=True, petit=False, boite=(100, 100, 824), ombre_plaque=True, grille=None):
     x0, y0, S = boite
-    transfo, bande = motifs(x0, y0, S, petit)
+    if grille:   # plaque aussi calée sur les pixels : bords nets
+        u = 1024 / grille; x0, y0, S = round(x0 / u) * u, round(y0 / u) * u, round(S / u) * u
+    transfo, bande = motifs(x0, y0, S, petit, grille=grille)
     P = plaque(x0, y0, S)
     defs = (f'<linearGradient id="fond" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{CREME_HAUT}"/>'
             f'<stop offset="1" stop-color="{CREME_BAS}"/></linearGradient>')
-    m = f'<path d="{G["d"]}" fill="{ENCRE}" transform="{transfo}"/>' + ''.join(f'<path d="{d}" fill="{c}"/>' for d, c in bande)
+    encre = 'url(#encre)' if relief else ENCRE
+    # le G est dessiné en unités de police (axe vertical inversé) : le dégradé va donc de bas (1) en haut (0)
+    defs += ('<linearGradient id="encre" x1="0" y1="1" x2="0" y2="0">'
+             '<stop offset="0" stop-color="#2E2A25"/><stop offset="1" stop-color="#171512"/></linearGradient>')
+    m = f'<path d="{G["d"]}" fill="{encre}" transform="{transfo}"/>' + ''.join(f'<path d="{d}" fill="{c}"/>' for d, c in bande)
     corps = ''
     if ombre_plaque:
         defs += ('<filter id="ombre" x="-10%" y="-10%" width="120%" height="125%"><feGaussianBlur in="SourceAlpha" stdDeviation="10"/>'
@@ -94,14 +119,14 @@ def icone(relief=True, petit=False, boite=(100, 100, 824), ombre_plaque=True):
     # bord bas un peu plus sombre ; plaque : halo clair en haut et liseré de verre (clair en haut, plus discret en bas)
     defs += (f'<filter id="sorti" x="-20%" y="-20%" width="140%" height="150%" color-interpolation-filters="sRGB">'
              f'<feGaussianBlur in="SourceAlpha" stdDeviation="{S*0.017:.1f}"/><feOffset dy="{S*0.0194:.1f}" result="o1"/>'
-             '<feFlood flood-color="#5a4630" flood-opacity=".30"/><feComposite in2="o1" operator="in" result="sh1"/>'
+             '<feFlood flood-color="#4a3a28" flood-opacity=".24"/><feComposite in2="o1" operator="in" result="sh1"/>'
              f'<feGaussianBlur in="SourceAlpha" stdDeviation="{S*0.003:.1f}"/><feOffset dy="{S*0.0036:.1f}" result="o2"/>'
              '<feFlood flood-color="#3a2a18" flood-opacity=".35"/><feComposite in2="o2" operator="in" result="sh2"/>'
-             f'<feOffset in="SourceAlpha" dy="{S*0.0073:.1f}" result="dn"/><feComposite in="SourceAlpha" in2="dn" operator="out"/>'
-             f'<feGaussianBlur stdDeviation="{S*0.0027:.1f}" result="tb"/><feFlood flood-color="#fff" flood-opacity=".55"/>'
+             f'<feOffset in="SourceAlpha" dy="{S*0.005:.1f}" result="dn"/><feComposite in="SourceAlpha" in2="dn" operator="out"/>'
+             f'<feGaussianBlur stdDeviation="{S*0.0022:.1f}" result="tb"/><feFlood flood-color="#fff" flood-opacity=".28"/>'
              '<feComposite in2="tb" operator="in"/><feComposite in2="SourceAlpha" operator="in" result="hi"/>'
              f'<feOffset in="SourceAlpha" dy="{-S*0.0085:.1f}" result="up"/><feComposite in="SourceAlpha" in2="up" operator="out"/>'
-             f'<feGaussianBlur stdDeviation="{S*0.0036:.1f}" result="bb"/><feFlood flood-color="#000" flood-opacity=".35"/>'
+             f'<feGaussianBlur stdDeviation="{S*0.0036:.1f}" result="bb"/><feFlood flood-color="#000" flood-opacity=".25"/>'
              '<feComposite in2="bb" operator="in"/><feComposite in2="SourceAlpha" operator="in" result="lo"/>'
              '<feMerge><feMergeNode in="sh1"/><feMergeNode in="sh2"/><feMergeNode in="SourceGraphic"/><feMergeNode in="hi"/><feMergeNode in="lo"/></feMerge></filter>'
              '<linearGradient id="verre" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".95"/>'
@@ -183,10 +208,12 @@ def main():
 
     tmp = tempfile.mkdtemp()
     t = lambda nom, n: os.path.join(tmp, f'{nom}-{n}.png')
+    def calee(nom, n, **kw):   # version plate calée sur la grille de pixels de la taille n
+        f = os.path.join(tmp, f'{nom}-{n}.svg'); open(f, 'w').write(icone(relief=False, petit=True, grille=n, **kw)); return f
     travaux = [[E('design/icone/glose-icone.svg'), n, t('mac', n)] for n in (128, 256, 512, 1024)]
-    travaux += [[E('design/icone/glose-icone-plate.svg'), n, t('mac', n)] for n in (16, 32, 64)]
+    travaux += [[calee('mac', n), n, t('mac', n)] for n in (16, 32, 64)]
     travaux += [[E('design/icone/glose-icone-windows.svg'), n, t('win', n)] for n in (64, 128, 256)]
-    travaux += [[E('design/icone/glose-icone-windows-plate.svg'), n, t('win', n)] for n in (16, 24, 32, 48)]
+    travaux += [[calee('win', n, boite=(60, 60, 904), ombre_plaque=False), n, t('win', n)] for n in (16, 24, 32, 48)]
     rasteriser(travaux)
 
     mac = {n: Image.open(t('mac', n)).convert('RGBA') for n in (16, 32, 64, 128, 256, 512, 1024)}
