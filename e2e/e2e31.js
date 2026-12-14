@@ -294,6 +294,12 @@ const tool = (name, args = {}) => ({ method: 'tools/call', params: { name, argum
   await win.click('#stTheme [data-v="dark"]'); await win.waitForTimeout(150);
   const dark = await win.evaluate(() => localStorage.getItem('glose:theme') === 'dark' && document.documentElement.classList.contains('dark'));
   await win.click('#stTheme [data-v="auto"]');
+  // contraste augmenté : désactivé par défaut, s'active et se retire depuis les réglages
+  const hcOff = await win.evaluate(() => !document.documentElement.classList.contains('hc') && document.querySelector('#stContrast [data-v="normal"]').classList.contains('on'));
+  await win.click('#stContrast [data-v="high"]'); await win.waitForTimeout(150);
+  const hcOn = await win.evaluate(() => prefs().contrast === 'high' && document.documentElement.classList.contains('hc') && getComputedStyle(document.documentElement).getPropertyValue('--mute').trim() === '#46423c');
+  await win.click('#stContrast [data-v="normal"]'); await win.waitForTimeout(150);
+  const hc = hcOff && hcOn && !(await win.evaluate(() => document.documentElement.classList.contains('hc')));
   await win.click('.stnav [data-st="lecture"]'); await win.waitForSelector('#stSize', { state: 'attached' });
   await win.evaluate(() => { const r = document.querySelector('#stSize'); r.value = 18; r.dispatchEvent(new Event('input')); });
   const size = await win.evaluate(() => P.settings.readSize === 18 && prefs().readSize === 18 && document.querySelector('#stPrev').style.fontSize === '18px');
@@ -301,6 +307,7 @@ const tool = (name, args = {}) => ({ method: 'tools/call', params: { name, argum
   await win.screenshot({ path: SHOTS + '/36-reglages.png' });
   await win.evaluate(() => { const r = P.settings; r.readSize = 16.5; savePref('readSize', 16.5); closeModal(); });
   assert(nTabs === 6 && dark && size, 'réglages : six rubriques, thème, taille du texte avec aperçu');
+  assert(hc, 'réglages : contraste augmenté désactivé par défaut, activable puis retiré');
 
   // garde de version
   mk(ROOT + '/futur'); fs.writeFileSync(ROOT + '/futur/projet-glose.json', JSON.stringify({ app: 'glose', schema: 99, id: 'zz', name: 'Futur', documents: [], codes: [], refs: [] }));

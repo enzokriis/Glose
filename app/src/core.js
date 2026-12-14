@@ -132,6 +132,8 @@ const memoById = id => P.memos.find(m => m.id === id);
 const childrenOf = pid => P.codes.filter(c => (c.parentId || null) === (pid || null)).sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9) || collator.compare(a.name, b.name));
 function descendants(id) { const out = [id]; for (const c of childrenOf(id)) out.push(...descendants(c.id)); return out; }
 function codePath(id) { const parts = []; let c = codeById(id); while (c) { parts.unshift(c.name); c = c.parentId ? codeById(c.parentId) : null; } return parts.join(' › '); }
+/* libellé d'étiquette : le nom du code d'abord, ses parents ensuite en plus discret (c'est le parent qui disparaît si la place manque) */
+function codeTagHtml(id) { const c = codeById(id); if (!c) return ''; const par = c.parentId ? codePath(c.parentId) : ''; return esc(c.name) + (par ? `<span class="tagpar"> · ${esc(par)}</span>` : ''); }
 function codesInTreeOrder(pid = null, depth = 0, out = []) { for (const c of childrenOf(pid)) { out.push({ code: c, depth }); codesInTreeOrder(c.id, depth + 1, out); } return out; }
 /* couleurs : mélange sRGB, distance de teinte (OKLab), nuances des sous-codes */
 const hexRgb = h => { h = String(h || '#888888').replace('#', ''); if (h.length === 3) h = h.replace(/./g, x => x + x); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) || 0); };

@@ -27,6 +27,7 @@ function stPane(k) {
   switch (k) {
     case 'general': return stGroup('Apparence', 'pc',
       stRow('Thème', 'Automatique : suit le réglage de ' + (NATIVE?.platform === 'win32' ? 'Windows' : 'macOS') + '.', stSeg('stTheme', [['auto', 'Automatique'], ['light', 'Clair'], ['dark', 'Sombre']], th)) +
+      stRow('Contraste', 'Textes plus foncés, contours nets, aucune transparence. «\u00a0Comme le système\u00a0» suit ' + (NATIVE?.platform === 'win32' ? 'les thèmes de contraste de Windows.' : '«\u00a0Augmenter le contraste\u00a0» de macOS.'), stSeg('stContrast', [['normal', 'Standard'], ['high', 'Augmenté'], ['auto', 'Comme le système']], pr.contrast || 'normal')) +
       stRow('Animations', 'Les transitions et le reflet d’un passage qui vient d’être codé.', stSeg('stAnim', [['auto', 'Comme le système'], ['on', 'Oui'], ['off', 'Non']], pr.anim || 'auto'))) +
       (NATIVE ? stGroup('Mises à jour', 'pc',
         stRow('Vérifier chaque jour', 'Glose demande seulement à GitHub le numéro de la dernière version ; rien d’autre n’est envoyé.', stSwitch('stUpd', pr.updates !== false)) +
@@ -78,6 +79,7 @@ function stBind(m, k) {
   const prev = () => { const p = $('#stPrev', pane); if (!p) return; const sz = +$('#stSize', pane).value, w = +$('#stWidth', pane).value; p.style.fontSize = sz + 'px'; p.style.maxWidth = Math.min(w, 560) + 'px'; p.style.textAlign = $('#stJust', pane).checked ? 'justify' : 'left'; };
   seg('stTheme', v => { localStorage.setItem('glose:theme', v); applyTheme(); });
   seg('stAnim', v => { savePref('anim', v); applyMotion(); });
+  seg('stContrast', v => { savePref('contrast', v); applyContrast(); });
   seg('stMargin', v => set('margin', v, true));
   chk('stUpd', v => savePref('updates', v));
   const un = $('#stUpdNow', pane); if (un) un.onclick = () => checkUpdates(true);

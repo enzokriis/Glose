@@ -7,7 +7,7 @@ async function techInfo() {
   const i = NATIVE ? await NATIVE.info().catch(() => ({})) : {};
   return [`Glose ${APP_RELEASE} · format ${SCHEMA}`,
     NATIVE ? `Application ${i.shellVersion || '?'} · enveloppe niveau ${i.shell ?? '?'} · ${i.patched ? 'correctif d’interface ' + (i.version || APP_RELEASE) + ' installé' : 'interface d’origine'}` : 'Version web (sans application)',
-    `Système : ${i.platform || navigator.platform}${i.arch ? ' ' + i.arch : ''}${i.osVersion ? ' ' + i.osVersion : ''}`, `Écran : ${screen.width}×${screen.height} · ${document.documentElement.classList.contains('dark') ? 'sombre' : 'clair'}`,
+    `Système : ${i.platform || navigator.platform}${i.arch ? ' ' + i.arch : ''}${i.osVersion ? ' ' + i.osVersion : ''}`, `Écran : ${screen.width}×${screen.height} · ${document.documentElement.classList.contains('dark') ? 'sombre' : 'clair'}${document.documentElement.classList.contains('hc') ? ', contraste augmenté' : ''}`,
     P ? `Projet ouvert : ${pl(P.documents.length, 'source(s)')}, ${pl(P.codes.length, 'code(s)')}, ${pl(P.refs.length, 'passage(s)')} — aucun contenu transmis` : 'Aucun projet ouvert',
     ERRLOG.length ? 'Dernières erreurs :\n' + ERRLOG.join('\n') : 'Aucune erreur enregistrée'].join('\n');
 }
