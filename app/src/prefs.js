@@ -14,6 +14,11 @@ on('open', () => { const p = prefs(); for (const k of PREF_KEYS) if (k in p) P.s
 const MQ_REDUCE = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 function applyMotion() { const a = prefs().anim || 'auto'; document.documentElement.classList.toggle('nomotion', a === 'off' || (a === 'auto' && !!MQ_REDUCE?.matches)); }
 MQ_REDUCE?.addEventListener?.('change', applyMotion); applyMotion();
+
+/* ---------- contraste augmenté : désactivé par défaut ; « Comme le système » suit « Augmenter le contraste » (macOS, Windows) seulement si on le choisit ---------- */
+const MQ_MORE = window.matchMedia ? matchMedia('(prefers-contrast: more)') : null;
+function applyContrast() { const c = prefs().contrast || 'normal'; document.documentElement.classList.toggle('hc', c === 'high' || (c === 'auto' && !!MQ_MORE?.matches)); }
+MQ_MORE?.addEventListener?.('change', applyContrast); applyContrast();
 /* retour visuel : le passage qui vient d'être codé s'illumine brièvement */
 function flashRange(docId, s, e, color) {
   const art = $(`article.docview[data-doc="${docId}"]`); if (!art || document.documentElement.classList.contains('nomotion')) return;
