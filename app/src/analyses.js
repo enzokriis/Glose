@@ -194,9 +194,13 @@ function netView() {
       ${cs.map((c, k) => { const r = 8 + 22 * Math.sqrt(c.refs.length / maxr); return `<g class="node" data-node="${k}" transform="translate(${nodes[k].x},${nodes[k].y})"><circle r="${r}" fill="${c.code.color}"/><text y="${r + 14}">${esc(c.code.name)}</text><title>${esc(codePath(c.code.id))} : ${pl(c.refs.length, 'passage(s)')}</title></g>`; }).join('')}
     </svg></div>`;
 }
+let netRO = null;
 function bindNet() {
   bindCoControls(); bindFig();
   const svg = $('#net'); if (!svg) return;
+  // étiquettes à taille fixe à l'écran : le graphe est mis à l'échelle de la fenêtre, pas son texte
+  const fit = () => { const r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal; const k = Math.min(r.width / vb.width, r.height / vb.height); if (k > 0) svg.style.setProperty('--nk', (1 / k).toFixed(3)); };
+  netRO?.disconnect(); netRO = new ResizeObserver(fit); netRO.observe(svg); fit();
   let drag = null, moved = false;
   const pt = e => { const r = svg.getBoundingClientRect(); const vb = svg.viewBox.baseVal; return { x: (e.clientX - r.left) * vb.width / r.width, y: (e.clientY - r.top) * vb.height / r.height }; };
   $$('.node', svg).forEach(g => g.onpointerdown = e => { drag = +g.dataset.node; moved = false; g.setPointerCapture(e.pointerId); });

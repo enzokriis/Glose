@@ -501,6 +501,18 @@
 /* exports : chaque sortie est un formulaire posé sur la feuille, pas une carte */
 :root .exports2 .card{background:transparent;border:0;border-radius:0;padding:16px 0 0;border-top:.5px solid var(--rule)}
 
+/* ───────── graphiques (lot 4) ───────── */
+/* lexique : colonnes fixes (un mot long ne décale plus sa barre), barres fines au rouge de rubrique adouci */
+:root .lx{grid-template-columns:24px minmax(0,1fr) 72px 28px 44px;height:28px;padding:0 6px;border-radius:var(--r-sm)}
+:root .lx .lw{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;hyphens:none}
+:root .lx .lr{font:500 var(--t-micro) var(--sans);color:var(--faint);font-variant-numeric:tabular-nums}
+:root .lbar{height:4px;background:var(--fill2);border-radius:2px}
+:root .lbar i{background:color-mix(in srgb,var(--rub) 72%,var(--paper));border-radius:2px}
+/* réseau : le graphe tient dans l'écran ; étiquettes à 12 px quelle que soit la taille de la fenêtre */
+:root #net{max-height:calc(100vh - 290px);min-height:360px}
+:root .node text{font-size:calc(12px * var(--nk,1));stroke-width:calc(3px * var(--nk,1))}
+:root .node circle{stroke-width:calc(2.5px * var(--nk,1))}
+
 /* ───────── contraste augmenté (Réglages › Général › Contraste ; désactivé par défaut) ─────────
    Visé : texte au niveau AAA des WCAG (7:1, 4,5:1 pour les titres), contours des contrôles et
    repères de couleur à 3:1 au moins (critère 1.4.11), aucune transparence sous le texte, sélection
