@@ -1,5 +1,5 @@
 /* Glose — © Enzo Jadot. Logiciel libre sous licence CeCILL v2.1 (voir LICENCE à la racine du dépôt). */
-// Garde-fou de publication : si l'enveloppe (main.js, preload.js, signature, icônes, assistance locale, icônes, Electron et ses dépendances)
+// Garde-fou de publication : si l'enveloppe (main.js, preload.js, signature, icônes, assistance locale, Electron et ses dépendances)
 // a changé depuis la version précédente, son niveau (« gloseShell » dans desktop/package.json) doit avoir été relevé.
 // Sinon, un correctif d'interface serait proposé à des applications dont l'enveloppe ne correspond pas.
 import { execSync } from 'node:child_process';
