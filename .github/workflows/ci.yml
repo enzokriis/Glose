@@ -22,7 +22,7 @@ jobs:
         working-directory: app
       - run: npm run build
         working-directory: app
-      - run: node --check claude-extension/server/index.js && node --check desktop/main.js && node --check desktop/preload.js
+      - run: node --check claude-extension/server/index.js && node --check desktop/main.js && node --check desktop/preload.js && node --check desktop/signature.js
   interface:
     # filet de la refonte des couches v31–v38 : les écrans du projet d'exemple doivent rester identiques à ceux de
     # la branche visée. Une PR qui change l'interface exprès le fait échouer : les écarts sont joints en artefact.
