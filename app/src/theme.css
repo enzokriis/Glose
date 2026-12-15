@@ -476,6 +476,31 @@
 :root #center .pane.search2,:root #center .pane.method2.m-journal,:root #center .pane.method2.m-rel{--colw:1200px}
 :root #center .pane.search2>*,:root #center .pane.method2.m-journal>*,:root #center .pane.method2.m-rel>*{max-width:900px}
 
+/* ───────── navigation et composants (lot 3) ─────────
+   Trois formes de navigation : la barre principale, le contrôle segmenté pour les sous-vues, les pastilles pour les filtres. */
+/* Comparer : sous-onglets en contrôle segmenté, comme Méthode et Cas */
+:root .subtabs{display:inline-flex;gap:0;padding:2px;border:0;border-radius:var(--r-sm);background:var(--fill);box-shadow:inset 0 0 0 .5px var(--line3);margin:0 0 16px}
+:root .subtabs button{height:24px;padding:0 12px;border:0;border-radius:6.5px;font:500 var(--t-meta) var(--sans);color:var(--ink2)}
+:root .subtabs button:hover{color:var(--ink)}
+:root .subtabs button.on{background:var(--seg-on);color:var(--rub);font-weight:500;box-shadow:var(--seg-lift)}
+:root.dark .subtabs button.on{color:#f0a08a}
+/* sélecteur d'outils d'Analyses : mêmes mesures que le contrôle segmenté */
+:root .toolsw{background:var(--fill);box-shadow:inset 0 0 0 .5px var(--line3);border-radius:var(--r-sm);padding:2px}
+:root .toolsw button{height:24px;padding:0 9px;border-radius:6.5px;font:500 var(--t-meta) var(--sans)}
+:root .toolsw button.on{background:var(--seg-on);box-shadow:var(--seg-lift);font-weight:500}
+/* fil d'Ariane : le même pour Analyses et Exports */
+:root .crumb{font:500 var(--t-ui) var(--sans);color:var(--mute);border-radius:var(--r-sm)}
+/* icônes : un seul trait */
+:root .aico svg,:root .toolsw svg,:root .tabs2 svg,:root .crumb svg,:root .subtabs svg{stroke-width:1.6}
+/* inspecteur : listes déroulantes au même fond que les champs */
+:root #right select{background-color:var(--fill)!important;box-shadow:none!important;border-radius:var(--r-sm)!important}
+:root #right select:hover{background-color:var(--fill2)!important}
+/* journal : le bouton Ajouter au bas du champ, dans la même ligne */
+:root .jadd2{align-items:flex-end}
+:root .jadd2 .btn{flex:none;margin-bottom:4px}
+/* exports : chaque sortie est un formulaire posé sur la feuille, pas une carte */
+:root .exports2 .card{background:transparent;border:0;border-radius:0;padding:16px 0 0;border-top:.5px solid var(--rule)}
+
 /* ───────── contraste augmenté (Réglages › Général › Contraste ; désactivé par défaut) ─────────
    Visé : texte au niveau AAA des WCAG (7:1, 4,5:1 pour les titres), contours des contrôles et
    repères de couleur à 3:1 au moins (critère 1.4.11), aucune transparence sous le texte, sélection

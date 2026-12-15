@@ -196,7 +196,7 @@ function queryView() {
     ${Q.unit === 'para' ? `<label>Proximité <select id="qnear">${optList([['0', 'même paragraphe'], ['1', '± 1 paragraphe'], ['2', '± 2 paragraphes'], ['3', '± 3 paragraphes']], Q.near)}</select></label>` : ''}
     <button class="btn primary sm" id="qrun">Lancer</button></div></div>
     ${res ? `<div class="codebar"><span><b>${res.length}</b> ${pl(res.length, 'unité(s) trouvée(s)').replace(/^\S+ /, '')}</span><span class="cb-r"><button class="btn sm" id="qsave">Enregistrer comme code…</button></span></div>
-      <div class="reflist">${res.slice(0, 300).map(u => passageCard(u, u.codes.map(id => `<span class="tag" style="--c:${codeById(id).color}">${esc(codeById(id).name)}</span>`).join(''))).join('') || '<p class="muted">Aucun résultat.</p>'}</div>${res.length > 300 ? '<p class="muted">… résultats suivants non affichés</p>' : ''}` : '<p class="muted pad">Combinez des codes : « Sanction ET Réaction SAUF Humour », par paragraphe, tour de parole ou source.</p>'}`;
+      <div class="reflist">${res.slice(0, 300).map(u => passageCard(u, u.codes.map(id => `<span class="tag" style="--c:${codeById(id).color}">${esc(codeById(id).name)}</span>`).join(''))).join('') || '<p class="muted">Aucun résultat.</p>'}</div>${res.length > 300 ? '<p class="muted">… résultats suivants non affichés</p>' : ''}` : '<p class="muted pad">Choisissez au moins un code, puis « Lancer ».</p>'}`;
 }
 function runQuery() {
   const Q = A.q; const rows = Q.rows.filter(r => r.code && codeById(r.code)); if (!rows.length) { toast('Choisissez au moins un code'); return; }
