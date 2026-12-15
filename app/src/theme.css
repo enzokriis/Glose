@@ -569,6 +569,13 @@
 :root .dst.justdone{animation:gSet .26s var(--e-out)}
 @keyframes gSet{from{transform:scale(.8);opacity:.4}to{transform:none;opacity:1}}
 
+/* fenêtre Réglages : la barre latérale suit le coin arrondi ; plus haute pour que « Général » tienne sans défiler,
+   et quand le volet défile, le texte s'efface sous le filet au lieu d'y être coupé net */
+:root .mbox.settings{height:min(760px,88vh)}
+:root .mbox.settings .mbody{border-radius:0 0 22px 22px}
+:root .mbox.settings .stnav{border-bottom-left-radius:22px}
+:root .mbox.settings .stpane{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 16px,#000 calc(100% - 16px),transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 16px,#000 calc(100% - 16px),transparent 100%)}
+
 /* ───────── contraste augmenté (Réglages › Général › Contraste ; désactivé par défaut) ─────────
    Visé : texte au niveau AAA des WCAG (7:1, 4,5:1 pour les titres), contours des contrôles et
    repères de couleur à 3:1 au moins (critère 1.4.11), aucune transparence sous le texte, sélection
