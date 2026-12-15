@@ -17,7 +17,7 @@ Préversion de la 4.2.0, pour essai avant la publication du 5 janvier 2027. Vers
 - Réglages › Mises à jour › « Recevoir les préversions »
 - Électron 45.7.0 ; noms de fichiers du modèle d’assistance vérifiés
 - Interface : titres en Source Serif 4, une seule feuille, navigation et composants harmonisés, lexique et réseau accordés, tableaux d’analyse en lavis sépia, nouvelle icône
-- Page annotée : locuteurs en petites capitales, numéros de paragraphe en chiffres de livre, étiquettes des codes en glose dans la marge (bouton Marge › étiquettes)
+- Page annotée : locuteurs en petites capitales, numéros de paragraphe en chiffres de livre, étiquettes des codes en glose dans la marge (par défaut pour les nouveaux projets quand la fenêtre est large ; bouton Marge pour changer)
 - Mouvement : l’encre suit le codage, le passage retrouvé est désigné, panneaux qui glissent ; « Animations : Non » est respecté partout
 - Lecture : chaque source rouvre là où on l’avait laissée (texte et audio)
 - Sauvegardes : « Sauvegarder une copie vers… » (clé USB, ShareDocs) avec rappel chaque semaine
