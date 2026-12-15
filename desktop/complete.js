@@ -70,9 +70,33 @@ async function destination(version) {
   return { dir: await freeDir(FALLBACK(), name), where: 'reglages' };
 }
 /* les versions déjà installées ne servent plus : on vide le dossier de repli au démarrage (jamais Téléchargements) */
+/* le dossier d (ou l'image) contient-il la Glose qui tourne ? (lancée sans avoir été déplacée) */
+function holdsRunning(d) {
+  const lc = s => isWin || isMac ? s.toLowerCase() : s;
+  const r = path.relative(lc(path.resolve(d)), lc(path.resolve(app.getPath('exe'))));
+  return !!r && !r.startsWith('..') && !path.isAbsolute(r);
+}
 async function tidyFallback(vcmp) {
   let names = []; try { names = await fsp.readdir(FALLBACK()); } catch { return; }
-  for (const n of names) { const m = /^Glose (\d+\.\d+\.\d+)( \(\d+\))?(\.dmg)?$/.exec(n); if (m && vcmp(m[1], app.getVersion()) <= 0) await fsp.rm(path.join(FALLBACK(), n), { recursive: true, force: true }).catch(() => { }); }
+  for (const n of names) { const m = /^Glose (\d+\.\d+\.\d+)( \(\d+\))?(\.dmg)?$/.exec(n); if (m && vcmp(m[1], app.getVersion()) <= 0 && !holdsRunning(path.join(FALLBACK(), n))) await fsp.rm(path.join(FALLBACK(), n), { recursive: true, force: true }).catch(() => { }); }
+}
+
+/* ce que Glose a déposé dans Téléchargements (dossier de la nouvelle version, avec ses consignes) est noté ici ; au premier
+   lancement d'une version au moins aussi récente, et lancée d'ailleurs, il part à la corbeille (jamais effacé pour de bon) */
+const DL_RECORD = () => path.join(app.getPath('userData'), 'telechargements.json');
+const VER_RE = /^\d+\.\d+\.\d+$/;
+async function readRecord() { try { const l = JSON.parse(await fsp.readFile(DL_RECORD(), 'utf8')); return Array.isArray(l) ? l.filter(x => x && typeof x.path === 'string' && path.isAbsolute(x.path) && VER_RE.test(x.version)) : []; } catch { return []; } }
+async function writeRecord(l) { await fsp.writeFile(DL_RECORD(), JSON.stringify(l.slice(-20)), 'utf8').catch(() => { }); }
+async function remember(p, version) { const l = (await readRecord()).filter(x => x.path !== p); l.push({ path: p, version }); await writeRecord(l); }
+async function tidyDownloads(vcmp) {
+  const l = await readRecord(); if (!l.length) return;
+  const keep = [];
+  for (const x of l) {
+    if (vcmp(x.version, app.getVersion()) > 0 || holdsRunning(x.path)) { keep.push(x); continue; }   // pas encore installée, ou c'est elle qui tourne
+    if (!fs.existsSync(x.path)) continue;
+    try { await shell.trashItem(x.path); } catch { keep.push(x); }
+  }
+  await writeRecord(keep);
 }
 
 /* place libre : l'archive (dossier temporaire), puis l'application décompressée (environ 3 fois l'archive).
@@ -100,7 +124,7 @@ function guideText(v, cur) {
     `   ${cur.parent}`,
     '   Windows propose de remplacer des fichiers : choisissez « Remplacer les fichiers dans la destination ».',
     `3. Ouvrez Glose : c'est la ${v}. Vos raccourcis continuent de fonctionner.`, '',
-    'Vos projets et vos réglages ne changent pas. Vous pourrez supprimer ce dossier une fois Glose ouverte.',
+    'Vos projets et vos réglages ne changent pas. Une fois la nouvelle version ouverte, Glose met ce dossier à la corbeille.',
   ] : [
     `Installer Glose ${v} (Mac)`, '',
     `Cette nouvelle version a été téléchargée et vérifiée par Glose : elle vient bien de Glose et n'a pas été modifiée.`, '',
@@ -109,13 +133,13 @@ function guideText(v, cur) {
       ? `2. Glissez la Glose qui est à côté de ce fichier sur « Applications », dans la colonne de gauche du Finder, et choisissez « Remplacer ».`
       : `2. Glissez la Glose qui est à côté de ce fichier dans le dossier où se trouve l'actuelle (${cur.parent}) et choisissez « Remplacer ».`,
     `3. Ouvrez Glose : c'est la ${v}.`, '',
-    'Vos projets et vos réglages ne changent pas. Vous pourrez mettre ce dossier à la corbeille une fois Glose ouverte.',
+    'Vos projets et vos réglages ne changent pas. Une fois la nouvelle version ouverte, Glose met ce dossier à la corbeille.',
   ];
   return L.join(isWin ? '\r\n' : '\n') + (isWin ? '\r\n' : '\n');
 }
 
 /* ---------- Mac : image disque (4.2) ----------
-   Glose télécharge l'image disque dans Téléchargements (« Glose 4.3.0.dmg »), la vérifie, la monte et ouvre sa fenêtre
+   Glose télécharge l'image disque dans un dossier à elle (« Glose 4.3.0.dmg »), la vérifie, la monte et ouvre sa fenêtre
    « glissez Glose sur Applications ». Écrite par Glose, l'image n'a pas de quarantaine : ni elle, ni l'application copiée
    depuis elle ne déclenchent Gatekeeper. */
 async function freeFile(parent, base, ext) {
@@ -126,11 +150,10 @@ async function freeFile(parent, base, ext) {
   }
   throw new Error('trop de fichiers « ' + base + ' » dans ' + parent);
 }
+/* l'image disque n'a pas besoin d'être vue : seule sa fenêtre compte. Elle va dans un dossier de Glose (rien dans
+   Téléchargements, pas de demande d'accès), d'où elle est effacée au premier lancement de la nouvelle version. */
 async function dmgDestination(version) {
-  const base = `Glose ${version}`;
-  try { return { file: await freeFile(app.getPath('downloads'), base, '.dmg'), where: 'downloads' }; }
-  catch (e) { if (!DENIED(e)) throw e; }
-  return { file: await freeFile(FALLBACK(), base, '.dmg'), where: 'reglages' };
+  return { file: await freeFile(FALLBACK(), `Glose ${version}`, '.dmg'), where: 'glose' };
 }
 const unxml = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
 async function mount(dmg) {
@@ -153,7 +176,10 @@ async function tidyVolumes(vcmp) {
 /* ctx : { vcmp(a, b), offer() → description vérifiée de l'archive pour cet ordinateur (ou erreur), download, send(canal, valeur) } */
 function register(ipcMain, safe, ctx) {
   let job = null, last = null, lastDmg = null;
-  if (ctx.vcmp) setTimeout(() => { tidyFallback(ctx.vcmp); tidyVolumes(ctx.vcmp).catch(() => { }); }, 20e3);
+  const TIDY_MS = !app.isPackaged && process.env.GLOSE_TEST_TIDY_MS ? Number(process.env.GLOSE_TEST_TIDY_MS) : 20e3;
+  if (ctx.vcmp) setTimeout(async () => {   // images éjectées d'abord, puis effacées ; dossiers laissés dans Téléchargements à la corbeille
+    await tidyVolumes(ctx.vcmp).catch(() => { }); await tidyFallback(ctx.vcmp).catch(() => { }); await tidyDownloads(ctx.vcmp).catch(() => { });
+  }, TIDY_MS);
   ipcMain.handle('fullDownload', safe(async () => {
     if (job) throw new Error('un téléchargement est déjà en cours');
     const e = await ctx.offer();
@@ -192,6 +218,7 @@ function register(ipcMain, safe, ctx) {
       catch (x) { throw new Error(x.code === 'ENOSPC' || /space|espace|disk full|0x80070070/i.test(x.message) ? 'espace disque insuffisant pour décompresser la nouvelle version' : 'décompression impossible : ' + x.message); }
       if (!fs.existsSync(expectedExe(dest))) throw new Error('l’archive ne contient pas l’application attendue');
       last = expected(dest); lastDmg = null;
+      if (d.where === 'downloads') await remember(dest, e.version);
       // les consignes restent après avoir quitté Glose : un fichier texte à côté de la nouvelle version
       const guide = path.join(dest, `Installer Glose ${e.version}.txt`);
       await fsp.writeFile(guide, guideText(e.version, appLocation()), 'utf8').catch(() => { });

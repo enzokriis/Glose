@@ -56,8 +56,8 @@ function publish(v, o = {}) {
     sheet.ui = { version: v, shell: SHELL, url: U() + `/Glose-interface-${v}.html`, size: b.length, sha256: sha(b), sig: sign(SIG.uiMessage(v, SHELL, b), o.patchKey || KEY) };
   }
 }
-async function launch() {
-  const a = await electron.launch({ timeout: 90000, executablePath: ELECTRON, args: [APP, '--no-sandbox', `--user-data-dir=${UD}`], env: { ...process.env, GLOSE_UPDATE_URL: U() + '/latest.json', GLOSE_SIGN_KEY_TEST: pem(KEY), GLOSE_SIGN_KEY_SECOURS_TEST: pem(SECOURS) } });
+async function launch(extra = {}) {
+  const a = await electron.launch({ timeout: 90000, executablePath: ELECTRON, args: [APP, '--no-sandbox', `--user-data-dir=${UD}`], env: { ...process.env, GLOSE_UPDATE_URL: U() + '/latest.json', GLOSE_SIGN_KEY_TEST: pem(KEY), GLOSE_SIGN_KEY_SECOURS_TEST: pem(SECOURS), ...extra } });
   await a.evaluate(({ app }, d) => app.setPath('downloads', d), DL);
   if (!PLAT) PLAT = await a.evaluate(({ app }) => process.platform === 'win32' ? 'win32-x64' : `${process.platform}-${app.runningUnderARM64Translation ? 'arm64' : process.arch}`);
   const w = await a.firstWindow(); await w.waitForLoadState('domcontentloaded');
@@ -139,6 +139,8 @@ const msg = e => String(e).replace(/^Error invoking remote method '[^']+': (Erro
   const guideFile = path.join(DL, `Glose ${V}`, `Installer Glose ${V}.txt`);
   T(/prête/.test(ui2.title) && ui2.intro === true && ui2.role === 'dialog' && ui2.guide && fs.existsSync(guideFile) && /Remplacer/.test(fs.readFileSync(guideFile, 'utf8')), 'version prête : titre à jour, consignes aussi dans un fichier à côté de la nouvelle version', ui2);
   T(fs.readdirSync(os.tmpdir()).every(f => !f.startsWith(`Glose-${V}-`)), 'l’archive temporaire est supprimée');
+  const rec2 = (() => { try { return JSON.parse(fs.readFileSync(UD + '/telechargements.json', 'utf8')); } catch { return []; } })();
+  T(rec2.some(x => x.version === V && fs.realpathSync(x.path) === fs.realpathSync(path.join(DL, `Glose ${V}`))), 'le dossier déposé dans Téléchargements est noté, pour la corbeille après installation', rec2);
   if (PLAT.startsWith('darwin')) {
     const q = require('child_process').spawnSync('xattr', ['-p', 'com.apple.quarantine', path.join(DL, `Glose ${V}`, 'Glose.app')]).status;
     T(q !== 0, 'macOS : pas de quarantaine sur l’application décompressée');
@@ -159,11 +161,12 @@ const msg = e => String(e).replace(/^Error invoking remote method '[^']+': (Erro
     publish(V, { dmg: DMG });
     const c2 = await w.evaluate(() => NATIVE.checkUpdate());
     const r2d = await w.evaluate(() => NATIVE.fullDownload().then(r => r, e => ({ err: e.message })));
-    T(c2.full?.dmg === true && c2.full.size === DMG.length && r2d.dmg && fs.existsSync(path.join(r2d.volume || '/nulle-part', 'Glose.app')) && fs.existsSync(path.join(DL, `Glose ${V}.dmg`)), 'Mac : image disque téléchargée dans Téléchargements, vérifiée et montée', r2d);
-    const q = require('child_process').spawnSync('xattr', ['-p', 'com.apple.quarantine', path.join(DL, `Glose ${V}.dmg`)]).status;
+    const dmgFile = path.join(UD, 'Nouvelle version', `Glose ${V}.dmg`);
+    T(c2.full?.dmg === true && c2.full.size === DMG.length && r2d.dmg && fs.existsSync(path.join(r2d.volume || '/nulle-part', 'Glose.app')) && fs.existsSync(dmgFile) && !dlDirs().some(f => f.endsWith('.dmg')), 'Mac : image disque téléchargée dans un dossier de Glose (rien dans Téléchargements), vérifiée et montée', { r2d, dl: dlDirs() });
+    const q = require('child_process').spawnSync('xattr', ['-p', 'com.apple.quarantine', dmgFile]).status;
     T(q !== 0, 'Mac : pas de quarantaine sur l’image disque');
     if (r2d.volume) require('child_process').spawnSync('hdiutil', ['detach', '-force', r2d.volume]);
-    fs.rmSync(path.join(DL, `Glose ${V}.dmg`), { force: true });
+    fs.rmSync(dmgFile, { force: true });
   } else {
     publish(V, { dmg: crypto.randomBytes(2e6) });
     T((await w.evaluate(() => NATIVE.checkUpdate())).full?.dmg === false, 'hors Mac : l’image disque de la fiche est ignorée');
@@ -250,6 +253,21 @@ const msg = e => String(e).replace(/^Error invoking remote method '[^']+': (Erro
   T(!!(await w.evaluate(() => NATIVE.checkUpdate())).patch, 'un correctif plus récent est de nouveau proposé');
   // 9. état des correctifs écrit de façon atomique : aucun fichier temporaire ne traîne
   T(fs.readdirSync(UD + '/interface').every(f => !f.endsWith('.tmp')), 'état des correctifs écrit sans fichier temporaire restant');
+  // 9 bis. après installation : ce que Glose a déposé dans Téléchargements part à la corbeille, sauf une version plus récente
+  // ou celle qui tourne ; image disque d'une version installée effacée du dossier de Glose
+  await a.close().catch(() => { });
+  const OLD = path.join(DL, 'Glose 0.0.1'), NEWER = path.join(DL, 'Glose 99.0.0'), RUNNING = path.dirname(path.dirname(ELECTRON));
+  fs.mkdirSync(OLD + '/Glose', { recursive: true }); fs.writeFileSync(OLD + '/Installer Glose 0.0.1.txt', 'x'); fs.mkdirSync(NEWER, { recursive: true });
+  fs.mkdirSync(UD + '/Nouvelle version', { recursive: true }); fs.writeFileSync(UD + '/Nouvelle version/Glose 0.0.1.dmg', 'x');
+  fs.writeFileSync(UD + '/telechargements.json', JSON.stringify([{ path: path.resolve(OLD), version: '0.0.1' }, { path: path.resolve(NEWER), version: '99.0.0' }, { path: path.resolve(RUNNING), version: '0.0.1' }, { path: 'relatif', version: '0.0.1' }]));
+  ({ a, w } = await launch({ GLOSE_TEST_TIDY_MS: '500' })); await w.waitForTimeout(3000);
+  const rec9 = (() => { try { return JSON.parse(fs.readFileSync(UD + '/telechargements.json', 'utf8')).map(x => path.basename(x.path)); } catch { return null; } })();
+  const trashed = !fs.existsSync(OLD);
+  T((trashed || process.platform === 'linux') && fs.existsSync(NEWER) && fs.existsSync(RUNNING) && !fs.existsSync(UD + '/Nouvelle version/Glose 0.0.1.dmg') && rec9 && rec9.includes('Glose 99.0.0') && !rec9.includes('relatif') && (!trashed || !rec9.includes('Glose 0.0.1')),
+    'après installation : dossier déposé dans Téléchargements mis à la corbeille ; version plus récente, Glose en cours et image installée traités à part', { trashed, rec9 });
+  // la liste est une donnée de l'enveloppe : l'interface ne peut pas l'écrire
+  const w9 = await w.evaluate(async p => NATIVE.writeAtomic(p, new TextEncoder().encode('[]')).then(() => 'écrit', e => 'refusé'), UD + '/telechargements.json');
+  T(w9 === 'refusé', 'l’interface ne peut pas écrire la liste des téléchargements à mettre à la corbeille', w9);
   // 10. entrées de menu déclarées par l'interface : « Sauvegarder une copie vers… » dans Fichier ; libellés et noms filtrés
   const menuOf = () => a.evaluate(({ Menu }) => Menu.getApplicationMenu().items.map(m => ({ l: m.label, s: (m.submenu?.items || []).map(i => i.label) })));
   const fich = (await menuOf()).find(m => m.l === 'Fichier')?.s || [];

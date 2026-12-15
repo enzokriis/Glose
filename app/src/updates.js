@@ -107,7 +107,8 @@ function manualSteps(i) {
       <li>Quittez Glose et glissez la nouvelle Glose dans <b>Applications</b>, en choisissant « Remplacer ».</li>
       <li>Ouvrez Glose. Si macOS la bloque : cliquez <b>Terminé</b>, ouvrez <b>Réglages Système › Confidentialité et sécurité</b>, et en bas cliquez <b>Ouvrir quand même</b> (le mot de passe du Mac est demandé). Cela revient à chaque version complète, tant que Glose n’est pas signée par Apple.</li>`;
 }
-/* 4.2 : version complète téléchargée, vérifiée (empreinte et signature) et décompressée par Glose dans Téléchargements ;
+/* 4.2 : version complète téléchargée, vérifiée (empreinte et signature), décompressée dans Téléchargements (ou image disque
+   ouverte, sur Mac) ; ce que Glose a déposé part à la corbeille au premier lancement de la nouvelle version ;
    l'utilisateur la glisse à la place de l'ancienne. Rien n'est remplacé sans lui. */
 let fullProgressBound = false;
 function showFullAssisted(info, i, head, later, bindLater) {
@@ -120,8 +121,9 @@ function showFullAssisted(info, i, head, later, bindLater) {
       ${head}
     </div>
     <div id="upFull">
-      <p class="small">Glose la télécharge depuis GitHub, vérifie qu’elle vient bien de Glose et la range dans <b>Téléchargements</b>. Vous n’aurez plus qu’à la glisser à la place de l’ancienne.</p>
-      ${win ? '' : '<p class="small muted">Si macOS demande l’accès au dossier Téléchargements, cliquez <b>Autoriser</b> (sinon, Glose la range dans son propre dossier).</p>'}
+      ${!win && info.full.dmg ? '<p class="small">Glose la télécharge depuis GitHub, vérifie qu’elle vient bien de Glose et ouvre sa fenêtre d’installation : vous n’aurez plus qu’à la glisser sur Applications. Rien ne traîne ensuite : Glose efface ce qu’elle a téléchargé dès que la nouvelle version est ouverte.</p>'
+        : `<p class="small">Glose la télécharge depuis GitHub, vérifie qu’elle vient bien de Glose et la range dans <b>Téléchargements</b>. Vous n’aurez plus qu’à la glisser à la place de l’ancienne ; une fois la nouvelle version ouverte, Glose met ce dossier à la corbeille.</p>
+      ${win ? '' : '<p class="small muted">Si macOS demande l’accès au dossier Téléchargements, cliquez <b>Autoriser</b> (sinon, Glose la range dans son propre dossier).</p>'}`}
       <p class="small muted">Vos projets et vos réglages ne changent pas. Vous pouvez continuer à travailler pendant le téléchargement.</p>
       <div class="btnrow"><button class="btn primary" id="upFullGo">Télécharger et vérifier</button>${later}</div>
     </div>`, m => {
@@ -164,12 +166,12 @@ function showFullAssisted(info, i, head, later, bindLater) {
         await after();
       }; };
       if (r.dmg) {   // Mac, image disque : sa fenêtre « glissez sur Applications » est ouverte
-        box.innerHTML = `<p class="small" role="status"><b>Glose ${esc(r.version)} est prête</b>, vérifiée. Sa fenêtre d’installation est ouverte (image disque « ${esc(folderName)} »${r.where === 'reglages' ? ', rangée dans un dossier de Glose car l’accès à Téléchargements a été refusé' : ', dans Téléchargements'}).</p>
+        box.innerHTML = `<p class="small" role="status"><b>Glose ${esc(r.version)} est prête</b>, vérifiée. Sa fenêtre d’installation est ouverte (image disque « ${esc(folderName)} »).</p>
           ${warnPlace}
           <ol class="small">
             ${quitStep}
             ${macDir ? `<li>Dans la fenêtre « Glose ${esc(r.version)} », glissez Glose dans le dossier où se trouve l’actuelle (<code>${esc(macDir)}</code>) et choisissez <b>Remplacer</b>.</li>` : `<li>Dans la fenêtre « Glose ${esc(r.version)} », glissez Glose sur <b>Applications</b> et choisissez <b>Remplacer</b>.${cur.writable === false ? ' Le Finder demande alors le mot de passe du Mac.' : ''}</li>`}
-            <li>Ouvrez Glose${macDir ? '' : ' depuis Applications'} : c’est la ${esc(r.version)}. Glose éjecte elle-même l’image disque peu après.</li>
+            <li>Ouvrez Glose${macDir ? '' : ' depuis Applications'} : c’est la ${esc(r.version)}. Elle éjecte et efface l’image disque d’elle-même peu après.</li>
           </ol>
           <div class="btnrow">${quitBtns}<button class="btn" id="upShow">Montrer la fenêtre d’installation</button></div>`;
         const quit = async () => { if (P) await closeProject(true); NATIVE.quitApp(); };

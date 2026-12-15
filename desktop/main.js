@@ -184,7 +184,7 @@ const lc = s => process.platform === 'win32' ? s.toLowerCase() : s;
 function inside(p, root) { p = lc(p); root = lc(root); return p === root || p.startsWith(root.endsWith(path.sep) ? root : root + path.sep); }
 /* fichiers de l'enveloppe dans le dossier de réglages : l'interface (même un correctif) ne peut ni les écrire ni les
    supprimer. Sinon elle pourrait par exemple révoquer la clé de signature ou s'autoriser de nouveaux dossiers. */
-const SHELL_FILES = ['interface', 'cles-revoquees.json', 'canal.json', 'acces-autorises.json', 'fenetre.json', 'Nouvelle version', 'ia', 'ia-redaction.json', 'tessdata-lstm'];
+const SHELL_FILES = ['interface', 'cles-revoquees.json', 'canal.json', 'telechargements.json', 'acces-autorises.json', 'fenetre.json', 'Nouvelle version', 'ia', 'ia-redaction.json', 'tessdata-lstm'];
 const ci = s => process.platform === 'linux' ? s : s.toLowerCase();   // macOS et Windows : casse ignorée par défaut
 function shellOwned(r) {
   const real = p => { try { return fs.realpathSync(p); } catch { try { return path.join(fs.realpathSync(path.dirname(p)), path.basename(p)); } catch { return p; } } };
