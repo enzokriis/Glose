@@ -100,7 +100,7 @@ const msg = e => String(e).replace(/^Error invoking remote method '[^']+': (Erro
     await t('claude', () => NATIVE.writeAtomic(ud + '/claude/essai.txt', 'ok'));
     await t('lire', () => NATIVE.readFile(ud + '/canal.json'));
     return r;
-  }, UD);
+  }, await a.evaluate(({ app }) => app.getPath('userData').replace(/\\/g, '/')));   // macOS : /private/tmp, comme le voit l'enveloppe
   T(prot.revoc === 'refusé' && prot.acces === 'refusé' && prot.ui === 'refusé' && prot.uiRm === 'refusé' && prot.detour === 'refusé' && prot.claude === 'permis' && prot.lire === 'permis' && !fs.existsSync(UD + '/cles-revoquees.json'), 'l’interface ne peut pas modifier les fichiers de l’enveloppe (révocation, dossiers autorisés, correctifs)', prot);
   // liens externes : ceux de Glose s'ouvrent, les autres demandent d'abord ; jamais file:
   await a.evaluate(({ dialog, shell }) => { global.__dlg = 0; global.__open = []; dialog.showMessageBox = async () => { global.__dlg++; return { response: 1 }; }; shell.openExternal = async u => { global.__open.push(u); }; });
