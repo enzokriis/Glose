@@ -48,37 +48,76 @@ async function extract(zip, dest) {
   } else await run('unzip', ['-q', '-o', zip, '-d', dest]);   // Linux : tests seulement
 }
 
-/* un dossier libre : « Glose 4.3.0 », sinon « Glose 4.3.0 (2) »… */
+/* un dossier libre : « Glose 4.3.0 », sinon « Glose 4.3.0 (2) »… ; créé tout de suite (c'est là que macOS demande
+   l'accès au dossier Téléchargements, avant le téléchargement plutôt qu'après) */
 async function freeDir(parent, name) {
-  for (let i = 1; i < 100; i++) { const d = path.join(parent, i === 1 ? name : `${name} (${i})`); if (!fs.existsSync(d)) return d; }
-  throw new Error('trop de dossiers « ' + name + ' » dans Téléchargements');
+  await fsp.mkdir(parent, { recursive: true });
+  for (let i = 1; i < 100; i++) {
+    const d = path.join(parent, i === 1 ? name : `${name} (${i})`);
+    try { await fsp.mkdir(d); return d; } catch (e) { if (e.code !== 'EEXIST') throw e; }
+  }
+  throw new Error('trop de dossiers « ' + name + ' » dans ' + parent);
+}
+/* repli quand Téléchargements est refusé (macOS : « Ne pas autoriser » à la demande d'accès ; dossier en lecture seule) :
+   un dossier des réglages de Glose, que le Finder ou l'Explorateur montre de la même façon */
+const FALLBACK = () => path.join(app.getPath('userData'), 'Nouvelle version');
+const DENIED = e => ['EPERM', 'EACCES', 'EROFS'].includes(e && e.code);
+async function destination(version) {
+  const name = `Glose ${version}`;
+  try { return { dir: await freeDir(app.getPath('downloads'), name), where: 'downloads' }; }
+  catch (e) { if (!DENIED(e)) throw e; }
+  return { dir: await freeDir(FALLBACK(), name), where: 'reglages' };
+}
+/* les versions déjà installées ne servent plus : on vide le dossier de repli au démarrage (jamais Téléchargements) */
+async function tidyFallback(vcmp) {
+  let names = []; try { names = await fsp.readdir(FALLBACK()); } catch { return; }
+  for (const n of names) { const m = /^Glose (\d+\.\d+\.\d+)( \(\d+\))?$/.exec(n); if (m && vcmp(m[1], app.getVersion()) <= 0) await fsp.rm(path.join(FALLBACK(), n), { recursive: true, force: true }).catch(() => { }); }
 }
 
-/* ctx : { offer() → description vérifiée de l'archive pour cet ordinateur (ou erreur), download, send(canal, valeur) } */
+/* place libre : l'archive (dossier temporaire), puis l'application décompressée (environ 3 fois l'archive).
+   Les tests (application non empaquetée) peuvent simuler un disque plein avec GLOSE_TEST_FREE_BYTES. */
+async function freeBytes(dir) {
+  if (!app.isPackaged && process.env.GLOSE_TEST_FREE_BYTES) return Number(process.env.GLOSE_TEST_FREE_BYTES);
+  if (!fsp.statfs) return Infinity;
+  try { const s = await fsp.statfs(dir); return s.bavail * s.bsize; } catch { return Infinity; }
+}
+async function checkSpace(size, tmpDir, destDir) {
+  const go = n => (Math.ceil(n / 1e8) / 10).toLocaleString('fr-FR') + ' Go';
+  const same = (() => { try { return fs.statSync(tmpDir).dev === fs.statSync(destDir).dev; } catch { return true; } })();
+  const needDest = 3 * size + 50e6 + (same ? size : 0), freeDest = await freeBytes(destDir);
+  if (freeDest < needDest) throw new Error(`espace disque insuffisant : il faut environ ${go(needDest)} de libre, il reste ${go(freeDest)}`);
+  if (!same) { const freeTmp = await freeBytes(tmpDir); if (freeTmp < size + 50e6) throw new Error(`espace insuffisant sur le disque système : il faut environ ${go(size + 50e6)} de libre, il reste ${go(freeTmp)}`); }
+}
+
+/* ctx : { vcmp(a, b), offer() → description vérifiée de l'archive pour cet ordinateur (ou erreur), download, send(canal, valeur) } */
 function register(ipcMain, safe, ctx) {
   let job = null, last = null;
+  if (ctx.vcmp) setTimeout(() => tidyFallback(ctx.vcmp), 20e3);
   ipcMain.handle('fullDownload', safe(async () => {
     if (job) throw new Error('un téléchargement est déjà en cours');
     const e = await ctx.offer();
     const ac = new AbortController(); job = ac;
     const tmp = path.join(os.tmpdir(), `Glose-${e.version}-${process.pid}-${Date.now()}.zip`);
     const progress = p => ctx.send('fullProgress', { version: e.version, ...p });
+    let dest = null, ok = false;
     try {
+      const d = await destination(e.version); dest = d.dir;
+      await checkSpace(e.size, os.tmpdir(), dest);
       progress({ step: 'download', got: 0, total: e.size });
       let lastSent = 0;
       const r = await ctx.download(e.url, { toFile: tmp, max: e.size, expect: e.size, signal: ac.signal, onBytes: n => { if (Date.now() - lastSent > 200 || n === e.size) { lastSent = Date.now(); progress({ step: 'download', got: n, total: e.size }); } } });
       if (r.size !== e.size || r.sha256 !== e.sha256) throw new Error('l’archive reçue ne correspond pas à l’empreinte publiée');
       progress({ step: 'extract' });
-      const dest = await freeDir(app.getPath('downloads'), `Glose ${e.version}`);
       try { await extract(tmp, dest); }
-      catch (x) { await fsp.rm(dest, { recursive: true, force: true }).catch(() => { }); throw new Error('décompression impossible : ' + x.message); }
-      if (!fs.existsSync(expectedExe(dest))) { await fsp.rm(dest, { recursive: true, force: true }).catch(() => { }); throw new Error('l’archive ne contient pas l’application attendue'); }
-      last = expected(dest);
+      catch (x) { throw new Error(x.code === 'ENOSPC' || /space|espace/i.test(x.message) ? 'espace disque insuffisant pour décompresser la nouvelle version' : 'décompression impossible : ' + x.message); }
+      if (!fs.existsSync(expectedExe(dest))) throw new Error('l’archive ne contient pas l’application attendue');
+      last = expected(dest); ok = true;
       progress({ step: 'done' });
       shell.showItemInFolder(last);
-      return { version: e.version, folder: dest, app: last, current: appLocation() };
+      return { version: e.version, folder: dest, where: d.where, app: last, current: appLocation() };
     } finally {
       job = null; fsp.rm(tmp, { force: true }).catch(() => { });
+      if (!ok && dest) await fsp.rm(dest, { recursive: true, force: true }).catch(() => { });
     }
   }));
   ipcMain.handle('fullCancel', safe(async () => { if (job) job.abort(); return !!job; }));

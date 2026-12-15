@@ -334,6 +334,7 @@ require('./ia/gestion').register(ipcMain, safe, (ch, v) => { if (win && !win.isD
 
 /* ---------- version complète : téléchargement assisté (4.2) ---------- */
 COMPLETE.register(ipcMain, safe, {
+  vcmp,
   offer: async () => { const f = fullOf(await fetchSheet()); if (!f) throw new Error('aucune version complète vérifiable pour cet ordinateur'); return f; },
   download: RESEAU.download,
   send: (ch, v) => { if (win && !win.isDestroyed()) win.webContents.send(ch, v); },

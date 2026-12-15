@@ -127,6 +127,19 @@ const msg = e => String(e).replace(/^Error invoking remote method '[^']+': (Erro
   await w.evaluate(() => closeModal());
   publish(V, { nosig: true });
   T(!(await w.evaluate(() => NATIVE.checkUpdate())).full, 'archive non signée : pas de téléchargement assisté');
+  // disque presque plein : refusé avant de télécharger, message clair, rien n'est laissé
+  publish(V); hits.length = 0;
+  await a.evaluate(() => { process.env.GLOSE_TEST_FREE_BYTES = String(2e6); });
+  const e3d = await w.evaluate(() => NATIVE.fullDownload().then(() => 'accepté', e => e.message)).then(msg);
+  await a.evaluate(() => { delete process.env.GLOSE_TEST_FREE_BYTES; });
+  T(/espace disque insuffisant/.test(e3d) && / Go/.test(e3d) && !hits.includes('/full.zip') && dlDirs().length === before, 'disque presque plein : refusé avant le téléchargement, avec la place nécessaire', { e3d, hits });
+  // Téléchargements refusé (macOS : « Ne pas autoriser ») : la nouvelle version va dans un dossier de Glose
+  if (!PLAT.startsWith('win32') && process.getuid?.() !== 0) {   // Windows ignore chmod ; root (conteneur) écrit partout
+    fs.chmodSync(DL, 0o555);
+    const r3e = await w.evaluate(() => NATIVE.fullDownload().then(r => r, e => ({ err: e.message })));
+    fs.chmodSync(DL, 0o755);
+    T(r3e.where === 'reglages' && r3e.folder === path.join(UD, 'Nouvelle version', `Glose ${V}`) && fs.existsSync(path.join(r3e.folder, exe)) && dlDirs().length === before, 'Téléchargements refusé : la version est déposée dans le dossier de Glose', r3e);
+  }
 
   // 4. champ libre de la fiche : filtré
   publish(V, { extra: { taille_mac: 135e6, message: 'x'.repeat(5000), liste: ['a', 2, 'b', { c: 1 }], objet: { a: 1 }, 'mauvaise clé': 1, fn: 'ok', inf: Infinity } });

@@ -119,6 +119,7 @@ function showFullAssisted(info, i, head, later, bindLater) {
     ${head}
     <div id="upFull">
       <p class="small">Glose télécharge la nouvelle version depuis GitHub, vérifie qu’elle est bien signée par Glose, puis la dépose dans votre dossier <b>Téléchargements</b>. Vous la mettez ensuite à la place de l’ancienne d’un glisser-déposer : ${win ? 'Windows' : 'macOS'} ne devrait plus afficher d’avertissement à l’ouverture.</p>
+      ${win ? '' : '<p class="small muted">Si macOS demande que Glose accède au dossier Téléchargements, cliquez <b>Autoriser</b>. Sinon, Glose la dépose dans son propre dossier et vous le montre.</p>'}
       <p class="small muted">Vous pouvez continuer à travailler pendant le téléchargement. Vos projets, vos réglages et le modèle d’assistance ne bougent pas.</p>
       <div class="btnrow"><button class="btn primary" id="upFullGo">Télécharger et vérifier</button>${later}</div>
     </div>`, m => {
@@ -134,18 +135,23 @@ function showFullAssisted(info, i, head, later, bindLater) {
     const ready = r => {
       const cur = r.current || loc;
       const warnPlace = !win && (cur.translocated || cur.inDownloads) ? `<p class="small warnbox">La Glose que vous utilisez n’est pas dans <b>Applications</b>${cur.translocated ? ' (macOS la fait tourner depuis un emplacement provisoire)' : ''} : glissez la nouvelle directement dans <b>Applications</b>, puis supprimez l’ancienne.</p>` : '';
-      box.innerHTML = `<p class="small"><b>Glose ${esc(r.version)} est prête</b>, vérifiée, dans Téléchargements › « ${esc(String(r.folder).split(/[\\/]/).pop())} ». ${win ? 'L’Explorateur' : 'Le Finder'} vient de l’afficher.</p>
+      // Mac rangée ailleurs que dans Applications (dossier Applications personnel, autre dossier) : on nomme ce dossier-là
+      const macDir = !win && !cur.translocated && !cur.inDownloads && cur.inApplications === false && cur.parent ? cur.parent : null;
+      const folderName = String(r.folder).split(/[\\/]/).pop();
+      const where = r.where === 'reglages' ? `dans un dossier de Glose (« ${esc(folderName)} »), car l’accès à Téléchargements a été refusé` : `dans Téléchargements › « ${esc(folderName)} »`;
+      box.innerHTML = `<p class="small"><b>Glose ${esc(r.version)} est prête</b>, vérifiée, ${where}. ${win ? 'L’Explorateur' : 'Le Finder'} vient de l’afficher.</p>
         ${warnPlace}
         <ol class="small">${win ? `
           <li>Enregistrez votre travail et cliquez <b>Quitter Glose</b> ci-dessous.</li>
-          <li>Remplacez votre dossier « Glose » actuel${cur.parent ? ` (dans <code>${esc(cur.parent)}</code>)` : ''} par le nouveau dossier « Glose ». Vos raccourcis continuent de fonctionner.</li>
+          <li>Glissez le nouveau dossier « Glose » dans le dossier qui contient l’actuel${cur.parent ? ` (<code>${esc(cur.parent)}</code>, que Glose ouvre en quittant)` : ''}. Windows propose de remplacer des fichiers : choisissez <b>Remplacer les fichiers dans la destination</b>.${cur.writable === false ? ' Windows demandera aussi une autorisation d’administrateur : cliquez <b>Continuer</b>.' : ''} Vos raccourcis continuent de fonctionner.</li>
           <li>Ouvrez Glose : c’est la ${esc(r.version)}.</li>` : `
           <li>Enregistrez votre travail et cliquez <b>Quitter Glose</b> ci-dessous.</li>
-          <li>Dans la fenêtre du Finder, glissez la nouvelle Glose dans <b>Applications</b> et choisissez « Remplacer ».</li>
-          <li>Ouvrez Glose depuis Applications : c’est la ${esc(r.version)}.</li>`}
+          ${macDir ? `<li>Dans la fenêtre du Finder, glissez la nouvelle Glose dans le dossier où se trouve l’actuelle (<code>${esc(macDir)}</code>) et choisissez <b>Remplacer</b>.</li>
+          <li>Ouvrez Glose depuis ce dossier : c’est la ${esc(r.version)}.</li>` : `<li>Dans la fenêtre du Finder, glissez la nouvelle Glose sur <b>Applications</b>, dans la colonne de gauche, et choisissez <b>Remplacer</b>.${cur.writable === false ? ' Le Finder demande alors le mot de passe du Mac.' : ''}</li>
+          <li>Ouvrez Glose depuis Applications : c’est la ${esc(r.version)}.</li>`}`}
         </ol>
         <div class="btnrow"><button class="btn primary" id="upQuit">Quitter Glose</button><button class="btn" id="upShow">Montrer la nouvelle version</button>${win ? '<button class="btn ghost" id="upShowCur">Montrer l’actuelle</button>' : ''}</div>`;
-      $('#upQuit', box).onclick = async () => { if (P) await closeProject(true); NATIVE.quitApp(); };
+      $('#upQuit', box).onclick = async () => { if (P) await closeProject(true); if (win) await NATIVE.appReveal().catch(() => { }); NATIVE.quitApp(); };   // Windows : les deux dossiers ouverts, prêts pour le glisser
       $('#upShow', box).onclick = () => NATIVE.fullReveal();
       if (win) $('#upShowCur', box).onclick = () => NATIVE.appReveal();
     };
