@@ -24,7 +24,8 @@ show_status_bar = False; show_tab_view = False; show_toolbar = False; show_pathb
 icon_size = 128
 text_size = 13
 icon_locations = {'Glose.app': (170, 200), 'Applications': (490, 200)}
-hide_extensions = ['Glose.app']
+# pas de hide_extensions : il pose un drapeau Finder (com.apple.FinderInfo) sur Glose.app, que
+# codesign --strict refuse (« detritus ») ; le Finder masque déjà « .app » par défaut.
 PY
 rm -f "$OUT"
 "$T/venv/bin/dmgbuild" -s "$T/reglages.py" -D app="$APP" -D fond="$T/fond.tiff" "Glose $V" "$OUT"
