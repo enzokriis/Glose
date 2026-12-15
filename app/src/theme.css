@@ -365,7 +365,7 @@
 :root.opaque #left,:root.opaque .navbtns,:root.opaque .tgroup,:root.opaque .pal{background:var(--side)}
 :root.opaque #pop,:root.opaque .legpop,:root.opaque .ctxmenu,:root.opaque .cmenu{background:var(--solid);-webkit-backdrop-filter:none;backdrop-filter:none}
 :root.opaque #app,:root.opaque #start{background-color:var(--window)}
-@media (prefers-reduced-motion:reduce){ :root *{animation:none!important;transition:none!important} }
+/* animations : le réglage « Animations » décide (html.nomotion, posé par prefs.js ; « Comme le système » suit macOS) */
 /* titres-liens (livre de codes, tableaux) : encre, pas rouge */
 :root .cbh h3 a.lnk,:root [data-cbcode]{color:var(--ink)!important}
 :root .cbh h3 a.lnk:hover,:root [data-cbcode]:hover{color:var(--rub)!important}
@@ -512,6 +512,32 @@
 :root #net{max-height:calc(100vh - 290px);min-height:360px}
 :root .node text{font-size:calc(12px * var(--nk,1));stroke-width:calc(3px * var(--nk,1))}
 :root .node circle{stroke-width:calc(2.5px * var(--nk,1))}
+
+/* ───────── mouvement (lot 6) : le texte ne bouge pas, l'encre bouge ─────────
+   Une courbe, trois durées. La source reste immobile ; seules les annotations
+   bougent, et seulement quand elles changent. On n'anime ni les changements de
+   vue, ni les compteurs, ni les listes en cascade : l'outil doit répondre tout de suite. */
+:root{--e-out:cubic-bezier(.2,.7,.2,1);--d-1:.09s;--d-2:.16s;--d-3:.32s}
+:root #modal[style*="flex"],:root #dlg[style*="flex"]{animation:gFade var(--d-2) var(--e-out)}
+:root #modal .mbox,:root #dlg .dbox,:root #pop[style*="block"],:root #palette[style*="flex"] > *{animation:gIn var(--d-2) var(--e-out)}
+:root .ctxmenu,:root .findbar{animation:gMenu var(--d-1) var(--e-out)}
+:root .legpop{animation:g4pop var(--d-2) var(--e-out)}
+:root .cnode.enter{animation:gSlide var(--d-2) var(--e-out) both}
+/* coder : le surligneur passe ligne après ligne (durée et décalage posés par flashRange), puis la bande se dépose */
+:root .ptext span.justcoded{animation:gInk var(--ink-d,.32s) var(--ink-e,linear) var(--ink-t,0s) both;background-color:transparent!important;box-shadow:none!important;
+  background-image:linear-gradient(color-mix(in srgb,var(--fl,var(--hc,var(--ink))) 23%,transparent),color-mix(in srgb,var(--fl,var(--hc,var(--ink))) 23%,transparent)),linear-gradient(var(--fl,var(--hc,var(--ink))),var(--fl,var(--hc,var(--ink))));
+  background-repeat:no-repeat;background-position:0 0,0 100%}
+@keyframes gInk{from{background-size:0% 100%,0% 2px}to{background-size:100% 100%,100% 2px}}
+:root .stripes .seg.grow{animation:gGrow .24s var(--e-out) var(--ink-t,0s) both;transform-origin:top}
+@keyframes gGrow{from{transform:scaleY(0)}to{transform:none}}
+/* retrouver : un trait brique désigne le passage, puis s'efface (statique si les animations sont coupées) */
+:root .para.flash{background:none}
+:root .para.flash .pn{position:relative}
+:root .para.flash .pn::after{content:"";position:absolute;right:0;top:6px;height:var(--ph,60px);width:2px;border-radius:1px;background:var(--rub);transform-origin:top;animation:gMark 1.8s var(--e-out) both}
+@keyframes gMark{0%{transform:scaleY(0);opacity:1}18%{transform:none;opacity:1}75%{opacity:1}100%{transform:none;opacity:0}}
+/* statut « Traitée » : posé, sans rebond */
+:root .dst.justdone{animation:gSet .26s var(--e-out)}
+@keyframes gSet{from{transform:scale(.8);opacity:.4}to{transform:none;opacity:1}}
 
 /* ───────── contraste augmenté (Réglages › Général › Contraste ; désactivé par défaut) ─────────
    Visé : texte au niveau AAA des WCAG (7:1, 4,5:1 pour les titres), contours des contrôles et

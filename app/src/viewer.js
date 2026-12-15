@@ -125,7 +125,7 @@ function renderViewer() {
   if (UI.flash) {
     const f = UI.flash; UI.flash = null;
     const el = $(`#doc .para[data-i="${f.p}"]`);
-    if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); }
+    if (el) { el.scrollIntoView({ block: 'center' }); markPara(el); }
     if (f.start != null) selectOffsets(f.start, f.end, doc.id);
   } else if (!restoreAnchor(sc, $('#doc'), anc1)) sc.scrollTop = keep;
   if (sc2 && !restoreAnchor(sc2, $('#doc2'), anc2)) sc2.scrollTop = keep2;

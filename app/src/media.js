@@ -92,7 +92,7 @@ function markPlaying(docId, t, playing) {
   if (i < 0) return;
   const el = $(`.para[data-i="${i}"]`, art); if (!el) return;
   el.classList.add('playing');
-  if (MP.follow && playing && Date.now() - MP.scrolledAt > 4000) el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  if (MP.follow && playing && Date.now() - MP.scrolledAt > 4000) el.scrollIntoView({ block: 'center', behavior: motionOK() ? 'smooth' : 'auto' });
 }
 function mpToggle(docId) { const m = MEDIA.get(docId); if (!m) return; if (m.paused) m.play().catch(err => toast('Lecture impossible : ' + err.message, 'err')); else m.pause(); }
 function mpSkip(docId, s) { const m = MEDIA.get(docId); if (!m) return; m.currentTime = Math.max(0, Math.min((m.duration || 1e9) - 0.1, m.currentTime + s)); }
