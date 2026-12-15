@@ -115,7 +115,8 @@ function lpResumeLink() {
   const d = docById(best.id), s = best.s;
   const where = [s.o != null ? '§ ' + (s.n || paraIndexAt(d, Math.min(s.o, d.text.length)) + 1) : '', d.media && s.t ? fmtT(s.t) : ''].filter(Boolean).join(' · ');
   const b = document.createElement('button'); b.className = 'btn lp-resume';
-  b.innerHTML = `Reprendre la lecture : <b>${esc(d.name)}</b>${where ? ` <span class="muted">${where}</span>` : ''}`;
+  b.title = d.name;
+  b.innerHTML = `<span>Reprendre la lecture&nbsp;:</span><b>${esc(d.name)}</b>${where ? `<span class="muted">${where}</span>` : ''}`;
   b.onclick = () => openDoc(d.id);
   box.appendChild(b);
 }

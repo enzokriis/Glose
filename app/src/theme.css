@@ -678,9 +678,10 @@
 }
 
 /* page d'accueil du projet : reprendre la dernière lecture */
-.empty-center .lp-resume{margin-top:22px;max-width:100%;display:inline-flex;gap:6px;align-items:baseline;white-space:nowrap}
-.empty-center .lp-resume b{font-weight:600;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.empty-center .lp-resume .muted{color:var(--ink2);font-variant-numeric:tabular-nums}
+.empty-center .lp-resume{margin-top:22px;max-width:100%;align-items:center;gap:5px;white-space:nowrap;line-height:1}
+.empty-center .lp-resume>span{flex:none}
+.empty-center .lp-resume b{font-weight:600;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
+.empty-center .lp-resume .muted{color:var(--ink2);font-variant-numeric:tabular-nums;margin-left:2px}
 
 /* copie hors de l'ordinateur (fenêtre des sauvegardes) : un bloc posé, filet rubriqué quand la copie date de plus d'une semaine */
 .cpblock{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin:4px 0 14px;padding:10px 14px;border:1px solid var(--line);border-left:3px solid var(--line2);border-radius:8px;background:var(--card)}
