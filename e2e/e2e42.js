@@ -124,13 +124,16 @@ const msg = e => String(e).replace(/^Error invoking remote method '[^']+': (Erro
   // 2. la fenêtre de mise à jour : télécharger, vérifier, décompresser dans Téléchargements
   await w.evaluate(() => checkUpdates(true)); await w.waitForSelector('#upFullGo', { timeout: 15000 });
   const m2 = await w.evaluate(() => document.querySelector('#modal .upkind')?.textContent);
-  T(/vérifie pour vous/.test(m2) && /\b1 Mo|\b2 Mo/.test(m2), 'la fenêtre propose « Télécharger et vérifier », avec la taille de la fiche', m2);
+  T(/vérifie pour vous/.test(m2) && /(^|\D)[12] Mo/.test(m2), 'la fenêtre propose « Télécharger et vérifier », avec la taille de la fiche', m2);
   await w.click('#upFullGo');
   await w.waitForSelector('#upQuit', { timeout: 60000 }).catch(() => { });
   const r2 = await w.evaluate(() => document.getElementById('upFull')?.textContent || '');
   const d2 = dlDirs();
   const exe = PLAT.startsWith('darwin') ? 'Glose.app/Contents/MacOS/Glose' : PLAT.startsWith('win32') ? 'Glose/Glose.exe' : 'Glose/Glose.exe';
   T(/est prête/.test(r2) && d2.includes(`Glose ${V}`) && fs.existsSync(path.join(DL, `Glose ${V}`, exe)), 'la nouvelle version est téléchargée, vérifiée et décompressée dans Téléchargements', { r2, d2 });
+  const ui2 = await w.evaluate(() => ({ title: document.getElementById('mTitle')?.textContent, intro: document.getElementById('upIntro')?.hidden, role: document.querySelector('#modal .mbox')?.getAttribute('role'), guide: /Installer Glose/.test(document.getElementById('upFull')?.textContent || '') }));
+  const guideFile = path.join(DL, `Glose ${V}`, `Installer Glose ${V}.txt`);
+  T(/prête/.test(ui2.title) && ui2.intro === true && ui2.role === 'dialog' && ui2.guide && fs.existsSync(guideFile) && /Remplacer/.test(fs.readFileSync(guideFile, 'utf8')), 'version prête : titre à jour, consignes aussi dans un fichier à côté de la nouvelle version', ui2);
   T(fs.readdirSync(os.tmpdir()).every(f => !f.startsWith(`Glose-${V}-`)), 'l’archive temporaire est supprimée');
   if (PLAT.startsWith('darwin')) {
     const q = require('child_process').spawnSync('xattr', ['-p', 'com.apple.quarantine', path.join(DL, `Glose ${V}`, 'Glose.app')]).status;
@@ -146,6 +149,11 @@ const msg = e => String(e).replace(/^Error invoking remote method '[^']+': (Erro
   publish(V, { serve: Buffer.concat([ARCHIVE.subarray(0, 1000), Buffer.from('X'), ARCHIVE.subarray(1001)]) });
   const e3 = await w.evaluate(() => NATIVE.fullDownload().then(() => 'accepté', e => e.message)).then(msg);
   T(/empreinte/.test(e3) && dlDirs().length === before, 'archive altérée en route : refusée, rien n’est décompressé', e3);
+  await w.evaluate(() => checkUpdates(true)); await w.waitForSelector('#upFullGo', { timeout: 15000 }); await w.click('#upFullGo');
+  await w.waitForSelector('#upFullBrowser', { timeout: 30000 }).catch(() => { });
+  const f3 = await w.evaluate(() => ({ title: document.getElementById('mTitle')?.textContent, txt: document.getElementById('upFull')?.textContent || '', steps: document.querySelectorAll('#upFull details li').length }));
+  T(/n’a pas abouti/.test(f3.title) && /Rien n’a été installé/.test(f3.txt) && /pas identique/.test(f3.txt) && f3.steps >= 3, 'échec : titre explicite, « rien n’a été installé », étapes manuelles dans la même fenêtre', f3);
+  await w.evaluate(() => closeModal());
   publish(V, { serve: Buffer.concat([ARCHIVE, Buffer.from('en trop')]) });
   const e3b = await w.evaluate(() => NATIVE.fullDownload().then(() => 'accepté', e => e.message)).then(msg);
   T(/taille|gros/.test(e3b) && dlDirs().length === before, 'archive plus grosse qu’annoncé : refusée', e3b);

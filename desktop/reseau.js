@@ -2,7 +2,8 @@
 // Réseau de Glose (4.2).
 // - L'interface (la fenêtre, ses correctifs) n'a aucun accès au réseau : toute requête http, https, ws ou ftp qu'elle
 //   ferait est annulée, et un mandataire inexistant ferme les autres voies (WebRTC). Même un correctif d'interface
-//   compromis ne pourrait donc rien envoyer de vos entretiens sur Internet.
+//   compromis n'aurait donc pas de voie directe vers Internet (les liens vers d'autres sites demandent confirmation,
+//   voir openOut dans main.js).
 // - Seule l'enveloppe télécharge, et seulement des fichiers publics de Glose : fiche des versions, correctifs, version
 //   complète, modèle d'assistance. Elle passe par une session à part, en mémoire, sans cookies gardés.
 // - Les adresses file:// vers un autre ordinateur (partage réseau) sont refusées hors des dossiers ouverts dans Glose.

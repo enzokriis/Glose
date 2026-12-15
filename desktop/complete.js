@@ -89,6 +89,30 @@ async function checkSpace(size, tmpDir, destDir) {
   if (!same) { const freeTmp = await freeBytes(tmpDir); if (freeTmp < size + 50e6) throw new Error(`espace insuffisant sur le disque système : il faut environ ${go(size + 50e6)} de libre, il reste ${go(freeTmp)}`); }
 }
 
+/* consignes d'installation, en texte simple (CRLF sous Windows pour le Bloc-notes ancien) */
+function guideText(v, cur) {
+  const L = isWin ? [
+    `Installer Glose ${v} (Windows)`, '',
+    `Cette nouvelle version a été téléchargée et vérifiée par Glose : elle vient bien de Glose et n'a pas été modifiée.`, '',
+    '1. Quittez Glose (menu Fichier › Quitter) si elle est encore ouverte.',
+    `2. Glissez le dossier « Glose » qui est à côté de ce fichier dans le dossier qui contient l'actuel :`,
+    `   ${cur.parent}`,
+    '   Windows propose de remplacer des fichiers : choisissez « Remplacer les fichiers dans la destination ».',
+    `3. Ouvrez Glose : c'est la ${v}. Vos raccourcis continuent de fonctionner.`, '',
+    'Vos projets et vos réglages ne changent pas. Vous pourrez supprimer ce dossier une fois Glose ouverte.',
+  ] : [
+    `Installer Glose ${v} (Mac)`, '',
+    `Cette nouvelle version a été téléchargée et vérifiée par Glose : elle vient bien de Glose et n'a pas été modifiée.`, '',
+    '1. Quittez Glose (Glose › Quitter Glose) si elle est encore ouverte.',
+    cur.inApplications || cur.translocated || cur.inDownloads
+      ? `2. Glissez la Glose qui est à côté de ce fichier sur « Applications », dans la colonne de gauche du Finder, et choisissez « Remplacer ».`
+      : `2. Glissez la Glose qui est à côté de ce fichier dans le dossier où se trouve l'actuelle (${cur.parent}) et choisissez « Remplacer ».`,
+    `3. Ouvrez Glose : c'est la ${v}.`, '',
+    'Vos projets et vos réglages ne changent pas. Vous pourrez mettre ce dossier à la corbeille une fois Glose ouverte.',
+  ];
+  return L.join(isWin ? '\r\n' : '\n') + (isWin ? '\r\n' : '\n');
+}
+
 /* ctx : { vcmp(a, b), offer() → description vérifiée de l'archive pour cet ordinateur (ou erreur), download, send(canal, valeur) } */
 function register(ipcMain, safe, ctx) {
   let job = null, last = null;
@@ -111,10 +135,14 @@ function register(ipcMain, safe, ctx) {
       try { await extract(tmp, dest); }
       catch (x) { throw new Error(x.code === 'ENOSPC' || /space|espace|disk full|0x80070070/i.test(x.message) ? 'espace disque insuffisant pour décompresser la nouvelle version' : 'décompression impossible : ' + x.message); }
       if (!fs.existsSync(expectedExe(dest))) throw new Error('l’archive ne contient pas l’application attendue');
-      last = expected(dest); ok = true;
+      last = expected(dest);
+      // les consignes restent après avoir quitté Glose : un fichier texte à côté de la nouvelle version
+      const guide = path.join(dest, `Installer Glose ${e.version}.txt`);
+      await fsp.writeFile(guide, guideText(e.version, appLocation()), 'utf8').catch(() => { });
+      ok = true;
       progress({ step: 'done' });
       shell.showItemInFolder(last);
-      return { version: e.version, folder: dest, where: d.where, app: last, current: appLocation() };
+      return { version: e.version, folder: dest, where: d.where, app: last, current: appLocation(), guide: fs.existsSync(guide) ? guide : null };
     } finally {
       job = null; fsp.rm(tmp, { force: true }).catch(() => { });
       if (!ok && dest) await fsp.rm(dest, { recursive: true, force: true }).catch(() => { });

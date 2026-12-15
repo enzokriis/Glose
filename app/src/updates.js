@@ -74,7 +74,7 @@ async function checkUpdates(manual) {
     openModal(`Correctif Glose ${info.version}`, `
       <div class="upkind patch"><span class="upk">Correctif</span><span>S’installe en quelques secondes, sans retélécharger l’application (${mo} Mo).</span></div>
       ${head}
-      <p class="small muted">Glose enregistre et ferme votre projet, installe le correctif, puis redémarre : vous rouvrez le projet d’un clic. En cas de problème au démarrage, Glose revient de lui-même à la version actuelle.</p>
+      <p class="small muted">Glose enregistre et ferme votre projet, installe le correctif, puis redémarre : vous rouvrez le projet d’un clic. En cas de problème au démarrage, Glose revient d’elle-même à la version actuelle.</p>
       <div class="btnrow"><button class="btn primary" id="upPatch">Installer et relancer</button>${later}</div>`, m => {
       $('#upPatch', m).onclick = async e => {
         const b = e.currentTarget; b.disabled = true; b.textContent = 'Installation…';
@@ -115,20 +115,26 @@ function showFullAssisted(info, i, head, later, bindLater) {
   const loc = info.location || {};
   const browserUrl = (win ? info.url_win : i.arch === 'arm64' ? info.url_arm64 : info.url_x64) || info.page;
   openModal(`Glose ${info.version} est disponible`, `
-    <div class="upkind full"><span class="upk">Version complète</span><span>Elle modifie l’application elle-même (${mo} Mo). Glose la télécharge et la vérifie pour vous.</span></div>
-    ${head}
+    <div id="upIntro">
+      <div class="upkind full"><span class="upk">Version complète</span><span>${mo} Mo, à installer vous-même en deux minutes. Glose la télécharge et la vérifie pour vous.</span></div>
+      ${head}
+    </div>
     <div id="upFull">
-      <p class="small">Glose télécharge la nouvelle version depuis GitHub, vérifie qu’elle est bien signée par Glose, puis la dépose dans votre dossier <b>Téléchargements</b>. Vous la mettez ensuite à la place de l’ancienne d’un glisser-déposer : ${win ? 'Windows' : 'macOS'} ne devrait plus afficher d’avertissement à l’ouverture.</p>
-      ${win ? '' : '<p class="small muted">Si macOS demande que Glose accède au dossier Téléchargements, cliquez <b>Autoriser</b>. Sinon, Glose la dépose dans son propre dossier et vous le montre.</p>'}
-      <p class="small muted">Vous pouvez continuer à travailler pendant le téléchargement. Vos projets, vos réglages et le modèle d’assistance ne bougent pas.</p>
+      <p class="small">Glose la télécharge depuis GitHub, vérifie qu’elle vient bien de Glose et la range dans <b>Téléchargements</b>. Vous n’aurez plus qu’à la glisser à la place de l’ancienne.</p>
+      ${win ? '' : '<p class="small muted">Si macOS demande l’accès au dossier Téléchargements, cliquez <b>Autoriser</b> (sinon, Glose la range dans son propre dossier).</p>'}
+      <p class="small muted">Vos projets et vos réglages ne changent pas. Vous pouvez continuer à travailler pendant le téléchargement.</p>
       <div class="btnrow"><button class="btn primary" id="upFullGo">Télécharger et vérifier</button>${later}</div>
     </div>`, m => {
     bindLater(m);
     const box = $('#upFull', m);
+    const intro = $('#upIntro', m);
     const fail = msg => {
-      box.innerHTML = `<p class="small"><b>Le téléchargement n’a pas abouti</b> : ${esc(msg)}.</p>
-        <p class="small muted">Vous pouvez réessayer, ou télécharger la version avec votre navigateur (les étapes sont alors celles d’avant, avertissement de ${win ? 'Windows' : 'macOS'} compris).</p>
-        <div class="btnrow"><button class="btn primary" id="upFullGo">Réessayer</button><button class="btn" id="upFullBrowser">Télécharger avec le navigateur</button></div>`;
+      setModalTitle('Le téléchargement n’a pas abouti'); if (intro) intro.hidden = false;
+      const bad = /empreinte|signature|taille|gros/.test(msg);
+      box.innerHTML = `<p class="small" role="alert">${bad ? 'Le fichier reçu n’est pas identique à celui publié (coupure ou altération en route).' : esc(msg.charAt(0).toUpperCase() + msg.slice(1)) + '.'} <b>Rien n’a été installé, votre Glose n’a pas changé.</b></p>
+        ${bad ? `<p class="small muted">Détail : ${esc(msg)}.</p>` : ''}
+        <div class="btnrow"><button class="btn primary" id="upFullGo">Réessayer</button><button class="btn" id="upFullBrowser">Télécharger avec le navigateur</button></div>
+        <details class="small"><summary>Installer à la main, avec le navigateur</summary><ol>${manualSteps(i)}</ol></details>`;
       $('#upFullGo', box).onclick = go;
       $('#upFullBrowser', box).onclick = () => { NATIVE.openExternal(browserUrl); closeModal(); toast('Téléchargement lancé dans votre navigateur', '', 5000); };
     };
@@ -139,7 +145,8 @@ function showFullAssisted(info, i, head, later, bindLater) {
       const macDir = !win && !cur.translocated && !cur.inDownloads && cur.inApplications === false && cur.parent ? cur.parent : null;
       const folderName = String(r.folder).split(/[\\/]/).pop();
       const where = r.where === 'reglages' ? `dans un dossier de Glose (« ${esc(folderName)} »), car l’accès à Téléchargements a été refusé` : `dans Téléchargements › « ${esc(folderName)} »`;
-      box.innerHTML = `<p class="small"><b>Glose ${esc(r.version)} est prête</b>, vérifiée, ${where}. ${win ? 'L’Explorateur' : 'Le Finder'} vient de l’afficher.</p>
+      setModalTitle(`Glose ${r.version} est prête à installer`); if (intro) intro.hidden = true;
+      box.innerHTML = `<p class="small" role="status"><b>Glose ${esc(r.version)} est prête</b>, vérifiée, ${where}. ${win ? 'L’Explorateur' : 'Le Finder'} vient de l’afficher.</p>
         ${warnPlace}
         <ol class="small">${win ? `
           <li>Enregistrez votre travail et cliquez <b>Quitter Glose</b> ci-dessous.</li>
@@ -150,24 +157,31 @@ function showFullAssisted(info, i, head, later, bindLater) {
           <li>Ouvrez Glose depuis ce dossier : c’est la ${esc(r.version)}.</li>` : `<li>Dans la fenêtre du Finder, glissez la nouvelle Glose sur <b>Applications</b>, dans la colonne de gauche, et choisissez <b>Remplacer</b>.${cur.writable === false ? ' Le Finder demande alors le mot de passe du Mac.' : ''}</li>
           <li>Ouvrez Glose depuis Applications : c’est la ${esc(r.version)}.</li>`}`}
         </ol>
+        ${r.guide ? `<p class="small muted">Ces étapes sont aussi dans le fichier « ${esc(String(r.guide).split(/[\\/]/).pop())} », à côté de la nouvelle version.</p>` : ''}
         <div class="btnrow"><button class="btn primary" id="upQuit">Quitter Glose</button><button class="btn" id="upShow">Montrer la nouvelle version</button>${win ? '<button class="btn ghost" id="upShowCur">Montrer l’actuelle</button>' : ''}</div>`;
       $('#upQuit', box).onclick = async () => { if (P) await closeProject(true); if (win) await NATIVE.appReveal().catch(() => { }); NATIVE.quitApp(); };   // Windows : les deux dossiers ouverts, prêts pour le glisser
       $('#upShow', box).onclick = () => NATIVE.fullReveal();
       if (win) $('#upShowCur', box).onclick = () => NATIVE.appReveal();
     };
     async function go() {
-      box.innerHTML = `<p class="small" id="upStep">Téléchargement…</p><div class="prog" role="progressbar" aria-label="Téléchargement de Glose ${esc(info.version)}" aria-valuemin="0" aria-valuemax="100"><i style="width:0%"></i></div>
+      setModalTitle(`Téléchargement de Glose ${info.version}`); if (intro) intro.hidden = true;
+      box.innerHTML = `<p class="small" id="upStep" role="status" aria-live="polite">Téléchargement…</p><div class="prog" role="progressbar" aria-label="Téléchargement de Glose ${esc(info.version)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i style="width:0%"></i></div>
         <div class="btnrow" style="margin-top:12px"><button class="btn" id="upCancel">Annuler</button></div>`;
       $('#upCancel', box).onclick = () => NATIVE.fullCancel();
       try { ready(await NATIVE.fullDownload()); }
-      catch (e) { const msg = String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''); if (/annulé/.test(msg)) { closeModal(); toast('Téléchargement annulé'); } else fail(msg); }
+      catch (e) { const msg = String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''); if (/annulé/.test(msg)) { closeModal(); toast('Téléchargement annulé : rien n’a été installé'); } else fail(msg); }
     }
     if (!fullProgressBound && NATIVE.onFullProgress) {
       fullProgressBound = true;
       NATIVE.onFullProgress(p => {
         const st = document.getElementById('upStep'), bar = document.querySelector('#upFull .prog'); if (!st) return;
-        if (p.step === 'download') { const pc = p.total ? Math.floor(100 * p.got / p.total) : 0; st.textContent = `Téléchargement… ${Math.round(p.got / 1e6)} / ${Math.round(p.total / 1e6)} Mo`; if (bar) { bar.firstElementChild.style.width = pc + '%'; bar.setAttribute('aria-valuenow', pc); } }
-        else if (p.step === 'extract') { st.textContent = 'Vérifiée (empreinte et signature). Décompression…'; if (bar) bar.firstElementChild.style.width = '100%'; const c = document.getElementById('upCancel'); if (c) c.disabled = true; }
+        if (p.step === 'download') {
+          const pc = p.total ? Math.floor(100 * p.got / p.total) : 0, txt = `${Math.round(p.got / 1e6)} Mo sur ${Math.round(p.total / 1e6)}`;
+          // texte annoncé par les lecteurs d'écran : tous les 10 % seulement
+          if (Math.floor(pc / 10) !== Number(st.dataset.dix ?? -1)) { st.dataset.dix = Math.floor(pc / 10); st.textContent = `Téléchargement… ${pc} %`; }
+          if (bar) { bar.firstElementChild.style.width = pc + '%'; bar.setAttribute('aria-valuenow', pc); bar.setAttribute('aria-valuetext', txt); bar.title = txt; }
+        }
+        else if (p.step === 'extract') { st.textContent = 'Fichier vérifié. Décompression…'; if (bar) { bar.firstElementChild.style.width = '100%'; bar.setAttribute('aria-valuenow', 100); } const c = document.getElementById('upCancel'); if (c) c.disabled = true; }
       });
     }
     $('#upFullGo', m).onclick = go;
