@@ -17,9 +17,8 @@ Tout part d'un seul dessin vectoriel, refait d'un coup par `python3 design/icone
 | `glyphe-G-fraunces.json` | contour du G (Fraunces Italic, wght 900, opsz 72, SOFT 50, WONK 1) |
 | `apercu.swift` | aperçu de l'icône telle que macOS l'affiche (utilisé par le flux « Icône Mac ») |
 
-Règles de dessin : plaque à coins continus comme le gabarit d'Apple (rayon 22,37 %, lissage 60 %) ; G à 58 % de la
-hauteur de la plaque, centré entre sa boîte et son poids visuel (il penche et pèse à gauche) ; relief « sorti » modelé (G et bande bombés, éclairés du haut, soulevés par une ombre portée ; encre en
-léger dégradé ; intensité réglée par RELIEF dans fabriquer.py) ; en 16, 24, 32, 48 et 64 px, dessin plat calé sur la grille de pixels (bande nette) ; bande de la hauteur du G ; plaque crème `#FCF8F1` → `#EFE6D7` ; encre `#1E1C19` ; rouge `#C8553D`,
+Règles de dessin : plaque à coins arrondis continus (rayon 22,45 %) ; G à 58 % de la
+hauteur de la plaque, centré entre sa boîte et son poids visuel (il penche et pèse à gauche) ; relief « sorti » (ombre portée et ombre de contact, reflet clair sur les bords hauts, bords bas assombris) ; encre unie ; en 16, 24, 32, 48 et 64 px, dessin plat calé sur la grille de pixels (bande nette) ; bande de la hauteur du G ; plaque crème `#FCF8F1` → `#EFE6D7` ; encre `#1E1C19` ; rouge `#C8553D`,
 ocre `#E0A100`, bleu `#2F6690`. Pas de logo d'application sur l'écran d'accueil des projets : le nom seul.
 
 Police : Fraunces, © The Fraunces Project Authors, licence SIL OFL 1.1 (`OFL-Fraunces.txt`).

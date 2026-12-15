@@ -26,21 +26,13 @@ ENCRE, ROUGE, OCRE, BLEU = '#1E1C19', '#C8553D', '#E0A100', '#2F6690'
 CREME_HAUT, CREME_BAS, LISERE = '#FCF8F1', '#EFE6D7', '#CDBFAA'
 
 
-def plaque(x0, y0, s, rayon=0.2237, lissage=0.6):
-    """Carré à coins continus, comme le gabarit d'Apple (rayon 22,37 % du côté, lissage 60 %) : la courbure
-    s'installe progressivement au lieu de casser net comme un arrondi au compas."""
-    import math
-    R = s * rayon; p = min((1 + lissage) * R, s / 2)
-    alpha, beta = math.radians(45 * lissage), math.radians(90 * (1 - lissage))
-    arc = math.sin(beta / 2) * R * math.sqrt(2)
-    theta = (math.pi / 2 - beta) / 2
-    c = R * math.tan(theta / 2) * math.cos(alpha); d = c * math.tan(alpha)
-    b = (p - arc - c - d) / 3; a = 2 * b
-    f = lambda *v: ' '.join(f'{x:.2f}' for x in v)
-    return (f'M{x0+s-p:.2f},{y0:.2f} c{f(a,0,a+b,0,a+b+c,d)} a{f(R,R)} 0 0 1 {f(arc,arc)} c{f(d,c,d,b+c,d,a+b+c)} '
-            f'L{x0+s:.2f},{y0+s-p:.2f} c{f(0,a,0,a+b,-d,a+b+c)} a{f(R,R)} 0 0 1 {f(-arc,arc)} c{f(-c,d,-(b+c),d,-(a+b+c),d)} '
-            f'L{x0+p:.2f},{y0+s:.2f} c{f(-a,0,-(a+b),0,-(a+b+c),-d)} a{f(R,R)} 0 0 1 {f(-arc,-arc)} c{f(-d,-c,-d,-(b+c),-d,-(a+b+c))} '
-            f'L{x0:.2f},{y0+p:.2f} c{f(0,-a,0,-(a+b),d,-(a+b+c))} a{f(R,R)} 0 0 1 {f(arc,-arc)} c{f(c,-d,b+c,-d,a+b+c,-d)} Z')
+def plaque(x0, y0, s):
+    """Carré à coins arrondis continus, proche du gabarit d'Apple (rayon 22,45 % du côté)."""
+    r = s * 0.2245; k = r * 0.45
+    return (f'M{x0+r:.1f},{y0} H{x0+s-r:.1f} C{x0+s-k:.1f},{y0} {x0+s},{y0+k:.1f} {x0+s},{y0+r:.1f} '
+            f'V{y0+s-r:.1f} C{x0+s},{y0+s-k:.1f} {x0+s-k:.1f},{y0+s} {x0+s-r:.1f},{y0+s} '
+            f'H{x0+r:.1f} C{x0+k:.1f},{y0+s} {x0},{y0+s-k:.1f} {x0},{y0+s-r:.1f} '
+            f'V{y0+r:.1f} C{x0},{y0+k:.1f} {x0+k:.1f},{y0} {x0+r:.1f},{y0}Z')
 
 
 def motifs(x0, y0, S, petit=False, filets=False, grille=None):
@@ -60,7 +52,7 @@ def motifs(x0, y0, S, petit=False, filets=False, grille=None):
     aire_g, aire_b = gw * H * 0.42, sw * H
     masse = ((G['cx'] - b0) * s * aire_g + (gw + gap + sw / 2) * aire_b) / (aire_g + aire_b)
     cx = 0.5 * (total / 2) + 0.5 * masse
-    gauche = x0 + S / 2 - cx + S * 0.008   # le G pèse à gauche : on rééquilibre d'un cheveu
+    gauche = x0 + S / 2 - cx
     base = y0 + S / 2 + H / 2 - S * 0.012
     transfo = f'translate({gauche - b0*s:.2f},{base:.2f}) scale({s:.5f},{-s:.5f})'
     bx, haut, seg = gauche + gw + gap, base - H, H / 3
@@ -91,9 +83,6 @@ def svg(contenu, defs=''):
             f'<defs>{defs}</defs>{contenu}</svg>\n')
 
 
-RELIEF = 1.3   # intensité du relief « sorti »
-
-
 def icone(relief=True, petit=False, boite=(100, 100, 824), ombre_plaque=True, grille=None):
     x0, y0, S = boite
     if grille:   # plaque aussi calée sur les pixels : bords nets
@@ -102,11 +91,7 @@ def icone(relief=True, petit=False, boite=(100, 100, 824), ombre_plaque=True, gr
     P = plaque(x0, y0, S)
     defs = (f'<linearGradient id="fond" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{CREME_HAUT}"/>'
             f'<stop offset="1" stop-color="{CREME_BAS}"/></linearGradient>')
-    encre = 'url(#encre)' if relief else ENCRE
-    # le G est dessiné en unités de police (axe vertical inversé) : le dégradé va donc de bas (1) en haut (0)
-    defs += ('<linearGradient id="encre" x1="0" y1="1" x2="0" y2="0">'
-             '<stop offset="0" stop-color="#2E2A25"/><stop offset="1" stop-color="#171512"/></linearGradient>')
-    m = f'<path d="{G["d"]}" fill="{encre}" transform="{transfo}"/>' + ''.join(f'<path d="{d}" fill="{c}"/>' for d, c in bande)
+    m = f'<path d="{G["d"]}" fill="{ENCRE}" transform="{transfo}"/>' + ''.join(f'<path d="{d}" fill="{c}"/>' for d, c in bande)
     corps = ''
     if ombre_plaque:
         defs += ('<filter id="ombre" x="-10%" y="-10%" width="120%" height="125%"><feGaussianBlur in="SourceAlpha" stdDeviation="10"/>'
@@ -118,26 +103,20 @@ def icone(relief=True, petit=False, boite=(100, 100, 824), ombre_plaque=True, gr
     if not relief:
         # version plate : un liseré net, pour que la plaque crème reste visible sur fond blanc
         return svg(corps + m + f'<path d="{P}" fill="none" stroke="{LISERE}" stroke-width="{S*0.012:.1f}"/>', defs)
-    # relief « sorti » (fini macOS Tahoe) : le G et la bande sont modelés comme des objets bombés posés sur la plaque.
-    # - élévation : ombre portée ample et décalée vers le bas (l'objet est soulevé) + ombre de contact serrée ;
-    # - modelé : carte de hauteur = alpha flouté ; éclairage diffus venu du haut (bords bas assombris, haut éclairci)
-    #   et reflet spéculaire sur les bords hauts, le tout limité à l'intérieur des formes.
-    k = RELIEF
+    # relief « sorti » : ombre portée douce et ombre de contact sous le G et la bande, reflet sur leurs bords hauts,
+    # bord bas un peu plus sombre ; plaque : halo clair en haut et liseré de verre (clair en haut, plus discret en bas)
     defs += (f'<filter id="sorti" x="-20%" y="-20%" width="140%" height="150%" color-interpolation-filters="sRGB">'
-             f'<feGaussianBlur in="SourceAlpha" stdDeviation="{S*0.022:.1f}"/><feOffset dy="{S*0.03*k:.1f}" result="o1"/>'
-             f'<feFlood flood-color="#4a3a28" flood-opacity="{min(.42, .26*k):.2f}"/><feComposite in2="o1" operator="in" result="sh1"/>'
-             f'<feGaussianBlur in="SourceAlpha" stdDeviation="{S*0.004:.1f}"/><feOffset dy="{S*0.006*k:.1f}" result="o2"/>'
-             '<feFlood flood-color="#2a1e10" flood-opacity=".38"/><feComposite in2="o2" operator="in" result="sh2"/>'
-             f'<feGaussianBlur in="SourceAlpha" stdDeviation="{S*0.009:.1f}" result="h"/>'
-             f'<feDiffuseLighting in="h" surfaceScale="{S*0.006*k:.2f}" diffuseConstant="1.25" lighting-color="#fff" result="dif">'
-             '<feDistantLight azimuth="270" elevation="53"/></feDiffuseLighting>'
-             '<feBlend in="SourceGraphic" in2="dif" mode="multiply" result="mod"/>'
-             '<feComposite in="mod" in2="SourceAlpha" operator="in" result="mod2"/>'
-             f'<feSpecularLighting in="h" surfaceScale="{S*0.006*k:.2f}" specularConstant="1.1" specularExponent="40" lighting-color="#fff" result="spe">'
-             '<feDistantLight azimuth="270" elevation="34"/></feSpecularLighting>'
-             '<feComposite in="spe" in2="SourceAlpha" operator="in" result="spe2"/>'
-             f'<feComponentTransfer in="spe2" result="hi"><feFuncA type="linear" slope="{min(.85, .5*k):.2f}"/></feComponentTransfer>'
-             '<feMerge><feMergeNode in="sh1"/><feMergeNode in="sh2"/><feMergeNode in="mod2"/><feMergeNode in="hi"/></feMerge></filter>'
+             f'<feGaussianBlur in="SourceAlpha" stdDeviation="{S*0.017:.1f}"/><feOffset dy="{S*0.0194:.1f}" result="o1"/>'
+             '<feFlood flood-color="#5a4630" flood-opacity=".30"/><feComposite in2="o1" operator="in" result="sh1"/>'
+             f'<feGaussianBlur in="SourceAlpha" stdDeviation="{S*0.003:.1f}"/><feOffset dy="{S*0.0036:.1f}" result="o2"/>'
+             '<feFlood flood-color="#3a2a18" flood-opacity=".35"/><feComposite in2="o2" operator="in" result="sh2"/>'
+             f'<feOffset in="SourceAlpha" dy="{S*0.0073:.1f}" result="dn"/><feComposite in="SourceAlpha" in2="dn" operator="out"/>'
+             f'<feGaussianBlur stdDeviation="{S*0.0027:.1f}" result="tb"/><feFlood flood-color="#fff" flood-opacity=".55"/>'
+             '<feComposite in2="tb" operator="in"/><feComposite in2="SourceAlpha" operator="in" result="hi"/>'
+             f'<feOffset in="SourceAlpha" dy="{-S*0.0085:.1f}" result="up"/><feComposite in="SourceAlpha" in2="up" operator="out"/>'
+             f'<feGaussianBlur stdDeviation="{S*0.0036:.1f}" result="bb"/><feFlood flood-color="#000" flood-opacity=".35"/>'
+             '<feComposite in2="bb" operator="in"/><feComposite in2="SourceAlpha" operator="in" result="lo"/>'
+             '<feMerge><feMergeNode in="sh1"/><feMergeNode in="sh2"/><feMergeNode in="SourceGraphic"/><feMergeNode in="hi"/><feMergeNode in="lo"/></feMerge></filter>'
              '<linearGradient id="verre" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".95"/>'
              '<stop offset=".25" stop-color="#fff" stop-opacity=".15"/><stop offset=".8" stop-color="#fff" stop-opacity="0"/>'
              '<stop offset="1" stop-color="#fff" stop-opacity=".5"/></linearGradient>'
