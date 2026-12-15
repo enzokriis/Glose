@@ -35,5 +35,5 @@ M=$(mktemp -d); hdiutil attach -nobrowse -readonly -mountpoint "$M" "$OUT" >/dev
 trap 'hdiutil detach -quiet "$M" || true; rm -rf "$T"' EXIT
 test -d "$M/Glose.app" && test -L "$M/Applications" || { echo "::error::image disque incomplète"; exit 1; }
 codesign --verify --deep --strict "$M/Glose.app" || { echo "::error::signature de Glose.app invalide dans l'image disque"; exit 1; }
-test -f "$M/.background/$(ls "$M/.background" 2>/dev/null | head -1)" || echo "::warning::fond de la fenêtre absent"
+ls "$M"/.background.* >/dev/null 2>&1 || { echo "::error::fond de la fenêtre absent de l'image disque"; exit 1; }   # dmgbuild le pose à la racine
 echo "image disque : $OUT ($(du -h "$OUT" | cut -f1))"
