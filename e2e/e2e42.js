@@ -60,7 +60,7 @@ async function launch() {
   await w.evaluate(() => { localStorage.setItem('glose:toured', '1'); localStorage.setItem('glose:prefs', JSON.stringify({ updates: false })); localStorage.setItem('glose:lastVersion', '9.9'); localStorage.setItem('glose:lastRelease', '99.0.0'); });
   await w.waitForTimeout(1200); return { a, w };
 }
-const dlDirs = () => fs.existsSync(DL) ? fs.readdirSync(DL) : [];
+const dlDirs = () => fs.existsSync(DL) ? fs.readdirSync(DL).filter(f => !f.startsWith('.')) : [];   // macOS : le Finder dépose .DS_Store
 const msg = e => String(e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 (async () => {
   fs.rmSync(TMP, { recursive: true, force: true }); fs.mkdirSync(DL, { recursive: true });
@@ -156,7 +156,7 @@ const msg = e => String(e).replace(/^Error invoking remote method '[^']+': (Erro
   await w.evaluate(() => closeModal());
   publish(V, { serve: Buffer.concat([ARCHIVE, Buffer.from('en trop')]) });
   const e3b = await w.evaluate(() => NATIVE.fullDownload().then(() => 'accepté', e => e.message)).then(msg);
-  T(/taille|gros/.test(e3b) && dlDirs().length === before, 'archive plus grosse qu’annoncé : refusée', e3b);
+  T(/taille|gros/.test(e3b) && dlDirs().length === before, 'archive plus grosse qu’annoncé : refusée', { e3b, d: dlDirs(), before });
   publish(V, { key: OTHER });
   const c3 = await w.evaluate(() => NATIVE.checkUpdate());
   const e3c = await w.evaluate(() => NATIVE.fullDownload().then(() => 'accepté', e => e.message)).then(msg);
