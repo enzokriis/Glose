@@ -22,6 +22,8 @@ contextBridge.exposeInMainWorld('gloseNative', {
   appLocation: () => callP('appLocation'),
   appReveal: () => call('appReveal'),
   quitApp: () => call('quitApp'),
+  getChannel: () => call('getChannel'),
+  setChannel: c => call('setChannel', c),
   pickDir: o => callP('pickDir', o),
   pickSave: (name, filters) => callP('pickSave', name, filters),
   readFile: p => call('readFile', p),

@@ -8,6 +8,10 @@ on:
       machine:
         description: Machine macOS (macos-15-intel si les Mac Apple Silicon de GitHub sont saturés)
         default: macos-latest
+      preversion:
+        description: "Préversion (essais) : publiée sans devenir « la dernière version » ; seuls les Glose réglés sur « Recevoir les préversions » la voient. Peut partir d'une autre branche que main."
+        type: boolean
+        default: false
 permissions:
   contents: write
   actions: read   # SignPath lit l'archive Windows déposée comme artefact du flux
@@ -80,8 +84,15 @@ jobs:
         run: |
           V=$(node -p "require('./desktop/package.json').version")
           FILES="release/Glose-$V-Mac-AppleSilicon.zip release/Glose-$V-Windows.zip release/Glose-interface-$V.html release/Glose-pour-Claude.mcpb release/latest.json docs/Glose-mode-emploi.pdf"
+          PRE=""; [ "${{ inputs.preversion }}" = "true" ] && PRE="--prerelease"
           if gh release view "v$V" >/dev/null 2>&1; then
             gh release upload "v$V" $FILES --clobber   # version déjà publiée : on remplace les fichiers
           else
-            gh release create "v$V" --title "Glose $V" --notes-file release/notes.md $FILES
+            # --target : l'étiquette est posée sur le commit construit (utile quand la préversion part d'une autre branche)
+            gh release create "v$V" --title "Glose $V" --notes-file release/notes.md --target "$GITHUB_SHA" $PRE $FILES
+          fi
+          if [ -n "$PRE" ]; then
+            # fiche du canal « préversions » (4.2), à une adresse fixe : releases/download/preversion/latest.json
+            gh release view preversion >/dev/null 2>&1 || gh release create preversion --prerelease --target "$GITHUB_SHA" --title "Préversion (essais)" --notes "Fiche des préversions de Glose. Rien à télécharger ici : les préversions sont les versions marquées « Pre-release »."
+            gh release upload preversion release/latest.json --clobber
           fi

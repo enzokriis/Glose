@@ -89,6 +89,7 @@ const msg = e => String(e).replace(/^Error invoking remote method '[^']+': (Erro
   const info = await w.evaluate(() => NATIVE.info());
   T(info.offline === true && info.fullDownload === true && info.keys.join() === 'glose-1,secours-1', 'l’enveloppe annonce interface hors ligne, téléchargement assisté et ses deux clés', info);
 
+  T(await w.evaluate(async () => [await NATIVE.getChannel(), await NATIVE.setChannel('test'), await NATIVE.setChannel('autre'), await NATIVE.getChannel()].join()) === 'stable,test,stable,stable', 'canal des mises à jour : publié par défaut, préversions sur demande, rien d’autre');
   // 2. la fenêtre de mise à jour : télécharger, vérifier, décompresser dans Téléchargements
   await w.evaluate(() => checkUpdates(true)); await w.waitForSelector('#upFullGo', { timeout: 15000 });
   const m2 = await w.evaluate(() => document.querySelector('#modal .upkind')?.textContent);

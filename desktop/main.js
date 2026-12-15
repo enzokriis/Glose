@@ -194,18 +194,31 @@ const URL_OK = /^(https?:|mailto:|zotero:)/i;
 ipcMain.handle('glass', safe(async () => ({ on: glassWanted(), reduce: !!nativeTheme.prefersReducedTransparency })));
 ipcMain.handle('info', safe(async () => ({ host: os.hostname(), offline: true, fullDownload: true, keys: liveKeys().map(k => k.id), version: UI?.version || app.getVersion(), shellVersion: app.getVersion(), shell: SHELL, patched: !!UI?.patched, uiNotice, platform: process.platform, arch: app.runningUnderARM64Translation ? 'arm64' : process.arch, osVersion: process.getSystemVersion?.() || os.release(), home: os.homedir() })));
 /* mises à jour : on lit seulement la fiche de la dernière version publiée sur GitHub (aucune donnée envoyée) */
-const UPDATE_URL = process.env.GLOSE_UPDATE_URL || 'https://github.com/enzokriis/glose/releases/latest/download/latest.json';
+/* canal (4.2) : « stable » (par défaut) ou « test » (préversions, pour essayer une version avant sa publication). Sur le canal
+   test, Glose lit aussi la fiche stable et garde la plus récente des deux : on revient de soi-même aux versions publiées. */
+const SHEETS = { stable: 'https://github.com/enzokriis/glose/releases/latest/download/latest.json', test: 'https://github.com/enzokriis/glose/releases/download/preversion/latest.json' };
+const CHANNEL_FILE = () => path.join(app.getPath('userData'), 'canal.json');
+const readChannel = () => { try { return JSON.parse(fs.readFileSync(CHANNEL_FILE(), 'utf8')).canal === 'test' ? 'test' : 'stable'; } catch { return 'stable'; } };
+ipcMain.handle('getChannel', safe(async () => readChannel()));
+ipcMain.handle('setChannel', safe(async c => { writeJsonAtomic(CHANNEL_FILE(), { canal: c === 'test' ? 'test' : 'stable' }); return readChannel(); }));
 const FROM_REPO = u => typeof u === 'string' && (/^https:\/\/github\.com\/enzokriis\/glose\//i.test(u) || (!!process.env.GLOSE_UPDATE_URL && u.startsWith(new URL(process.env.GLOSE_UPDATE_URL).origin + '/')));
-async function fetchSheet() {
+async function fetchOne(url) {
   const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 12000);
   try {
-    const r = await RESEAU.fetch(UPDATE_URL, { signal: ctl.signal });
+    const r = await RESEAU.fetch(url, { signal: ctl.signal });
     if (r.status === 404) return null;   // aucune version publiée
     if (!r.ok) throw new Error('réponse ' + r.status);
     const o = await r.json();
     if (o && typeof o === 'object') applyRevocations(o.revocations);
-    return o;
+    return o && typeof o === 'object' ? o : null;
   } catch (e) { throw new Error(e.name === 'AbortError' ? 'pas de réponse (connexion ?)' : e.message); } finally { clearTimeout(t); }
+}
+async function fetchSheet() {
+  if (process.env.GLOSE_UPDATE_URL) return fetchOne(process.env.GLOSE_UPDATE_URL);
+  if (readChannel() !== 'test') return fetchOne(SHEETS.stable);
+  const [st, te] = await Promise.all([fetchOne(SHEETS.stable), fetchOne(SHEETS.test).catch(() => null)]);
+  if (!te || !VERSION_OK(te.version)) return st;
+  return !st || !VERSION_OK(st.version) || vcmp(te.version, st.version) > 0 ? te : st;
 }
 /* un correctif est possible si la fiche en décrit un, construit pour cette enveloppe, venant du dépôt, plus récent que l'interface actuelle */
 const patchOf = o => { const u = o && o.ui; if (!u || !VERSION_OK(u.version) || u.shell !== SHELL || !FROM_REPO(u.url) || !/^[0-9a-f]{64}$/.test(u.sha256 || '') || !(u.size > 0 && u.size < 40e6)) return null; if (vcmp(u.version, UI?.version || app.getVersion()) <= 0) return null; if (SIGN_KEY && !u.sig) return null; if (readUiState().bad === u.version) return null; return u; };
