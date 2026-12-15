@@ -583,3 +583,9 @@
   :root #left .ditem.on,:root .cnode.on,:root .cnode.sel{outline:2px solid Highlight;outline-offset:-2px}
   :root .kind,:root .ditem .ico{forced-color-adjust:none;background:CanvasText!important}
 }
+
+/* page d'accueil du projet : reprendre la dernière lecture */
+.empty-center .lp-resume{margin-top:22px;max-width:100%;align-items:center;gap:5px;white-space:nowrap;line-height:1}
+.empty-center .lp-resume>span{flex:none}
+.empty-center .lp-resume b{font-weight:600;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
+.empty-center .lp-resume .muted{color:var(--ink2);font-variant-numeric:tabular-nums;margin-left:2px}
