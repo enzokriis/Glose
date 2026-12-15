@@ -54,7 +54,9 @@ function stPane(k) {
       (NATIVE ? stGroup('Extension', 'pc', stRow('Glose pour Claude Desktop', 'À installer une fois dans Claude Desktop.', `<button class="btn sm" data-stgo="aiinst">Installer…</button>`)) : '') : '';
     case 'projet': return P ? stGroup('Enregistrement', 'projet',
         stRow('Copies de sauvegarde', 'Une copie datée du projet, rangée dans « ' + esc(BACKUP_DIR) + ' ».', `<select id="stBk">${optList([[5, 'Toutes les 5 min'], [15, 'Toutes les 15 min'], [30, 'Toutes les 30 min'], [60, 'Toutes les heures']], s.backupMin)}</select>`) +
-        stRow('Sauvegardes', 'Les consulter, en restaurer une.', `<button class="btn sm" data-stgo="backups">Ouvrir…</button>`)) +
+        stRow('Sauvegardes', 'Les consulter, en restaurer une.', `<button class="btn sm" data-stgo="backups">Ouvrir…</button>`) +
+        (copyAvail() ? stRow('Copie hors de ' + THIS_PC, esc(copyStatusText()) + ' Clé USB, disque externe ou dossier ShareDocs (Huma-Num).', `<button class="btn sm" data-stgo="copyout">${copyState().folder ? 'Mettre à jour' : 'Sauvegarder…'}</button>`) +
+          stRow('Rappel chaque semaine', 'Un message discret quand la dernière copie date de plus de sept jours.', stSwitch('stCpRem', copyState().remind !== false)) : '')) +
       (FS.dir?.native ? stGroup('Dossier du projet', '', stRow(esc(P.name), `<span class="stpath">${esc(FS.dir.path)}</span>`, `<button class="btn sm" data-stgo="reveal">Afficher</button>`)) : '') : '';
   }
   return '';
@@ -94,6 +96,7 @@ function stBind(m, k) {
   chk('stSnap', v => set('snapWords', v));
   chk('stSpk', v => { P.settings.speakers = v; touch(); renderAll(); });
   const oc = $('#stOcr', pane); if (oc) oc.onchange = () => { P.settings.ocrLang = oc.value; touch(); };
+  chk('stCpRem', v => copySetState({ remind: v }));
   const bk = $('#stBk', pane); if (bk) bk.onchange = () => { P.settings.backupMin = +bk.value; touch(); };
   chk('stIa', v => { iaSetPref(v ? 'on' : 'off'); if (v) IA._announce = true; stShow(m, 'ia'); });
   chk('stIaM', v => { localStorage.setItem('glose:iaMarges', v ? '1' : '0'); iaMarginPaint(); });
@@ -106,6 +109,7 @@ function stBind(m, k) {
     else if (g === 'aiprev') { closeModal(); aiPreview(); }
     else if (g === 'aiinst') aiInstall();
     else if (g === 'backups') { closeModal(); showBackups(); }
+    else if (g === 'copyout') { closeModal(); copyOut(); }
     else if (g === 'reveal') NATIVE.showItem(pjoin(FS.dir.path, PROJECT_FILE));
   });
 }

@@ -613,3 +613,12 @@
 .empty-center .lp-resume{margin-top:22px;max-width:100%;display:inline-flex;gap:6px;align-items:baseline;white-space:nowrap}
 .empty-center .lp-resume b{font-weight:600;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .empty-center .lp-resume .muted{color:var(--ink2);font-variant-numeric:tabular-nums}
+
+/* copie hors de l'ordinateur (fenêtre des sauvegardes) : un bloc posé, filet rubriqué quand la copie date de plus d'une semaine */
+.cpblock{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin:4px 0 14px;padding:10px 14px;border:1px solid var(--line);border-left:3px solid var(--line2);border-radius:8px;background:var(--card)}
+.cpblock>div:first-child{display:flex;flex-direction:column;gap:3px;flex:1 1 300px;min-width:0}
+.cpblock b{font-weight:600} .cpblock span{color:var(--mute);font-size:12.5px;line-height:1.45}
+.cpblock .btnrow{flex:none;margin:0}
+.cpblock.late{border-left-color:var(--rub)}
+.cpbar{width:100%;margin:6px 0 4px}
+#cpSub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--mono)}
