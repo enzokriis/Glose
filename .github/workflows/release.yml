@@ -12,6 +12,9 @@ on:
         description: "Préversion (essais) : publiée sans devenir « la dernière version » ; seuls les Glose réglés sur « Recevoir les préversions » la voient. Peut partir d'une autre branche que main."
         type: boolean
         default: false
+      revoquer:
+        description: "Révoquer la clé de signature courante (seulement si elle est compromise et que le secret GLOSE_SIGN_KEY contient la clé de secours). Taper : oui"
+        default: ''
 permissions:
   contents: write
   actions: read   # SignPath lit l'archive Windows déposée comme artefact du flux
@@ -22,6 +25,13 @@ jobs:
       # signature Windows par SignPath Foundation (voir CODE_SIGNING.md) : active dès que le secret existe
       SIGNER_WINDOWS: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
     steps:
+      - name: Garde-fous de publication
+        env: { PRE: '${{ inputs.preversion }}', REF: '${{ github.ref }}' }
+        run: |
+          # une version stable ne part que de main (ou d'une étiquette) ; une préversion peut partir d'une autre branche
+          if [ "$PRE" != "true" ] && [ "$REF" != "refs/heads/main" ] && [ "${REF#refs/tags/}" = "$REF" ]; then
+            echo "::error::version stable demandée depuis $REF : seules les préversions peuvent partir d'une autre branche que main"; exit 1
+          fi
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
       - uses: actions/setup-node@v4
@@ -73,7 +83,7 @@ jobs:
       - run: node scripts/check-shell.mjs
       # fiche latest.json, correctif signé (Ed25519) avec le secret GLOSE_SIGN_KEY ; échoue s'il manque ou ne correspond pas à desktop/signature.js
       - run: node scripts/latest-json.mjs
-        env: { GLOSE_SIGN_KEY: '${{ secrets.GLOSE_SIGN_KEY }}' }
+        env: { GLOSE_SIGN_KEY: '${{ secrets.GLOSE_SIGN_KEY }}', GLOSE_REVOQUER: '${{ inputs.revoquer }}' }
       - name: Notes de version
         run: |
           V=$(node -p "require('./desktop/package.json').version")
@@ -84,9 +94,16 @@ jobs:
         run: |
           V=$(node -p "require('./desktop/package.json').version")
           FILES="release/Glose-$V-Mac-AppleSilicon.zip release/Glose-$V-Windows.zip release/Glose-interface-$V.html release/Glose-pour-Claude.mcpb release/latest.json docs/Glose-mode-emploi.pdf"
+          [ -f "release/Glose-$V-Mac-Intel.zip" ] && FILES="$FILES release/Glose-$V-Mac-Intel.zip"   # décrite dans latest.json si construite
           PRE=""; [ "${{ inputs.preversion }}" = "true" ] && PRE="--prerelease"
           if gh release view "v$V" >/dev/null 2>&1; then
-            gh release upload "v$V" $FILES --clobber   # version déjà publiée : on remplace les fichiers
+            # version déjà publiée : on remplace les fichiers, mais jamais une version stable par une préversion (ni l'inverse)
+            WAS=$(gh release view "v$V" --json isPrerelease -q .isPrerelease)
+            NOW=$([ -n "$PRE" ] && echo true || echo false)
+            if [ "$WAS" != "$NOW" ]; then
+              echo "::error::v$V existe déjà comme $([ "$WAS" = true ] && echo préversion || echo version stable) : changez le numéro de version"; exit 1
+            fi
+            gh release upload "v$V" $FILES --clobber
           else
             # --target : l'étiquette est posée sur le commit construit (utile quand la préversion part d'une autre branche)
             gh release create "v$V" --title "Glose $V" --notes-file release/notes.md --target "$GITHUB_SHA" $PRE $FILES

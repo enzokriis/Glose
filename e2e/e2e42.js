@@ -55,7 +55,7 @@ function publish(v, o = {}) {
 async function launch() {
   const a = await electron.launch({ timeout: 90000, executablePath: ELECTRON, args: [APP, '--no-sandbox', `--user-data-dir=${UD}`], env: { ...process.env, GLOSE_UPDATE_URL: U() + '/latest.json', GLOSE_SIGN_KEY_TEST: pem(KEY), GLOSE_SIGN_KEY_SECOURS_TEST: pem(SECOURS) } });
   await a.evaluate(({ app }, d) => app.setPath('downloads', d), DL);
-  if (!PLAT) PLAT = await a.evaluate(({ app }) => `${process.platform}-${app.runningUnderARM64Translation ? 'arm64' : process.arch}`);
+  if (!PLAT) PLAT = await a.evaluate(({ app }) => process.platform === 'win32' ? 'win32-x64' : `${process.platform}-${app.runningUnderARM64Translation ? 'arm64' : process.arch}`);
   const w = await a.firstWindow(); await w.waitForLoadState('domcontentloaded');
   await w.evaluate(() => { localStorage.setItem('glose:toured', '1'); localStorage.setItem('glose:prefs', JSON.stringify({ updates: false })); localStorage.setItem('glose:lastVersion', '9.9'); localStorage.setItem('glose:lastRelease', '99.0.0'); });
   await w.waitForTimeout(1200); return { a, w };
@@ -88,6 +88,37 @@ const msg = e => String(e).replace(/^Error invoking remote method '[^']+': (Erro
   T(c1.location && typeof c1.location.path === 'string' && 'translocated' in c1.location, 'la fiche transmise dit aussi où est l’application', c1.location);
   const info = await w.evaluate(() => NATIVE.info());
   T(info.offline === true && info.fullDownload === true && info.keys.join() === 'glose-1,secours-1', 'l’enveloppe annonce interface hors ligne, téléchargement assisté et ses deux clés', info);
+
+  // fichiers de l'enveloppe : l'interface ne peut ni les écrire ni les supprimer ; le reste du dossier de réglages reste à elle
+  const prot = await w.evaluate(async ud => {
+    const r = {}; const t = async (k, f) => { try { await f(); r[k] = 'permis'; } catch (e) { r[k] = 'refusé'; } };
+    await t('revoc', () => NATIVE.writeAtomic(ud + '/cles-revoquees.json', '["glose-1"]'));
+    await t('acces', () => NATIVE.writeAtomic(ud + '/acces-autorises.json', '["/"]'));
+    await t('ui', () => NATIVE.mkdir(ud + '/interface/9.9.9'));
+    await t('uiRm', () => NATIVE.remove(ud + '/interface'));
+    await t('detour', () => NATIVE.writeAtomic(ud + '/claude/../canal.json', '{"canal":"test"}'));
+    await t('claude', () => NATIVE.writeAtomic(ud + '/claude/essai.txt', 'ok'));
+    await t('lire', () => NATIVE.readFile(ud + '/canal.json'));
+    return r;
+  }, UD);
+  T(prot.revoc === 'refusé' && prot.acces === 'refusé' && prot.ui === 'refusé' && prot.uiRm === 'refusé' && prot.detour === 'refusé' && prot.claude === 'permis' && prot.lire === 'permis' && !fs.existsSync(UD + '/cles-revoquees.json'), 'l’interface ne peut pas modifier les fichiers de l’enveloppe (révocation, dossiers autorisés, correctifs)', prot);
+  // liens externes : ceux de Glose s'ouvrent, les autres demandent d'abord ; jamais file:
+  await a.evaluate(({ dialog, shell }) => { global.__dlg = 0; global.__open = []; dialog.showMessageBox = async () => { global.__dlg++; return { response: 1 }; }; shell.openExternal = async u => { global.__open.push(u); }; });
+  const lk = await w.evaluate(async () => ({
+    gh: await NATIVE.openExternal('https://github.com/enzokriis/glose/releases'),
+    ext: await NATIVE.openExternal('https://exemple.invalid/?q=entretien'),
+    file: await NATIVE.openExternal('file:///etc/passwd').then(() => 'ouvert', () => 'refusé'),
+  }));
+  await w.evaluate(() => window.open('https://exemple.invalid/fenetre')); await w.waitForTimeout(300);
+  const lkm = await a.evaluate(() => ({ dlg: global.__dlg, open: global.__open }));
+  T(lk.gh === true && lk.ext === false && lk.file === 'refusé' && lkm.dlg === 2 && lkm.open.join() === 'https://github.com/enzokriis/glose/releases', 'liens : GitHub de Glose ouvert directement, autre site seulement après confirmation, file: refusé', { lk, lkm });
+  // adresses file:// vers un autre ordinateur : refusées ; fichiers locaux : permis
+  fs.writeFileSync(TMP + '/local.png', Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'));
+  const fl = await w.evaluate(async t => {
+    const img = src => new Promise(res => { const i = new Image(); i.onload = () => res('chargé'); i.onerror = () => res('bloqué'); i.src = src; });
+    return { local: await img((t.startsWith('/') ? 'file://' : 'file:///') + t + '/local.png'), distant: await img('file://serveur.invalid/partage/x.png') };
+  }, TMP);
+  T(fl.local === 'chargé' && fl.distant === 'bloqué', 'adresses file:// : fichier local lu, partage d’un autre ordinateur refusé', fl);
 
   T(await w.evaluate(async () => [await NATIVE.getChannel(), await NATIVE.setChannel('test'), await NATIVE.setChannel('autre'), await NATIVE.getChannel()].join()) === 'stable,test,stable,stable', 'canal des mises à jour : publié par défaut, préversions sur demande, rien d’autre');
   // 2. la fenêtre de mise à jour : télécharger, vérifier, décompresser dans Téléchargements
@@ -167,7 +198,10 @@ const msg = e => String(e).replace(/^Error invoking remote method '[^']+': (Erro
 
   // 7. un correctif qui n'a pas démarré n'est plus reproposé, ni présenté comme une version complète
   fs.rmSync(UD, { recursive: true, force: true });
+  // un fichier de révocations ne peut retirer que la clé courante, jamais la clé de secours
+  fs.mkdirSync(UD, { recursive: true }); fs.writeFileSync(UD + '/cles-revoquees.json', '["secours-1","inconnue"]');
   ({ a, w } = await launch());
+  T((await w.evaluate(() => NATIVE.info())).keys.join() === 'glose-1,secours-1', 'un fichier de révocations ne peut pas retirer la clé de secours');
   const P2 = bump(BUNDLED, 2);
   publish(P2, { patch: true }); files[`/Glose-interface-${P2}.html`] = Buffer.from('<!doctype html><title>cassé</title>'); sheet.ui.size = files[`/Glose-interface-${P2}.html`].length; sheet.ui.sha256 = sha(files[`/Glose-interface-${P2}.html`]); sheet.ui.sig = sign(SIG.uiMessage(P2, SHELL, files[`/Glose-interface-${P2}.html`]));
   await w.evaluate(() => NATIVE.installPatch()); await w.waitForTimeout(2500);

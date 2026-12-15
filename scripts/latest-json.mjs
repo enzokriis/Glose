@@ -69,6 +69,8 @@ if (!Object.keys(out.complete).length) console.warn('::warning::aucune archive c
 /* clé de secours en service : la clé courante est réputée compromise, sa révocation (signée par la clé de secours) part
    avec chaque fiche ; chaque application l'enregistre une fois pour toutes */
 if (used && used.role === 'secours') {
+  // geste irréversible chez chaque utilisateur : il faut le demander explicitement (entrée « revoquer » du flux = oui)
+  if (String(process.env.GLOSE_REVOQUER || '').trim().toLowerCase() !== 'oui') throw new Error(`le secret GLOSE_SIGN_KEY contient la clé de secours (${used.id}) : publier ainsi révoque définitivement la clé courante chez chaque utilisateur. Si c'est voulu (clé courante compromise), relancez la publication avec « revoquer » = oui ; sinon remettez la clé courante dans GLOSE_SIGN_KEY.`);
   out.revocations = SIG.KEYS.filter(k => k.role === 'courante').map(k => ({ cle: k.id, sig: sign(SIG.revocationMessage(k.id)) }));
   console.warn(`::warning::publication signée par la clé de secours (${used.id}) : la clé ${out.revocations.map(r => r.cle).join(', ')} est révoquée chez chaque utilisateur. Préparez une nouvelle clé de secours pour la prochaine version complète.`);
 }

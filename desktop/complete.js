@@ -109,7 +109,7 @@ function register(ipcMain, safe, ctx) {
       if (r.size !== e.size || r.sha256 !== e.sha256) throw new Error('l’archive reçue ne correspond pas à l’empreinte publiée');
       progress({ step: 'extract' });
       try { await extract(tmp, dest); }
-      catch (x) { throw new Error(x.code === 'ENOSPC' || /space|espace/i.test(x.message) ? 'espace disque insuffisant pour décompresser la nouvelle version' : 'décompression impossible : ' + x.message); }
+      catch (x) { throw new Error(x.code === 'ENOSPC' || /space|espace|disk full|0x80070070/i.test(x.message) ? 'espace disque insuffisant pour décompresser la nouvelle version' : 'décompression impossible : ' + x.message); }
       if (!fs.existsSync(expectedExe(dest))) throw new Error('l’archive ne contient pas l’application attendue');
       last = expected(dest); ok = true;
       progress({ step: 'done' });

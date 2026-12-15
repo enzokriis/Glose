@@ -45,7 +45,8 @@ const SIGN_KEY = KEYS.length > 0;   // signature exigée
    Elle est gardée pour toujours dans le dossier de réglages (et revient de toute façon avec chaque fiche de version). */
 const REVOKED_FILE = () => path.join(app.getPath('userData'), 'cles-revoquees.json');
 let REVOKED = null;
-const revoked = () => { if (!REVOKED) { try { REVOKED = new Set(JSON.parse(fs.readFileSync(REVOKED_FILE(), 'utf8')).filter(x => typeof x === 'string')); } catch { REVOKED = new Set(); } } return REVOKED; };
+// seules des clés courantes peuvent figurer dans ce fichier : la clé de secours ne peut jamais être retirée ainsi
+const revoked = () => { if (!REVOKED) { const ok = new Set(KEYS.filter(k => k.role === 'courante').map(k => k.id)); try { REVOKED = new Set(JSON.parse(fs.readFileSync(REVOKED_FILE(), 'utf8')).filter(x => typeof x === 'string' && ok.has(x))); } catch { REVOKED = new Set(); } } return REVOKED; };
 const liveKeys = () => KEYS.filter(k => !revoked().has(k.id));
 function applyRevocations(list) {
   if (!Array.isArray(list)) return;
@@ -117,8 +118,8 @@ function createWindow() {
   UI = pickUi();
   win.loadFile(UI.file);
   // liens externes (zotero://, http…) : hors de l'application
-  win.webContents.setWindowOpenHandler(({ url }) => { if (URL_OK.test(url)) shell.openExternal(url); return { action: 'deny' }; });
-  win.webContents.on('will-navigate', (e, url) => { e.preventDefault(); if (URL_OK.test(url)) shell.openExternal(url); });
+  win.webContents.setWindowOpenHandler(({ url }) => { openOut(url).catch(() => { }); return { action: 'deny' }; });
+  win.webContents.on('will-navigate', (e, url) => { e.preventDefault(); openOut(url).catch(() => { }); });
   win.webContents.session.setPermissionRequestHandler((_wc, perm, cb) => cb(['clipboard-sanitized-write', 'clipboard-read'].includes(perm)));
   // fermeture : on laisse l'interface enregistrer d'abord
   win.on('close', e => {
@@ -181,18 +182,64 @@ function grant(p) {
 // sous Windows, les chemins ne tiennent pas compte de la casse
 const lc = s => process.platform === 'win32' ? s.toLowerCase() : s;
 function inside(p, root) { p = lc(p); root = lc(root); return p === root || p.startsWith(root.endsWith(path.sep) ? root : root + path.sep); }
+/* fichiers de l'enveloppe dans le dossier de réglages : l'interface (même un correctif) ne peut ni les écrire ni les
+   supprimer. Sinon elle pourrait par exemple révoquer la clé de signature ou s'autoriser de nouveaux dossiers. */
+const SHELL_FILES = ['interface', 'cles-revoquees.json', 'canal.json', 'acces-autorises.json', 'fenetre.json', 'Nouvelle version', 'ia', 'ia-redaction.json', 'tessdata-lstm'];
+const ci = s => process.platform === 'linux' ? s : s.toLowerCase();   // macOS et Windows : casse ignorée par défaut
+function shellOwned(r) {
+  const real = p => { try { return fs.realpathSync(p); } catch { try { return path.join(fs.realpathSync(path.dirname(p)), path.basename(p)); } catch { return p; } } };
+  const ud = app.getPath('userData');
+  const bases = [...new Set([ud, real(ud)])].flatMap(d => SHELL_FILES.map(n => ci(path.join(d, n))));
+  return [r, real(r)].map(ci).some(y => bases.some(f => y === f || y.startsWith(f + path.sep)));
+}
 function check(p, mode = 'rw') {
   if (typeof p !== 'string' || !p) throw new Error('chemin invalide');
   const r = path.resolve(p);
+  if (mode !== 'r' && shellOwned(r)) throw new Error('accès refusé : fichier réservé à Glose (' + r + ')');
   const fixed = [app.getPath('userData')];
   if (mode === 'r') fixed.push(__dirname);
   if (fixed.some(x => inside(r, x)) || [...roots()].some(x => inside(r, x))) return r;
   throw new Error('accès refusé : ce dossier n’a pas été ouvert dans Glose (' + r + ')');
 }
+/* adresses file:// avec un nom d'ordinateur (file://serveur/partage/…) : sous Windows, les ouvrir envoie votre identité
+   Windows (NTLM) à ce serveur. L'interface n'y a droit que dans un dossier que vous avez ouvert dans Glose (projet sur un
+   NAS) ; ailleurs, et sur Mac, refusé. */
+let OFFLINE = false;   // vrai une fois l'interface coupée du réseau
+function fileOk(u) {
+  let x; try { x = new URL(u); } catch { return false; }
+  if (!x.hostname || x.hostname.toLowerCase() === 'localhost') return true;
+  if (process.platform !== 'win32') return false;
+  let p; try { p = '\\\\' + x.hostname + decodeURIComponent(x.pathname).replace(/\//g, '\\'); } catch { return false; }
+  p = path.win32.resolve(p);
+  return [...roots()].some(r => inside(p, r));
+}
 const OPENABLE = /\.(docx?|pdf|md|txt|srt|vtt|json|tsv|csv|xlsx?|ods|odt|rtf|html?|mp3|m4a|wav|aac|ogg|opus|flac|webm|mp4|mov|m4v|png|jpe?g)$/i;
 const URL_OK = /^(https?:|mailto:|zotero:)/i;
+/* liens vers l'extérieur. Hors de Glose lui-même (page GitHub du projet, courriel de contact) et de Zotero, on demande
+   d'abord : une adresse web peut transporter du texte (un correctif d'interface piégé pourrait y glisser un extrait). */
+function trustedUrl(u) {
+  try {
+    const x = new URL(u);
+    if (x.protocol === 'zotero:') return true;
+    if (x.protocol === 'mailto:') return decodeURIComponent(x.pathname).toLowerCase() === 'enzokriis@gmail.com';
+    return x.protocol === 'https:' && x.hostname === 'github.com' && !x.username && !x.port && /^\/enzokriis\/glose(\/|$)/i.test(x.pathname);
+  } catch { return false; }
+}
+async function openOut(u) {
+  u = String(u || '');
+  if (!URL_OK.test(u) || u.length > 32000) throw new Error('lien non autorisé');
+  if (!trustedUrl(u)) {
+    let host = ''; try { const x = new URL(u); host = x.protocol === 'mailto:' ? decodeURIComponent(x.pathname) : x.host; } catch { }
+    const shown = u.length > 160 ? u.slice(0, 157) + '…' : u;
+    const opts = { type: 'question', buttons: ['Ouvrir', 'Annuler'], defaultId: 1, cancelId: 1, noLink: true,
+      message: 'Ouvrir ce lien hors de Glose ?', detail: `${host ? host + '\n\n' : ''}${shown}\n\nCe lien sera ouvert dans votre navigateur ou votre messagerie. Ne l’ouvrez que si vous savez d’où il vient.` };
+    const r = win && !win.isDestroyed() ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);
+    if (r.response !== 0) return false;
+  }
+  await shell.openExternal(u); return true;
+}
 ipcMain.handle('glass', safe(async () => ({ on: glassWanted(), reduce: !!nativeTheme.prefersReducedTransparency })));
-ipcMain.handle('info', safe(async () => ({ host: os.hostname(), offline: true, fullDownload: true, keys: liveKeys().map(k => k.id), version: UI?.version || app.getVersion(), shellVersion: app.getVersion(), shell: SHELL, patched: !!UI?.patched, uiNotice, platform: process.platform, arch: app.runningUnderARM64Translation ? 'arm64' : process.arch, osVersion: process.getSystemVersion?.() || os.release(), home: os.homedir() })));
+ipcMain.handle('info', safe(async () => ({ host: os.hostname(), offline: OFFLINE, fullDownload: true, keys: liveKeys().map(k => k.id), version: UI?.version || app.getVersion(), shellVersion: app.getVersion(), shell: SHELL, patched: !!UI?.patched, uiNotice, platform: process.platform, arch: app.runningUnderARM64Translation ? 'arm64' : process.arch, osVersion: process.getSystemVersion?.() || os.release(), home: os.homedir() })));
 /* mises à jour : on lit seulement la fiche de la dernière version publiée sur GitHub (aucune donnée envoyée) */
 /* canal (4.2) : « stable » (par défaut) ou « test » (préversions, pour essayer une version avant sa publication). Sur le canal
    test, Glose lit aussi la fiche stable et garde la plus récente des deux : on revient de soi-même aux versions publiées. */
@@ -223,7 +270,8 @@ async function fetchSheet() {
 /* un correctif est possible si la fiche en décrit un, construit pour cette enveloppe, venant du dépôt, plus récent que l'interface actuelle */
 const patchOf = o => { const u = o && o.ui; if (!u || !VERSION_OK(u.version) || u.shell !== SHELL || !FROM_REPO(u.url) || !/^[0-9a-f]{64}$/.test(u.sha256 || '') || !(u.size > 0 && u.size < 40e6)) return null; if (vcmp(u.version, UI?.version || app.getVersion()) <= 0) return null; if (SIGN_KEY && !u.sig) return null; if (readUiState().bad === u.version) return null; return u; };
 /* version complète pour cet ordinateur (4.2) : archive décrite par la fiche, signée, venant du dépôt */
-const PLATFORM = () => `${process.platform}-${app.runningUnderARM64Translation ? 'arm64' : process.arch}`;
+/* Windows sur ARM fait tourner la version x64 (la seule publiée) ; un Mac Apple Silicon sous Rosetta passe à la version arm64 */
+const PLATFORM = () => process.platform === 'win32' ? 'win32-x64' : `${process.platform}-${app.runningUnderARM64Translation ? 'arm64' : process.arch}`;
 const HEX64 = x => /^[0-9a-f]{64}$/.test(x || '');
 function fullOf(o) {
   const c = o && o.complete && o.complete[PLATFORM()]; const v = o && o.version;
@@ -296,7 +344,7 @@ ipcMain.handle('mkdir', safe(async p => { await fsp.mkdir(check(p), { recursive:
 ipcMain.handle('writeAtomic', safe((p, d) => writeAtomic(check(p), d)));
 ipcMain.handle('remove', safe(async p => { p = check(p); if (roots().has(p)) throw new Error('refus de supprimer un dossier racine'); await fsp.rm(p, { recursive: true, force: true }); }));
 ipcMain.handle('copyFile', safe(async (a, b) => { a = check(a, 'r'); b = check(b); await fsp.mkdir(path.dirname(b), { recursive: true }); const tmp = b + '.tmp'; await fsp.copyFile(a, tmp); await renameRetry(tmp, b); }));
-ipcMain.handle('openExternal', safe(async u => { if (!URL_OK.test(String(u))) throw new Error('lien non autorisé'); return shell.openExternal(u); }));
+ipcMain.handle('openExternal', safe(async u => openOut(u)));
 ipcMain.handle('grantDropped', safe(async p => { grant(p); }));
 ipcMain.handle('openPath', safe(async p => { p = check(p, 'r'); const st = await fsp.stat(p).catch(() => null); if (!st) throw new Error('introuvable'); if (!st.isDirectory() && !OPENABLE.test(p)) throw new Error('type de fichier non ouvert par Glose'); return shell.openPath(p); }));
 ipcMain.handle('showItem', safe(async p => shell.showItemInFolder(check(p, 'r'))));
@@ -433,7 +481,7 @@ else {
   if (process.platform === 'win32') app.setAppUserModelId('fr.glose.app');
   // l'interface n'a pas accès au réseau : posé avant d'ouvrir la moindre fenêtre
   let started = false;
-  app.whenReady().then(async () => { await RESEAU.couperInterface(session.defaultSession).catch(e => console.error('réseau :', e)); buildMenu(); started = true; createWindow(); });
+  app.whenReady().then(async () => { await RESEAU.couperInterface(session.defaultSession, fileOk).then(() => { OFFLINE = true; }, e => console.error('réseau :', e)); buildMenu(); started = true; createWindow(); });
   app.on('activate', () => { if (started && !win) createWindow(); });
   app.on('window-all-closed', () => { app.quit(); });
   app.on('before-quit', () => { if (ocrWorker) ocrWorker.terminate().catch(() => { }); });

@@ -5,6 +5,7 @@
 //   compromis ne pourrait donc rien envoyer de vos entretiens sur Internet.
 // - Seule l'enveloppe télécharge, et seulement des fichiers publics de Glose : fiche des versions, correctifs, version
 //   complète, modèle d'assistance. Elle passe par une session à part, en mémoire, sans cookies gardés.
+// - Les adresses file:// vers un autre ordinateur (partage réseau) sont refusées hors des dossiers ouverts dans Glose.
 'use strict';
 const { app, session } = require('electron');
 const crypto = require('crypto');
@@ -19,8 +20,12 @@ function fetch(url, o = {}) {
 /* seule exception côté interface : les dictionnaires du correcteur orthographique (Windows, Linux), fichiers publics de
    Google ; la requête ne contient que le nom de la langue */
 const DICO = u => { try { const x = new URL(u); return x.protocol === 'https:' && /(^|\.)gvt1\.com$/i.test(x.hostname) && x.pathname.startsWith('/edgedl/chrome/dict/'); } catch { return false; } };
-async function couperInterface(s) {
-  s.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*', 'ftp://*/*'] }, (d, cb) => cb({ cancel: !DICO(d.url) }));
+/* fileOk(url) : décide des adresses file:// (un seul écouteur par session : tout passe ici) */
+async function couperInterface(s, fileOk = () => true) {
+  s.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*', 'ftp://*/*', 'file://*/*'] }, (d, cb) => {
+    if (/^file:/i.test(d.url)) { let ok = false; try { ok = !!fileOk(d.url); } catch { } return cb({ cancel: !ok }); }
+    cb({ cancel: !DICO(d.url) });
+  });
   // le port 9 (« discard ») de l'ordinateur lui-même : connexion refusée tout de suite
   await s.setProxy({ mode: 'fixed_servers', proxyRules: '127.0.0.1:9', proxyBypassRules: '*.gvt1.com' });
 }
@@ -56,6 +61,8 @@ async function download(url, { max, expect, toFile, onBytes, signal, stall = 600
     return { data: fh ? null : Buffer.concat(parts), size: n, sha256: h.digest('hex') };
   } catch (e) {
     if (why) throw new Error(why);
+    if (e && e.code === 'ENOSPC') throw new Error('espace disque insuffisant pour enregistrer le téléchargement');
+    if (e && ['EACCES', 'EPERM', 'EROFS'].includes(e.code)) throw new Error('écriture refusée dans le dossier temporaire (' + e.code + ')');
     throw e;
   } finally {
     clearTimeout(t); if (signal) signal.removeEventListener('abort', onAbort);
