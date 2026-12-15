@@ -64,7 +64,16 @@ for (const [plat, name] of Object.entries(ARCHIVES)) {
   const f = path.join(ROOT, 'release', name); if (!fs.existsSync(f)) continue;
   const size = fs.statSync(f).size, h = await shaFile(f);
   out.complete[plat] = { url: base + name, size, sha256: h, shell, sig: sign(SIG.appMessage(v, shell, plat, size, h)) };
+  // Mac (4.2) : l'image disque, que les enveloppes récentes préfèrent (fenêtre « glissez sur Applications ») ;
+  // signée sous le nom « <plateforme>-dmg » pour qu'elle ne puisse pas passer pour le zip, ni l'inverse
+  const dmg = path.join(ROOT, 'release', name.replace(/\.zip$/, '.dmg'));
+  if (plat.startsWith('darwin') && fs.existsSync(dmg)) {
+    const ds = fs.statSync(dmg).size, dh = await shaFile(dmg);
+    out.complete[plat].dmg = { url: base + path.basename(dmg), size: ds, sha256: dh, sig: sign(SIG.appMessage(v, shell, plat + '-dmg', ds, dh)) };
+  }
 }
+// le téléchargement par le navigateur (versions sans téléchargement assisté) prend aussi l'image disque quand elle existe
+if (out.complete['darwin-arm64']?.dmg) out.url_arm64 = out.complete['darwin-arm64'].dmg.url;
 if (!Object.keys(out.complete).length) console.warn('::warning::aucune archive complète dans release/ : pas de téléchargement assisté pour cette version');
 /* clé de secours en service : la clé courante est réputée compromise, sa révocation (signée par la clé de secours) part
    avec chaque fiche ; chaque application l'enregistre une fois pour toutes */
@@ -80,7 +89,7 @@ for (const k of Object.keys(out.extra)) if (out.extra[k] === undefined) delete o
 /* contre-épreuve : ce que l'application vérifiera */
 if (used) {
   const ver = (m, s) => crypto.verify(null, m, used.pem, Buffer.from(s, 'base64'));
-  if (!ver(SIG.uiMessage(v, shell, html), out.ui.sig) || !ver(SIG.manualMessage(v, pdf), out.ui.manual.sig) || Object.entries(out.complete).some(([p, c]) => !ver(SIG.appMessage(v, shell, p, c.size, c.sha256), c.sig)))
+  if (!ver(SIG.uiMessage(v, shell, html), out.ui.sig) || !ver(SIG.manualMessage(v, pdf), out.ui.manual.sig) || Object.entries(out.complete).some(([p, c]) => !ver(SIG.appMessage(v, shell, p, c.size, c.sha256), c.sig) || (c.dmg && !ver(SIG.appMessage(v, shell, p + '-dmg', c.dmg.size, c.dmg.sha256), c.dmg.sig))))
     throw new Error('la signature produite ne se vérifie pas avec la clé publique de l’application');
 }
 console.log(key ? `fiche signée (Ed25519, clé ${used ? used.id : 'non déclarée'})` + (used ? ', signatures vérifiées avec la clé de l’application' : '') : 'fiche non signée (aucune clé)');

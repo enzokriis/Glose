@@ -2,7 +2,8 @@
 // Téléchargement assisté d'une version complète (4.2).
 // Glose télécharge lui-même l'archive de la nouvelle version, vérifie sa taille, son empreinte SHA-256 et sa signature
 // Ed25519, la décompresse dans le dossier Téléchargements (ditto sur Mac, tar sur Windows) et la montre dans le Finder
-// ou l'Explorateur. L'utilisateur n'a plus qu'à la glisser à la place de l'ancienne : Glose ne remplace rien lui-même.
+// ou l'Explorateur (Mac : une image disque, montée, dont la fenêtre invite à glisser Glose sur Applications).
+// L'utilisateur n'a plus qu'à la glisser à la place de l'ancienne : Glose ne remplace rien lui-même.
 // Un fichier écrit par Glose (et non par un navigateur) ne reçoit ni la quarantaine de macOS ni la marque Web de
 // Windows : pas d'avertissement Gatekeeper ou SmartScreen pour cette nouvelle version.
 'use strict';
@@ -11,7 +12,7 @@ const path = require('path'); const fs = require('fs'); const fsp = fs.promises;
 const { execFile } = require('child_process');
 
 const isMac = process.platform === 'darwin', isWin = process.platform === 'win32';
-const run = (cmd, args) => new Promise((res, rej) => execFile(cmd, args, { windowsHide: true, timeout: 10 * 60e3 }, (e, _o, err) => e ? rej(new Error(String(err || e.message).trim().slice(0, 300))) : res()));
+const run = (cmd, args) => new Promise((res, rej) => execFile(cmd, args, { windowsHide: true, timeout: 10 * 60e3 }, (e, out, err) => e ? rej(new Error(String(err || e.message).trim().slice(0, 300))) : res(out)));
 
 /* où est l'application en cours d'utilisation, et peut-on écrire à côté */
 function appLocation() {
@@ -71,7 +72,7 @@ async function destination(version) {
 /* les versions déjà installées ne servent plus : on vide le dossier de repli au démarrage (jamais Téléchargements) */
 async function tidyFallback(vcmp) {
   let names = []; try { names = await fsp.readdir(FALLBACK()); } catch { return; }
-  for (const n of names) { const m = /^Glose (\d+\.\d+\.\d+)( \(\d+\))?$/.exec(n); if (m && vcmp(m[1], app.getVersion()) <= 0) await fsp.rm(path.join(FALLBACK(), n), { recursive: true, force: true }).catch(() => { }); }
+  for (const n of names) { const m = /^Glose (\d+\.\d+\.\d+)( \(\d+\))?(\.dmg)?$/.exec(n); if (m && vcmp(m[1], app.getVersion()) <= 0) await fsp.rm(path.join(FALLBACK(), n), { recursive: true, force: true }).catch(() => { }); }
 }
 
 /* place libre : l'archive (dossier temporaire), puis l'application décompressée (environ 3 fois l'archive).
@@ -113,16 +114,71 @@ function guideText(v, cur) {
   return L.join(isWin ? '\r\n' : '\n') + (isWin ? '\r\n' : '\n');
 }
 
+/* ---------- Mac : image disque (4.2) ----------
+   Glose télécharge l'image disque dans Téléchargements (« Glose 4.3.0.dmg »), la vérifie, la monte et ouvre sa fenêtre
+   « glissez Glose sur Applications ». Écrite par Glose, l'image n'a pas de quarantaine : ni elle, ni l'application copiée
+   depuis elle ne déclenchent Gatekeeper. */
+async function freeFile(parent, base, ext) {
+  await fsp.mkdir(parent, { recursive: true });
+  for (let i = 1; i < 100; i++) {
+    const f = path.join(parent, i === 1 ? base + ext : `${base} (${i})${ext}`);
+    try { const fh = await fsp.open(f, 'wx'); await fh.close(); return f; } catch (e) { if (e.code !== 'EEXIST') throw e; }
+  }
+  throw new Error('trop de fichiers « ' + base + ' » dans ' + parent);
+}
+async function dmgDestination(version) {
+  const base = `Glose ${version}`;
+  try { return { file: await freeFile(app.getPath('downloads'), base, '.dmg'), where: 'downloads' }; }
+  catch (e) { if (!DENIED(e)) throw e; }
+  return { file: await freeFile(FALLBACK(), base, '.dmg'), where: 'reglages' };
+}
+const unxml = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+async function mount(dmg) {
+  const out = await run('/usr/bin/hdiutil', ['attach', '-plist', '-noautoopen', dmg]);
+  const m = [...String(out).matchAll(/<key>mount-point<\/key>\s*<string>([^<]+)<\/string>/g)].map(x => unxml(x[1]));
+  if (!m.length) throw new Error('l’image disque ne s’est pas ouverte');
+  return m[0];
+}
+/* images de versions déjà installées, restées montées : on les éjecte (une image en cours d'usage reste montée) */
+async function tidyVolumes(vcmp) {
+  if (!isMac) return;
+  let out = ''; try { out = String(await run('/usr/bin/hdiutil', ['info', '-plist'])); } catch { return; }
+  for (const chunk of out.split('<key>image-path</key>').slice(1)) {
+    const img = unxml((/^\s*<string>([^<]+)<\/string>/.exec(chunk) || [])[1] || '');
+    const m = /^Glose (\d+\.\d+\.\d+)( \(\d+\))?\.dmg$/.exec(path.basename(img)); if (!m || vcmp(m[1], app.getVersion()) > 0) continue;
+    for (const mp of [...chunk.matchAll(/<key>mount-point<\/key>\s*<string>([^<]+)<\/string>/g)].map(x => unxml(x[1]))) await run('/usr/bin/hdiutil', ['detach', mp]).catch(() => { });
+  }
+}
+
 /* ctx : { vcmp(a, b), offer() → description vérifiée de l'archive pour cet ordinateur (ou erreur), download, send(canal, valeur) } */
 function register(ipcMain, safe, ctx) {
-  let job = null, last = null;
-  if (ctx.vcmp) setTimeout(() => tidyFallback(ctx.vcmp), 20e3);
+  let job = null, last = null, lastDmg = null;
+  if (ctx.vcmp) setTimeout(() => { tidyFallback(ctx.vcmp); tidyVolumes(ctx.vcmp).catch(() => { }); }, 20e3);
   ipcMain.handle('fullDownload', safe(async () => {
     if (job) throw new Error('un téléchargement est déjà en cours');
     const e = await ctx.offer();
     const ac = new AbortController(); job = ac;
-    const tmp = path.join(os.tmpdir(), `Glose-${e.version}-${process.pid}-${Date.now()}.zip`);
     const progress = p => ctx.send('fullProgress', { version: e.version, ...p });
+    if (isMac && e.dmg) {
+      let file = null, ok = false;
+      try {
+        const d = await dmgDestination(e.version); file = d.file;
+        const go = n => (Math.ceil(n / 1e8) / 10).toLocaleString('fr-FR') + ' Go', need = e.dmg.size + 50e6, free = await freeBytes(path.dirname(file));
+        if (free < need) throw new Error(`espace disque insuffisant : il faut environ ${go(need)} de libre, il reste ${go(free)}`);
+        progress({ step: 'download', got: 0, total: e.dmg.size });
+        let lastSent = 0;
+        const r = await ctx.download(e.dmg.url, { toFile: file, max: e.dmg.size, expect: e.dmg.size, signal: ac.signal, onBytes: n => { if (Date.now() - lastSent > 200 || n === e.dmg.size) { lastSent = Date.now(); progress({ step: 'download', got: n, total: e.dmg.size }); } } });
+        if (r.size !== e.dmg.size || r.sha256 !== e.dmg.sha256) throw new Error('l’image disque reçue ne correspond pas à l’empreinte publiée');
+        progress({ step: 'extract' });
+        const mp = await mount(file);
+        if (!fs.existsSync(path.join(mp, 'Glose.app', 'Contents', 'MacOS', 'Glose'))) { await run('/usr/bin/hdiutil', ['detach', mp]).catch(() => { }); throw new Error('l’image disque ne contient pas l’application attendue'); }
+        lastDmg = { file, volume: mp }; last = null; ok = true;
+        progress({ step: 'done' });
+        await run('/usr/bin/open', [mp]).catch(() => shell.openPath(mp));   // la fenêtre « glissez sur Applications »
+        return { version: e.version, folder: file, where: d.where, app: path.join(mp, 'Glose.app'), current: appLocation(), dmg: true, volume: mp };
+      } finally { job = null; if (!ok && file) await fsp.rm(file, { force: true }).catch(() => { }); }
+    }
+    const tmp = path.join(os.tmpdir(), `Glose-${e.version}-${process.pid}-${Date.now()}.zip`);
     let dest = null, ok = false;
     try {
       const d = await destination(e.version); dest = d.dir;
@@ -135,7 +191,7 @@ function register(ipcMain, safe, ctx) {
       try { await extract(tmp, dest); }
       catch (x) { throw new Error(x.code === 'ENOSPC' || /space|espace|disk full|0x80070070/i.test(x.message) ? 'espace disque insuffisant pour décompresser la nouvelle version' : 'décompression impossible : ' + x.message); }
       if (!fs.existsSync(expectedExe(dest))) throw new Error('l’archive ne contient pas l’application attendue');
-      last = expected(dest);
+      last = expected(dest); lastDmg = null;
       // les consignes restent après avoir quitté Glose : un fichier texte à côté de la nouvelle version
       const guide = path.join(dest, `Installer Glose ${e.version}.txt`);
       await fsp.writeFile(guide, guideText(e.version, appLocation()), 'utf8').catch(() => { });
@@ -150,7 +206,13 @@ function register(ipcMain, safe, ctx) {
   }));
   ipcMain.handle('fullCancel', safe(async () => { if (job) job.abort(); return !!job; }));
   // montrer à nouveau la nouvelle version (chemin gardé ici : l'interface ne choisit pas ce qu'on montre)
-  ipcMain.handle('fullReveal', safe(async () => { if (!last || !fs.existsSync(last)) return false; shell.showItemInFolder(last); return true; }));
+  ipcMain.handle('fullReveal', safe(async () => {
+    if (lastDmg) {   // la fenêtre de l'image disque ; remontée si on l'a éjectée entre-temps
+      if (!fs.existsSync(path.join(lastDmg.volume, 'Glose.app'))) { if (!fs.existsSync(lastDmg.file)) return false; lastDmg.volume = await mount(lastDmg.file); }
+      await run('/usr/bin/open', [lastDmg.volume]).catch(() => shell.openPath(lastDmg.volume)); return true;
+    }
+    if (!last || !fs.existsSync(last)) return false; shell.showItemInFolder(last); return true;
+  }));
   ipcMain.handle('appReveal', safe(async () => { shell.showItemInFolder(appLocation().path); return true; }));
   ipcMain.handle('appLocation', safe(async () => appLocation()));
   ipcMain.handle('quitApp', safe(async () => { setTimeout(() => app.quit(), 50); return true; }));

@@ -277,7 +277,11 @@ function fullOf(o) {
   const c = o && o.complete && o.complete[PLATFORM()]; const v = o && o.version;
   if (!c || !VERSION_OK(v) || vcmp(v, app.getVersion()) <= 0 || !FROM_REPO(c.url) || !HEX64(c.sha256) || !Number.isInteger(c.size) || !(c.size > 1e6 && c.size < 1.5e9) || !Number.isInteger(c.shell)) return null;
   if (SIGN_KEY && !sigOk(SIGNATURE.appMessage(v, c.shell, PLATFORM(), c.size, c.sha256), c.sig)) return null;
-  return { version: v, url: c.url, size: c.size, sha256: c.sha256, shell: c.shell };
+  // Mac : image disque (fenêtre « glissez sur Applications »), signée à part ; à défaut, le zip
+  const d = c.dmg; let dmg = null;
+  if (process.platform === 'darwin' && d && FROM_REPO(d.url) && HEX64(d.sha256) && Number.isInteger(d.size) && d.size > 1e6 && d.size < 1.5e9
+    && (!SIGN_KEY || sigOk(SIGNATURE.appMessage(v, c.shell, PLATFORM() + '-dmg', d.size, d.sha256), d.sig))) dmg = { url: d.url, size: d.size, sha256: d.sha256 };
+  return { version: v, url: c.url, size: c.size, sha256: c.sha256, shell: c.shell, dmg };
 }
 /* champ libre de la fiche, transmis à l'interface après filtrage : textes courts, nombres, oui/non, listes de textes.
    Il permet à un correctif d'interface d'afficher des informations nouvelles (tailles, messages) sans nouvelle enveloppe. */
@@ -299,7 +303,7 @@ ipcMain.handle('checkUpdate', safe(async () => {
   const f = p || failed ? null : fullOf(o);
   return { version: String(o.version || ''), date: o.date, notes: Array.isArray(o.notes) ? o.notes.map(String).slice(0, 30) : [], url_arm64: ok(o.url_arm64), url_x64: ok(o.url_x64), url_win: ok(o.url_win), page: ok(o.page) || 'https://github.com/enzokriis/glose/releases',
     patch: p ? { version: p.version, size: p.size + (p.manual?.size || 0) } : null,
-    full: f ? { version: f.version, size: f.size, assisted: true } : null,
+    full: f ? { version: f.version, size: f.dmg ? f.dmg.size : f.size, assisted: true, dmg: !!f.dmg } : null,
     failed, extra: cleanExtra(o.extra), location: COMPLETE.appLocation() };
 }));
 /* téléchargement d'un fichier publié, plafonné et à taille attendue (fiche relue ici : l'interface ne choisit pas l'adresse) */

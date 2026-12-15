@@ -146,6 +146,19 @@ function showFullAssisted(info, i, head, later, bindLater) {
       const folderName = String(r.folder).split(/[\\/]/).pop();
       const where = r.where === 'reglages' ? `dans un dossier de Glose (« ${esc(folderName)} »), car l’accès à Téléchargements a été refusé` : `dans Téléchargements › « ${esc(folderName)} »`;
       setModalTitle(`Glose ${r.version} est prête à installer`); if (intro) intro.hidden = true;
+      if (r.dmg) {   // Mac, image disque : sa fenêtre « glissez sur Applications » est ouverte
+        box.innerHTML = `<p class="small" role="status"><b>Glose ${esc(r.version)} est prête</b>, vérifiée. Sa fenêtre d’installation est ouverte (image disque « ${esc(folderName)} »${r.where === 'reglages' ? ', rangée dans un dossier de Glose car l’accès à Téléchargements a été refusé' : ', dans Téléchargements'}).</p>
+          ${warnPlace}
+          <ol class="small">
+            <li>Enregistrez votre travail et cliquez <b>Quitter Glose</b> ci-dessous.</li>
+            ${macDir ? `<li>Dans la fenêtre « Glose ${esc(r.version)} », glissez Glose dans le dossier où se trouve l’actuelle (<code>${esc(macDir)}</code>) et choisissez <b>Remplacer</b>.</li>` : `<li>Dans la fenêtre « Glose ${esc(r.version)} », glissez Glose sur <b>Applications</b> et choisissez <b>Remplacer</b>.${cur.writable === false ? ' Le Finder demande alors le mot de passe du Mac.' : ''}</li>`}
+            <li>Ouvrez Glose${macDir ? '' : ' depuis Applications'} : c’est la ${esc(r.version)}. Glose éjecte elle-même l’image disque peu après.</li>
+          </ol>
+          <div class="btnrow"><button class="btn primary" id="upQuit">Quitter Glose</button><button class="btn" id="upShow">Montrer la fenêtre d’installation</button></div>`;
+        $('#upQuit', box).onclick = async () => { if (P) await closeProject(true); NATIVE.quitApp(); };
+        $('#upShow', box).onclick = () => NATIVE.fullReveal();
+        return;
+      }
       box.innerHTML = `<p class="small" role="status"><b>Glose ${esc(r.version)} est prête</b>, vérifiée, ${where}. ${win ? 'L’Explorateur' : 'Le Finder'} vient de l’afficher.</p>
         ${warnPlace}
         <ol class="small">${win ? `
@@ -181,7 +194,7 @@ function showFullAssisted(info, i, head, later, bindLater) {
           if (Math.floor(pc / 10) !== Number(st.dataset.dix ?? -1)) { st.dataset.dix = Math.floor(pc / 10); st.textContent = `Téléchargement… ${pc} %`; }
           if (bar) { bar.firstElementChild.style.width = pc + '%'; bar.setAttribute('aria-valuenow', pc); bar.setAttribute('aria-valuetext', txt); bar.title = txt; }
         }
-        else if (p.step === 'extract') { st.textContent = 'Fichier vérifié. Décompression…'; if (bar) { bar.firstElementChild.style.width = '100%'; bar.setAttribute('aria-valuenow', 100); } const c = document.getElementById('upCancel'); if (c) c.disabled = true; }
+        else if (p.step === 'extract') { st.textContent = info.full?.dmg ? 'Fichier vérifié. Ouverture de la fenêtre d’installation…' : 'Fichier vérifié. Décompression…'; if (bar) { bar.firstElementChild.style.width = '100%'; bar.setAttribute('aria-valuenow', 100); } const c = document.getElementById('upCancel'); if (c) c.disabled = true; }
       });
     }
     $('#upFullGo', m).onclick = go;

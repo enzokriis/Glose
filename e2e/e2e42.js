@@ -47,6 +47,10 @@ function publish(v, o = {}) {
   sheet = { version: v, date: '2026-12-20', notes: ['Version complète de test ' + v], page: U() + '/page', url_arm64: U() + '/full.zip', url_win: U() + '/full.zip',
     complete: { [PLAT]: { url: U() + '/full.zip', size, sha256: h, shell: sh, sig: o.nosig ? undefined : sign(SIG.appMessage(v, sh, PLAT, size, h), o.key || KEY) } },
     extra: o.extra, revocations: o.revocations };
+  if (o.dmg) {   // Mac : image disque, signée sous « <plateforme>-dmg »
+    files['/full.dmg'] = o.dmg; const dh = sha(o.dmg);
+    sheet.complete[PLAT].dmg = { url: U() + '/full.dmg', size: o.dmg.length, sha256: dh, sig: sign(SIG.appMessage(v, sh, o.dmgPlat || PLAT + '-dmg', o.dmg.length, dh)) };
+  }
   if (o.patch) {
     const b = Buffer.from(withVersion(v)); files[`/Glose-interface-${v}.html`] = b;
     sheet.ui = { version: v, shell: SHELL, url: U() + `/Glose-interface-${v}.html`, size: b.length, sha256: sha(b), sig: sign(SIG.uiMessage(v, SHELL, b), o.patchKey || KEY) };
@@ -143,6 +147,27 @@ const msg = e => String(e).replace(/^Error invoking remote method '[^']+': (Erro
   // un deuxième téléchargement ne remplace pas le premier
   const r2b = await w.evaluate(() => NATIVE.fullDownload().then(r => r.folder, e => 'erreur ' + e.message));
   T(/\(2\)$/.test(r2b) && fs.existsSync(path.join(DL, `Glose ${V}`, exe)), 'un second téléchargement va dans « Glose x.y.z (2) », sans toucher au premier', r2b);
+
+  // 2 bis. image disque (Mac) : téléchargée, vérifiée, montée, sa fenêtre ouverte ; ailleurs, ignorée
+  if (PLAT.startsWith('darwin')) {
+    const src = TMP + '/dmgsrc'; fs.mkdirSync(src + '/Glose.app/Contents/MacOS', { recursive: true });
+    fs.writeFileSync(src + '/Glose.app/Contents/MacOS/Glose', '#!/bin/sh\n'); fs.writeFileSync(src + '/Glose.app/Contents/remplissage.bin', crypto.randomBytes(1.5e6));
+    require('child_process').execFileSync('hdiutil', ['create', '-quiet', '-srcfolder', src, '-volname', `Glose ${V}`, '-format', 'UDZO', '-ov', TMP + '/essai.dmg']);
+    const DMG = fs.readFileSync(TMP + '/essai.dmg');
+    publish(V, { dmg: DMG, dmgPlat: PLAT });   // signée comme le zip : refusée, on garde le zip
+    T((await w.evaluate(() => NATIVE.checkUpdate())).full?.dmg === false, 'image disque signée sous un autre nom : ignorée, le zip reste proposé');
+    publish(V, { dmg: DMG });
+    const c2 = await w.evaluate(() => NATIVE.checkUpdate());
+    const r2d = await w.evaluate(() => NATIVE.fullDownload().then(r => r, e => ({ err: e.message })));
+    T(c2.full?.dmg === true && c2.full.size === DMG.length && r2d.dmg && fs.existsSync(path.join(r2d.volume || '/nulle-part', 'Glose.app')) && fs.existsSync(path.join(DL, `Glose ${V}.dmg`)), 'Mac : image disque téléchargée dans Téléchargements, vérifiée et montée', r2d);
+    const q = require('child_process').spawnSync('xattr', ['-p', 'com.apple.quarantine', path.join(DL, `Glose ${V}.dmg`)]).status;
+    T(q !== 0, 'Mac : pas de quarantaine sur l’image disque');
+    if (r2d.volume) require('child_process').spawnSync('hdiutil', ['detach', '-force', r2d.volume]);
+    fs.rmSync(path.join(DL, `Glose ${V}.dmg`), { force: true });
+  } else {
+    publish(V, { dmg: crypto.randomBytes(2e6) });
+    T((await w.evaluate(() => NATIVE.checkUpdate())).full?.dmg === false, 'hors Mac : l’image disque de la fiche est ignorée');
+  }
 
   // 3. archive altérée, empreinte fausse, archive plus grosse qu'annoncé, signature d'une autre clé, pas de signature
   const before = dlDirs().length;

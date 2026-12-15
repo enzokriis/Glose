@@ -27,6 +27,8 @@ for ARCH in ${ARCHS:-arm64}; do
   NAME=$([ $ARCH = arm64 ] && echo AppleSilicon || echo Intel)
   rm -rf build/stage && mkdir -p build/stage && cp -R "$APPDIR" build/stage/ && cp scripts/LISEZ-MOI.txt build/stage/ && cp LICENCE build/stage/LICENCE.txt
   (cd build/stage && rm -f "$ROOT/release/Glose-$V-Mac-$NAME.zip" && zip -qry -9 "$ROOT/release/Glose-$V-Mac-$NAME.zip" Glose.app LISEZ-MOI.txt LICENCE.txt)
+  # 4.2 : image disque avec la fenêtre « glissez sur Applications » (premier téléchargement et mise à jour facile)
+  if [ -z "${SANS_DMG:-}" ]; then ./scripts/dmg-mac.sh "$APPDIR" "$ROOT/release/Glose-$V-Mac-$NAME.dmg"; fi
 done
 cp desktop/extension/glose-claude.mcpb release/Glose-pour-Claude.mcpb
 ls -la release

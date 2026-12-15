@@ -1,5 +1,22 @@
 # Journal des versions
 
+## 4.1.93
+
+Quatrième préversion de la 4.2.0 : sur Mac, l’installation passe par une image disque (.dmg) et sa fenêtre « glissez Glose sur Applications ». Version complète (nouvelle enveloppe).
+
+### Pour vous
+
+- Mac : une fenêtre d’installation aux couleurs de Glose, il suffit de glisser l’icône sur Applications
+- Mise à jour facile : Glose télécharge l’image disque, la vérifie et ouvre cette fenêtre pour vous
+- Préversion d’essai : travaillez sur une copie de vos projets, pas sur votre corpus de thèse
+
+### Détail
+
+- Publication : image disque Glose-x.y.z-Mac-AppleSilicon.dmg (fond aux couleurs de Glose, flèche, raccourci Applications ; fabriquée avec dmgbuild, signée avec le certificat de Glose), à côté de l’archive .zip qui reste disponible
+- Fiche des versions : l’image disque est décrite et signée à part (elle ne peut pas passer pour le zip) ; les préversions précédentes continuent de prendre le zip
+- Mise à jour facile sur Mac : l’image est enregistrée dans Téléchargements, vérifiée, montée et sa fenêtre ouverte ; Glose éjecte d’elle-même, au lancement suivant, les images des versions déjà installées
+- Téléchargement par le navigateur (depuis la 4.1.5) : le lien Mac mène à l’image disque
+
 ## 4.1.92
 
 Troisième préversion de la 4.2.0 : nouvelle icône, donc version complète (l’icône fait partie de l’application). Depuis la 4.1.90 ou la 4.1.91, Glose la télécharge et la vérifie ; il reste à la glisser à la place de l’ancienne.
