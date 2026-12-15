@@ -250,6 +250,13 @@ const msg = e => String(e).replace(/^Error invoking remote method '[^']+': (Erro
   T(!!(await w.evaluate(() => NATIVE.checkUpdate())).patch, 'un correctif plus récent est de nouveau proposé');
   // 9. état des correctifs écrit de façon atomique : aucun fichier temporaire ne traîne
   T(fs.readdirSync(UD + '/interface').every(f => !f.endsWith('.tmp')), 'état des correctifs écrit sans fichier temporaire restant');
+  // 10. entrées de menu déclarées par l'interface : « Sauvegarder une copie vers… » dans Fichier ; libellés et noms filtrés
+  const menuOf = () => a.evaluate(({ Menu }) => Menu.getApplicationMenu().items.map(m => ({ l: m.label, s: (m.submenu?.items || []).map(i => i.label) })));
+  const fich = (await menuOf()).find(m => m.l === 'Fichier')?.s || [];
+  T(fich.indexOf('Sauvegarder une copie vers…') === fich.indexOf('Sauvegardes…') + 1, 'menu Fichier : « Sauvegarder une copie vers… » après « Sauvegardes… »', fich);
+  await w.evaluate(() => NATIVE.setMenuExtras([{ id: 'copyOut', label: 'Sauvegarder une copie vers…' }, { id: 'x;y', label: 'nom refusé' }, { id: 'aide2', label: 'Ligne\nbrisée', menu: 'Aide' }, { id: 'aide3', label: 'Guide', menu: 'Aide' }, { id: 'z', label: 'Menu inconnu', menu: 'Système' }]));
+  const all = (await menuOf()).flatMap(m => m.s);
+  T(all.includes('Guide') && !all.some(l => /nom refusé|brisée|Menu inconnu/.test(l)), 'entrées de menu filtrées (nom, libellé, menu)', all.filter(l => /Guide|refusé|brisée|inconnu/.test(l)));
   await a.close(); srv.close();
   console.log(`${ok} ✓, ${ko} ✗`); process.exitCode = ko ? 1 : 0;
 })().catch(e => { console.error(e); srv.close(); process.exit(1); });

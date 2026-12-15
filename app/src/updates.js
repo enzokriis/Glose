@@ -146,33 +146,52 @@ function showFullAssisted(info, i, head, later, bindLater) {
       const folderName = String(r.folder).split(/[\\/]/).pop();
       const where = r.where === 'reglages' ? `dans un dossier de Glose (« ${esc(folderName)} »), car l’accès à Téléchargements a été refusé` : `dans Téléchargements › « ${esc(folderName)} »`;
       setModalTitle(`Glose ${r.version} est prête à installer`); if (intro) intro.hidden = true;
+      // projet ouvert : « Créer un jalon puis quitter » garde l'état du projet avant la mise à jour, jamais effacé
+      const mile = !!P && FS.mode === 'fs';
+      const quitStep = mile ? '<li>Cliquez <b>Créer un jalon puis quitter</b> : Glose enregistre le projet, en garde une copie qu’elle n’effacera jamais, puis se ferme.</li>'
+        : '<li>Enregistrez votre travail et cliquez <b>Quitter Glose</b> ci-dessous.</li>';
+      const quitBtns = mile ? '<button class="btn primary" id="upMile">Créer un jalon puis quitter</button><button class="btn" id="upQuit">Quitter Glose</button>'
+        : '<button class="btn primary" id="upQuit">Quitter Glose</button>';
+      const bindMile = after => { const b = $('#upMile', box); if (b) b.onclick = async () => {
+        b.disabled = true;
+        try {
+          await save(true); const t0 = SAVE.lastBackup;
+          await backup('jalon-Avant-mise-a-jour-' + String(r.version).replace(/\./g, '-'));
+          if (SAVE.lastBackup === t0) throw new Error('la sauvegarde n’a pas pu être écrite');
+          log(`Jalon créé avant la mise à jour vers Glose ${r.version}.`); await save(true);
+        }
+        catch (e) { b.disabled = false; toast('Jalon impossible : ' + e.message + '. Rien n’a été fermé.', 'err', 8000); return; }
+        await after();
+      }; };
       if (r.dmg) {   // Mac, image disque : sa fenêtre « glissez sur Applications » est ouverte
         box.innerHTML = `<p class="small" role="status"><b>Glose ${esc(r.version)} est prête</b>, vérifiée. Sa fenêtre d’installation est ouverte (image disque « ${esc(folderName)} »${r.where === 'reglages' ? ', rangée dans un dossier de Glose car l’accès à Téléchargements a été refusé' : ', dans Téléchargements'}).</p>
           ${warnPlace}
           <ol class="small">
-            <li>Enregistrez votre travail et cliquez <b>Quitter Glose</b> ci-dessous.</li>
+            ${quitStep}
             ${macDir ? `<li>Dans la fenêtre « Glose ${esc(r.version)} », glissez Glose dans le dossier où se trouve l’actuelle (<code>${esc(macDir)}</code>) et choisissez <b>Remplacer</b>.</li>` : `<li>Dans la fenêtre « Glose ${esc(r.version)} », glissez Glose sur <b>Applications</b> et choisissez <b>Remplacer</b>.${cur.writable === false ? ' Le Finder demande alors le mot de passe du Mac.' : ''}</li>`}
             <li>Ouvrez Glose${macDir ? '' : ' depuis Applications'} : c’est la ${esc(r.version)}. Glose éjecte elle-même l’image disque peu après.</li>
           </ol>
-          <div class="btnrow"><button class="btn primary" id="upQuit">Quitter Glose</button><button class="btn" id="upShow">Montrer la fenêtre d’installation</button></div>`;
-        $('#upQuit', box).onclick = async () => { if (P) await closeProject(true); NATIVE.quitApp(); };
+          <div class="btnrow">${quitBtns}<button class="btn" id="upShow">Montrer la fenêtre d’installation</button></div>`;
+        const quit = async () => { if (P) await closeProject(true); NATIVE.quitApp(); };
+        $('#upQuit', box).onclick = quit; bindMile(quit);
         $('#upShow', box).onclick = () => NATIVE.fullReveal();
         return;
       }
       box.innerHTML = `<p class="small" role="status"><b>Glose ${esc(r.version)} est prête</b>, vérifiée, ${where}. ${win ? 'L’Explorateur' : 'Le Finder'} vient de l’afficher.</p>
         ${warnPlace}
         <ol class="small">${win ? `
-          <li>Enregistrez votre travail et cliquez <b>Quitter Glose</b> ci-dessous.</li>
+          ${quitStep}
           <li>Glissez le nouveau dossier « Glose » dans le dossier qui contient l’actuel${cur.parent ? ` (<code>${esc(cur.parent)}</code>, que Glose ouvre en quittant)` : ''}. Windows propose de remplacer des fichiers : choisissez <b>Remplacer les fichiers dans la destination</b>.${cur.writable === false ? ' Windows demandera aussi une autorisation d’administrateur : cliquez <b>Continuer</b>.' : ''} Vos raccourcis continuent de fonctionner.</li>
           <li>Ouvrez Glose : c’est la ${esc(r.version)}.</li>` : `
-          <li>Enregistrez votre travail et cliquez <b>Quitter Glose</b> ci-dessous.</li>
+          ${quitStep}
           ${macDir ? `<li>Dans la fenêtre du Finder, glissez la nouvelle Glose dans le dossier où se trouve l’actuelle (<code>${esc(macDir)}</code>) et choisissez <b>Remplacer</b>.</li>
           <li>Ouvrez Glose depuis ce dossier : c’est la ${esc(r.version)}.</li>` : `<li>Dans la fenêtre du Finder, glissez la nouvelle Glose sur <b>Applications</b>, dans la colonne de gauche, et choisissez <b>Remplacer</b>.${cur.writable === false ? ' Le Finder demande alors le mot de passe du Mac.' : ''}</li>
           <li>Ouvrez Glose depuis Applications : c’est la ${esc(r.version)}.</li>`}`}
         </ol>
         ${r.guide ? `<p class="small muted">Ces étapes sont aussi dans le fichier « ${esc(String(r.guide).split(/[\\/]/).pop())} », à côté de la nouvelle version.</p>` : ''}
-        <div class="btnrow"><button class="btn primary" id="upQuit">Quitter Glose</button><button class="btn" id="upShow">Montrer la nouvelle version</button>${win ? '<button class="btn ghost" id="upShowCur">Montrer l’actuelle</button>' : ''}</div>`;
-      $('#upQuit', box).onclick = async () => { if (P) await closeProject(true); if (win) await NATIVE.appReveal().catch(() => { }); NATIVE.quitApp(); };   // Windows : les deux dossiers ouverts, prêts pour le glisser
+        <div class="btnrow">${quitBtns}<button class="btn" id="upShow">Montrer la nouvelle version</button>${win ? '<button class="btn ghost" id="upShowCur">Montrer l’actuelle</button>' : ''}</div>`;
+      const quit = async () => { if (P) await closeProject(true); if (win) await NATIVE.appReveal().catch(() => { }); NATIVE.quitApp(); };   // Windows : les deux dossiers ouverts, prêts pour le glisser
+      $('#upQuit', box).onclick = quit; bindMile(quit);
       $('#upShow', box).onclick = () => NATIVE.fullReveal();
       if (win) $('#upShowCur', box).onclick = () => NATIVE.appReveal();
     };

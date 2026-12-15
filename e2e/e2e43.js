@@ -44,6 +44,12 @@ const COPY = KEY + '/Thèse (copie Glose)';
     return { r, n: P?.documents.length, avail: copyAvail() };
   }, { PROJ });
   T(opened.r && opened.n === 1 && opened.avail, 'projet ouvert, la copie est proposée', opened);
+  // première ouverture dans une nouvelle version de Glose : jalon « Avant Glose x.y », une seule fois
+  const jal = () => fs.readdirSync(PROJ + '/sauvegardes-glose').filter(n => /-jalon-Avant-Glose-\d+-\d+\.json$/.test(n));
+  const j1 = jal(), lastApp = await w.evaluate(() => P.lastApp === APP_VERSION);
+  await w.evaluate(async ({ PROJ }) => { await closeProject(true); await openProject(new NDir(PROJ)); }, { PROJ });
+  T(j1.length === 1 && lastApp && jal().length === 1, 'nouvelle version : jalon « Avant Glose » créé à la première ouverture, pas aux suivantes', { j1, lastApp, j2: jal() });
+  await w.evaluate(() => { document.getElementById('start').style.display = 'none'; renderAll(); });
 
   // 2. points d'entrée : fenêtre des sauvegardes, réglages, palette
   await w.evaluate(() => showBackups()); await w.waitForTimeout(400);

@@ -359,6 +359,16 @@ ipcMain.handle('setRecentMenu', safe(async l => {
   if (!fs.existsSync(ROOTS_FILE())) { for (const r of recent) if (r && typeof r.path === 'string' && path.isAbsolute(r.path)) grant(r.path); if (!roots().size) grant(app.getPath('userData')); }
   buildMenu();
 }));
+/* entrées de menu déclarées par l'interface : un correctif d'interface peut ajouter une commande aux menus sans changer
+   l'application. Seulement un nom de commande (renvoyé tel quel à l'interface) et un libellé ; pas de raccourci clavier. */
+let extras = [];
+const EXTRA_MENUS = ['Fichier', 'Édition', 'Affichage', 'Aide'];
+ipcMain.handle('setMenuExtras', safe(async l => {
+  extras = (Array.isArray(l) ? l : []).slice(0, 8).filter(e => e && /^[A-Za-z][A-Za-z0-9]{0,31}$/.test(e.id) && typeof e.label === 'string'
+    && e.label.trim() && e.label.length <= 60 && !/[\u0000-\u001f\u007f]/.test(e.label) && EXTRA_MENUS.includes(e.menu || 'Fichier'))
+    .map(e => ({ id: e.id, label: e.label.trim(), menu: e.menu || 'Fichier' }));
+  buildMenu();
+}));
 ipcMain.handle('setTitle', safe(async t => { if (win) win.setTitle(t); }));
 ipcMain.handle('setDirty', safe(async d => { dirty = d; if (win && isMac) win.setDocumentEdited(!!d); }));
 ipcMain.handle('manualPath', safe(async () => UI?.manual || path.join(__dirname, 'app', 'mode-emploi.pdf')));
@@ -428,6 +438,7 @@ function buildMenu() {
     { type: 'separator' },
     { label: 'Enregistrer', accelerator: 'CmdOrCtrl+S', click: send('save') },
     { label: 'Sauvegardes…', click: send('backups') },
+    ...extras.filter(e => e.menu === 'Fichier').map(e => ({ label: e.label, click: send(e.id) })),
     { label: isMac ? 'Afficher le dossier du projet dans le Finder' : 'Afficher le dossier du projet dans l’Explorateur', click: send('reveal') },
     { label: 'Supprimer le projet…', click: send('deleteProject') },
     { type: 'separator' },
@@ -474,6 +485,7 @@ function buildMenu() {
     { label: 'Visite guidée', click: send('tour') }, { type: 'separator' },
     { label: 'Signaler un problème ou une idée…', click: send('report') },
     { label: 'Rechercher des mises à jour…', click: send('checkUpdates') }] });
+  for (const m of T) { const x = extras.filter(e => e.menu !== 'Fichier' && e.menu === m.label); if (x.length && Array.isArray(m.submenu)) m.submenu.push({ type: 'separator' }, ...x.map(e => ({ label: e.label, click: send(e.id) }))); }
   Menu.setApplicationMenu(Menu.buildFromTemplate(T));
 }
 

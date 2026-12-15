@@ -1,5 +1,21 @@
 # Journal des versions
 
+## 4.1.94
+
+Cinquième préversion de la 4.2.0 : vos projets sont protégés avant chaque changement de version, et la copie hors de l’ordinateur entre dans le menu Fichier. Version complète (nouvelle enveloppe, celle de la 4.2.0).
+
+### Pour vous
+
+- À la première ouverture dans une nouvelle version de Glose, l’état d’avant du projet est gardé comme jalon, jamais effacé
+- Mise à jour : « Créer un jalon puis quitter » garde votre projet tel qu’il était avant d’installer
+- Fichier › Sauvegarder une copie vers… : la copie du projet sur une clé USB ou un dossier synchronisé, depuis le menu
+
+### Détail
+
+- Jalon « Avant Glose x.y » : créé une seule fois par projet et par version (4.2, 4.3…), à partir du fichier tel qu’il était sur le disque, avant toute migration ; noté au journal
+- Fenêtre de mise à jour, projet ouvert : le jalon est créé avant de fermer ; s’il ne peut pas être écrit, Glose ne se ferme pas et le dit
+- Enveloppe : l’interface peut déclarer des entrées de menu (nom de commande et libellé filtrés, sans raccourci), pour qu’un correctif d’interface ajoute une commande sans nouvelle version complète
+
 ## 4.1.93
 
 Quatrième préversion de la 4.2.0 : sur Mac, l’installation passe par une image disque (.dmg) et sa fenêtre « glissez Glose sur Applications ». Version complète (nouvelle enveloppe).

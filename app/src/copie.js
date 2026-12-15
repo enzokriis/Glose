@@ -239,3 +239,5 @@ async function copyOpenedNotice() {
 }
 on('open', () => { setTimeout(() => { copyOpenedNotice(); copyRemind(); }, 5000); });
 setInterval(copyRemind, 3 * 36e5);
+// Fichier › Sauvegarder une copie vers… (menu de l'application, depuis l'enveloppe 7 ; sans effet avant)
+NATIVE?.setMenuExtras?.([{ id: 'copyOut', label: 'Sauvegarder une copie vers…', menu: 'Fichier' }]).catch?.(() => { });
