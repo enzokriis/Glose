@@ -12,6 +12,8 @@
 const COPY_MANIFEST = '.glose-copie.json';
 const COPY_README = 'LISEZ-MOI – copie de sauvegarde Glose.txt';
 const COPY_WEEK = 7 * 864e5;
+/* une clé USB perdue livre les entretiens à qui la trouve : conseil de chiffrement, avec des moyens gratuits */
+const COPY_CRYPT = 'Sur une clé USB, vos entretiens sont lisibles par qui la trouve : chiffrez-la (Mac : clic droit sur la clé dans le Finder › Chiffrer ; Windows : BitLocker, ou VeraCrypt, gratuit).';
 const COPY = { busy: false, cancel: false };
 
 const copyKey = () => 'glose:copie:' + (P?.id || 'x');
@@ -199,6 +201,7 @@ function copyReadme(m) {
     'Pour reprendre le travail à partir de cette copie :',
     '1. copiez ce dossier entier sur votre ordinateur (ne travaillez pas directement sur la clé) ;',
     '2. dans Glose : Fichier › Ouvrir un projet…, puis choisissez le dossier copié.', '',
+    'Ce dossier contient vos entretiens : s’il est sur une clé USB, gardez-la chiffrée et en lieu sûr.', '',
     'Une copie plus ancienne se restaure aussi depuis Glose : indicateur d’enregistrement › Sauvegardes › Restaurer.', ''].join('\r\n');
 }
 
@@ -213,7 +216,8 @@ const copyLate = (s = copyState(), now = Date.now()) => s.last ? now - s.last > 
 function copyBlock() {
   if (!copyAvail()) return '';
   const s = copyState(), late = copyLate(s);
-  return `<div class="cpblock${late ? ' late' : ''}"><div><b>Copie hors de ${THIS_PC}</b><span>${esc(copyStatusText())} Les sauvegardes ci-dessous restent dans le dossier du projet : un vol ou une panne les emporte avec lui.</span></div>
+  return `<div class="cpblock${late ? ' late' : ''}"><div><b>Copie hors de ${THIS_PC}</b><span>${esc(copyStatusText())} Les sauvegardes ci-dessous restent dans le dossier du projet : un vol ou une panne les emporte avec lui.</span>
+    <span class="cpkey">${esc(COPY_CRYPT)}</span></div>
     <div class="btnrow"><button class="btn sm${late ? ' primary' : ''}" id="cpGo">${s.folder ? 'Mettre la copie à jour' : 'Sauvegarder une copie vers…'}</button>${s.folder ? '<button class="btn sm ghost" id="cpOther">Changer de dossier…</button>' : ''}</div></div>`;
 }
 function copyBind(m) {

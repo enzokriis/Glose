@@ -428,6 +428,7 @@ function buildMenu() {
     { type: 'separator' },
     { label: 'Enregistrer', accelerator: 'CmdOrCtrl+S', click: send('save') },
     { label: 'Sauvegardes…', click: send('backups') },
+    { label: 'Sauvegarder une copie vers…', click: send('copyOut') },
     { label: isMac ? 'Afficher le dossier du projet dans le Finder' : 'Afficher le dossier du projet dans l’Explorateur', click: send('reveal') },
     { label: 'Supprimer le projet…', click: send('deleteProject') },
     { type: 'separator' },
