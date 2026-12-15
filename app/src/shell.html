@@ -266,7 +266,6 @@ kbd{font:11.5px var(--mono);background:var(--card);border:1px solid var(--line2)
 .evrow td{border-bottom:0!important;cursor:default!important;text-align:center} .ev{color:#c8553d;font-size:11.5px;cursor:help}
 .evrow th{height:auto!important;padding:4px 10px!important}
 .cbar{grid-template-columns:1fr auto} .cbar i{grid-row:2}
-body.noinsp #right{display:none}
 @media (max-width:1150px){.para{grid-template-columns:36px minmax(0,1fr) 110px}}
 /* ---- v3 ---- */
 :focus-visible{outline:2px solid var(--acc);outline-offset:1px}
@@ -551,10 +550,10 @@ button>.gi:first-child,label.btn>.gi:first-child,.lnk>.gi:first-child{margin-rig
 .btn.sm .gi{width:15px;height:15px;vertical-align:-3px}
 
 /* ===== 3.5 : onglets repensés ===== */
-main{--lc:270px;--rc:350px;grid-template-columns:var(--lc) minmax(0,1fr) var(--rc)!important}
+main{--lcw:270px;--rcw:350px;--lc:var(--lcw);--rc:var(--rcw);grid-template-columns:var(--lc) minmax(0,1fr) var(--rc)!important}
 #left{grid-column:1} #center{grid-column:2} #right{grid-column:3}
-@media (max-width:1150px){main{--lc:230px;--rc:300px}}
-body.noinsp main{--rc:0px} body.noleft main{--lc:0px} body.noleft #left{display:none}
+@media (max-width:1150px){main{--lcw:230px;--rcw:300px}}
+body.noinsp main{--rc:0px} body.noleft main{--lc:0px}
 #right{position:relative} .inspx{position:absolute;top:8px;right:8px;z-index:3;width:26px;height:26px;border-radius:7px;display:grid;place-items:center;color:var(--mute);background:transparent;border:0;cursor:pointer}
 .inspx:hover{background:var(--hover);color:var(--ink)} .inspx svg{width:15px;height:15px}
 header .icon.on{color:var(--acc)}

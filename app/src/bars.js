@@ -42,7 +42,8 @@ const FIT_IO = 'IntersectionObserver' in window ? new IntersectionObserver(es =>
 function observeParas() { if (!FIT_IO) return; for (const p of $$('article.docview .para:not([data-obs])')) { p.dataset.obs = '1'; FIT_IO.observe(p); } }
 { const rv = renderViewer; renderViewer = function () { const r = rv.apply(this, arguments); observeParas(); return r; }; }
 { const rr = rerenderRange; rerenderRange = function () { const r = rr.apply(this, arguments); observeParas(); return r; }; }
-{ let t; window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { for (const p of $$('article.docview .para[data-fit]')) { delete p.dataset.fit; } for (const p of $$('article.docview .para')) { const r = p.getBoundingClientRect(); if (r.bottom > 0 && r.top < innerHeight + 400) fitStripes(p); } }, 150); }); }
+/* la largeur du texte change avec la fenêtre, mais aussi quand on ouvre ou ferme un panneau latéral : on recale les bandes et les gloses une fois le mouvement fini */
+{ let t; const refit = () => { clearTimeout(t); t = setTimeout(() => { for (const p of $$('article.docview .para[data-fit]')) { delete p.dataset.fit; } for (const p of $$('article.docview .para')) { const r = p.getBoundingClientRect(); if (r.bottom > 0 && r.top < innerHeight + 400) fitStripes(p); } }, 150); }; window.addEventListener('resize', refit); const C = $('#center'); if (C && 'ResizeObserver' in window) { let w0 = 0; new ResizeObserver(es => { const w = Math.round(es[0].contentRect.width); if (w !== w0) { w0 = w; refit(); } }).observe(C); } }
 /* Bandes de codage : chaque passage a sa barre, de la couleur de son code. Les passages qui se
    chevauchent prennent des colonnes voisines (attribution gloutonne par début croissant) ; un passage
    garde la même colonne d'un paragraphe à l'autre. Aucun plafond de nombre de codes. */

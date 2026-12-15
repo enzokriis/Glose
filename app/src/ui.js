@@ -95,6 +95,11 @@ function applyInspVisibility() {
   $$('[data-act="toggleleft"]').forEach(b => b.classList.toggle('on', !!leftPref()[v]));
   $$('[data-act="toggleinsp"]').forEach(b => b.classList.toggle('on', inspShownFor(v)));
 }
+/* panneaux : on n'anime qu'après le premier affichage, et la colonne ne s'anime pas sur une très longue source (le texte se recomposerait à chaque image) */
+{ const ap = applyInspVisibility; applyInspVisibility = function () {
+  const b = document.body, d = UI.view === 'code' && UI.docId ? docById(UI.docId) : null;
+  b.classList.toggle('bigdoc', (d ? paras(d).length : 0) + (UI.docId2 && d ? paras(docById(UI.docId2) || d).length : 0) > 400);
+  const r = ap.apply(this, arguments); if (!b.classList.contains('panes')) requestAnimationFrame(() => requestAnimationFrame(() => b.classList.add('panes'))); return r; }; }
 function toggleInspector() { const p = { ...inspPref() }; p[UI.view] = !p[UI.view]; localStorage.setItem('glose:insp', JSON.stringify(p)); applyInspVisibility(); }
 function showInspector() { if (document.body.classList.contains('noinsp')) { const p = { ...inspPref() }; p[UI.view] = true; localStorage.setItem('glose:insp', JSON.stringify(p)); applyInspVisibility(); } }
 

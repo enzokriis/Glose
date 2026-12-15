@@ -549,6 +549,22 @@
 :root .para.flash .pn{position:relative}
 :root .para.flash .pn::after{content:"";position:absolute;right:0;top:6px;height:var(--ph,60px);width:2px;border-radius:1px;background:var(--rub);transform-origin:top;animation:gMark 1.8s var(--e-out) both}
 @keyframes gMark{0%{transform:scaleY(0);opacity:1}18%{transform:none;opacity:1}75%{opacity:1}100%{transform:none;opacity:0}}
+/* panneaux latéraux : la page centrale glisse et découvre le panneau posé dessous.
+   Les panneaux gardent leur largeur ; c'est leur colonne qui s'ouvre (--lc / --rc animées).
+   Un panneau fermé reste dans la page mais invisible et hors du clavier (visibility). */
+@property --lc{syntax:'<length>';inherits:true;initial-value:270px}
+@property --rc{syntax:'<length>';inherits:true;initial-value:350px}
+:root #center{position:relative;z-index:2}
+:root #left{width:calc(var(--lcw) - 12px);justify-self:start;position:relative;z-index:1}
+:root #right{width:calc(var(--rcw) - 12px);justify-self:end;z-index:1}
+:root body.noleft #left,:root body.noinsp #right{visibility:hidden;opacity:0}
+:root body.panes main{transition:--lc var(--d-3) var(--e-out),--rc var(--d-3) var(--e-out)}
+:root body.panes #left,:root body.panes #right{transition:opacity var(--d-3) var(--e-out),transform var(--d-3) var(--e-out),visibility 0s}
+:root body.panes.noleft #left{transform:translateX(24px);transition:opacity var(--d-2) var(--e-out),transform var(--d-3) var(--e-out),visibility 0s linear var(--d-3)}
+:root body.panes.noinsp #right{transform:translateX(-24px);transition:opacity var(--d-2) var(--e-out),transform var(--d-3) var(--e-out),visibility 0s linear var(--d-3)}
+:root body.panes.bigdoc main{transition:none}
+/* changer de vue : la nouvelle page apparaît, sans glisser */
+:root #center.vin>*{animation:gFade var(--d-2) var(--e-out)}
 /* statut « Traitée » : posé, sans rebond */
 :root .dst.justdone{animation:gSet .26s var(--e-out)}
 @keyframes gSet{from{transform:scale(.8);opacity:.4}to{transform:none;opacity:1}}

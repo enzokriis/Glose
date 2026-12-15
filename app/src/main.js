@@ -25,7 +25,9 @@ function renderCenter() {
   ({ code: renderViewer, search: renderSearch, ana: renderAnalyses, cases: renderCases, method: renderMethod, export: renderExport }[UI.view] || renderViewer)();
 }
 function renderAll() { if (!P) return; renderTop(); applyInspVisibility(); renderLeft(); renderCenter(); renderInspector(); }
-function setView(v) { if (UI.view === v) return; navPush(); UI.view = v; if (v === 'code' && UI.docId && !UI.insp) UI.insp = { type: 'doc', id: UI.docId }; renderAll(); }
+function setView(v) { if (UI.view === v) return; navPush(); UI.view = v; if (v === 'code' && UI.docId && !UI.insp) UI.insp = { type: 'doc', id: UI.docId }; renderAll(); viewIn(); }
+/* changer de vue : la page centrale apparaît en fondu court */
+function viewIn() { const c = $('#center'); if (!c || !motionOK()) return; c.classList.remove('vin'); void c.offsetWidth; c.classList.add('vin'); clearTimeout(c._vin); c._vin = setTimeout(() => c.classList.remove('vin'), 400); }
 
 /* ---------- écran d'accueil ---------- */
 /* vignette d'un projet récent : une page et, en marge, les couleurs de ses codes */
