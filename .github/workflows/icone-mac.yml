@@ -1,0 +1,74 @@
+name: Icône Mac
+# Vérifie l'icône de Glose sur de vrais Mac : l'icône en calques (Icon Composer) se compile avec actool d'Xcode 26,
+# et l'on regarde ce que macOS en affiche, sur macOS 26 (calques, verre dessiné par le système) et sur macOS 15
+# (icône classique). Les aperçus sont joints en artefact.
+on:
+  pull_request:
+    paths: ['desktop/icons/**', 'design/icone/**', 'scripts/icone-mac.sh', 'scripts/package-mac.sh', '.github/workflows/icone-mac.yml']
+  workflow_dispatch:
+jobs:
+  macos-26:
+    name: Compiler et afficher (macOS 26)
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Outils
+        run: |
+          sw_vers
+          xcodebuild -version
+          xcrun actool --version --output-format human-readable-text
+      - name: Application d'essai portant l'icône
+        run: |
+          A="build/essai/Glose.app"
+          mkdir -p "$A/Contents/MacOS" "$A/Contents/Resources"
+          printf '#!/bin/sh\nexit 0\n' > "$A/Contents/MacOS/Glose" && chmod +x "$A/Contents/MacOS/Glose"
+          P="$A/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c "Add :CFBundleIdentifier string fr.glose.essai.${GITHUB_RUN_ID}" "$P"
+          /usr/libexec/PlistBuddy -c "Add :CFBundleName string Glose" "$P"
+          /usr/libexec/PlistBuddy -c "Add :CFBundleExecutable string Glose" "$P"
+          /usr/libexec/PlistBuddy -c "Add :CFBundlePackageType string APPL" "$P"
+          /usr/libexec/PlistBuddy -c "Add :CFBundleIconFile string electron.icns" "$P"
+          GLOSE_ICONE_CALQUES=obligatoire ./scripts/icone-mac.sh "$A"
+          /usr/libexec/PlistBuddy -c Print "$P"
+          xcrun assetutil --info "$A/Contents/Resources/Assets.car" | grep -E '"(AssetType|Name|RenditionName|Idiom|PixelWidth|Appearance)"' | sort | uniq -c | head -60
+          codesign --force --deep --sign - "$A"
+          codesign --verify --deep --strict "$A"
+      - name: Aperçus
+        run: |
+          mkdir -p apercus
+          swift design/icone/apercu.swift build/essai/Glose.app apercus/macos26
+          # aussi dans le journal (base64), lisible sans télécharger l'artefact
+          for f in apercus/macos26-*-512.png apercus/macos26-*-128.png; do echo "=== DEBUT $f"; base64 -i "$f" -b 120; echo "=== FIN $f"; done
+          (cd build/essai && ditto -c -k --keepParent Glose.app ../../apercus/Glose-essai.zip)
+      - uses: actions/upload-artifact@v4
+        with: { name: icone-macos-26, path: apercus/ }
+  macos-15:
+    name: Afficher sur macOS 15 (icône classique)
+    needs: macos-26
+    runs-on: macos-15-intel   # les Mac Intel sont moins demandés ; l'app d'essai ne contient pas de code
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: icone-macos-26, path: recu }
+      - name: Aperçus
+        run: |
+          sw_vers
+          mkdir -p apercus && ditto -x -k recu/Glose-essai.zip essai
+          A="$PWD/essai/Glose.app"
+          ls -la "$A/Contents" "$A/Contents/Resources"
+          /usr/libexec/PlistBuddy -c Print "$A/Contents/Info.plist"
+          xattr -cr "$A"
+          LSR=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+          "$LSR" -f "$A"
+          # 1) l'application telle qu'elle sera livrée (Assets.car + CFBundleIconName + electron.icns)
+          swift design/icone/apercu.swift "$A" apercus/macos15
+          # 2) témoin : la même sans Assets.car ni CFBundleIconName (icns seul), pour comparer
+          T="$PWD/temoin/Glose.app" && mkdir -p temoin && ditto "$A" "$T"
+          rm -f "$T/Contents/Resources/Assets.car"
+          /usr/libexec/PlistBuddy -c "Delete :CFBundleIconName" "$T/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier fr.glose.temoin.${GITHUB_RUN_ID}" "$T/Contents/Info.plist"
+          "$LSR" -f "$T"
+          swift design/icone/apercu.swift "$T" apercus/temoin15
+          for f in apercus/macos15-*-512.png apercus/macos15-*-32.png apercus/temoin15-clair-512.png; do echo "=== DEBUT $f"; base64 -i "$f" -b 120; echo "=== FIN $f"; done
+      - uses: actions/upload-artifact@v4
+        with: { name: icone-macos-15, path: apercus/ }

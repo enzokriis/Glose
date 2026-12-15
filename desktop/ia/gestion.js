@@ -3,7 +3,8 @@
    Tout se passe sur l'ordinateur : seuls des fichiers publics sont téléchargés (depuis les versions GitHub de Glose),
    aucun texte n'est envoyé. Le moteur tourne dans un processus séparé : s'il échoue, Glose continue sans lui. */
 'use strict';
-const { app, net, utilityProcess, powerMonitor } = require('electron');
+const { app, utilityProcess, powerMonitor } = require('electron');
+const RESEAU = require('../reseau.js');   // session à part : l'interface, elle, n'a pas accès au réseau
 const fs = require('fs'); const fsp = fs.promises;
 const path = require('path'); const os = require('os'); const zlib = require('zlib'); const crypto = require('crypto');
 const { pipeline } = require('stream/promises'); const { Readable } = require('stream');
@@ -43,7 +44,7 @@ async function status() {
 async function getManifest() {
   const src = process.env.GLOSE_IA_SOURCE;
   if (src) return JSON.parse(await fsp.readFile(path.join(src, 'manifeste.json'), 'utf8'));
-  const r = await net.fetch(MANIFEST, { cache: 'no-store', headers: { 'User-Agent': 'Glose/' + app.getVersion() } });
+  const r = await RESEAU.fetch(MANIFEST);
   if (!r.ok) throw new Error('fiche du modèle indisponible (' + r.status + ')');
   return r.json();
 }
@@ -51,7 +52,7 @@ async function openPart(url) {
   const src = process.env.GLOSE_IA_SOURCE;
   if (src) return fs.createReadStream(path.join(src, path.basename(new URL(url).pathname)));
   if (!/^https:\/\/github\.com\/enzokriis\/Glose\/releases\/download\//i.test(url)) throw new Error('adresse non autorisée');
-  const r = await net.fetch(url, { headers: { 'User-Agent': 'Glose/' + app.getVersion() } });
+  const r = await RESEAU.fetch(url, { cache: 'default' });
   if (!r.ok || !r.body) throw new Error('téléchargement impossible (' + r.status + ')');
   return Readable.fromWeb(r.body);
 }
@@ -73,6 +74,9 @@ function install() {
     try {
       const m = await getManifest();
       const files = [...(m.commun || []), ...((m.moteur || {})[plat()] || [])].filter(f => !String(f.nom).startsWith('redaction/'));
+      // un nom de fichier sert de chemin sous le dossier du modèle : jamais de « .. », jamais de chemin absolu (4.2)
+      const NOM_OK = n => typeof n === 'string' && n.length < 200 && /^[A-Za-z0-9_.@+-]+(\/[A-Za-z0-9_.@+-]+)*$/.test(n) && !n.split('/').some(x => x === '.' || x === '..');
+      if (!files.every(f => NOM_OK(f.nom) && /^[0-9a-f]{64}$/.test(f.sha256 || '') && Number.isInteger(f.taille) && Number.isInteger(f.taille_gz))) throw new Error('fiche du modèle invalide');
       if (!(m.moteur || {})[plat()]?.length) { setState({ phase: 'indisponible', message: 'Cet ordinateur n’est pas pris en charge.' }); return state; }
       await fsp.mkdir(dir(), { recursive: true });
       const total = files.reduce((s, f) => s + f.taille_gz, 0); let recu = 0;

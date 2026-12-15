@@ -7,8 +7,8 @@
    la priorité). Règles : trois formes de contrôles (segmenté, pilule,
    bouton-menu), deux hauteurs (26 et 30 px), grille de 4 px, verre réservé
    à la navigation (barre, colonne de gauche, fenêtres passagères).
-   Polices : Source Serif 4 (lecture et titres) et la police de la marque (nom « Glose. » seulement),
-   OFL, embarquées ; SF Pro sur Mac, Segoe UI sur Windows.
+   Polices : Source Serif 4 (lecture et titres) et Fraunces italique (nom « Glose. » seulement, comme le G de
+   l'icône), OFL, embarquées ; SF Pro sur Mac, Segoe UI sur Windows.
    Système commun (décembre 2026) : rayons 4/8/12/16 et pilule ; texte 11,5/12/13/15/17 et 26 pour les titres
    de page ; filets plutôt que cadres ; quantités à l'encre (--q-*), jamais en terracotta ; aucune couleur en dur.
    ===================================================================== */
@@ -16,7 +16,7 @@
 @font-face{font-family:"Glose Serif";src:url(font:source-serif-4-latin-opsz-italic.woff2) format("woff2");font-weight:200 900;font-style:italic;font-display:block;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 @font-face{font-family:"Glose Serif";src:url(font:source-serif-4-latin-ext-opsz-normal.woff2) format("woff2");font-weight:200 900;font-style:normal;font-display:block;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 @font-face{font-family:"Glose Serif";src:url(font:source-serif-4-latin-ext-opsz-italic.woff2) format("woff2");font-weight:200 900;font-style:italic;font-display:block;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
-@font-face{font-family:"Glose Marque";src:url(font:newsreader-marque-italic.woff2) format("woff2");font-weight:200 800;font-style:italic;font-display:block}
+@font-face{font-family:"Glose Marque";src:url(font:fraunces-marque-italic.woff2) format("woff2");font-weight:500 800;font-style:italic;font-display:block}
 
 /* ───────── jetons ───────── */
 :root{
@@ -91,7 +91,7 @@
 :root.native.plat-darwin header{padding-left:84px}
 :root header button,:root header #pname,:root header nav{-webkit-app-region:no-drag}
 :root .hleft{display:flex;align-items:center;gap:10px;min-width:0}
-:root .brand{font:italic 640 23px/1 var(--brand);font-variation-settings:"opsz" 48;letter-spacing:-.5px;color:var(--ink);margin-right:4px;flex:none}
+:root .brand{font:italic 700 23px/1 var(--brand);font-variation-settings:"opsz" 48;letter-spacing:-.4px;color:var(--ink);margin-right:4px;flex:none}
 :root .brand span,:root .brand-big span{color:var(--rub);font-style:normal}
 :root .navbtns{display:flex;padding:2px;border-radius:99px;background:var(--glass);box-shadow:var(--rim),var(--hair),var(--lift);flex:none}
 :root .navbtns .icon{width:28px;height:28px;border-radius:99px}
@@ -340,7 +340,7 @@
 :root #start{display:none;align-items:center;justify-content:center}
 :root #start .sbox{width:min(880px,92vw);display:grid;grid-template-columns:1fr 330px;column-gap:0;row-gap:0;text-align:left;align-items:start;padding:0;border-radius:26px;background:var(--solid);box-shadow:var(--rim),var(--float);overflow:hidden;position:relative}
 :root #start .sbox>*{grid-column:1;margin-left:56px;margin-right:48px}
-:root .brand-big{font:italic 650 84px/.9 var(--brand);font-variation-settings:"opsz" 72;letter-spacing:-3px;color:var(--ink);margin-top:58px!important;margin-bottom:18px!important}
+:root .brand-big{font:italic 700 84px/.9 var(--brand);font-variation-settings:"opsz" 72;letter-spacing:-1.8px;color:var(--ink);margin-top:58px!important;margin-bottom:18px!important}
 :root #start .tagline{font:400 16px/1.5 var(--sans);color:var(--ink2);margin-top:0;margin-bottom:28px;max-width:25em}
 :root #start .srow{display:flex!important;flex-wrap:wrap;gap:8px;justify-content:flex-start;border:0!important}
 :root #start .srow .btn{width:auto!important;flex:0 0 auto}
@@ -365,7 +365,7 @@
 :root.opaque #left,:root.opaque .navbtns,:root.opaque .tgroup,:root.opaque .pal{background:var(--side)}
 :root.opaque #pop,:root.opaque .legpop,:root.opaque .ctxmenu,:root.opaque .cmenu{background:var(--solid);-webkit-backdrop-filter:none;backdrop-filter:none}
 :root.opaque #app,:root.opaque #start{background-color:var(--window)}
-@media (prefers-reduced-motion:reduce){ :root *{animation:none!important;transition:none!important} }
+/* animations : le réglage « Animations » décide (html.nomotion, posé par prefs.js ; « Comme le système » suit macOS) */
 /* titres-liens (livre de codes, tableaux) : encre, pas rouge */
 :root .cbh h3 a.lnk,:root [data-cbcode]{color:var(--ink)!important}
 :root .cbh h3 a.lnk:hover,:root [data-cbcode]:hover{color:var(--rub)!important}
@@ -375,7 +375,7 @@
 /* fenêtre « Nouveautés » */
 :root .nw-kicker,:root .nw h5,:root .nw-more h5{font:600 var(--t-meta) var(--sans)!important;text-transform:none!important;letter-spacing:0!important;color:var(--mute)}
 :root .nw-title{font:650 30px/1.1 var(--sans);letter-spacing:-.02em}
-:root .nw-brand{font:italic 640 32px/1 var(--brand);font-variation-settings:"opsz" 48;letter-spacing:-.8px;color:var(--ink)}
+:root .nw-brand{font:italic 700 32px/1 var(--brand);font-variation-settings:"opsz" 48;letter-spacing:-.6px;color:var(--ink)}
 :root .nw-brand>span{color:var(--rub);font-style:normal}
 :root .nw-title b{font:500 26px var(--sans);color:var(--mute);letter-spacing:-.02em;margin-left:4px}
 :root .nw-card{border:0;background:var(--paper);box-shadow:var(--hair),0 1px 2px rgba(36,32,28,.04);border-radius:14px}
@@ -475,6 +475,106 @@
 /* toutes les pages partent du même bord ; recherche, journal et fiabilité gardent une colonne de lecture plus étroite */
 :root #center .pane.search2,:root #center .pane.method2.m-journal,:root #center .pane.method2.m-rel{--colw:1200px}
 :root #center .pane.search2>*,:root #center .pane.method2.m-journal>*,:root #center .pane.method2.m-rel>*{max-width:900px}
+
+/* ───────── navigation et composants (lot 3) ─────────
+   Trois formes de navigation : la barre principale, le contrôle segmenté pour les sous-vues, les pastilles pour les filtres. */
+/* Comparer : sous-onglets en contrôle segmenté, comme Méthode et Cas */
+:root .subtabs{display:inline-flex;gap:0;padding:2px;border:0;border-radius:var(--r-sm);background:var(--fill);box-shadow:inset 0 0 0 .5px var(--line3);margin:0 0 16px}
+:root .subtabs button{height:24px;padding:0 12px;border:0;border-radius:6.5px;font:500 var(--t-meta) var(--sans);color:var(--ink2)}
+:root .subtabs button:hover{color:var(--ink)}
+:root .subtabs button.on{background:var(--seg-on);color:var(--rub);font-weight:500;box-shadow:var(--seg-lift)}
+:root.dark .subtabs button.on{color:#f0a08a}
+/* sélecteur d'outils d'Analyses : mêmes mesures que le contrôle segmenté */
+:root .toolsw{background:var(--fill);box-shadow:inset 0 0 0 .5px var(--line3);border-radius:var(--r-sm);padding:2px}
+:root .toolsw button{height:24px;padding:0 9px;border-radius:6.5px;font:500 var(--t-meta) var(--sans)}
+:root .toolsw button.on{background:var(--seg-on);box-shadow:var(--seg-lift);font-weight:500}
+/* fil d'Ariane : le même pour Analyses et Exports */
+:root .crumb{font:500 var(--t-ui) var(--sans);color:var(--mute);border-radius:var(--r-sm)}
+/* icônes : un seul trait */
+:root .aico svg,:root .toolsw svg,:root .tabs2 svg,:root .crumb svg,:root .subtabs svg{stroke-width:1.6}
+/* inspecteur : listes déroulantes au même fond que les champs */
+:root #right select{background-color:var(--fill)!important;box-shadow:none!important;border-radius:var(--r-sm)!important}
+:root #right select:hover{background-color:var(--fill2)!important}
+/* journal : le bouton Ajouter au bas du champ, dans la même ligne */
+:root .jadd2{align-items:flex-end}
+:root .jadd2 .btn{flex:none;margin-bottom:4px}
+/* exports : chaque sortie est un formulaire posé sur la feuille, pas une carte */
+:root .exports2 .card{background:transparent;border:0;border-radius:0;padding:16px 0 0;border-top:.5px solid var(--rule)}
+
+/* ───────── graphiques (lot 4) ───────── */
+/* lexique : colonnes fixes (un mot long ne décale plus sa barre), barres fines au rouge de rubrique adouci */
+:root .lx{grid-template-columns:24px minmax(0,1fr) 72px 28px 44px;height:28px;padding:0 6px;border-radius:var(--r-sm)}
+:root .lx .lw{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;hyphens:none}
+:root .lx .lr{font:500 var(--t-micro) var(--sans);color:var(--faint);font-variant-numeric:tabular-nums}
+:root .lbar{height:4px;background:var(--fill2);border-radius:2px}
+:root .lbar i{background:color-mix(in srgb,var(--rub) 72%,var(--paper));border-radius:2px}
+/* réseau : le graphe tient dans l'écran ; étiquettes à 12 px quelle que soit la taille de la fenêtre */
+:root #net{max-height:calc(100vh - 290px);min-height:360px}
+:root .node text{font-size:calc(12px * var(--nk,1));stroke-width:calc(3px * var(--nk,1))}
+:root .node circle{stroke-width:calc(2.5px * var(--nk,1))}
+
+/* ───────── la page annotée (lot 6) ─────────
+   Glose = le commentaire écrit dans la marge. Les locuteurs en vraies petites capitales,
+   les numéros de paragraphe en chiffres elzéviriens, les minutages en chiffres alignés ;
+   en mode « étiquettes », chaque code s'écrit en italique à la hauteur de son passage (bars.js). */
+:root .ptext .spk,:root .docview.just .ptext .spk{font:600 var(--rs)/1 var(--serif);font-variant-caps:all-small-caps;text-transform:none;letter-spacing:.045em;font-variation-settings:"opsz" 16;vertical-align:0}
+:root .ptext .ts{font:400 calc(var(--rs) * .82) var(--serif);font-variant-numeric:lining-nums tabular-nums;letter-spacing:.01em;color:var(--faint);background:none;padding:0 2px;border-radius:3px}
+:root .ptext .ts:hover{color:var(--rub);background:none;text-decoration:underline;text-underline-offset:3px}
+:root .docview .pn{font:400 14px/33px var(--serif);font-variant-numeric:oldstyle-nums proportional-nums;font-variation-settings:"opsz" 12;color:var(--faint);padding-right:10px}
+:root .margin .mextra.glose{position:relative;display:block;width:100%}
+:root .mextra.glose>*{position:absolute;left:0;max-width:100%;margin:0}
+:root .mextra.glose>.chip[data-ref]{height:auto;min-height:0;padding:0 0 0 10px;border:0;background:none;box-shadow:none;font:italic 400 13.5px/1.3 var(--serif);font-variation-settings:"opsz" 14;color:var(--ink2);text-align:left;white-space:normal;cursor:pointer}
+:root .mextra.glose>.chip[data-ref] i{position:absolute;left:0;top:3px;bottom:3px;width:2.5px!important;height:auto!important;border-radius:2px!important;margin:0}
+:root .mextra.glose>.chip[data-ref]:hover{background:none;color:var(--ink)}
+
+/* ───────── mouvement (lot 6) : le texte ne bouge pas, l'encre bouge ─────────
+   Une courbe, trois durées. La source reste immobile ; seules les annotations
+   bougent, et seulement quand elles changent. On n'anime ni les changements de
+   vue, ni les compteurs, ni les listes en cascade : l'outil doit répondre tout de suite. */
+:root{--e-out:cubic-bezier(.2,.7,.2,1);--d-1:.09s;--d-2:.16s;--d-3:.32s}
+:root #modal[style*="flex"],:root #dlg[style*="flex"]{animation:gFade var(--d-2) var(--e-out)}
+:root #modal .mbox,:root #dlg .dbox,:root #pop[style*="block"],:root #palette[style*="flex"] > *{animation:gIn var(--d-2) var(--e-out)}
+:root .ctxmenu,:root .findbar{animation:gMenu var(--d-1) var(--e-out)}
+:root .legpop{animation:g4pop var(--d-2) var(--e-out)}
+:root .cnode.enter{animation:gSlide var(--d-2) var(--e-out) both}
+/* coder : le surligneur passe ligne après ligne (durée et décalage posés par flashRange), puis la bande se dépose */
+:root .ptext span.justcoded{animation:gInk var(--ink-d,.32s) var(--ink-e,linear) var(--ink-t,0s) both;background-color:transparent!important;box-shadow:none!important;
+  background-image:linear-gradient(color-mix(in srgb,var(--fl,var(--hc,var(--ink))) 23%,transparent),color-mix(in srgb,var(--fl,var(--hc,var(--ink))) 23%,transparent)),linear-gradient(var(--fl,var(--hc,var(--ink))),var(--fl,var(--hc,var(--ink))));
+  background-repeat:no-repeat;background-position:0 0,0 100%}
+@keyframes gInk{from{background-size:0% 100%,0% 2px}to{background-size:100% 100%,100% 2px}}
+:root .stripes .seg.grow{animation:gGrow .24s var(--e-out) var(--ink-t,0s) both;transform-origin:top}
+@keyframes gGrow{from{transform:scaleY(0)}to{transform:none}}
+/* retrouver : un trait brique désigne le passage, puis s'efface (statique si les animations sont coupées) */
+:root .para.flash{background:none}
+:root .para.flash .pn{position:relative}
+:root .para.flash .pn::after{content:"";position:absolute;right:0;top:6px;height:var(--ph,60px);width:2px;border-radius:1px;background:var(--rub);transform-origin:top;animation:gMark 1.8s var(--e-out) both}
+@keyframes gMark{0%{transform:scaleY(0);opacity:1}18%{transform:none;opacity:1}75%{opacity:1}100%{transform:none;opacity:0}}
+/* panneaux latéraux : la page centrale glisse et découvre le panneau posé dessous.
+   Les panneaux gardent leur largeur ; c'est leur colonne qui s'ouvre (--lc / --rc animées).
+   Un panneau fermé reste dans la page mais invisible et hors du clavier (visibility). */
+@property --lc{syntax:'<length>';inherits:true;initial-value:270px}
+@property --rc{syntax:'<length>';inherits:true;initial-value:350px}
+:root #center{position:relative;z-index:2}
+:root #left{width:calc(var(--lcw) - 12px);justify-self:start;position:relative;z-index:1}
+:root #right{width:calc(var(--rcw) - 12px);justify-self:end;z-index:1}
+:root body.noleft #left,:root body.noinsp #right{visibility:hidden;opacity:0}
+:root body.panes main{transition:--lc var(--d-3) var(--e-out),--rc var(--d-3) var(--e-out)}
+:root body.panes #left,:root body.panes #right{transition:opacity var(--d-3) var(--e-out),transform var(--d-3) var(--e-out),visibility 0s}
+:root body.panes.noleft #left{transform:translateX(24px);transition:opacity var(--d-2) var(--e-out),transform var(--d-3) var(--e-out),visibility 0s linear var(--d-3)}
+:root body.panes.noinsp #right{transform:translateX(-24px);transition:opacity var(--d-2) var(--e-out),transform var(--d-3) var(--e-out),visibility 0s linear var(--d-3)}
+:root body.panes.bigdoc main{transition:none}
+/* changer de vue : la nouvelle page apparaît, sans glisser */
+:root #center.vin>*{animation:gFade var(--d-2) var(--e-out)}
+/* statut « Traitée » : posé, sans rebond */
+:root .dst.justdone{animation:gSet .26s var(--e-out)}
+@keyframes gSet{from{transform:scale(.8);opacity:.4}to{transform:none;opacity:1}}
+
+/* fenêtre Réglages : la barre latérale suit le coin arrondi ; plus haute pour que « Général » tienne sans défiler,
+   et quand le volet défile, le texte s'efface sous le filet au lieu d'y être coupé net */
+:root .mbox.settings{height:min(760px,88vh)}
+:root .mbox.settings .mbody{border-radius:0 0 22px 22px}
+:root .mbox.settings .stnav{border-bottom-left-radius:22px}
+:root .mbox.settings .stpane{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 16px,#000 calc(100% - 16px),transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 16px,#000 calc(100% - 16px),transparent 100%)}
 
 /* ───────── contraste augmenté (Réglages › Général › Contraste ; désactivé par défaut) ─────────
    Visé : texte au niveau AAA des WCAG (7:1, 4,5:1 pour les titres), contours des contrôles et
@@ -583,3 +683,18 @@
   :root #left .ditem.on,:root .cnode.on,:root .cnode.sel{outline:2px solid Highlight;outline-offset:-2px}
   :root .kind,:root .ditem .ico{forced-color-adjust:none;background:CanvasText!important}
 }
+
+/* page d'accueil du projet : reprendre la dernière lecture */
+.empty-center .lp-resume{margin-top:22px;max-width:100%;align-items:center;gap:5px;white-space:nowrap;line-height:1}
+.empty-center .lp-resume>span{flex:none}
+.empty-center .lp-resume b{font-weight:600;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
+.empty-center .lp-resume .muted{color:var(--ink2);font-variant-numeric:tabular-nums;margin-left:2px}
+
+/* copie hors de l'ordinateur (fenêtre des sauvegardes) : un bloc posé, filet rubriqué quand la copie date de plus d'une semaine */
+.cpblock{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin:4px 0 14px;padding:10px 14px;border:1px solid var(--line);border-left:3px solid var(--line2);border-radius:8px;background:var(--card)}
+.cpblock>div:first-child{display:flex;flex-direction:column;gap:3px;flex:1 1 300px;min-width:0}
+.cpblock b{font-weight:600} .cpblock span{color:var(--mute);font-size:12.5px;line-height:1.45}
+.cpblock .btnrow{flex:none;margin:0}
+.cpblock.late{border-left-color:var(--rub)} .cpblock span.cpkey{font-size:12px;margin-top:2px}
+.cpbar{width:100%;margin:6px 0 4px}
+#cpSub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--mono)}

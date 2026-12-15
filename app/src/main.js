@@ -25,7 +25,9 @@ function renderCenter() {
   ({ code: renderViewer, search: renderSearch, ana: renderAnalyses, cases: renderCases, method: renderMethod, export: renderExport }[UI.view] || renderViewer)();
 }
 function renderAll() { if (!P) return; renderTop(); applyInspVisibility(); renderLeft(); renderCenter(); renderInspector(); }
-function setView(v) { if (UI.view === v) return; navPush(); UI.view = v; if (v === 'code' && UI.docId && !UI.insp) UI.insp = { type: 'doc', id: UI.docId }; renderAll(); }
+function setView(v) { if (UI.view === v) return; navPush(); UI.view = v; if (v === 'code' && UI.docId && !UI.insp) UI.insp = { type: 'doc', id: UI.docId }; renderAll(); viewIn(); }
+/* changer de vue : la page centrale apparaît en fondu court */
+function viewIn() { const c = $('#center'); if (!c || !motionOK()) return; c.classList.remove('vin'); void c.offsetWidth; c.classList.add('vin'); clearTimeout(c._vin); c._vin = setTimeout(() => c.classList.remove('vin'), 400); }
 
 /* ---------- écran d'accueil ---------- */
 /* vignette d'un projet récent : une page et, en marge, les couleurs de ses codes */
@@ -144,7 +146,7 @@ async function loadDir(dir) {
   catch (e) {
     if (e.name === 'NotFoundError') {
       FS.dir = dir; FS.mode = 'fs';
-      return new Promise(res => newProjectDialog(dir.name, async p => { P = p; if (!(await lockOrWarn(P))) return res(false); afterOpen(); SAVE.fileMod = 0; await save(true); await backup('creation'); res(true); importDialog(); }, () => res(false)));
+      return new Promise(res => newProjectDialog(dir.name, async p => { P = p; P.lastApp = APP_VERSION; if (!(await lockOrWarn(P))) return res(false); afterOpen(); SAVE.fileMod = 0; await save(true); await backup('creation'); res(true); importDialog(); }, () => res(false)));
     }
     if (e instanceof SyntaxError) {
       toast('Le fichier du projet est illisible (endommagé). Restaurez une sauvegarde : Glose en garde dans « ' + BACKUP_DIR + ' ».', 'err', 12000);
@@ -163,6 +165,12 @@ async function loadDir(dir) {
   if (!(await lockOrWarn(o))) return false;
   FS.dir = dir; FS.mode = 'fs';
   P = o; afterOpen();
+  // première ouverture dans une nouvelle version de Glose (4.2, 4.3…) : l'état d'avant est gardé comme jalon, jamais effacé
+  if (verCmp(APP_VERSION, o.lastApp || '0') > 0) {
+    await backup('jalon-Avant-Glose-' + APP_VERSION.replace(/\./g, '-'), text);
+    log(`Jalon « Avant Glose ${APP_VERSION} » créé : le projet tel qu’il était avant cette version est gardé dans les sauvegardes.`);
+    o.lastApp = APP_VERSION;
+  }
   await backup(o._recolored ? 'avant-' + o._recolored : 'ouverture', text);
   if (o._recolored) toast(o._recolored === 'glose-4' ? 'Couleurs des codes harmonisées pour Glose 4 ; l’original est gardé dans les sauvegardes.' : 'Palette élargie à 50 teintes : les codes qui partageaient une couleur en ont reçu une propre ; l’original est gardé dans les sauvegardes.', 'ok', 8000);
   await checkSourceChanges();
@@ -223,6 +231,7 @@ async function showBackups(fromBroken) {
   openModal('Enregistrement et sauvegardes', `
     ${P ? `<p>${FS.mode === 'fs' ? `Le projet est enregistré en continu dans <code>${esc(FS.dir?.path || FS.dir?.name)}/${PROJECT_FILE}</code> (écriture atomique et vérifiée), avec une copie de secours gardée par Glose.` : FS.mode === 'demo' ? 'Projet d’exemple : rien n’est enregistré.' : 'Le projet est enregistré dans ce navigateur. Téléchargez régulièrement une sauvegarde.'}
       ${SAVE.lastOk ? `Dernier enregistrement : ${fmtDate(SAVE.lastOk)}.` : ''}</p>
+      ${copyBlock()}
       <div class="btnrow"><button class="btn sm" id="bkNow">Enregistrer et créer une sauvegarde maintenant</button>${FS.mode !== 'demo' ? '<button class="btn sm" id="bkMile">Créer un jalon…</button>' : ''}<button class="btn sm" data-act="backup">Exporter une sauvegarde (.json)…</button>${FS.dir?.native ? '<button class="btn sm" id="bkReveal">Ouvrir le dossier des sauvegardes</button>' : ''}</div>` : ''}
     <h4>Sauvegardes horodatées (${list.length})</h4>
     <p class="muted small">Créées à l’ouverture, toutes les ${P?.settings.backupMin || 15} minutes de travail, et avant chaque opération risquée (fusion, suppression, relecture d’une source, import). Les sauvegardes courantes s’espacent avec le temps : les 12 plus récentes, une par heure sur la journée, une par jour pendant un mois, une par semaine pendant six mois, une par mois au-delà. Les 10 dernières de chaque opération risquée sont gardées à part. Les jalons (« version envoyée au directeur »…) ne sont jamais effacés.</p>
@@ -234,6 +243,7 @@ async function showBackups(fromBroken) {
       if (!slug) return;
       await save(true); await backup('jalon-' + slug); log(`Jalon créé : « ${String(t).trim()} »`); closeModal(); toast('Jalon créé : cette sauvegarde ne sera jamais effacée');
     };
+    copyBind(m);
     const rv = $('#bkReveal', m); if (rv) rv.onclick = () => NATIVE.openPath(pjoin(FS.dir.path, BACKUP_DIR));
     $$('[data-bk]', m).forEach(b => b.onclick = async () => {
       const it = list[+b.dataset.bk];
@@ -281,11 +291,11 @@ function doAct(act, arg) {
   const d = docById(UI.docId);
   const A2 = {
     import: importDialog, importQdpx: () => { closeModal(); pickQdpx(); }, newcode: () => newCodeInline(), subcode: () => newCodeInline(UI.insp?.id), delcode: () => deleteCode(UI.insp.id),
-    attrs: manageAttributes, settings: showSettings, help: showHelp, about: showAbout, tour: () => { closeModal(); startTour(); }, palette: openPalette, backups: () => P && showBackups(),
+    attrs: manageAttributes, settings: showSettings, help: showHelp, about: showAbout, tour: () => { closeModal(); startTour(); }, palette: openPalette, backups: () => P && showBackups(), copyOut: () => P && copyOut(),
     manual: async () => NATIVE && NATIVE.openPath(await NATIVE.manualPath()),
     backup: () => saveBlob(new Blob([serialize()], { type: 'application/json' }), `${safeName(P.name)}-sauvegarde-${stamp()}.json`, 'Sauvegarde Glose', { 'application/json': ['.json'] }),
     close: () => closeProject(), toggleinsp: toggleInspector, toggleleft: () => toggleLeft(), split: pickSplit, unsplit: () => { UI.docId2 = null; renderViewer(); },
-    margin: () => { P.settings.margin = P.settings.margin === 'labels' ? 'stripes' : 'labels'; touch(); rerenderViewerKeep(); },
+    margin: () => { P.settings.margin = marginMode() === 'labels' ? 'stripes' : 'labels'; touch(); rerenderViewerKeep(); },
     foldall: () => { for (const c of P.codes) if (childrenOf(c.id).length) UI.collapsed.add(c.id); renderLeft(); },
     unfoldall: () => { UI.collapsed.clear(); renderLeft(); },
     reimport: () => d && reimportDoc(d).catch(err => toast(err.message, 'err')),
