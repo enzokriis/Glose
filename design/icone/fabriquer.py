@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Fabrique toutes les icônes de Glose à partir d'un seul dessin vectoriel.
 
-Le dessin : un G en Fraunces italique (OFL) et, dans sa marge, une bande de codage tricolore,
-sur une plaque crème. Ce script produit :
+Le dessin (piste « 6A », choisie le 15 décembre 2026) : un G noir en Fraunces italique (OFL), découpé en trois
+passages ; celui du milieu est codé (rouge) et sort légèrement du texte vers la droite. Plaque crème. Ce script produit :
   - design/icone/glose-icone.svg         le dessin de référence, avec le relief « sorti » (1024 px)
   - design/icone/glose-icone-plate.svg   la version plate, pour 16, 32 et 64 px
   - desktop/icons/Glose.icns             l'icône Mac (macOS 11 à 15, et repli sur 26 et suivants)
@@ -26,21 +26,13 @@ ENCRE, ROUGE, OCRE, BLEU = '#1E1C19', '#C8553D', '#E0A100', '#2F6690'
 CREME_HAUT, CREME_BAS, LISERE = '#FCF8F1', '#EFE6D7', '#CDBFAA'
 
 
-def plaque(x0, y0, s, rayon=0.2237, lissage=0.6):
-    """Carré à coins continus, comme le gabarit d'Apple (rayon 22,37 % du côté, lissage 60 %) : la courbure
-    s'installe progressivement au lieu de casser net comme un arrondi au compas."""
-    import math
-    R = s * rayon; p = min((1 + lissage) * R, s / 2)
-    alpha, beta = math.radians(45 * lissage), math.radians(90 * (1 - lissage))
-    arc = math.sin(beta / 2) * R * math.sqrt(2)
-    theta = (math.pi / 2 - beta) / 2
-    c = R * math.tan(theta / 2) * math.cos(alpha); d = c * math.tan(alpha)
-    b = (p - arc - c - d) / 3; a = 2 * b
-    f = lambda *v: ' '.join(f'{x:.2f}' for x in v)
-    return (f'M{x0+s-p:.2f},{y0:.2f} c{f(a,0,a+b,0,a+b+c,d)} a{f(R,R)} 0 0 1 {f(arc,arc)} c{f(d,c,d,b+c,d,a+b+c)} '
-            f'L{x0+s:.2f},{y0+s-p:.2f} c{f(0,a,0,a+b,-d,a+b+c)} a{f(R,R)} 0 0 1 {f(-arc,arc)} c{f(-c,d,-(b+c),d,-(a+b+c),d)} '
-            f'L{x0+p:.2f},{y0+s:.2f} c{f(-a,0,-(a+b),0,-(a+b+c),-d)} a{f(R,R)} 0 0 1 {f(-arc,-arc)} c{f(-d,-c,-d,-(b+c),-d,-(a+b+c))} '
-            f'L{x0:.2f},{y0+p:.2f} c{f(0,-a,0,-(a+b),d,-(a+b+c))} a{f(R,R)} 0 0 1 {f(arc,-arc)} c{f(c,-d,b+c,-d,a+b+c,-d)} Z')
+def plaque(x0, y0, s):
+    """Carré à coins arrondis continus, proche du gabarit d'Apple (rayon 22,45 % du côté)."""
+    r = s * 0.2245; k = r * 0.45
+    return (f'M{x0+r:.1f},{y0} H{x0+s-r:.1f} C{x0+s-k:.1f},{y0} {x0+s},{y0+k:.1f} {x0+s},{y0+r:.1f} '
+            f'V{y0+s-r:.1f} C{x0+s},{y0+s-k:.1f} {x0+s-k:.1f},{y0+s} {x0+s-r:.1f},{y0+s} '
+            f'H{x0+r:.1f} C{x0+k:.1f},{y0+s} {x0},{y0+s-k:.1f} {x0},{y0+s-r:.1f} '
+            f'V{y0+r:.1f} C{x0},{y0+k:.1f} {x0+k:.1f},{y0} {x0+r:.1f},{y0}Z')
 
 
 def motifs(x0, y0, S, petit=False, filets=False, grille=None):
@@ -60,7 +52,7 @@ def motifs(x0, y0, S, petit=False, filets=False, grille=None):
     aire_g, aire_b = gw * H * 0.42, sw * H
     masse = ((G['cx'] - b0) * s * aire_g + (gw + gap + sw / 2) * aire_b) / (aire_g + aire_b)
     cx = 0.5 * (total / 2) + 0.5 * masse
-    gauche = x0 + S / 2 - cx + S * 0.008   # le G pèse à gauche : on rééquilibre d'un cheveu
+    gauche = x0 + S / 2 - cx
     base = y0 + S / 2 + H / 2 - S * 0.012
     transfo = f'translate({gauche - b0*s:.2f},{base:.2f}) scale({s:.5f},{-s:.5f})'
     bx, haut, seg = gauche + gw + gap, base - H, H / 3
@@ -86,6 +78,53 @@ def motifs(x0, y0, S, petit=False, filets=False, grille=None):
     return transfo, [(haut_d, ROUGE), (milieu_d, OCRE), (bas_d, BLEU)]
 
 
+# Coupes du G, en unités de la police (2000/em) : elles passent aux endroits naturels de la lettre, sous le bec du haut
+# (qui reste entier) et sous la barre (qui reste entière dans le passage codé).
+COUPES = ((851, 811), (486, 446))   # (bas de la tranche du dessus, haut de la tranche du dessous) pour chaque coupe
+DECALAGE = 0.039                    # le passage codé sort de 3,9 % du côté de la plaque
+
+
+def passages(x0, y0, S, grille=None):
+    """Place le G dans un carré (x0, y0, S). Renvoie (transformation du G, tranches), une tranche étant
+    (haut, bas, décalage horizontal, couleur) en coordonnées du carré.
+
+    - hauteur de capitale du G : 60 % du carré ; centrage optique entre la boîte et le centre de masse (le G penche)
+    - petites tailles (grille = taille finale en pixels) : coupes calées sur les pixels, sans jour en dessous de 48 px
+      (un jour de moins d'un pixel ne ferait qu'une bavure), décalage arrondi au pixel
+    """
+    H = S * 0.60
+    s = H / G['cap']
+    b0, _, b2, _ = G['b']
+    gw = (b2 - b0) * s
+    cx = 0.5 * (gw / 2) + 0.5 * (G['cx'] - b0) * s
+    gauche = x0 + S / 2 - cx
+    base = y0 + S / 2 + H / 2 - S * 0.012
+    transfo = f'translate({gauche - b0*s:.2f},{base:.2f}) scale({s:.5f},{-s:.5f})'
+    (a1, a2), (b1, b2_) = COUPES
+    y = [base - v * s for v in (a1, a2, b1, b2_)]
+    dx = S * DECALAGE
+    if grille:
+        u = 1024 / grille; cale = lambda v: round(v / u) * u
+        if grille < 48:
+            m1, m2 = cale((y[0] + y[1]) / 2), cale((y[2] + y[3]) / 2); y = [m1, m1, m2, m2]
+        else:
+            y = [cale(v) for v in y]; y[1] = max(y[1], y[0] + u); y[3] = max(y[3], y[2] + u)
+        dx = max(1, round(dx / u)) * u
+    return transfo, [(-1e4, y[0], 0, ENCRE), (y[1], y[2], dx, ROUGE), (y[3], 1e4, 0, ENCRE)]
+
+
+def tranches_svg(transfo, tranches, prefixe='t', seules=None):
+    """Le G découpé : chaque tranche est une découpe horizontale du G (clipPath), décalée de son dx."""
+    defs, corps = '', ''
+    for i, (h, b, dx, c) in enumerate(tranches):
+        if seules is not None and i not in seules:
+            continue
+        defs += f'<clipPath id="{prefixe}{i}"><rect x="-2000" y="{max(h, -2000):.2f}" width="6000" height="{min(b, 4000) - max(h, -2000):.2f}"/></clipPath>'
+        corps += (f'<g transform="translate({dx:.2f},0)"><g clip-path="url(#{prefixe}{i})">'
+                  f'<path d="{G["d"]}" fill="{c}" transform="{transfo}"/></g></g>')
+    return defs, corps
+
+
 def svg(contenu, defs=''):
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">'
             f'<defs>{defs}</defs>{contenu}</svg>\n')
@@ -95,15 +134,12 @@ def icone(relief=True, petit=False, boite=(100, 100, 824), ombre_plaque=True, gr
     x0, y0, S = boite
     if grille:   # plaque aussi calée sur les pixels : bords nets
         u = 1024 / grille; x0, y0, S = round(x0 / u) * u, round(y0 / u) * u, round(S / u) * u
-    transfo, bande = motifs(x0, y0, S, petit, grille=grille)
+    transfo, tranches = passages(x0, y0, S, grille=grille)
     P = plaque(x0, y0, S)
     defs = (f'<linearGradient id="fond" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{CREME_HAUT}"/>'
             f'<stop offset="1" stop-color="{CREME_BAS}"/></linearGradient>')
-    encre = 'url(#encre)' if relief else ENCRE
-    # le G est dessiné en unités de police (axe vertical inversé) : le dégradé va donc de bas (1) en haut (0)
-    defs += ('<linearGradient id="encre" x1="0" y1="1" x2="0" y2="0">'
-             '<stop offset="0" stop-color="#2E2A25"/><stop offset="1" stop-color="#171512"/></linearGradient>')
-    m = f'<path d="{G["d"]}" fill="{encre}" transform="{transfo}"/>' + ''.join(f'<path d="{d}" fill="{c}"/>' for d, c in bande)
+    d_t, m = tranches_svg(transfo, tranches)
+    defs += d_t
     corps = ''
     if ombre_plaque:
         defs += ('<filter id="ombre" x="-10%" y="-10%" width="120%" height="125%"><feGaussianBlur in="SourceAlpha" stdDeviation="10"/>'
@@ -119,14 +155,14 @@ def icone(relief=True, petit=False, boite=(100, 100, 824), ombre_plaque=True, gr
     # bord bas un peu plus sombre ; plaque : halo clair en haut et liseré de verre (clair en haut, plus discret en bas)
     defs += (f'<filter id="sorti" x="-20%" y="-20%" width="140%" height="150%" color-interpolation-filters="sRGB">'
              f'<feGaussianBlur in="SourceAlpha" stdDeviation="{S*0.017:.1f}"/><feOffset dy="{S*0.0194:.1f}" result="o1"/>'
-             '<feFlood flood-color="#4a3a28" flood-opacity=".24"/><feComposite in2="o1" operator="in" result="sh1"/>'
+             '<feFlood flood-color="#5a4630" flood-opacity=".30"/><feComposite in2="o1" operator="in" result="sh1"/>'
              f'<feGaussianBlur in="SourceAlpha" stdDeviation="{S*0.003:.1f}"/><feOffset dy="{S*0.0036:.1f}" result="o2"/>'
              '<feFlood flood-color="#3a2a18" flood-opacity=".35"/><feComposite in2="o2" operator="in" result="sh2"/>'
-             f'<feOffset in="SourceAlpha" dy="{S*0.005:.1f}" result="dn"/><feComposite in="SourceAlpha" in2="dn" operator="out"/>'
-             f'<feGaussianBlur stdDeviation="{S*0.0022:.1f}" result="tb"/><feFlood flood-color="#fff" flood-opacity=".28"/>'
+             f'<feOffset in="SourceAlpha" dy="{S*0.0073:.1f}" result="dn"/><feComposite in="SourceAlpha" in2="dn" operator="out"/>'
+             f'<feGaussianBlur stdDeviation="{S*0.0027:.1f}" result="tb"/><feFlood flood-color="#fff" flood-opacity=".55"/>'
              '<feComposite in2="tb" operator="in"/><feComposite in2="SourceAlpha" operator="in" result="hi"/>'
              f'<feOffset in="SourceAlpha" dy="{-S*0.0085:.1f}" result="up"/><feComposite in="SourceAlpha" in2="up" operator="out"/>'
-             f'<feGaussianBlur stdDeviation="{S*0.0036:.1f}" result="bb"/><feFlood flood-color="#000" flood-opacity=".25"/>'
+             f'<feGaussianBlur stdDeviation="{S*0.0036:.1f}" result="bb"/><feFlood flood-color="#000" flood-opacity=".35"/>'
              '<feComposite in2="bb" operator="in"/><feComposite in2="SourceAlpha" operator="in" result="lo"/>'
              '<feMerge><feMergeNode in="sh1"/><feMergeNode in="sh2"/><feMergeNode in="SourceGraphic"/><feMergeNode in="hi"/><feMergeNode in="lo"/></feMerge></filter>'
              '<linearGradient id="verre" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".95"/>'
@@ -143,28 +179,34 @@ def icone(relief=True, petit=False, boite=(100, 100, 824), ombre_plaque=True, gr
 
 
 def calques_icon_composer(dossier):
-    """Glose.icon : fond crème en dégradé, un calque pour le G, un groupe pour la bande. Coordonnées pleine page
-    (1024 points, sans marge : le système découpe lui-même la forme et ajoute verre, reflets et ombres)."""
-    transfo, bande = motifs(0, 0, 1024)
-    os.makedirs(os.path.join(dossier, 'Assets'), exist_ok=True)
-    open(os.path.join(dossier, 'Assets', 'G.svg'), 'w').write(svg(f'<path d="{G["d"]}" fill="{ENCRE}" transform="{transfo}"/>'))
-    open(os.path.join(dossier, 'Assets', 'bande.svg'), 'w').write(svg(''.join(f'<path d="{d}" fill="{c}"/>' for d, c in bande)))
+    """Glose.icon (Icon Composer, macOS 26 Tahoe et 27 Golden Gate) : fond crème en dégradé, et deux groupes à deux
+    profondeurs : le texte (tranches noires du G) et, au-dessus, le passage codé (tranche rouge, décalée). Le système
+    pose lui-même le verre, les reflets et les ombres, et sépare les deux profondeurs : le passage « sort » du texte.
+    Coordonnées pleine page (1024 points, sans marge : le système découpe la forme). Calques en PNG 1024 : les
+    découpes (clipPath) ne sont pas garanties dans les SVG qu'accepte Icon Composer."""
+    transfo, tranches = passages(0, 0, 1024)
+    assets = os.path.join(dossier, 'Assets'); os.makedirs(assets, exist_ok=True)
+    for vieux in ('G.svg', 'bande.svg'):
+        if os.path.exists(os.path.join(assets, vieux)): os.remove(os.path.join(assets, vieux))
+    tmp = tempfile.mkdtemp(); travaux = []
+    for nom, seules in (('texte', (0, 2)), ('passage', (1,))):
+        d, c = tranches_svg(transfo, tranches, seules=seules)
+        f = os.path.join(tmp, nom + '.svg'); open(f, 'w').write(svg(c, d))
+        travaux.append([f, 1024, os.path.join(assets, nom + '.png')])
+    rasteriser(travaux)
     srgb = lambda h: 'srgb:' + ','.join(f'{int(h[i:i+2], 16)/255:.5f}' for i in (1, 3, 5)) + ',1.00000'
+    groupe = lambda nom, ombre, sombre=None: {
+        'name': nom, 'layers': [dict({'name': nom, 'image-name': nom + '.png', 'glass': True, 'hidden': False, 'opacity': 1},
+                                     **({'fill-specializations': [{'appearance': 'dark', 'value': {'solid': srgb(sombre)}}]} if sombre else {}))],
+        'shadow': {'kind': ombre, 'opacity': 0.5}, 'specular': True, 'lighting': 'individual',
+        'translucency': {'enabled': False, 'value': 0.5}}
     doc = {
         'fill-specializations': [
             {'value': {'linear-gradient': [srgb(CREME_HAUT), srgb(CREME_BAS)]}},
             {'appearance': 'dark', 'value': {'solid': srgb('#24211E')}},
         ],
-        'groups': [
-            {'name': 'G', 'layers': [{
-                'name': 'G', 'image-name': 'G.svg', 'glass': True, 'hidden': False, 'opacity': 1,
-                'fill-specializations': [{'appearance': 'dark', 'value': {'solid': srgb('#F3ECE0')}}]}],
-             'shadow': {'kind': 'neutral', 'opacity': 0.5}, 'specular': True, 'lighting': 'individual',
-             'translucency': {'enabled': False, 'value': 0.5}},
-            {'name': 'bande', 'layers': [{'name': 'bande', 'image-name': 'bande.svg', 'glass': True, 'hidden': False, 'opacity': 1}],
-             'shadow': {'kind': 'layer-color', 'opacity': 0.5}, 'specular': True, 'lighting': 'individual',
-             'translucency': {'enabled': False, 'value': 0.5}},
-        ],
+        # le premier groupe est au premier plan : le passage codé au-dessus du texte
+        'groups': [groupe('passage', 'layer-color'), groupe('texte', 'neutral', '#F3ECE0')],
         'supported-platforms': {'squares': ['macOS']},
     }
     json.dump(doc, open(os.path.join(dossier, 'icon.json'), 'w'), indent=2)
