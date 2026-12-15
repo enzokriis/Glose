@@ -36,7 +36,10 @@ jobs:
       - name: Aperçus
         run: |
           mkdir -p apercus
-          swift design/icone/apercu.swift build/essai/Glose.app apercus/macos26
+          # sans enregistrement dans LaunchServices, macOS 26 montre une icône de document générique
+          /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$PWD/build/essai/Glose.app"
+          sleep 2
+          swift design/icone/apercu.swift "$PWD/build/essai/Glose.app" apercus/macos26
           # aussi dans le journal (base64), lisible sans télécharger l'artefact
           for f in apercus/macos26-*-512.png apercus/macos26-*-128.png; do echo "=== DEBUT $f"; base64 -i "$f" -b 120; echo "=== FIN $f"; done
           (cd build/essai && ditto -c -k --keepParent Glose.app ../../apercus/Glose-essai.zip)
