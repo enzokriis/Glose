@@ -17,11 +17,33 @@
   ],
   "groups": [
     {
-      "name": "G",
+      "name": "passage",
       "layers": [
         {
-          "name": "G",
-          "image-name": "G.svg",
+          "name": "passage",
+          "image-name": "passage.png",
+          "glass": true,
+          "hidden": false,
+          "opacity": 1
+        }
+      ],
+      "shadow": {
+        "kind": "layer-color",
+        "opacity": 0.5
+      },
+      "specular": true,
+      "lighting": "individual",
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    },
+    {
+      "name": "texte",
+      "layers": [
+        {
+          "name": "texte",
+          "image-name": "texte.png",
           "glass": true,
           "hidden": false,
           "opacity": 1,
@@ -37,28 +59,6 @@
       ],
       "shadow": {
         "kind": "neutral",
-        "opacity": 0.5
-      },
-      "specular": true,
-      "lighting": "individual",
-      "translucency": {
-        "enabled": false,
-        "value": 0.5
-      }
-    },
-    {
-      "name": "bande",
-      "layers": [
-        {
-          "name": "bande",
-          "image-name": "bande.svg",
-          "glass": true,
-          "hidden": false,
-          "opacity": 1
-        }
-      ],
-      "shadow": {
-        "kind": "layer-color",
         "opacity": 0.5
       },
       "specular": true,
