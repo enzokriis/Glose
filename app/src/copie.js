@@ -13,7 +13,7 @@ const COPY_MANIFEST = '.glose-copie.json';
 const COPY_README = 'LISEZ-MOI – copie de sauvegarde Glose.txt';
 const COPY_WEEK = 7 * 864e5;
 /* une clé USB perdue livre les entretiens à qui la trouve : conseil de chiffrement, avec des moyens gratuits */
-const COPY_CRYPT = 'Sur une clé USB, vos entretiens sont lisibles par qui la trouve : chiffrez-la (Mac : clic droit sur la clé dans le Finder › Chiffrer ; Windows : BitLocker, ou VeraCrypt, gratuit).';
+const COPY_CRYPT = 'Sur une clé USB, vos entretiens sont lisibles par qui la trouve : utilisez une clé chiffrée (Mac : Utilitaire de disque › Effacer, format « APFS (chiffré) » ; Windows : BitLocker, ou VeraCrypt, gratuit). Chiffrer une clé efface son contenu : faites-le avant d’y copier quoi que ce soit.';
 const COPY = { busy: false, cancel: false };
 
 const copyKey = () => 'glose:copie:' + (P?.id || 'x');

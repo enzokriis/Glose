@@ -54,7 +54,7 @@ const COPY = KEY + '/Thèse (copie Glose)';
   // 2. points d'entrée : fenêtre des sauvegardes, réglages, palette
   await w.evaluate(() => showBackups()); await w.waitForTimeout(400);
   const blk = await w.evaluate(() => { const b = document.querySelector('#modal .cpblock'); return b && { txt: b.textContent, btn: document.getElementById('cpGo')?.textContent }; });
-  T(blk && /chiffrez-la/.test(blk.txt) && /VeraCrypt/.test(blk.txt), 'conseil de chiffrement de la clé USB, avec des moyens gratuits', blk);
+  T(blk && /clé chiffrée/.test(blk.txt) && /APFS \(chiffré\)/.test(blk.txt) && /VeraCrypt/.test(blk.txt), 'conseil de chiffrement de la clé USB, avec des moyens gratuits', blk);
   const menu = await app.evaluate(({ Menu }) => { const f = Menu.getApplicationMenu()?.items.find(i => i.label === 'Fichier'); return f ? f.submenu.items.map(i => i.label) : []; });
   T(menu.includes('Sauvegarder une copie vers…'), 'menu Fichier : « Sauvegarder une copie vers… »', menu);
   T(blk && /Aucune copie hors de/.test(blk.txt) && blk.btn === 'Sauvegarder une copie vers…', 'fenêtre des sauvegardes : bloc « Copie hors de l’ordinateur » avec son bouton', blk);
