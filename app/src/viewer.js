@@ -19,8 +19,8 @@ function paneCtx(doc) {
     links: P.caseLinks.filter(l => l.docId === doc.id && !l.orphan), rx: P.restricted.filter(x => x.docId === doc.id && !x.orphan), xe: (P.xends || []).filter(x => x.docId === doc.id && !x.orphan),
     marks: [...(doc.marks || [])].sort((a, b) => a.s - b.s), turns: speakerTurns(doc), ps: paras(doc),
     pages: new Map((doc.pageStarts || []).map((s, i) => [s, i + 1])), media: !!doc.media, mm: posMemos(doc.id),
-    cols: P.settings.margin === 'labels' ? null : stripeCols(doc),
-    lanes: P.settings.margin === 'labels' ? null : stripeLanes(doc, show),
+    cols: marginMode() === 'labels' ? null : stripeCols(doc),
+    lanes: marginMode() === 'labels' ? null : stripeLanes(doc, show),
   };
 }
 function paraHtml(ctx, i) {
@@ -82,7 +82,11 @@ function paraHtml(ctx, i) {
   const role = turn ? (doc.speakers[turn.label]?.role || '') : '';
   return html + `<div class="para ${pt ? 'pt-' + pt : ''}" data-i="${i}" data-start="${p.start}" data-end="${p.end}"><span class="pn${role ? ' role-' + role : ''}" title="${turn ? esc(turn.label) + (role ? ' · ' + ROLES[role] : '') : ''}">${i + 1}</span><p class="ptext">${inner || '&nbsp;'}</p><div class="margin">${margin}</div></div>`;
 }
+/* marge : « étiquettes » (la glose), « bandes », ou « auto » (nouveaux projets) : la glose quand la fenêtre est assez large et qu'une seule source est ouverte */
+function marginMode() { const m = P?.settings.margin; if (m === 'labels' || m === 'stripes') return m; return m === 'auto' && innerWidth >= 1280 && !UI.docId2 ? 'labels' : 'stripes'; }
+{ let t; window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { if (P?.settings.margin === 'auto' && UI.view === 'code' && UI.mm && marginMode() !== UI.mm) rerenderViewerKeep(); }, 200); }); }
 function paneHtml(doc, slot) {
+  UI.mm = marginMode();
   const ctx = paneCtx(doc); doc._cols = ctx.cols ? ctx.cols.join(',') : null; doc._lanes = ctx.lanes;
   let body = ''; for (let i = 0; i < ctx.ps.length; i++) body += paraHtml(ctx, i);
   const changed = changedDocs.has(doc.id);
@@ -94,7 +98,7 @@ function paneHtml(doc, slot) {
       <div class="docbar-r">
         ${changed && slot === 1 ? '<button class="btn warn sm" data-act="reimport">Source modifiée — mettre à jour</button>' : ''}
         ${legend}
-        <div class="docgrp">${slot === 1 ? `<button class="icon" data-act="margin" title="Marge : bandes de codage ou étiquettes">${P.settings.margin === 'labels' ? '≡' : '⦀'}</button>
+        <div class="docgrp">${slot === 1 ? `<button class="icon" data-act="margin" title="Marge : bandes de codage ou étiquettes">${marginMode() === 'labels' ? '≡' : '⦀'}</button>
           ${UI.docId2 ? '' : '<button class="icon" data-act="split" title="Comparer avec une autre source">◫</button>'}` : '<button class="icon" data-act="unsplit" title="Fermer la comparaison">✕</button>'}</div>
       </div>
     </div>

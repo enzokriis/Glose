@@ -289,7 +289,7 @@ function doAct(act, arg) {
     manual: async () => NATIVE && NATIVE.openPath(await NATIVE.manualPath()),
     backup: () => saveBlob(new Blob([serialize()], { type: 'application/json' }), `${safeName(P.name)}-sauvegarde-${stamp()}.json`, 'Sauvegarde Glose', { 'application/json': ['.json'] }),
     close: () => closeProject(), toggleinsp: toggleInspector, toggleleft: () => toggleLeft(), split: pickSplit, unsplit: () => { UI.docId2 = null; renderViewer(); },
-    margin: () => { P.settings.margin = P.settings.margin === 'labels' ? 'stripes' : 'labels'; touch(); rerenderViewerKeep(); },
+    margin: () => { P.settings.margin = marginMode() === 'labels' ? 'stripes' : 'labels'; touch(); rerenderViewerKeep(); },
     foldall: () => { for (const c of P.codes) if (childrenOf(c.id).length) UI.collapsed.add(c.id); renderLeft(); },
     unfoldall: () => { UI.collapsed.clear(); renderLeft(); },
     reimport: () => d && reimportDoc(d).catch(err => toast(err.message, 'err')),

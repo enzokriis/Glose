@@ -215,6 +215,7 @@ const tool = (name, args = {}) => ({ method: 'tools/call', params: { name, argum
   const pl = await win.evaluate(() => { const m = MEDIA.get(UI.docId); return [m.currentTime, [...document.querySelectorAll('.mbar')].map(b => b.dataset.doc === UI.docId ? 'ok:' + b.querySelector('.mb-cur').textContent : 'autre')]; }); log(JSON.stringify(pl));
   assert(pl[0] > 0.1, '3.4 : lecture depuis la barre');
   await win.evaluate(() => MEDIA.get(UI.docId).pause());
+  await win.evaluate(() => { P.settings.margin = 'stripes'; renderViewer(); }); // ces vérifications portent sur les bandes (les nouveaux projets affichent la glose)
   const mm = await win.evaluate(() => { const d = docById(UI.docId); const ps = paras(d); const a = createCode('Continu', null, true); addRef(d.id, a.id, ps[1].start, ps[2].end); newMemo('Mémo de test', [{ t: 'pos', id: d.id, start: ps[1].start, end: ps[1].end }]).text = 'Texte'; touch(); return a.id; });
   await win.waitForTimeout(500);
   const seg = await win.evaluate(id => [...document.querySelectorAll(`#doc .seg[data-stcode="${id}"]`)].map(g => (g.classList.contains('cu') ? 'u' : '') + (g.classList.contains('cd') ? 'd' : '')).join(','), mm);

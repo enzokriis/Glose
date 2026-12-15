@@ -39,7 +39,7 @@ function stPane(k) {
       stRow('Largeur de lecture', 'Une ligne de 60 à 80 signes se lit le plus confortablement.', `<div class="srange"><input type="range" id="stWidth" min="560" max="1200" step="20" value="${val('readWidth', 860)}"><output id="stWidthV">${val('readWidth', 860)}</output></div>`) +
       stRow('Texte justifié', 'Avec césure, comme dans un livre.', stSwitch('stJust', !!val('justify', true))) +
       `<div class="sprev" id="stPrev" style="font-size:${val('readSize', 16.5)}px;max-width:${Math.min(val('readWidth', 860), 560)}px;text-align:${val('justify', true) ? 'justify' : 'left'}">Le rappel à l’ordre relève du président de séance, il est décidé dans l’instant. Nous intervenons en amont : nous rappelons les articles du règlement applicables.</div>`) +
-      stGroup('Marge', 'pc', stRow('Passages codés', 'Des bandes de couleur, discrètes, ou le nom des codes en toutes lettres.', stSeg('stMargin', [['stripes', 'Bandes'], ['labels', 'Étiquettes']], val('margin', 'stripes'))));
+      stGroup('Marge', 'pc', stRow('Passages codés', 'Le nom des codes à la hauteur de leur passage, ou des bandes de couleur, plus discrètes. Automatique : les noms quand la fenêtre est assez large.', stSeg('stMargin', [['auto', 'Automatique'], ['labels', 'Étiquettes'], ['stripes', 'Bandes']], ['auto', 'labels'].includes(P?.settings.margin) ? P.settings.margin : 'stripes')));
     case 'codage': return stGroup('Sélection', 'pc',
       stRow('Ajuster au mot entier', 'Une sélection commencée au milieu d’un mot s’étend au mot entier. Maintenir Alt pour s’en dispenser.', stSwitch('stSnap', val('snapWords', true) !== false))) +
       (P ? stGroup('Sources', 'projet',

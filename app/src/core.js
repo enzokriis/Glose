@@ -85,7 +85,7 @@ function newProject(name, tpl = 'mixte') {
   const attributes = T.attrs.map(([n, type, options], i) => ({ id: i === 0 ? 'a_type' : 'a_' + uid(), name: n, type, options: options || [] }));
   return migrate({
     app: 'glose', schema: SCHEMA, id: uuid(), name: name || 'Projet', created: Date.now(), modified: Date.now(),
-    settings: T.note ? { noteTpl: T.note } : {}, attributes, documents: [], codes: [], refs: [],
+    settings: { margin: 'auto', ...(T.note ? { noteTpl: T.note } : {}) }, attributes, documents: [], codes: [], refs: [],
   });
 }
 function migrate(o) {
