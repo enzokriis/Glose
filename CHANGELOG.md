@@ -1,5 +1,15 @@
 # Journal des versions
 
+## 4.1.92
+
+Troisième préversion de la 4.2.0 : nouvelle icône, donc version complète (l’icône fait partie de l’application). Depuis la 4.1.90 ou la 4.1.91, Glose la télécharge et la vérifie ; il reste à la glisser à la place de l’ancienne.
+
+### Pour vous
+
+- Préversion d’essai : travaillez sur une copie de vos projets, pas sur votre corpus de thèse
+- Nouvelle icône : un G d’encre dont un passage, en rouge, est codé
+- Bouton « Reprendre la lecture » centré ; fenêtre des Réglages plus haute, aux coins arrondis
+
 ## 4.1.91
 
 Deuxième préversion de la 4.2.0. Elle sert à essayer la mise à jour facile : depuis la 4.1.90, Glose la télécharge, la vérifie et la range dans Téléchargements ; il ne reste qu’à la glisser à la place de l’ancienne. Même contenu que la 4.1.90 ; l’enveloppe passe au niveau 4, celui de la 4.2.0.
