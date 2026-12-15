@@ -7,8 +7,10 @@
    la priorité). Règles : trois formes de contrôles (segmenté, pilule,
    bouton-menu), deux hauteurs (26 et 30 px), grille de 4 px, verre réservé
    à la navigation (barre, colonne de gauche, fenêtres passagères).
-   Polices : Source Serif 4 (lecture) et Fraunces italique (marque, comme le G de l'icône), OFL, embarquées ;
-   SF Pro sur Mac, Segoe UI sur Windows.
+   Polices : Source Serif 4 (lecture et titres) et Fraunces italique (nom « Glose. » seulement, comme le G de
+   l'icône), OFL, embarquées ; SF Pro sur Mac, Segoe UI sur Windows.
+   Système commun (décembre 2026) : rayons 4/8/12/16 et pilule ; texte 11,5/12/13/15/17 et 26 pour les titres
+   de page ; filets plutôt que cadres ; quantités à l'encre (--q-*), jamais en terracotta ; aucune couleur en dur.
    ===================================================================== */
 @font-face{font-family:"Glose Serif";src:url(font:source-serif-4-latin-opsz-normal.woff2) format("woff2");font-weight:200 900;font-style:normal;font-display:block;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 @font-face{font-family:"Glose Serif";src:url(font:source-serif-4-latin-opsz-italic.woff2) format("woff2");font-weight:200 900;font-style:italic;font-display:block;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
@@ -35,7 +37,12 @@
   --serif:"Glose Serif","Iowan Old Style",Georgia,serif;
   --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
   --brand:"Glose Marque","Glose Serif",Georgia,serif;
-  --t-meta:12px; --t-ui:13px; --t-head:15px; --t-title:17px; --r-sm:8px; --r-md:10px; --r-lg:16px;
+  --t-micro:11.5px; --t-meta:12px; --t-ui:13px; --t-head:15px; --t-title:17px; --t-page:26px;
+  --r-xs:4px; --r-sm:8px; --r-md:12px; --r-lg:16px;
+  --display:"Glose Serif","Iowan Old Style",Georgia,serif;
+  /* filets et quantités (matrices, frise, lexique, réseau) : l'encre, de --q-min à --q-max sur le papier */
+  --rule:var(--line); --rule-strong:var(--line2); --rule-v:var(--line);
+  --q-ink:var(--ink); --q-min:6%; --q-max:62%;
   --grain:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='2.4' numOctaves='4' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='2.6 0 0 0 -0.8  2.6 0 0 0 -0.8  2.6 0 0 0 -0.8  0 0 0 0 0.15'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   --i-search:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8680' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E");
   --i-chev:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236f6b65' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
@@ -120,8 +127,12 @@
 :root .dstf,:root .ltabs,:root .pop-tabs,:root .tabs2,:root .seg3{display:flex;gap:0;padding:2px;border:0;border-radius:var(--r-sm);background:var(--fill);box-shadow:inset 0 0 0 .5px var(--line3)}
 :root .dstf button,:root .ltabs button:not(.icon),:root .pop-tabs button,:root .tabs2 button,:root .seg3 button{flex:1;height:24px;border:0!important;border-radius:6.5px!important;background:none!important;font:500 12.5px var(--sans)!important;color:var(--ink2)!important;text-transform:none!important;letter-spacing:0!important;padding:0 9px!important;display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;box-shadow:none!important;cursor:pointer;transition:background .15s,box-shadow .15s}
 :root .dstf button.on,:root .ltabs button.on,:root .pop-tabs button.on,:root .tabs2 button.on,:root .seg3 button.on{background:var(--seg-on)!important;color:var(--ink)!important;box-shadow:var(--seg-lift)!important}
-:root .ltabs button span,:root .tabs2 button .muted{font:500 11px var(--sans)!important;color:var(--mute)!important;margin:0}
+:root .ltabs button span,:root .tabs2 button .muted{font:500 11.5px var(--sans)!important;color:var(--mute)!important;margin:0}
 :root .tabs2 button{flex:0 1 auto}
+/* l'onglet actif d'une page porte le rouge de rubrique (texte et icône), le reste du contrôle reste à l'encre */
+:root .tabs2 button.on,:root .toolsw button.on{color:var(--rub)!important}
+:root .tabs2 button.on svg,:root .toolsw button.on svg{color:var(--rub)}
+:root.dark .tabs2 button.on,:root.dark .toolsw button.on,:root.dark .tabs2 button.on svg,:root.dark .toolsw button.on svg{color:#f0a08a!important} /* 4,7:1 sur le segment actif sombre */
 
 /* ───────── pilules, champs, menus ───────── */
 :root .btn,:root button.lnk:not(.txt){height:26px;padding:0 12px;border:0;border-radius:99px;background:var(--glass2);box-shadow:var(--hair),0 1px 2px rgba(36,32,28,.06);font:500 var(--t-meta) var(--sans);color:var(--ink);display:inline-flex;align-items:center;gap:5px;cursor:pointer;transition:background .15s,box-shadow .15s,transform .1s;text-decoration:none!important}
@@ -142,7 +153,7 @@
 :root input[type=checkbox],:root input[type=radio],:root input[type=range]{accent-color:var(--ink)}
 :root textarea{border-radius:var(--r-md);padding:9px 11px;font:400 var(--t-ui)/1.45 var(--sans);resize:none}
 :root code{font-size:12px;background:var(--fill);border-radius:5px}
-:root kbd{font:600 10.5px var(--sans);color:var(--ink2);background:var(--glass2);min-width:18px;height:18px;border:0;border-radius:5px;display:inline-flex;align-items:center;justify-content:center;box-shadow:var(--hair),0 1px 0 rgba(36,32,28,.08);padding:0 5px}
+:root kbd{font:600 11.5px var(--sans);color:var(--ink2);background:var(--glass2);min-width:18px;height:18px;border:0;border-radius:5px;display:inline-flex;align-items:center;justify-content:center;box-shadow:var(--hair),0 1px 0 rgba(36,32,28,.08);padding:0 5px}
 :root input.filter,:root #popq{height:28px;border:0!important;border-radius:var(--r-sm)!important;background:var(--fill) var(--i-search) 9px 50%/14px no-repeat!important;box-shadow:none!important;padding:0 10px 0 30px!important;font:400 var(--t-ui) var(--sans);color:var(--ink)}
 
 /* ───────── colonne de gauche ───────── */
@@ -181,7 +192,7 @@
 /* ───────── la page ───────── */
 :root .docbar{background:transparent;border-bottom:.5px solid var(--line);padding:10px 14px 10px 22px;min-height:52px}
 :root .docttl{display:flex;align-items:center;gap:9px;min-width:0}
-:root .docttl h1,:root .dochead h2{font:600 var(--t-head) var(--sans)!important;letter-spacing:-.015em;color:var(--ink)}
+:root #center .docttl h1,:root .docttl h1,:root .dochead h2{font:600 16px/1.25 var(--display)!important;font-variation-settings:"opsz" 24;letter-spacing:-.01em;color:var(--ink)}
 :root .docbar-r{gap:6px;align-items:center}
 :root .docgrp{display:flex;padding:2px;border-radius:99px;background:var(--fill)}
 :root .docgrp .icon{width:26px;height:26px;border-radius:99px;color:var(--ink2);display:inline-flex;align-items:center;justify-content:center}
@@ -203,11 +214,11 @@
 :root .legpop .lfoot{font:400 11.5px var(--sans);color:var(--mute);margin:6px 10px 2px;padding-top:8px;border-top:.5px solid var(--line)}
 @keyframes g4pop{from{opacity:0;transform:translateY(-4px) scale(.98)}to{opacity:1;transform:none}}
 :root .ptext,:root .docview.just .ptext{font-family:var(--serif);font-size:var(--rs);line-height:1.72;color:var(--txt);font-variation-settings:"opsz" 18}
-:root .docview .pt-h1 .ptext,:root .docview .pt-h2 .ptext{font-family:var(--sans);font-weight:650;letter-spacing:-.022em;line-height:1.35;font-size:calc(var(--rs) * 1.1);color:var(--ink)}
+:root .docview .pt-h1 .ptext,:root .docview .pt-h2 .ptext{font-family:var(--display);font-weight:600;font-variation-settings:"opsz" 30;letter-spacing:-.01em;line-height:1.35;font-size:calc(var(--rs) * 1.1);color:var(--ink)}
 :root .docview .pt-h1 .ptext{font-size:calc(var(--rs) * 1.25)}
 :root .docview .pt-h1 .ptext,:root .docview .pt-h2 .ptext{text-align:left!important;hyphens:manual}
 :root .docview.just .ptext{hyphens:auto;-webkit-hyphens:auto}
-:root .pn{font:500 11px/2.9 var(--sans);font-variant-numeric:tabular-nums;color:var(--faint);border-right:0!important}
+:root .pn{font:500 11.5px/2.9 var(--sans);font-variant-numeric:tabular-nums;color:var(--faint);border-right:0!important}
 :root .spk{font:650 11.5px/1 var(--sans);text-transform:uppercase;letter-spacing:.075em;color:var(--rub);vertical-align:1px}
 :root .spk.r-enqueteur{color:var(--mute)}
 :root .ptext .spk.r-enquete,:root .ptext .spk{color:var(--rub)} :root .ptext .spk.r-enqueteur{color:var(--mute)}
@@ -235,9 +246,9 @@
 /* ───────── inspecteur (opaque) ───────── */
 :root #right .ihead{padding:16px 18px 12px}
 :root .eyebrow{font:500 var(--t-meta) var(--sans);text-transform:none;letter-spacing:0;color:var(--mute)}
-:root .ihead h2,:root #right .ihead h2{font:600 var(--t-title)/1.25 var(--sans)!important;letter-spacing:-.02em;color:var(--ink);margin-top:2px}
+:root .ihead h2,:root #right .ihead h2{font:600 18px/1.25 var(--display)!important;font-variation-settings:"opsz" 30;letter-spacing:-.01em;color:var(--ink);margin-top:2px}
 :root #right :is(h1,h2,h3){font-family:var(--sans)!important;font-style:normal!important}
-:root input.title-in{font:600 var(--t-title)/1.25 var(--sans)!important;letter-spacing:-.02em;background:transparent!important;box-shadow:none!important;padding-left:0!important}
+:root input.title-in{font:600 18px/1.25 var(--display)!important;font-variation-settings:"opsz" 30;letter-spacing:-.01em;background:transparent!important;box-shadow:none!important;padding-left:0!important}
 :root #right .isec{background:none;box-shadow:none;border-radius:0;margin:0;padding:16px 18px;border-top:.5px solid var(--line)}
 :root #right .isec h4,:root #right label{text-transform:none!important;letter-spacing:0!important}
 :root #right .isec h4{font:600 var(--t-meta) var(--sans);color:var(--mute)}
@@ -271,7 +282,7 @@
 :root .pop-acts svg.gi{width:16px;height:16px;margin:0}
 :root .pop-tabs{margin:12px 12px 0;align-items:center}
 :root .pop-tabs button{flex:0 1 auto}
-:root .pop-k{font:500 10.5px var(--sans)!important;color:var(--mute);background:var(--glass2);border-radius:5px;padding:1px 6px;box-shadow:var(--hair);margin:0 4px 0 auto!important}
+:root .pop-k{font:500 11.5px var(--sans)!important;color:var(--mute);background:var(--glass2);border-radius:5px;padding:1px 6px;box-shadow:var(--hair);margin:0 4px 0 auto!important}
 :root #popq{width:calc(100% - 24px);margin:10px 12px 6px}
 :root #poplist{padding:0 6px 6px}
 :root .pi{height:32px;padding:0 10px;border-radius:9px;gap:9px}
@@ -281,7 +292,7 @@
 :root .pi .pp:empty{display:none}
 :root .pi .pp::before{content:"·";margin:0 6px 0 2px;color:var(--faint)}
 :root .pi em.num,:root .pi .sugl{order:3;margin-left:auto}
-:root .pi em.num{font:600 10.5px var(--sans)!important;color:var(--ink2)!important;border:0!important;background:var(--glass2);min-width:18px;height:18px;border-radius:5px;display:inline-flex;align-items:center;justify-content:center;box-shadow:var(--hair),0 1px 0 rgba(36,32,28,.08)}
+:root .pi em.num{font:600 11.5px var(--sans)!important;color:var(--ink2)!important;border:0!important;background:var(--glass2);min-width:18px;height:18px;border-radius:5px;display:inline-flex;align-items:center;justify-content:center;box-shadow:var(--hair),0 1px 0 rgba(36,32,28,.08)}
 :root .pop-foot{background:var(--fill);border-top:.5px solid var(--line);padding:10px 12px;gap:6px 10px;flex-wrap:nowrap}
 :root .pop-foot .pf-l{font:500 var(--t-meta) var(--sans);color:var(--mute);margin-right:2px}
 :root .pop-foot .ext{display:flex;gap:5px;align-items:center}
@@ -302,7 +313,8 @@
 :root.dark #toast{background:rgba(236,232,225,.92);color:#24221f}
 
 /* ───────── autres écrans ───────── */
-:root .panehead h1,:root #center .pane>h1{font:650 24px/1.2 var(--sans)!important;letter-spacing:-.025em;color:var(--ink)}
+/* titres de page : la serif des textes étudiés (le sélecteur #center l'emporte sur la règle sans-serif générale) */
+:root #center .panehead h1,:root #center .pane>h1{font:600 var(--t-page)/1.15 var(--display)!important;font-variation-settings:"opsz" 48;letter-spacing:-.015em;color:var(--ink)}
 :root #center :is(h1,h2,h3,h4,h5){font-family:var(--sans)!important;font-style:normal!important}
 :root #center :is(h2,h3,h4),:root .sc-l,:root .cbl,:root #center label{text-transform:none!important;letter-spacing:0!important}
 :root .sc-l,:root .cbl{font:500 var(--t-meta) var(--sans)!important;color:var(--mute)!important}
@@ -439,6 +451,30 @@
 :root .upkind.full{background:rgba(120,110,95,.09)} :root .upkind.full .upk{background:rgba(120,110,95,.16);color:var(--ink2)}
 :root .upnotes{margin:4px 0 8px;padding-left:20px} :root .upnotes li{margin:2px 0}
 :root.dark .upkind.patch .upk{color:#8fd39b}
+
+/* ───────── une seule feuille (lot 2) ─────────
+   Le panneau central est le seul cadre : dedans, de l'espace et des filets, pas de boîtes.
+   On n'encadre que ce qui se clique comme un tout (cartes d'outils, mémos) ou ce qui flotte. */
+/* livre de codes : des entrées séparées par un filet */
+:root .cbent{background:transparent;border:0;border-top:.5px solid var(--rule-strong);border-radius:0;padding:18px 0 10px}
+:root .cbent .cbf{border-top:.5px solid var(--rule)}
+/* requête, réseau : la construction et le graphe posés sur la feuille */
+:root .qbuild{background:transparent;border:0;border-radius:0;padding:0 0 14px;border-bottom:.5px solid var(--rule);margin-bottom:18px}
+:root .netwrap{background:transparent;border:0;border-radius:0;border-top:.5px solid var(--rule)}
+/* fiabilité : formulaire et résultats sans carte, liste des codes sans cadre, paragraphe à recoder en citation */
+:root .method2 .card{background:transparent;border:0;border-radius:0;padding:18px 0 0;border-top:.5px solid var(--rule-strong)}
+:root .method2 .card h2{font:600 var(--t-head) var(--display);font-variation-settings:"opsz" 24}
+:root .xtree{border:0;border-radius:0;padding:0}
+:root .relpara{background:transparent;border:0;border-left:2px solid var(--rule-strong);border-radius:0;padding:2px 0 2px 18px}
+/* inspecteur : les locuteurs en lignes, pas en cartes */
+:root .spk-b{background:transparent;border:0;border-top:.5px solid var(--rule);border-radius:0;padding:10px 0}
+/* recherche : un seul cadre autour du champ ; astuces en colonnes sous un filet */
+:root .sbar input:not([type=checkbox]):not([type=radio]):not([type=range]):focus{box-shadow:none!important}
+:root .stips{gap:0 32px}
+:root .stips>div{background:transparent;border:0;border-radius:0;border-top:.5px solid var(--rule);padding:12px 0}
+/* toutes les pages partent du même bord ; recherche, journal et fiabilité gardent une colonne de lecture plus étroite */
+:root #center .pane.search2,:root #center .pane.method2.m-journal,:root #center .pane.method2.m-rel{--colw:1200px}
+:root #center .pane.search2>*,:root #center .pane.method2.m-journal>*,:root #center .pane.method2.m-rel>*{max-width:900px}
 
 /* ───────── contraste augmenté (Réglages › Général › Contraste ; désactivé par défaut) ─────────
    Visé : texte au niveau AAA des WCAG (7:1, 4,5:1 pour les titres), contours des contrôles et
