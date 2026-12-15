@@ -75,8 +75,8 @@ function paraHtml(ctx, i) {
     const cells = laneCells(ctx, inP);
     margin = `<div class="stripes">${cells}</div><div class="mextra">${extra.join('')}</div>`;
   } else {
-    const chips = inP.filter(r => r.start >= p.start).map(r => { const c = codeById(r.codeId); return c ? `<button class="chip" data-ref="${r.id}" title="${esc(codePath(c.id))}${r.comment ? ' — ' + esc(r.comment) : ''}"><i style="background:${c.color}"></i>${esc(c.name)}${r.comment ? ' ✎' : ''}</button>` : ''; });
-    margin = `<div class="mextra">${chips.join('')}${extra.join('')}</div>`;
+    const chips = inP.filter(r => r.start >= p.start).map(r => { const c = codeById(r.codeId); return c ? `<button class="chip" data-ref="${r.id}" data-s="${r.start}" title="${esc(codePath(c.id))}${r.comment ? ' — ' + esc(r.comment) : ''}"><i style="background:${c.color}"></i>${esc(c.name)}${r.comment ? ' ✎' : ''}</button>` : ''; });
+    margin = `<div class="mextra glose">${chips.join('')}${extra.join('')}</div>`;
   }
   const pt = doc.ptypes?.[i] || '';
   const role = turn ? (doc.speakers[turn.label]?.role || '') : '';
