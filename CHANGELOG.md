@@ -1,5 +1,15 @@
 # Journal des versions
 
+## 4.1.91
+
+Deuxième préversion de la 4.2.0. Elle sert à essayer la mise à jour facile : depuis la 4.1.90, Glose la télécharge, la vérifie et la range dans Téléchargements ; il ne reste qu’à la glisser à la place de l’ancienne. Même contenu que la 4.1.90 ; l’enveloppe passe au niveau 4, celui de la 4.2.0.
+
+### Pour vous
+
+- Préversion d’essai : travaillez sur une copie de vos projets, pas sur votre corpus de thèse
+- Glose la télécharge et la vérifie elle-même : glissez-la ensuite à la place de l’ancienne
+- Dites-nous si macOS ou Windows affiche un avertissement à l’ouverture
+
 ## 4.1.90
 
 Préversion de la 4.2.0, pour essai avant la publication du 5 janvier 2027. Version complète (nouvelle enveloppe) : à installer à la main, une dernière fois. Seuls les Glose réglés sur « Recevoir les préversions » sont prévenus des préversions ; les autres ne voient rien.
