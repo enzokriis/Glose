@@ -1,5 +1,29 @@
 # Journal des versions
 
+## 4.1.90
+
+Préversion de la 4.2.0, pour essai avant la publication du 5 janvier 2027. Version complète (nouvelle enveloppe) : à installer à la main, une dernière fois. Seuls les Glose réglés sur « Recevoir les préversions » sont prévenus des préversions ; les autres ne voient rien.
+
+### Pour vous
+
+- Préversion d’essai : travaillez sur une copie de vos projets, pas sur votre corpus de thèse
+- Nouvel aspect, tableaux d’analyse intégrés, reprise de la lecture là où vous l’aviez laissée, copie de sauvegarde vers une clé USB
+- La suivante se téléchargera et se vérifiera toute seule : vous n’aurez plus qu’à la glisser
+
+### Détail
+
+- Mises à jour signées (clé de Glose et clé de secours) ; l’interface d’analyse n’a plus accès au réseau ; liens vers d’autres sites confirmés avant ouverture ; partages réseau limités aux dossiers ouverts dans Glose
+- Version complète téléchargée, vérifiée et décompressée par Glose dans Téléchargements, à glisser à la place de l’ancienne ; consignes gardées dans « Installer Glose x.y.z.txt »
+- Réglages › Mises à jour › « Recevoir les préversions »
+- Électron 45.7.0 ; noms de fichiers du modèle d’assistance vérifiés
+- Interface : titres en Source Serif 4, une seule feuille, navigation et composants harmonisés, lexique et réseau accordés, tableaux d’analyse en lavis sépia, nouvelle icône
+- Page annotée : locuteurs en petites capitales, numéros de paragraphe en chiffres de livre, étiquettes des codes en glose dans la marge (bouton Marge › étiquettes)
+- Mouvement : l’encre suit le codage, le passage retrouvé est désigné, panneaux qui glissent ; « Animations : Non » est respecté partout
+- Lecture : chaque source rouvre là où on l’avait laissée (texte et audio)
+- Sauvegardes : « Sauvegarder une copie vers… » (clé USB, ShareDocs) avec rappel chaque semaine
+- Accessibilité : fenêtres en rôle « dialogue », progression annoncée, interrupteurs nommés
+- Détail complet : rubrique 4.2.0 ci-dessous
+
 ## 4.2.0
 
 Mise à jour complète (nouvelle enveloppe), prévue le 5 janvier 2027 avec les autres changements d’enveloppe.

@@ -10,7 +10,12 @@ let prev; try { prev = sh('git describe --tags --abbrev=0 --match "v*" HEAD^'); 
 const old = JSON.parse(sh(`git show ${prev}:desktop/package.json`));
 // tout desktop/ sauf package.json (son numéro de version change à chaque publication ; ses dépendances sont comparées plus bas),
 // package-lock.json compris : une montée d'Electron dans la même plage (^45.x) ne change que lui
-const files = sh(`git diff --name-only ${prev} HEAD -- desktop ':(exclude)desktop/package.json' scripts/package-mac.sh scripts/icone-mac.sh scripts/package-win.mjs`).split('\n').filter(Boolean);
+let files = sh(`git diff --name-only ${prev} HEAD -- desktop ':(exclude)desktop/package.json' scripts/package-mac.sh scripts/icone-mac.sh scripts/package-win.mjs`).split('\n').filter(Boolean);
+// le verrou des dépendances porte aussi le numéro de version de Glose : on le compare sans ce numéro
+const unversioned = t => { const o = JSON.parse(t); delete o.version; if (o.packages?.['']) delete o.packages[''].version; return JSON.stringify(o); };
+if (files.includes('desktop/package-lock.json')) {
+  try { if (unversioned(sh(`git show ${prev}:desktop/package-lock.json`)) === unversioned(fs.readFileSync('desktop/package-lock.json', 'utf8'))) files = files.filter(f => f !== 'desktop/package-lock.json'); } catch { }
+}
 const deps = JSON.stringify([pkg.dependencies, pkg.devDependencies]) !== JSON.stringify([old.dependencies, old.devDependencies]);
 const lvl = pkg.gloseShell || 1, oldLvl = old.gloseShell || 1;
 console.log(`depuis ${prev} : enveloppe ${files.length || deps ? 'modifiée (' + [...files, ...(deps ? ['dépendances'] : [])].join(', ') + ')' : 'inchangée'} ; niveau ${oldLvl} → ${lvl}`);
