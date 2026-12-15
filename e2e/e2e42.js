@@ -138,7 +138,7 @@ const msg = e => String(e).replace(/^Error invoking remote method '[^']+': (Erro
     fs.chmodSync(DL, 0o555);
     const r3e = await w.evaluate(() => NATIVE.fullDownload().then(r => r, e => ({ err: e.message })));
     fs.chmodSync(DL, 0o755);
-    T(r3e.where === 'reglages' && r3e.folder === path.join(UD, 'Nouvelle version', `Glose ${V}`) && fs.existsSync(path.join(r3e.folder, exe)) && dlDirs().length === before, 'Téléchargements refusé : la version est déposée dans le dossier de Glose', r3e);
+    T(r3e.where === 'reglages' && fs.realpathSync(r3e.folder || '.') === path.join(fs.realpathSync(UD), 'Nouvelle version', `Glose ${V}`) && fs.existsSync(path.join(r3e.folder, exe)) && dlDirs().length === before, 'Téléchargements refusé : la version est déposée dans le dossier de Glose', r3e);
   }
 
   // 4. champ libre de la fiche : filtré
