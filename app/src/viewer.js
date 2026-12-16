@@ -251,6 +251,8 @@ function openCodePopover(sel, mode = 'code') {
       <span class="ext"><span class="pf-l">Étendre</span><button class="lnk" data-pop="sent">Phrase</button><button class="lnk" data-pop="para">Paragraphe</button><button class="lnk" data-pop="turn">Tour de parole</button></span>
     </div>`;
   pop.style.display = 'block'; popState.side = null; $('#poplist').style.maxHeight = '';
+  // zone de lecture de la sélection et son défilement à l'ouverture : la fenêtre suit le texte quand on fait défiler
+  const sc = popState.rect && popBounds(popState.rect).scroller; popState.scroller = sc || null; popState.scrollTop = sc ? sc.scrollTop : 0;
   updatePopPreview(); setPopMode(mode); placePop();
 }
 /* place la fenêtre de codage d'après sa vraie hauteur : sous la sélection s'il y a la place, sinon au-dessus ; toujours
@@ -264,7 +266,7 @@ function popBounds(r) {
   const sc = $$('.docscroll').map(el => ({ el, b: el.getBoundingClientRect() })).find(o => o.b.width && cx >= o.b.left && cx <= o.b.right);
   let top = POP_MARGIN, bottom = vh - POP_MARGIN;
   if (sc) { top = Math.max(top, sc.b.top + 4); bottom = Math.min(bottom, sc.b.bottom - 4); }
-  return { top, bottom, pane: sc?.el.parentElement || null };
+  return { top, bottom, pane: sc?.el.parentElement || null, scroller: sc?.el || null };
 }
 function placePop() {
   const pop = $('#pop'); if (!popState || pop.style.display !== 'block' || !popState.rect) return;
@@ -303,6 +305,17 @@ function placePop() {
 }
 if (typeof ResizeObserver === 'function') { let busy = false; new ResizeObserver(() => { if (busy) return; busy = true; requestAnimationFrame(() => { placePop(); busy = false; }); }).observe(document.getElementById('pop') || document.body); }
 window.addEventListener('resize', () => placePop());
+/* la fenêtre de codage accompagne le passage quand le texte défile (molette, barre de défilement, recherche) ; si le passage
+   sort de la zone de lecture, elle reste calée au bord le plus proche, entière et utilisable */
+function followPopScroll(e) {
+  const sc = popState?.scroller; if (!sc || e.target !== sc || !popState.rect) return;
+  const d = sc.scrollTop - popState.scrollTop; if (!d) return;
+  popState.scrollTop = sc.scrollTop;
+  const mv = r => r && new DOMRect(r.left, r.top - d, r.width, r.height);
+  popState.rect = mv(popState.rect); popState.focusRect = mv(popState.focusRect);
+  placePop();
+}
+document.addEventListener('scroll', followPopScroll, { capture: true, passive: true });
 function setPopMode(mode) {
   popState.mode = mode; popState.hi = 0;
   $$('.pop-tabs button').forEach(b => b.classList.toggle('on', b.dataset.pmode === mode));
