@@ -10,7 +10,7 @@ passages ; celui du milieu est codé (rouge) et sort légèrement du texte vers 
   - desktop/icons/Glose.icon/            l'icône en calques pour Icon Composer (macOS 26 Tahoe, 27 Golden Gate) :
                                          le système y dessine lui-même le verre, les reflets et les variantes
                                          sombre, transparente et teintée
-  - claude-extension/icon.png, docs/manual/img/icon.png
+  - claude-extension/icon.png et icons/glose-16…512.png (extension pour Claude, sans marges du Dock), docs/manual/img/icon.png
 
 Utilisation (depuis la racine du dépôt) : python3 design/icone/fabriquer.py
 Il faut Python 3 avec Pillow, et Node avec Playwright (Chromium) pour passer du SVG aux images.
@@ -256,15 +256,23 @@ def main():
     travaux += [[calee('mac', n), n, t('mac', n)] for n in (16, 32, 64)]
     travaux += [[E('design/icone/glose-icone-windows.svg'), n, t('win', n)] for n in (64, 128, 256)]
     travaux += [[calee('win', n, boite=(60, 60, 904), ombre_plaque=False), n, t('win', n)] for n in (16, 24, 32, 48)]
+    # extension pour Claude : Claude Desktop pose l'image telle quelle dans sa liste (≈ 40 px) et son menu d'outils (≈ 16 px),
+    # sans les marges du Dock : plaque à 88 % comme sous Windows, relief à partir de 64 px, plate et calée au pixel en dessous
+    EXT = (16, 32, 48, 64, 128, 256, 512)
+    travaux += [[E('design/icone/glose-icone-windows.svg'), n, t('ext', n)] for n in EXT if n >= 64]
+    travaux += [[calee('ext', n, boite=(60, 60, 904), ombre_plaque=False), n, t('ext', n)] for n in EXT if n < 64]
     rasteriser(travaux)
 
     mac = {n: Image.open(t('mac', n)).convert('RGBA') for n in (16, 32, 64, 128, 256, 512, 1024)}
     ecrire_icns(E('desktop/icons/Glose.icns'), mac)
     win = {n: Image.open(t('win', n)).convert('RGBA') for n in (16, 24, 32, 48, 64, 128, 256)}
     win[256].save(E('desktop/icons/Glose.ico'), sizes=[(n, n) for n in win], append_images=[win[n] for n in (16, 24, 32, 48, 64, 128)])
-    mac[512].save(E('claude-extension/icon.png'))
+    os.makedirs(E('claude-extension/icons'), exist_ok=True)
+    for n in EXT:
+        Image.open(t('ext', n)).convert('RGBA').save(E(f'claude-extension/icons/glose-{n}.png'), optimize=True)
+    Image.open(t('ext', 512)).convert('RGBA').save(E('claude-extension/icon.png'), optimize=True)
     mac[256].save(E('docs/manual/img/icon.png'))
-    print('icônes fabriquées :', ', '.join(['Glose.icns', 'Glose.ico', 'Glose.icon', 'claude-extension/icon.png', 'docs/manual/img/icon.png']))
+    print('icônes fabriquées :', ', '.join(['Glose.icns', 'Glose.ico', 'Glose.icon', 'claude-extension/icon.png + icons/', 'docs/manual/img/icon.png']))
 
 
 if __name__ == '__main__':
