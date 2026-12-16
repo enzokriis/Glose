@@ -26,7 +26,7 @@ ${B}.eg-sorti .eg-s1{transform:translateX(var(--eg-dx))}
   const baseline = el => { const m = document.createElement('span'); m.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
     el.appendChild(m); const y = m.getBoundingClientRect().top; m.remove(); return y; };
 
-  // le G est isolé dans un span au premier survol seulement ; au repos il se dessine exactement comme avant
+  // le G n'est isolé dans un span que le temps du survol ; au repos le mot reste un seul texte, comme avant
   function prepare(brand) {
     if (brand.querySelector('.eg-g')) return true;
     const t = brand.firstChild; if (!t || t.nodeType !== 3 || t.data[0] !== 'G') return false;
@@ -34,6 +34,12 @@ ${B}.eg-sorti .eg-s1{transform:translateX(var(--eg-dx))}
     const g = document.createElement('span'); g.className = 'eg-g'; g.textContent = 'G';
     for (let i = 0; i < 3; i++) { const s = document.createElement('span'); s.className = 'eg-s eg-s' + i; s.textContent = 'G'; s.setAttribute('aria-hidden', 'true'); g.appendChild(s); }
     brand.insertBefore(g, t); return true;
+  }
+
+  // la tranche rentrée, le G redevient une simple lettre du mot (même texte, même rendu qu'avant, sur toutes les plateformes)
+  function defaire(brand) {
+    const g = brand.querySelector('.eg-g'); if (!g) return;
+    g.replaceWith(document.createTextNode('G')); brand.normalize();
   }
 
   // trois copies du G superposées, découpées aux coupes de l'icône (mesurées à chaque fois : taille, police, zoom)
@@ -77,7 +83,7 @@ ${B}.eg-sorti .eg-s1{transform:translateX(var(--eg-dx))}
     brand.classList.remove('eg-sorti');
     $$('.eg-s', brand).forEach(s => s.style.clipPath = s.dataset.repos);
     const vite = document.documentElement.classList.contains('nomotion');
-    timers.set(brand, setTimeout(() => brand.classList.remove('eg-on'), vite ? 0 : 440));
+    timers.set(brand, setTimeout(() => { brand.classList.remove('eg-on'); defaire(brand); }, vite ? 0 : 440));
   }
 
   const cible = el => el instanceof Element ? el.closest('.ver, .about > p:first-of-type') : null;
