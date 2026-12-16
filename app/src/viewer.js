@@ -251,8 +251,13 @@ function openCodePopover(sel, mode = 'code') {
       <span class="ext"><span class="pf-l">Étendre</span><button class="lnk" data-pop="sent">Phrase</button><button class="lnk" data-pop="para">Paragraphe</button><button class="lnk" data-pop="turn">Tour de parole</button></span>
     </div>`;
   pop.style.display = 'block'; popState.side = null; $('#poplist').style.maxHeight = '';
-  // zone de lecture de la sélection et son défilement à l'ouverture : la fenêtre suit le texte quand on fait défiler
-  const sc = popState.rect && popBounds(popState.rect).scroller; popState.scroller = sc || null; popState.scrollTop = sc ? sc.scrollTop : 0;
+  // zone de lecture de la sélection et son défilement à l'ouverture : la fenêtre suit le texte quand on fait défiler.
+  // Le rectangle est relu maintenant (le texte a pu défiler depuis la lecture de la sélection, ex. via le menu contextuel).
+  const sc0 = popState.rect && popBounds(popState.rect).scroller;
+  const art = (sc0 && $(`article.docview[data-doc="${sel.docId}"]`, sc0)) || $(`article.docview[data-doc="${sel.docId}"]`);
+  const rg = popState.rect && art && rangeFor(art, sel.start, sel.end), nr = rg && rg.getBoundingClientRect();
+  if (nr && nr.height) { const d = popState.rect ? nr.top - popState.rect.top : 0; popState.rect = nr; if (popState.focusRect) popState.focusRect = new DOMRect(popState.focusRect.left, popState.focusRect.top + d, popState.focusRect.width, popState.focusRect.height); }
+  const sc = art?.closest('.docscroll') || sc0 || null; popState.scroller = sc; popState.scrollTop = sc ? sc.scrollTop : 0;
   updatePopPreview(); setPopMode(mode); placePop();
 }
 /* place la fenêtre de codage d'après sa vraie hauteur : sous la sélection s'il y a la place, sinon au-dessus ; toujours
@@ -313,7 +318,8 @@ function followPopScroll(e) {
   popState.scrollTop = sc.scrollTop;
   const mv = r => r && new DOMRect(r.left, r.top - d, r.width, r.height);
   popState.rect = mv(popState.rect); popState.focusRect = mv(popState.focusRect);
-  placePop();
+  // un seul placement par image, même si le défilement émet plusieurs événements
+  if (!popState.raf) popState.raf = requestAnimationFrame(() => { if (popState) { popState.raf = 0; placePop(); } });
 }
 document.addEventListener('scroll', followPopScroll, { capture: true, passive: true });
 function setPopMode(mode) {
