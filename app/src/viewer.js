@@ -219,7 +219,7 @@ function currentSelectionOffsets(noSnap) {
   // fin de la sélection (là où se trouve la souris) : sert à placer la fenêtre de codage quand la sélection dépasse l'écran
   let focusRect = null;
   try { const f = document.createRange(); f.setStart(sel.focusNode, sel.focusOffset); f.collapse(true); const rs = f.getClientRects(); focusRect = rs.length ? rs[rs.length - 1] : null; if (focusRect && !focusRect.height) focusRect = null; } catch {}
-  return { docId: d.id, start: s, end: e, rect: r.getBoundingClientRect(), focusRect };
+  return { docId: d.id, start: s, end: e, rect: r.getBoundingClientRect(), focusRect, scrollTop: art.closest('.docscroll')?.scrollTop };
 }
 
 /* ---------- codes rapides : favoris 1–9, répétition ---------- */
@@ -252,12 +252,13 @@ function openCodePopover(sel, mode = 'code') {
     </div>`;
   pop.style.display = 'block'; popState.side = null; $('#poplist').style.maxHeight = '';
   // zone de lecture de la sélection et son défilement à l'ouverture : la fenêtre suit le texte quand on fait défiler.
-  // Le rectangle est relu maintenant (le texte a pu défiler depuis la lecture de la sélection, ex. via le menu contextuel).
-  const sc0 = popState.rect && popBounds(popState.rect).scroller;
-  const art = (sc0 && $(`article.docview[data-doc="${sel.docId}"]`, sc0)) || $(`article.docview[data-doc="${sel.docId}"]`);
-  const rg = popState.rect && art && rangeFor(art, sel.start, sel.end), nr = rg && rg.getBoundingClientRect();
-  if (nr && nr.height) { const d = popState.rect ? nr.top - popState.rect.top : 0; popState.rect = nr; if (popState.focusRect) popState.focusRect = new DOMRect(popState.focusRect.left, popState.focusRect.top + d, popState.focusRect.width, popState.focusRect.height); }
-  const sc = art?.closest('.docscroll') || sc0 || null; popState.scroller = sc; popState.scrollTop = sc ? sc.scrollTop : 0;
+  // Si le texte a défilé depuis la lecture de la sélection (ex. via le menu contextuel), on recale son rectangle d'autant.
+  const sc = popState.rect && popBounds(popState.rect).scroller;
+  if (sc && sel.scrollTop != null && sc.scrollTop !== sel.scrollTop) {
+    const d = sc.scrollTop - sel.scrollTop, mv = r => r && new DOMRect(r.left, r.top - d, r.width, r.height);
+    popState.rect = mv(popState.rect); popState.focusRect = mv(popState.focusRect);
+  }
+  popState.scroller = sc || null; popState.scrollTop = sc ? sc.scrollTop : 0;
   updatePopPreview(); setPopMode(mode); placePop();
 }
 /* place la fenêtre de codage d'après sa vraie hauteur : sous la sélection s'il y a la place, sinon au-dessus ; toujours
