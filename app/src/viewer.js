@@ -216,7 +216,10 @@ function currentSelectionOffsets(noSnap) {
     while (e < d.text.length && WORDCH.test(d.text[e]) && WORDCH.test(d.text[e - 1])) e++;
   }
   [s, e] = trimTimestamps(d.text, s, e); if (e <= s) return null;
-  return { docId: d.id, start: s, end: e, rect: r.getBoundingClientRect() };
+  // fin de la sélection (là où se trouve la souris) : sert à placer la fenêtre de codage quand la sélection dépasse l'écran
+  let focusRect = null;
+  try { const f = document.createRange(); f.setStart(sel.focusNode, sel.focusOffset); f.collapse(true); const rs = f.getClientRects(); focusRect = rs.length ? rs[rs.length - 1] : null; if (focusRect && !focusRect.height) focusRect = null; } catch {}
+  return { docId: d.id, start: s, end: e, rect: r.getBoundingClientRect(), focusRect };
 }
 
 /* ---------- codes rapides : favoris 1–9, répétition ---------- */
@@ -250,25 +253,52 @@ function openCodePopover(sel, mode = 'code') {
   pop.style.display = 'block'; popState.side = null; $('#poplist').style.maxHeight = '';
   updatePopPreview(); setPopMode(mode); placePop();
 }
-/* place la fenêtre de codage d'après sa vraie hauteur : sous la sélection s'il y a la place, sinon au-dessus ; jamais hors de
-   l'écran. Recalculé dès que sa taille change (suggestion qui arrive, liste filtrée), sans changer de côté sans nécessité. */
+/* place la fenêtre de codage d'après sa vraie hauteur : sous la sélection s'il y a la place, sinon au-dessus ; toujours
+   entière dans la zone de lecture visible, sans couvrir le lecteur audio. Quand la sélection est plus haute que la place
+   disponible (longue sélection), la fenêtre se cale sur l'endroit où la sélection s'arrête (là où est la souris), quitte à
+   couvrir une partie du texte sélectionné. Recalculé dès que sa taille change, sans changer de côté sans nécessité. */
 const POP_GAP = 10, POP_MARGIN = 12;
+function popBounds(r) {
+  // zone utile : la zone de lecture qui contient la sélection (à défaut, la fenêtre)
+  const vh = window.innerHeight, cx = r.left + r.width / 2;
+  const sc = $$('.docscroll').map(el => ({ el, b: el.getBoundingClientRect() })).find(o => o.b.width && cx >= o.b.left && cx <= o.b.right);
+  let top = POP_MARGIN, bottom = vh - POP_MARGIN;
+  if (sc) { top = Math.max(top, sc.b.top + 4); bottom = Math.min(bottom, sc.b.bottom - 4); }
+  return { top, bottom, pane: sc?.el.parentElement || null };
+}
 function placePop() {
   const pop = $('#pop'); if (!popState || pop.style.display !== 'block' || !popState.rect) return;
-  const r = popState.rect, vw = window.innerWidth, vh = window.innerHeight, list = $('#poplist');
+  const r = popState.rect, vw = window.innerWidth, list = $('#poplist');
   const W = pop.offsetWidth || 380;
-  pop.style.left = Math.round(Math.min(vw - W - POP_MARGIN, Math.max(POP_MARGIN, r.left + r.width / 2 - W / 2))) + 'px';
-  const below = vh - r.bottom - POP_GAP - POP_MARGIN, above = r.top - POP_GAP - POP_MARGIN;
+  const left = Math.round(Math.min(vw - W - POP_MARGIN, Math.max(POP_MARGIN, r.left + r.width / 2 - W / 2)));
+  pop.style.left = left + 'px';
+  const bd = popBounds(r);
+  // le lecteur audio réduit flotte en bas de la zone de lecture : la fenêtre s'arrête au-dessus s'ils se chevauchent en largeur
+  const mr = bd.pane && $('.mbar.min', bd.pane)?.getBoundingClientRect();
+  if (mr && mr.width && mr.left < left + W && mr.right > left) bd.bottom = Math.min(bd.bottom, mr.top - 8);
+  const room0 = Math.max(0, bd.bottom - bd.top);
   // hauteur « naturelle » : la liste à sa taille habituelle
   if (list) list.style.maxHeight = '';
-  const H = pop.offsetHeight;
+  const H = pop.offsetHeight, need = Math.min(H, room0);
+  // seule la partie visible de la sélection compte ; si elle ne laisse la place ni dessous ni dessus, on se cale sur sa fin
+  const clip = x => { const t = Math.min(Math.max(x.top, bd.top), bd.bottom), b = Math.min(Math.max(x.bottom, t), bd.bottom); return { top: t, bottom: b }; };
+  const fits = x => Math.max(bd.bottom - x.bottom - POP_GAP, x.top - POP_GAP - bd.top) >= need;
+  let a = clip(r);
+  if (!fits(a)) {
+    a = popState.focusRect ? clip(popState.focusRect) : { top: a.bottom, bottom: a.bottom };
+    if (!popState.anchored) { popState.anchored = true; popState.side = null; }
+  }
+  const below = bd.bottom - a.bottom - POP_GAP, above = a.top - POP_GAP - bd.top;
   let side = popState.side;
   if (!side || (side === 'below' ? H > below && above > below : H > above && below > above)) side = H <= below ? 'below' : H <= above ? 'above' : below >= above ? 'below' : 'above';
   popState.side = side;
-  const room = side === 'below' ? below : above;
-  if (H > room && list) list.style.maxHeight = Math.max(72, list.offsetHeight - (H - room)) + 'px';   // trop haut des deux côtés : la liste défile
+  // trop haute pour le côté choisi : la liste défile ; si ça ne suffit pas, la fenêtre recouvre la sélection plutôt que de sortir
+  const room = Math.max(side === 'below' ? below : above, need);
+  if (H > room && list) list.style.maxHeight = Math.max(72, list.offsetHeight - (H - room)) + 'px';
   const h = pop.offsetHeight;
-  pop.style.top = Math.round(side === 'below' ? r.bottom + POP_GAP : Math.max(POP_MARGIN, r.top - POP_GAP - h)) + 'px';
+  let top = side === 'below' ? a.bottom + POP_GAP : a.top - POP_GAP - h;
+  top = Math.max(bd.top, Math.min(top, bd.bottom - h));
+  pop.style.top = Math.round(Math.max(POP_MARGIN, top)) + 'px';
   pop.classList.toggle('above', side === 'above');
 }
 if (typeof ResizeObserver === 'function') { let busy = false; new ResizeObserver(() => { if (busy) return; busy = true; requestAnimationFrame(() => { placePop(); busy = false; }); }).observe(document.getElementById('pop') || document.body); }
