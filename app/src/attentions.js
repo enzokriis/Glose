@@ -40,8 +40,12 @@ ${B}.eg-sorti .eg-s1{transform:translateX(var(--eg-dx))}
   function place(brand) {
     const g = brand.querySelector('.eg-g'); const cs = getComputedStyle(brand);
     const u = parseFloat(cs.fontSize) / 2000, by = baseline(g), gr = g.getBoundingClientRect();
-    const cx = document.createElement('canvas').getContext('2d'); cx.font = cs.font;
-    brand.style.setProperty('--eg-dx', (DX * cx.measureText('H').actualBoundingBoxAscent).toFixed(2) + 'px');
+    // hauteur de capitale mesurée dans la police du mot (la forme abrégée « font » calculée n'est pas toujours
+    // comprise par le canevas : on la recompose) ; à défaut, 0,7 cadratin
+    const fs = parseFloat(cs.fontSize), cx = document.createElement('canvas').getContext('2d');
+    cx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    let cap = cx.measureText('H').actualBoundingBoxAscent; if (!(cap > fs * 0.4 && cap < fs)) cap = fs * 0.7;
+    brand.style.setProperty('--eg-dx', (DX * cap).toFixed(2) + 'px');
     $$('.eg-s', g).forEach((s, i) => {
       s.style.top = s.style.left = '0px';
       const sr = s.getBoundingClientRect(), sb = baseline(s), H = sr.height, b = sb - sr.top;
