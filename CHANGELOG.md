@@ -87,6 +87,7 @@ Mise à jour complète (nouvelle enveloppe), prévue le 5 janvier 2027 avec les 
 - Sûreté : le numéro de version d’un correctif (qui sert de nom de dossier) doit être de la forme 1.2.3 ; une fiche ou un état local contenant « ../ » est ignoré et rien n’est supprimé hors du dossier des correctifs
 - Publication : la fiche latest.json est signée avec le secret GLOSE_SIGN_KEY du dépôt ; la publication s’arrête si ce secret manque ou ne correspond pas à la clé publique de l’application (desktop/signature.js, empreinte SHA256:piBlaAC2888L0b35WkCKQbSt3TWVA+x9M+zrtElExyA), et vérifie la signature produite avant de publier ; la clé privée peut être au format PEM ou OpenSSH (ssh-keygen -t ed25519 -N "")
 - Tests : correctif non signé, signé par une autre clé, signature d’une autre version, mode d’emploi mal signé, fichier et empreinte modifiés, numéro de version avec « ../ » (e2e41)
+- Codage : après une longue sélection, la fenêtre de codage restait sous l’écran (seul le début de l’extrait dépassait, sous le lecteur audio). Elle reste désormais entière dans la zone de lecture, près de l’endroit où la sélection s’arrête, sans couvrir le lecteur audio
 
 ## 4.1.5
 
