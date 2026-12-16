@@ -25,6 +25,7 @@
   --line:rgba(36,32,28,.08); --line2:rgba(36,32,28,.13); --line3:rgba(36,32,28,.05);
   --fill:rgba(36,32,28,.05); --fill2:rgba(36,32,28,.08); --hover:rgba(36,32,28,.045); --chip:rgba(36,32,28,.05);
   --rub:#b04a33; --rub2:rgba(176,74,51,.10); --sel:rgba(176,74,51,.11);
+  --marque:#C8553D; /* rouge de l'icône, pour le point de « Glose. » seulement (un signe, pas du texte : 3,8:1 sur le papier) */
   --acc:#b04a33; --acc2:rgba(176,74,51,.08); --accb:#24221f; --danger:#b04a33; --ok:#4f8f5a; --warn:#a86a1c; --warnbg:rgba(212,161,63,.12);
   --mark:rgba(212,161,63,.30); --flash:rgba(212,161,63,.22);
   --window:#efece6; --material:rgba(242,239,233,.90);
@@ -92,7 +93,7 @@
 :root header button,:root header #pname,:root header nav{-webkit-app-region:no-drag}
 :root .hleft{display:flex;align-items:center;gap:10px;min-width:0}
 :root .brand{font:italic 700 23px/1 var(--brand);font-variation-settings:"opsz" 48;letter-spacing:-.4px;color:var(--ink);margin-right:4px;flex:none}
-:root .brand span,:root .brand-big span{color:var(--rub);font-style:normal}
+:root .brand span,:root .brand-big span{color:var(--marque,var(--rub));font-style:normal}
 :root .navbtns{display:flex;padding:2px;border-radius:99px;background:var(--glass);box-shadow:var(--rim),var(--hair),var(--lift);flex:none}
 :root .navbtns .icon{width:28px;height:28px;border-radius:99px}
 :root #pname{min-width:0;max-width:none;flex:0 1 auto;font:600 var(--t-ui) var(--sans);color:var(--ink);padding:4px 8px;border-radius:8px}
@@ -376,7 +377,7 @@
 :root .nw-kicker,:root .nw h5,:root .nw-more h5{font:600 var(--t-meta) var(--sans)!important;text-transform:none!important;letter-spacing:0!important;color:var(--mute)}
 :root .nw-title{font:650 30px/1.1 var(--sans);letter-spacing:-.02em}
 :root .nw-brand{font:italic 700 32px/1 var(--brand);font-variation-settings:"opsz" 48;letter-spacing:-.6px;color:var(--ink)}
-:root .nw-brand>span{color:var(--rub);font-style:normal}
+:root .nw-brand>span{color:var(--marque,var(--rub));font-style:normal}
 :root .nw-title b{font:500 26px var(--sans);color:var(--mute);letter-spacing:-.02em;margin-left:4px}
 :root .nw-card{border:0;background:var(--paper);box-shadow:var(--hair),0 1px 2px rgba(36,32,28,.04);border-radius:14px}
 :root .nw-ic{background:var(--rub2);color:var(--rub)}
@@ -588,6 +589,7 @@
   --ctl:rgba(20,18,15,.58);
   --fill:rgba(20,18,15,.06); --fill2:rgba(20,18,15,.11); --hover:rgba(20,18,15,.08); --chip:rgba(20,18,15,.07);
   --rub:#8f3420; --rub2:rgba(143,52,32,.12); --sel:rgba(143,52,32,.13); --acc:#8f3420; --acc2:rgba(143,52,32,.10); --accb:#14120f;
+  --marque:var(--rub); /* contraste élevé : le point suit le rouge renforcé */
   --danger:#8f3420; --ok:#2e6b3a; --warn:#7a4a0c; --warnbg:rgba(168,106,28,.14);
   --mark:rgba(232,170,40,.55); --flash:rgba(232,170,40,.40);
   --focus:#0b4fb3;
