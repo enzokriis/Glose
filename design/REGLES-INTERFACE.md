@@ -1,0 +1,88 @@
+# Règles d'interface de Glose
+
+À lire avant toute modification de l'interface (`app/src`), par une personne ou par un agent.
+Ces règles résument les choix déjà faits pour Glose (direction artistique de décembre 2026) et
+quelques règles de finition. Elles s'appliquent au mode clair, au mode sombre et au contraste augmenté.
+Une règle ne se contourne pas en silence : si elle gêne, on la discute et on modifie ce fichier.
+
+Glose est un outil de recherche. Le texte des sources est l'objet du travail : l'interface doit
+s'effacer devant lui, répondre tout de suite et ne jamais distraire pendant le codage.
+
+## 1. Jetons, jamais de valeurs en dur
+
+- Couleurs, rayons, tailles de texte, durées : toujours par les variables de `app/src/theme.css`
+  (`--ink`, `--paper`, `--rule`, `--r-sm`, `--t-ui`, `--d-2`…). Une couleur hexadécimale dans une
+  règle nouvelle est une erreur, sauf dans un jeton.
+- Rôles de couleur : brique `--rub` (#b04a33) pour l'identité, l'onglet actif, les icônes des cartes
+  d'outils, le bouton principal (un seul bouton plein par vue) ; bleu pour les liens et l'information ;
+  ocre pour la marque de recherche et l'attente. Le rouge du logo (#C8553D) ne sert pas au texte.
+- Les quantités (matrices, frise, lexique, réseau) sont à l'encre (`--q-ink`, de `--q-min` à `--q-max`),
+  jamais en brique.
+
+## 2. Formes
+
+- Rayons : 4, 8, 12, 16 px et pilule (99 px). Rien d'autre.
+- **Rayons concentriques** : un élément arrondi posé près du bord d'un autre a pour rayon
+  *rayon extérieur − marge* (minimum 2 px). Exemple : menu de 14 px avec 5 px de marge → éléments de 9 px
+  (8 px avec la grille). Deux arrondis égaux emboîtés donnent un coin « épais » qui se voit.
+- Filets plutôt que cadres ; un seul niveau de cadre (le panneau). Hauteurs de contrôle : 26 et 30 px,
+  grille de 4 px.
+- **Filets translucides** : un filet est une encre à faible opacité (`--rule`, `--line`, ou
+  `color-mix(in srgb, <couleur> 30%, transparent)`), pas un gris opaque. Il prend ainsi la teinte de
+  n'importe quel fond. Exception : le contraste augmenté (`:root.hc`) garde des filets pleins.
+
+## 3. Texte et icônes
+
+- Tailles : 11,5 / 12 / 13 / 15 / 17 px, 26 px pour un titre de page. Titres en Source Serif 4 ;
+  Fraunces seulement pour le nom « Glose. ». Chiffres alignés (`tabular-nums`) dans les tableaux.
+- **Graisse des icônes accordée au texte** : le trait d'une icône linéaire vaut environ la graisse du
+  texte voisin (≈ 0,092 em, entre 1,15 et 1,6 px), quelle que soit la taille du dessin. `theme.css`
+  l'applique à tout `svg[viewBox="0 0 24 24"][stroke="currentColor"]` ; une nouvelle icône doit suivre ce
+  format (Lucide, 24 × 24, `stroke="currentColor"`) pour en profiter.
+
+## 4. Mode sombre
+
+- **Plus une surface est haute, plus elle est claire** : fenêtre < page et panneaux < dialogue
+  (`--solid`) < menu et fenêtre de codage (`--glasspop`). En sombre, l'ombre ne se voit presque pas :
+  c'est la clarté qui dit ce qui est au-dessus.
+
+## 5. Mouvement : « le texte ne bouge pas, l'encre bouge »
+
+- Une courbe (`--e-out`), trois durées (`--d-1` 90 ms, `--d-2` 160 ms, `--d-3` 320 ms). Rien au-delà de
+  400 ms pour un geste d'interface.
+- On n'anime pas : le texte des sources, les changements de vue (fondu seulement), les compteurs, les
+  listes en cascade. Pas de rebond, pas d'effet élastique, pas de bouton « aimanté », pas d'inclinaison
+  qui suit la souris, pas d'animation décorative en boucle.
+- On anime ce qui change et seulement quand ça change :
+  - **un menu naît du point cliqué** (`transform-origin` au point du clic ; la fenêtre de codage grandit
+    depuis la sélection) ;
+  - **la pastille d'un sélecteur glisse** vers le nouvel onglet (sélecteurs segmentés, `finition.js`) ;
+  - **un retour d'action reste sur place** : « Copier » devient « Copiée » dans le bouton (fondu flou,
+    `copiedSwap`), plutôt que seulement une notification ailleurs ;
+  - **un bouton qui lance un travail long devient sa barre de progression** (`btnProgress`) : il se
+    désactive, se remplit et ne peut plus être cliqué deux fois.
+- Toute animation se coupe quand Réglages › Animations est sur « Non » ou que le système demande moins
+  de mouvement : tester `motionOK()` en JavaScript, prévoir `:root.nomotion` en CSS.
+
+## 6. Actions risquées
+
+- Une suppression se fait tout de suite et s'annule (notification avec « Annuler », pile d'annulation),
+  plutôt que par une confirmation. Pas de « maintenir pour confirmer » : c'est lent, invisible au clavier
+  et aux lecteurs d'écran, difficile pour les personnes qui ont des troubles moteurs.
+
+## 7. Accessibilité
+
+- Texte à 4,5:1 au moins (7:1 en contraste augmenté), contrôles et repères à 3:1.
+- Tout est atteignable au clavier, avec un focus visible ; une information n'est jamais portée par la
+  seule couleur (les codes ont aussi un nom).
+
+## 8. Ne s'applique pas à Glose
+
+Conseils courants pour les sites web, sans objet ici : `100dvh` (Glose est une application de bureau,
+pas Safari mobile), images en `mix-blend-mode: multiply` (pas de photos de produits).
+
+## Vérifier
+
+- Captures avant/après en clair, en sombre et en contraste augmenté pour toute modification visible.
+- `node e2e/instantanes.js` compare le HTML des écrans ; le job « Écrans inchangés » échoue par
+  construction quand un écran change volontairement.

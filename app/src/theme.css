@@ -698,3 +698,47 @@
 .cpblock.late{border-left-color:var(--rub)} .cpblock span.cpkey{font-size:12px;margin-top:2px}
 .cpbar{width:100%;margin:6px 0 4px}
 #cpSub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--mono)}
+
+/* ───────── finition (décembre 2026) : règles de design/REGLES-INTERFACE.md ─────────
+   Graisse des icônes accordée au texte, filets translucides, profondeur du mode sombre,
+   menus qui naissent du point cliqué, pastille qui glisse, « Copiée » sur place, bouton-progression. */
+
+/* icônes : le trait se règle sur la graisse du texte voisin (≈ 0,092 em), quelle que soit la taille
+   du dessin. Avant : de 0,87 px (petites icônes, trop maigres) à 1,53 px (cartes) pour le même texte. */
+:root svg[viewBox="0 0 24 24"][stroke="currentColor"]{stroke-width:clamp(1.15px,.092em,1.6px)}
+:root svg[viewBox="0 0 24 24"][stroke="currentColor"] :is(path,circle,rect,line,polyline,polygon,ellipse){vector-effect:non-scaling-stroke}
+:root.hc svg[viewBox="0 0 24 24"][stroke="currentColor"]{stroke-width:clamp(1.4px,.11em,1.9px)}
+
+/* filets : translucides, pour qu'ils prennent la teinte de n'importe quel fond (papier, carte, sombre) */
+:root .btn.warn,:root .warnfield,:root.dark .warnfield{border-color:color-mix(in srgb,var(--warn) 38%,transparent)!important}
+:root .warnbox,:root.dark .warnbox{border-color:color-mix(in srgb,var(--warn) 30%,transparent)}
+:root .memocard,:root.dark .memocard{border-color:color-mix(in srgb,var(--warn) 22%,transparent)}
+:root .cases td{border-bottom-color:var(--rule)}
+
+/* mode sombre : plus une surface est haute, plus elle est claire (fenêtre < page < dialogue < menu).
+   Avant, menus et dialogues avaient presque la teinte de la page et ne s'en détachaient que par l'ombre,
+   invisible sur fond sombre. */
+:root.dark:not(.hc){--solid:#2c2a27;--glasspop:rgba(52,49,46,.9)}
+:root.dark:not(.hc) .dbox{background:var(--solid)}
+
+/* menus : ils grandissent depuis le point cliqué (transform-origin posé par finition.js) */
+:root .ctxmenu{animation:gOrig var(--d-1) var(--e-out)}
+:root #pop[style*="block"]{animation:gOrig var(--d-2) var(--e-out)}
+@keyframes gOrig{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+
+/* sélecteurs : la pastille fantôme glisse sous les libellés pendant 190 ms */
+:root .gliding{position:relative}
+:root .gliding>button{position:relative;z-index:1}
+:root .gliding>i.glide{position:absolute;z-index:0;pointer-events:none;margin:0}
+:root .gliding>button.on.glide-to{background:transparent!important;box-shadow:none!important}
+
+/* « Copiée » sur place */
+:root .btn.copied{gap:5px}
+:root .btn.copied svg{width:14px;height:14px;flex:none}
+
+/* bouton-progression : le bouton se remplit, reste lisible, ne se clique plus */
+:root .btn.prog{position:relative;overflow:hidden;cursor:progress;opacity:1!important;font-variant-numeric:tabular-nums}
+:root .btn.prog::before{content:"";position:absolute;inset:0;transform-origin:left;transform:scaleX(var(--p,0));background:color-mix(in srgb,currentColor 16%,transparent);transition:transform .3s var(--e-out)}
+:root .btn.prog .progt{position:relative}
+:root .btn.wait{opacity:.45;pointer-events:none}
+:root.nomotion .btn.prog::before{transition:none}
