@@ -114,6 +114,12 @@ jobs:
         timeout-minutes: 8
         run: node e2e43.js
         env: { GLOSE_APP: '${{ github.workspace }}/desktop' }
+      - name: "Tests de bout en bout (mise à jour de l’extension dans Claude)"
+        if: always()
+        working-directory: e2e
+        timeout-minutes: 6
+        run: node e2e44.js
+        env: { GLOSE_APP: '${{ github.workspace }}/desktop', GLOSE_EXT: '${{ github.workspace }}/claude-extension/server/index.js' }
       - name: Tests de bout en bout (assistance locale, vrai modèle)
         if: always()
         working-directory: e2e
