@@ -158,6 +158,9 @@ const tool = (name, args = {}) => ({ method: 'tools/call', params: { name, argum
   await win.waitForFunction(() => AI.sugs.length === 1, null, { timeout: 10000 });
   await win.waitForFunction(() => P.journal.some(j => j.kind === 'claude' && /a lu « Entretien 01 »/.test(j.text)), null, { timeout: 10000 });
   assert(true, 'accès de Claude notés dans le journal');
+  // une fenêtre ouverte entre-temps (vue sous Windows en CI) bloquerait le clic : on la nomme dans le journal, puis on la ferme
+  const stray = await win.evaluate(() => document.querySelector('#modal .mhead') && document.getElementById('mTitle')?.textContent);
+  if (stray) { log('fenêtre ouverte avant les suggestions : ' + stray); await win.evaluate(() => closeModal()); }
   await win.click('#aiBtn'); await win.click('.ctxmenu .ci:has-text("Suggestions")'); await win.waitForSelector('[data-sok]');
   await win.screenshot({ path: SHOTS + '/06-suggestions.png' });
   await win.click('[data-sok]'); await win.waitForTimeout(400);
