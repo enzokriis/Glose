@@ -66,9 +66,13 @@ s'effacer devant lui, répondre tout de suite et ne jamais distraire pendant le 
 
 ## 6. Actions risquées
 
-- Une suppression se fait tout de suite et s'annule (notification avec « Annuler », pile d'annulation),
-  plutôt que par une confirmation. Pas de « maintenir pour confirmer » : c'est lent, invisible au clavier
-  et aux lecteurs d'écran, difficile pour les personnes qui ont des troubles moteurs.
+- Suppression courante (code, cas, mémo, dossier, correspondance) : tout de suite, avec « Annuler » dans
+  la notification (pile d'annulation).
+- Suppression lourde (retirer une source et ses codages, supprimer des cas en lot, un attribut, un projet) :
+  une confirmation qui **chiffre la perte** (« ses 12 codages seront supprimés »), une sauvegarde quand
+  c'est possible, puis « Annuler » si la suppression peut l'être.
+- Pas de « maintenir pour supprimer » : le geste est caché (on croit le bouton cassé), inaccessible au
+  clavier et aux lecteurs d'écran, difficile en cas de troubles moteurs, et il ne dit pas ce qu'on perd.
 
 ## 7. Accessibilité
 
