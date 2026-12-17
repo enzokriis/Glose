@@ -85,7 +85,7 @@ async function aiSync() {
   clearInterval(AI.timer); AI.timer = null;
   try {
     await aiWriteState();
-    if (aiOn()) { await aiWriteContext(true); AI.timer = setInterval(aiPoll, 4000); aiPoll(); }
+    if (aiOn()) { await aiWriteContext(true); AI.timer = setInterval(aiPoll, 4000); aiPoll(); aiExtCheck().catch(() => { }); }
     else await aiClearFiles();
   } catch (e) { console.warn('claude', e); }
   aiRender();
@@ -171,8 +171,32 @@ function setAiExclude(d, v) {
 }
 async function aiInstall() {
   if (!NATIVE) return;
-  try { const r = await NATIVE.installExtension(); localStorage.setItem('glose:aiInstalled', '1'); if (r?.err) toast('Fichier enregistré dans Téléchargements : ' + r.path + ' — ouvrez-le avec Claude Desktop', '', 9000); else toast('Claude Desktop va proposer d’installer l’extension « Glose » : acceptez', '', 7000); }
+  try { const r = await NATIVE.installExtension(); const i = await NATIVE.info().catch(() => ({})); localStorage.setItem('glose:aiInstalled', i.shellVersion || '1'); AI.extOld = false; if (r?.err) toast('Fichier enregistré dans Téléchargements : ' + r.path + ' — ouvrez-le avec Claude Desktop', '', 9000); else toast('Claude Desktop va proposer d’installer l’extension « Glose » : acceptez', '', 7000); }
   catch (e) { toast('Impossible de préparer l’extension : ' + e.message, 'err'); }
+}
+/* extension dans Claude Desktop : c'est Claude qui l'installe, Glose ne peut pas la remplacer lui-même ; sans rappel, chacun
+   garderait l'extension (serveur compris) de sa première installation. Version installée : celle que l'extension note en
+   démarrant (extension.json, depuis 4.2.0), sinon celle notée par Glose à l'installation (« 1 » avant 4.2.0 : inconnue, donc
+   ancienne). L'extension fournie vient de l'application elle-même (un correctif d'interface ne la change pas) : on compare à
+   shellVersion, et on ne le propose qu'une fois par version de l'application, seulement si l'extension a déjà été installée. */
+function aiExtOutdated(installed, bundled) {
+  if (!installed || !bundled) return false;
+  const v = x => String(x).split('.').map(n => parseInt(n, 10) || 0), a = v(installed === '1' ? '0' : installed), b = v(bundled);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) { const d = (b[i] || 0) - (a[i] || 0); if (d) return d > 0; }
+  return false;
+}
+async function aiExtInstalled() {
+  try { const f = await NATIVE.readFile(pjoin(await aiBridge(), 'extension.json')); const v = f && JSON.parse(new TextDecoder().decode(f.data)).version; if (v) return String(v); } catch { }
+  return localStorage.getItem('glose:aiInstalled');
+}
+async function aiExtCheck() {
+  if (!NATIVE) return false;
+  const [inst, info] = await Promise.all([aiExtInstalled(), NATIVE.info().catch(() => ({}))]);
+  AI.extOld = aiExtOutdated(inst, info.shellVersion);
+  if (!AI.extOld || localStorage.getItem('glose:aiExtAsked') === info.shellVersion) return false;
+  localStorage.setItem('glose:aiExtAsked', info.shellVersion);
+  toast('Claude Desktop utilise une ancienne version de l’extension Glose', '', 12000, { label: 'Mettre à jour', run: aiInstall });
+  return true;
 }
 function aiSettings() {
   if (!P) return; const s = P.settings;
@@ -181,7 +205,7 @@ function aiSettings() {
     ${!NATIVE ? '<div class="warnbox">Claude n’est disponible que dans l’application Glose (Mac ou Windows).</div>' : ''}
     <div class="aiswitch"><label class="switch"><input type="checkbox" id="aiOn"${s.ai ? ' checked' : ''}${NATIVE ? '' : ' disabled'}><span></span></label><div><b>Claude peut lire ce projet</b><br><span class="muted small">Désactivé : Claude n’a accès à rien (les fichiers d’échange sont effacés).</span></div></div>
     <h4>Comment ça marche</h4>
-    <ol class="small steps"><li>Installez une fois l’extension « Glose » dans <b>Claude Desktop</b> (l’application Claude pour Mac ou Windows, incluse dans l’abonnement Pro) : <button class="btn sm" id="aiInst">Installer l’extension…</button></li>
+    <ol class="small steps"><li>Installez une fois l’extension « Glose » dans <b>Claude Desktop</b> (l’application Claude pour Mac ou Windows, incluse dans l’abonnement Pro) : <button class="btn sm" id="aiInst">${AI.extOld ? 'Mettre à jour l’extension…' : 'Installer l’extension…'}</button>${AI.extOld ? ' <span class="muted">(Claude utilise une version précédente)</span>' : ''}</li>
       <li>Dans Claude Desktop, demandez par exemple : « Regarde ma sélection dans Glose et propose des codes », « Résume l’entretien 3 », « Quels passages illustrent le code Sanction ? ».</li>
       <li>Claude Desktop vous demande d’autoriser chaque outil de Glose. Ses propositions arrivent dans Glose (bouton <b>Claude</b> en haut) : vous les acceptez ou les refusez.</li></ol>
     <h4>Ce qui n’est jamais transmis</h4>

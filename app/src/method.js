@@ -211,7 +211,7 @@ function compareSnapshots(ai, bi) {
 /* ===== Glose 3.5 — onglet Méthode (ancienne couche v36) ===== */
 /* ---------- 5. Méthode ---------- */
 { const bc = bindCodebook; bindCodebook = function () { bc(); const grow = t => { t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; }; const tas = $$('.cbdoc textarea'); tas.forEach(t => t.style.height = 'auto'); const hs = tas.map(t => t.scrollHeight); tas.forEach((t, i) => t.style.height = (hs[i] + 2) + 'px'); tas.forEach(t => { t.addEventListener('input', () => grow(t)); t.addEventListener('blur', () => t.classList.toggle('warnfield', t.dataset.cb.endsWith('|memo') && !t.value.trim())); });
-  $$('.cbtoc a').forEach(a => a.onclick = e => { e.preventDefault(); $(a.getAttribute('href'))?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }); }; }
+  $$('.cbtoc a').forEach(a => a.onclick = e => { e.preventDefault(); $(a.getAttribute('href'))?.scrollIntoView({ behavior: motionOK() ? 'smooth' : 'auto', block: 'start' }); }); }; }
 { const bj = bindJournal; bindJournal = function () { bj(); $$('[data-jf]').forEach(b => b.onclick = () => { UI.method.jf = b.dataset.jf; renderMethod(); });
   const jq = $('#jq'); if (jq) jq.oninput = debounce(() => { UI.method.jq = jq.value; renderMethod(); const x = $('#jq'); x.focus(); x.setSelectionRange(x.value.length, x.value.length); }, 220);
   const n = $('#jNote'); if (n) n.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); $('#jAdd').click(); } }); }; }

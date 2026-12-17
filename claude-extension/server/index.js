@@ -4,13 +4,14 @@
    Il ne lit QUE le dossier d'échange tenu à jour par l'application Glose, qui contient une vue
    déjà filtrée du projet ouvert (sources exclues retirées, passages non citables masqués,
    pseudonymisation appliquée). Il ne lit jamais les fichiers du projet eux-mêmes.
-   Il n'écrit que des suggestions (que le chercheur valide dans Glose) et un journal des accès. */
+   Il n'écrit que des suggestions (que le chercheur valide dans Glose), un journal des accès et sa propre version
+   (extension.json : Glose propose de mettre l'extension à jour quand elle est plus ancienne que l'application). */
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
 
-const VERSION = '4.1.5';
+const VERSION = '4.1.95';
 function bridgeDir() {
   if (process.env.GLOSE_BRIDGE) return process.env.GLOSE_BRIDGE;
   const h = os.homedir();
@@ -20,6 +21,9 @@ function bridgeDir() {
 }
 const DIR = bridgeDir();
 const readJson = f => { try { return JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8')); } catch { return null; } };
+function marquerVersion() {
+  try { if (!fs.existsSync(DIR)) return; const t = path.join(DIR, 'extension.json.tmp'); fs.writeFileSync(t, JSON.stringify({ version: VERSION, vu: new Date().toISOString() })); fs.renameSync(t, path.join(DIR, 'extension.json')); } catch { }
+}
 let cache = { mtime: 0, ctx: null };
 function context() {
   const st = readJson('etat.json');
@@ -205,7 +209,7 @@ function handle(msg) {
   const fail = (code, message) => id !== undefined && send({ jsonrpc: '2.0', id, error: { code, message } });
   try {
     switch (method) {
-      case 'initialize': return reply({ protocolVersion: params?.protocolVersion || '2025-06-18', capabilities: { tools: { listChanged: false }, prompts: { listChanged: false } }, serverInfo: { name: 'glose', title: 'Glose', version: VERSION }, instructions: "Glose est un logiciel de codage qualitatif. Ces outils donnent accès, en lecture, au projet ouvert dans Glose, déjà filtré par le chercheur (confidentialité). Commencez par glose_etat. Vous ne pouvez rien modifier : utilisez les outils glose_proposer_* pour soumettre des propositions, que le chercheur valide dans Glose. Citez toujours la source et le paragraphe (§)." });
+      case 'initialize': marquerVersion(); return reply({ protocolVersion: params?.protocolVersion || '2025-06-18', capabilities: { tools: { listChanged: false }, prompts: { listChanged: false } }, serverInfo: { name: 'glose', title: 'Glose', version: VERSION }, instructions: "Glose est un logiciel de codage qualitatif. Ces outils donnent accès, en lecture, au projet ouvert dans Glose, déjà filtré par le chercheur (confidentialité). Commencez par glose_etat. Vous ne pouvez rien modifier : utilisez les outils glose_proposer_* pour soumettre des propositions, que le chercheur valide dans Glose. Citez toujours la source et le paragraphe (§)." });
       case 'notifications/initialized': case 'notifications/cancelled': return;
       case 'ping': return reply({});
       case 'tools/list': return reply({ tools: TOOLS.map(t => ({ name: t.name, description: t.description, inputSchema: t.inputSchema, annotations: { readOnlyHint: !!t.ro, openWorldHint: false, destructiveHint: false } })) });

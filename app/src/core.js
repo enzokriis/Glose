@@ -3,7 +3,7 @@
 'use strict';
 
 const APP_VERSION = '4.1';
-const APP_RELEASE = '4.1.5';   // numéro complet (les nouveautés d'une version corrective s'affichent aussi)
+const APP_RELEASE = '4.1.95';   // numéro complet (les nouveautés d'une version corrective s'affichent aussi)
 const SCHEMA = 4;
 const PROJECT_FILE = 'projet-glose.json';
 const BACKUP_DIR = 'sauvegardes-glose';
@@ -85,7 +85,7 @@ function newProject(name, tpl = 'mixte') {
   const attributes = T.attrs.map(([n, type, options], i) => ({ id: i === 0 ? 'a_type' : 'a_' + uid(), name: n, type, options: options || [] }));
   return migrate({
     app: 'glose', schema: SCHEMA, id: uuid(), name: name || 'Projet', created: Date.now(), modified: Date.now(),
-    settings: T.note ? { noteTpl: T.note } : {}, attributes, documents: [], codes: [], refs: [],
+    settings: { margin: 'auto', ...(T.note ? { noteTpl: T.note } : {}) }, attributes, documents: [], codes: [], refs: [],
   });
 }
 function migrate(o) {
