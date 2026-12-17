@@ -16,6 +16,36 @@
     "QDA"
   ],
   "icon": "icon.png",
+  "icons": [
+    {
+      "src": "icons/glose-16.png",
+      "size": "16x16"
+    },
+    {
+      "src": "icons/glose-32.png",
+      "size": "32x32"
+    },
+    {
+      "src": "icons/glose-48.png",
+      "size": "48x48"
+    },
+    {
+      "src": "icons/glose-64.png",
+      "size": "64x64"
+    },
+    {
+      "src": "icons/glose-128.png",
+      "size": "128x128"
+    },
+    {
+      "src": "icons/glose-256.png",
+      "size": "256x256"
+    },
+    {
+      "src": "icons/glose-512.png",
+      "size": "512x512"
+    }
+  ],
   "server": {
     "type": "node",
     "entry_point": "server/index.js",
@@ -103,18 +133,8 @@
     {
       "name": "comparer-entretiens",
       "description": "Comparer deux entretiens et proposer des correspondances",
-      "arguments": [
-        {
-          "name": "a",
-          "description": "Premier entretien",
-          "required": true
-        },
-        {
-          "name": "b",
-          "description": "Second entretien",
-          "required": true
-        }
-      ]
+      "arguments": ["a", "b"],
+      "text": "Lis les entretiens « ${arguments.a} » et « ${arguments.b} » dans Glose (et glose_correspondances pour ce qui est déjà relié). Repère les passages qui se répondent : l'un confirme, contredit ou précise l'autre, ils racontent le même événement, ou reprennent la même formule. Propose-les avec glose_proposer_correspondances, en citant exactement chaque passage avec son §. Ne propose que des rapprochements solides, et explique chacun en une phrase."
     }
   ],
   "compatibility": {

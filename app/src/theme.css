@@ -7,7 +7,7 @@
    la priorité). Règles : trois formes de contrôles (segmenté, pilule,
    bouton-menu), deux hauteurs (26 et 30 px), grille de 4 px, verre réservé
    à la navigation (barre, colonne de gauche, fenêtres passagères).
-   Polices : Source Serif 4 (lecture et titres) et la police de la marque (nom « Glose. » seulement),
+   Polices : Source Serif 4 (lecture et titres) et Fraunces italique (marque : nom « Glose. » seulement, comme le G de l'icône),
    OFL, embarquées ; SF Pro sur Mac, Segoe UI sur Windows.
    Système commun (décembre 2026) : rayons 4/8/12/16 et pilule ; texte 11,5/12/13/15/17 et 26 pour les titres
    de page ; filets plutôt que cadres ; quantités à l'encre (--q-*), jamais en terracotta ; aucune couleur en dur.
@@ -16,7 +16,7 @@
 @font-face{font-family:"Glose Serif";src:url(font:source-serif-4-latin-opsz-italic.woff2) format("woff2");font-weight:200 900;font-style:italic;font-display:block;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 @font-face{font-family:"Glose Serif";src:url(font:source-serif-4-latin-ext-opsz-normal.woff2) format("woff2");font-weight:200 900;font-style:normal;font-display:block;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 @font-face{font-family:"Glose Serif";src:url(font:source-serif-4-latin-ext-opsz-italic.woff2) format("woff2");font-weight:200 900;font-style:italic;font-display:block;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
-@font-face{font-family:"Glose Marque";src:url(font:newsreader-marque-italic.woff2) format("woff2");font-weight:200 800;font-style:italic;font-display:block}
+@font-face{font-family:"Glose Marque";src:url(font:fraunces-marque-italic.woff2) format("woff2");font-weight:500 800;font-style:italic;font-display:block}
 
 /* ───────── jetons ───────── */
 :root{
@@ -91,7 +91,7 @@
 :root.native.plat-darwin header{padding-left:84px}
 :root header button,:root header #pname,:root header nav{-webkit-app-region:no-drag}
 :root .hleft{display:flex;align-items:center;gap:10px;min-width:0}
-:root .brand{font:italic 640 23px/1 var(--brand);font-variation-settings:"opsz" 48;letter-spacing:-.5px;color:var(--ink);margin-right:4px;flex:none}
+:root .brand{font:italic 700 23px/1 var(--brand);font-variation-settings:"opsz" 48;letter-spacing:-.4px;color:var(--ink);margin-right:4px;flex:none}
 :root .brand span,:root .brand-big span{color:var(--rub);font-style:normal}
 :root .navbtns{display:flex;padding:2px;border-radius:99px;background:var(--glass);box-shadow:var(--rim),var(--hair),var(--lift);flex:none}
 :root .navbtns .icon{width:28px;height:28px;border-radius:99px}
@@ -340,7 +340,7 @@
 :root #start{display:none;align-items:center;justify-content:center}
 :root #start .sbox{width:min(880px,92vw);display:grid;grid-template-columns:1fr 330px;column-gap:0;row-gap:0;text-align:left;align-items:start;padding:0;border-radius:26px;background:var(--solid);box-shadow:var(--rim),var(--float);overflow:hidden;position:relative}
 :root #start .sbox>*{grid-column:1;margin-left:56px;margin-right:48px}
-:root .brand-big{font:italic 650 84px/.9 var(--brand);font-variation-settings:"opsz" 72;letter-spacing:-3px;color:var(--ink);margin-top:58px!important;margin-bottom:18px!important}
+:root .brand-big{font:italic 700 84px/.9 var(--brand);font-variation-settings:"opsz" 72;letter-spacing:-1.8px;color:var(--ink);margin-top:58px!important;margin-bottom:18px!important}
 :root #start .tagline{font:400 16px/1.5 var(--sans);color:var(--ink2);margin-top:0;margin-bottom:28px;max-width:25em}
 :root #start .srow{display:flex!important;flex-wrap:wrap;gap:8px;justify-content:flex-start;border:0!important}
 :root #start .srow .btn{width:auto!important;flex:0 0 auto}
@@ -375,7 +375,7 @@
 /* fenêtre « Nouveautés » */
 :root .nw-kicker,:root .nw h5,:root .nw-more h5{font:600 var(--t-meta) var(--sans)!important;text-transform:none!important;letter-spacing:0!important;color:var(--mute)}
 :root .nw-title{font:650 30px/1.1 var(--sans);letter-spacing:-.02em}
-:root .nw-brand{font:italic 640 32px/1 var(--brand);font-variation-settings:"opsz" 48;letter-spacing:-.8px;color:var(--ink)}
+:root .nw-brand{font:italic 700 32px/1 var(--brand);font-variation-settings:"opsz" 48;letter-spacing:-.6px;color:var(--ink)}
 :root .nw-brand>span{color:var(--rub);font-style:normal}
 :root .nw-title b{font:500 26px var(--sans);color:var(--mute);letter-spacing:-.02em;margin-left:4px}
 :root .nw-card{border:0;background:var(--paper);box-shadow:var(--hair),0 1px 2px rgba(36,32,28,.04);border-radius:14px}

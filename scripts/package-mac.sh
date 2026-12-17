@@ -17,9 +17,9 @@ for ARCH in ${ARCHS:-arm64}; do
   # Electron est traduit en 220 langues : seules les traductions française et anglaise servent à Glose
   find "build/Glose-darwin-$ARCH/Glose.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Resources" -maxdepth 1 -name '*.lproj' ! -name 'fr.lproj' ! -name 'en.lproj' -exec rm -rf {} +
   APPDIR="build/Glose-darwin-$ARCH/Glose.app"
-  # l'icône de Glose (l'outil d'empaquetage ne l'applique pas toujours sur macOS) : on la pose et on vérifie
-  cp desktop/icons/Glose.icns "$APPDIR/Contents/Resources/electron.icns"
-  cmp -s desktop/icons/Glose.icns "$APPDIR/Contents/Resources/electron.icns" || { echo "icône non appliquée"; exit 1; }
+  # l'icône de Glose (l'outil d'empaquetage ne l'applique pas toujours sur macOS) : icône classique, et icône
+  # en calques pour macOS 26 et suivants quand Xcode 26 est là ; posée avant la signature
+  ./scripts/icone-mac.sh "$APPDIR"
   if command -v codesign >/dev/null; then codesign --force --deep --sign - "$APPDIR"; fi
   NAME=$([ $ARCH = arm64 ] && echo AppleSilicon || echo Intel)
   rm -rf build/stage && mkdir -p build/stage && cp -R "$APPDIR" build/stage/ && cp scripts/LISEZ-MOI.txt build/stage/ && cp LICENCE build/stage/LICENCE.txt
