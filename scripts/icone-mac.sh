@@ -14,7 +14,8 @@ cmp -s "$ROOT/desktop/icons/Glose.icns" "$RES/electron.icns" || { echo "icône n
 
 VACTOOL=0
 if command -v xcrun >/dev/null && xcrun --find actool >/dev/null 2>&1; then
-  VACTOOL=$(xcrun actool --version --output-format human-readable-text 2>/dev/null | awk -F': *' '/short-bundle-version/{print int($2)}')
+  # un actool qui échoue ne doit pas arrêter l'empaquetage (set -e) : on retombe sur l'icône classique avec le message ci-dessous
+  VACTOOL=$( { xcrun actool --version --output-format human-readable-text 2>/dev/null || true; } | awk -F': *' '/short-bundle-version/{print int($2)}')
 fi
 if [ "${VACTOOL:-0}" -lt 26 ]; then
   MSG="actool d'Xcode 26 introuvable : l'icône en calques pour macOS 26 et suivants n'est pas incluse (l'icône classique sert partout)"

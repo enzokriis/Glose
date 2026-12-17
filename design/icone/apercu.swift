@@ -18,7 +18,8 @@ func enregistrer(_ apparence: NSAppearance.Name, _ cote: Int, _ chemin: String) 
         icone.draw(in: NSRect(x: 0, y: 0, width: cote, height: cote), from: .zero, operation: .sourceOver, fraction: 1)
     }
     NSGraphicsContext.restoreGraphicsState()
-    try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: chemin))
+    guard let png = rep.representation(using: .png, properties: [:]) else { print("rendu impossible : \(chemin)"); exit(1) }
+    do { try png.write(to: URL(fileURLWithPath: chemin)) } catch { print("écriture impossible (\(chemin)) : \(error.localizedDescription)"); exit(1) }
     print("écrit : \(chemin)")
 }
 
