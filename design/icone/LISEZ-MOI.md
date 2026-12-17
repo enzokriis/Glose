@@ -23,7 +23,7 @@ entre sa boîte et son poids visuel (il penche et pèse à gauche) ; deux coupes
 le bec du haut et sous la barre (`COUPES` dans `fabriquer.py`, en unités de la police) ; passage du milieu rouge
 `#C8553D`, décalé de 3,9 % vers la droite (`DECALAGE`) ; le reste en encre `#1E1C19`, unie ; relief « sorti »
 (ombre portée et ombre de contact, reflet clair sur les bords hauts, bords bas assombris) ; en 16 à 64 px, dessin plat
-calé sur la grille de pixels, sans jour entre les tranches sous 48 px ; plaque crème `#FCF8F1` → `#EFE6D7` ; calques
+calé sur la grille de pixels, sans jour entre les tranches sous 48 px ; plaque crème « papier » `#F4EADA` → `#E6D8C1` ; calques
 macOS 26+ : verre net, sans translucidité (Golden Gate), G crème `#F3ECE0` sur fond `#24211E` en mode sombre.
 Pas de logo d'application sur l'écran d'accueil des projets : le nom seul.
 
