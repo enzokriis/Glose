@@ -12,3 +12,5 @@ Variante du logo avec un relief léger : le G, le point et les barres sont posé
 vectoriel, prévoir une version sans relief pour les tailles 16 et 32 px, puis régénérer
 `desktop/icons/Glose.icns` et `Glose.ico` (et vérifier l'icône dans les archives publiées).
 Intégré en 3.4 : `desktop/icons/Glose.icns` et `Glose.ico` (logo plat pour 16 et 32 px), `claude-extension/icon.png`, `docs/manual/img/icon.png`.
+
+Remplacé en 4.2 par l'icône de `design/icone/` (G en Fraunces italique et bande de codage) : ce dossier reste pour l'historique.

@@ -1,5 +1,94 @@
 # Journal des versions
 
+## 4.1.94
+
+Cinquième préversion de la 4.2.0 : vos projets sont protégés avant chaque changement de version, et la copie hors de l’ordinateur entre dans le menu Fichier. Version complète (nouvelle enveloppe, celle de la 4.2.0).
+
+### Pour vous
+
+- Vos projets sont gardés tels quels avant chaque nouvelle version : un jalon jamais effacé, et « Créer un jalon puis quitter » au moment d’installer
+- Mise à jour sans déchets : ce que Glose a téléchargé est effacé ou mis à la corbeille dès que la nouvelle version est ouverte
+- Fichier › Sauvegarder une copie vers… : la copie du projet sur une clé USB ou un dossier synchronisé, depuis le menu
+
+### Détail
+
+- Jalon « Avant Glose x.y » : créé une seule fois par projet et par version (4.2, 4.3…), à partir du fichier tel qu’il était sur le disque, avant toute migration ; noté au journal
+- Fenêtre de mise à jour, projet ouvert : le jalon est créé avant de fermer ; s’il ne peut pas être écrit, Glose ne se ferme pas et le dit
+- Mise à jour facile sur Mac : l’image disque est rangée dans un dossier de Glose (plus rien dans Téléchargements, pas de demande d’accès), éjectée puis effacée au premier lancement de la nouvelle version
+- Windows (et Mac sans image disque) : le dossier déposé dans Téléchargements est noté et part à la corbeille au premier lancement d’une version au moins aussi récente, sauf si c’est de là que Glose tourne ; l’interface ne peut pas modifier cette liste
+- Enveloppe : l’interface peut déclarer des entrées de menu (nom de commande et libellé filtrés, sans raccourci), pour qu’un correctif d’interface ajoute une commande sans nouvelle version complète
+
+## 4.1.93
+
+Quatrième préversion de la 4.2.0 : sur Mac, l’installation passe par une image disque (.dmg) et sa fenêtre « glissez Glose sur Applications ». Version complète (nouvelle enveloppe).
+
+### Pour vous
+
+- Mac : une fenêtre d’installation aux couleurs de Glose, il suffit de glisser l’icône sur Applications
+- Mise à jour facile : Glose télécharge l’image disque, la vérifie et ouvre cette fenêtre pour vous
+- Préversion d’essai : travaillez sur une copie de vos projets, pas sur votre corpus de thèse
+
+### Détail
+
+- Publication : image disque Glose-x.y.z-Mac-AppleSilicon.dmg (fond aux couleurs de Glose, flèche, raccourci Applications ; fabriquée avec dmgbuild, signée avec le certificat de Glose), à côté de l’archive .zip qui reste disponible
+- Fiche des versions : l’image disque est décrite et signée à part (elle ne peut pas passer pour le zip) ; les préversions précédentes continuent de prendre le zip
+- Mise à jour facile sur Mac : l’image est enregistrée dans Téléchargements, vérifiée, montée et sa fenêtre ouverte ; Glose éjecte d’elle-même, au lancement suivant, les images des versions déjà installées
+- Téléchargement par le navigateur (depuis la 4.1.5) : le lien Mac mène à l’image disque
+
+## 4.1.92
+
+Troisième préversion de la 4.2.0 : nouvelle icône, donc version complète (l’icône fait partie de l’application). Depuis la 4.1.90 ou la 4.1.91, Glose la télécharge et la vérifie ; il reste à la glisser à la place de l’ancienne.
+
+### Pour vous
+
+- Préversion d’essai : travaillez sur une copie de vos projets, pas sur votre corpus de thèse
+- Nouvelle icône : un G d’encre dont un passage, en rouge, est codé
+- Bouton « Reprendre la lecture » centré ; fenêtre des Réglages plus haute, aux coins arrondis
+
+## 4.1.91
+
+Deuxième préversion de la 4.2.0. Elle sert à essayer la mise à jour facile : depuis la 4.1.90, Glose la télécharge, la vérifie et la range dans Téléchargements ; il ne reste qu’à la glisser à la place de l’ancienne. Même contenu que la 4.1.90 ; l’enveloppe passe au niveau 4, celui de la 4.2.0.
+
+### Pour vous
+
+- Préversion d’essai : travaillez sur une copie de vos projets, pas sur votre corpus de thèse
+- Glose la télécharge et la vérifie elle-même : glissez-la ensuite à la place de l’ancienne
+- Dites-nous si macOS ou Windows affiche un avertissement à l’ouverture
+
+## 4.1.90
+
+Préversion de la 4.2.0, pour essai avant la publication du 5 janvier 2027. Version complète (nouvelle enveloppe) : à installer à la main, une dernière fois. Seuls les Glose réglés sur « Recevoir les préversions » sont prévenus des préversions ; les autres ne voient rien.
+
+### Pour vous
+
+- Préversion d’essai : travaillez sur une copie de vos projets, pas sur votre corpus de thèse
+- Nouvel aspect, tableaux d’analyse intégrés, reprise de la lecture là où vous l’aviez laissée, copie de sauvegarde vers une clé USB
+- La suivante se téléchargera et se vérifiera toute seule : vous n’aurez plus qu’à la glisser
+
+### Détail
+
+- Mises à jour signées (clé de Glose et clé de secours) ; l’interface d’analyse n’a plus accès au réseau ; liens vers d’autres sites confirmés avant ouverture ; partages réseau limités aux dossiers ouverts dans Glose
+- Version complète téléchargée, vérifiée et décompressée par Glose dans Téléchargements, à glisser à la place de l’ancienne ; consignes gardées dans « Installer Glose x.y.z.txt »
+- Réglages › Mises à jour › « Recevoir les préversions »
+- Électron 45.7.0 ; noms de fichiers du modèle d’assistance vérifiés
+- Interface : titres en Source Serif 4, une seule feuille, navigation et composants harmonisés, lexique et réseau accordés, tableaux d’analyse en lavis sépia, nouvelle icône
+- Page annotée : locuteurs en petites capitales, numéros de paragraphe en chiffres de livre, étiquettes des codes en glose dans la marge (par défaut pour les nouveaux projets quand la fenêtre est large ; bouton Marge pour changer)
+- Mouvement : l’encre suit le codage, le passage retrouvé est désigné, panneaux qui glissent ; « Animations : Non » est respecté partout
+- Lecture : chaque source rouvre là où on l’avait laissée (texte et audio)
+- Sauvegardes : « Sauvegarder une copie vers… » (clé USB, ShareDocs) avec rappel chaque semaine
+- Accessibilité : fenêtres en rôle « dialogue », progression annoncée, interrupteurs nommés
+- Détail complet : rubrique 4.2.0 ci-dessous
+
+## 4.2.0
+
+Mise à jour complète (nouvelle enveloppe), prévue le 5 janvier 2027 avec les autres changements d’enveloppe.
+
+- Correctifs d’interface signés : Glose n’installe plus un correctif que s’il porte une signature Ed25519 de la clé de Glose, en plus de l’empreinte SHA-256. La signature couvre aussi le numéro de version et le niveau d’enveloppe (un correctif ne peut pas être resservi sous un autre numéro) ; le mode d’emploi qui l’accompagne est signé aussi (mal signé, il est écarté et celui d’origine reste). Au démarrage, une interface corrigée dont le fichier et l’empreinte ont été modifiés ensemble sur le disque est écartée grâce à la signature
+- Sûreté : le numéro de version d’un correctif (qui sert de nom de dossier) doit être de la forme 1.2.3 ; une fiche ou un état local contenant « ../ » est ignoré et rien n’est supprimé hors du dossier des correctifs
+- Publication : la fiche latest.json est signée avec le secret GLOSE_SIGN_KEY du dépôt ; la publication s’arrête si ce secret manque ou ne correspond pas à la clé publique de l’application (desktop/signature.js, empreinte SHA256:piBlaAC2888L0b35WkCKQbSt3TWVA+x9M+zrtElExyA), et vérifie la signature produite avant de publier ; la clé privée peut être au format PEM ou OpenSSH (ssh-keygen -t ed25519 -N "")
+- Tests : correctif non signé, signé par une autre clé, signature d’une autre version, mode d’emploi mal signé, fichier et empreinte modifiés, numéro de version avec « ../ » (e2e41)
+- Codage : après une longue sélection, la fenêtre de codage restait sous l’écran (seul le début de l’extrait dépassait, sous le lecteur audio). Elle reste désormais entière dans la zone de lecture, près de l’endroit où la sélection s’arrête, sans couvrir le lecteur audio
+
 ## 4.1.5
 
 Correctif d’interface (s’installe depuis la 4.1.0 à la 4.1.4 sans retélécharger l’application). Ne modifie pas vos projets à l’ouverture.

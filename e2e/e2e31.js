@@ -158,6 +158,9 @@ const tool = (name, args = {}) => ({ method: 'tools/call', params: { name, argum
   await win.waitForFunction(() => AI.sugs.length === 1, null, { timeout: 10000 });
   await win.waitForFunction(() => P.journal.some(j => j.kind === 'claude' && /a lu « Entretien 01 »/.test(j.text)), null, { timeout: 10000 });
   assert(true, 'accès de Claude notés dans le journal');
+  // une fenêtre ouverte entre-temps (vue sous Windows en CI) bloquerait le clic : on la nomme dans le journal, puis on la ferme
+  const stray = await win.evaluate(() => document.querySelector('#modal .mhead') && document.getElementById('mTitle')?.textContent);
+  if (stray) { log('fenêtre ouverte avant les suggestions : ' + stray); await win.evaluate(() => closeModal()); }
   await win.click('#aiBtn'); await win.click('.ctxmenu .ci:has-text("Suggestions")'); await win.waitForSelector('[data-sok]');
   await win.screenshot({ path: SHOTS + '/06-suggestions.png' });
   await win.click('[data-sok]'); await win.waitForTimeout(400);
@@ -215,6 +218,7 @@ const tool = (name, args = {}) => ({ method: 'tools/call', params: { name, argum
   const pl = await win.evaluate(() => { const m = MEDIA.get(UI.docId); return [m.currentTime, [...document.querySelectorAll('.mbar')].map(b => b.dataset.doc === UI.docId ? 'ok:' + b.querySelector('.mb-cur').textContent : 'autre')]; }); log(JSON.stringify(pl));
   assert(pl[0] > 0.1, '3.4 : lecture depuis la barre');
   await win.evaluate(() => MEDIA.get(UI.docId).pause());
+  await win.evaluate(() => { P.settings.margin = 'stripes'; renderViewer(); }); // ces vérifications portent sur les bandes (les nouveaux projets affichent la glose)
   const mm = await win.evaluate(() => { const d = docById(UI.docId); const ps = paras(d); const a = createCode('Continu', null, true); addRef(d.id, a.id, ps[1].start, ps[2].end); newMemo('Mémo de test', [{ t: 'pos', id: d.id, start: ps[1].start, end: ps[1].end }]).text = 'Texte'; touch(); return a.id; });
   await win.waitForTimeout(500);
   const seg = await win.evaluate(id => [...document.querySelectorAll(`#doc .seg[data-stcode="${id}"]`)].map(g => (g.classList.contains('cu') ? 'u' : '') + (g.classList.contains('cd') ? 'd' : '')).join(','), mm);

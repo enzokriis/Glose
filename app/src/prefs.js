@@ -19,16 +19,36 @@ MQ_REDUCE?.addEventListener?.('change', applyMotion); applyMotion();
 const MQ_MORE = window.matchMedia ? matchMedia('(prefers-contrast: more)') : null;
 function applyContrast() { const c = prefs().contrast || 'normal'; document.documentElement.classList.toggle('hc', c === 'high' || (c === 'auto' && !!MQ_MORE?.matches)); }
 MQ_MORE?.addEventListener?.('change', applyContrast); applyContrast();
-/* retour visuel : le passage qui vient d'être codé s'illumine brièvement */
+/* le mouvement est-il permis ? (réglage « Animations », ou macOS quand on suit le système) */
+const motionOK = () => !document.documentElement.classList.contains('nomotion');
+/* retour visuel : l'encre du code passe sur le passage dans le sens de la lecture, puis la bande de marge se dépose */
 function flashRange(docId, s, e, color) {
-  const art = $(`article.docview[data-doc="${docId}"]`); if (!art || document.documentElement.classList.contains('nomotion')) return;
+  const art = $(`article.docview[data-doc="${docId}"]`); if (!art || !motionOK()) return;
   const d = docById(docId); const pa = d ? paraIndexAt(d, s) : -1, pb = d ? paraIndexAt(d, Math.max(s, e - 1)) : -1;
   const spans = pa >= 0 && pb - pa < 300 ? Array.from({ length: pb - pa + 1 }, (_, k) => $(`.para[data-i="${pa + k}"]`, art)).filter(Boolean).flatMap(p => [...p.querySelectorAll('.ptext span[data-s]')]) : art.querySelectorAll('.ptext span[data-s]');
   const hit = [];
-  for (const sp of spans) { const a = +sp.dataset.s, b = a + sp.textContent.length; if (b > s && a < e) hit.push(sp); }
+  for (const sp of spans) { const a = +sp.dataset.s, b = a + sp.textContent.length; if (b > s && a < e && sp.textContent.trim()) hit.push(sp); }
+  if (!hit.length) return;
+  const chars = hit.reduce((n, sp) => n + sp.textContent.length, 0) || 1;
+  const total = Math.min(560, Math.max(240, chars * 2.4));
   for (const sp of hit) sp.classList.remove('justcoded');
-  if (hit.length) void art.offsetWidth;
-  for (const sp of hit) { if (color) sp.style.setProperty('--fl', color); sp.classList.add('justcoded'); }
+  void art.offsetWidth;
+  let t = 0;
+  hit.forEach((sp, k) => {
+    const dur = total * sp.textContent.length / chars;
+    if (color) sp.style.setProperty('--fl', color);
+    sp.style.setProperty('--ink-d', dur.toFixed(0) + 'ms'); sp.style.setProperty('--ink-t', t.toFixed(0) + 'ms');
+    sp.style.setProperty('--ink-e', k === hit.length - 1 ? 'var(--e-out)' : 'linear');
+    sp.classList.add('justcoded'); sp.addEventListener('animationend', () => sp.classList.remove('justcoded'), { once: true });
+    t += dur;
+  });
+  for (const g of art.querySelectorAll('.stripes .seg')) { const gs = +g.dataset.s; if (gs >= s && gs < e) { g.classList.remove('grow'); void g.offsetWidth; g.style.setProperty('--ink-t', (t * .6).toFixed(0) + 'ms'); g.classList.add('grow'); g.addEventListener('animationend', () => g.classList.remove('grow'), { once: true }); } }
+}
+/* retour visuel : le passage retrouvé (depuis Analyses, la Recherche, un mémo) est désigné par un trait dans la marge */
+function markPara(el) {
+  if (!el) return; el.classList.remove('flash');
+  el.style.setProperty('--ph', Math.max(18, el.offsetHeight - 12) + 'px'); void el.offsetWidth; el.classList.add('flash');
+  clearTimeout(el._fl); el._fl = setTimeout(() => el.classList.remove('flash'), 1900);
 }
 
 /* ---------- accessibilité : chaque bouton-icône reçoit un nom lisible par VoiceOver ---------- */

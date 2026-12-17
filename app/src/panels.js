@@ -426,8 +426,17 @@ function manageAttributes() {
 /* ---------- modale générique ---------- */
 function openModal(title, html, onOpen, onClose, wide) {
   const M = $('#modal');
-  M.innerHTML = `<div class="mbox${wide ? ' wide' : ''}"><div class="mhead"><h2>${esc(title)}</h2><button class="icon" data-mclose>✕</button></div><div class="mbody">${html}</div></div>`;
+  // 4.2 : vraie fenêtre de dialogue pour les lecteurs d'écran ; le focus y entre, puis revient où il était
+  if (M.style.display !== 'flex') M._back = document.activeElement;
+  M.innerHTML = `<div class="mbox${wide ? ' wide' : ''}" role="dialog" aria-modal="true" aria-labelledby="mTitle" tabindex="-1"><div class="mhead"><h2 id="mTitle">${esc(title)}</h2><button class="icon" data-mclose aria-label="Fermer">✕</button></div><div class="mbody">${html}</div></div>`;
   M.style.display = 'flex'; M._onClose = onClose;
   if (onOpen) onOpen(M);
+  const box = M.querySelector('.mbox'); if (box && !box.contains(document.activeElement)) box.focus({ preventScroll: true });
 }
-function closeModal() { const M = $('#modal'); M.style.display = 'none'; const f = M._onClose; M._onClose = null; if (f) f(); }
+function closeModal() {
+  const M = $('#modal'); M.style.display = 'none'; const f = M._onClose; M._onClose = null;
+  const b = M._back; M._back = null; if (b && b.isConnected && typeof b.focus === 'function') { try { b.focus({ preventScroll: true }); } catch { } }
+  if (f) f();
+}
+/* titre de la fenêtre ouverte, quand son état change */
+function setModalTitle(t) { const h = document.getElementById('mTitle'); if (h) h.textContent = t; }
