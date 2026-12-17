@@ -23,7 +23,7 @@ RACINE = os.path.dirname(os.path.dirname(ICI))
 G = json.load(open(os.path.join(ICI, 'glyphe-G-fraunces.json')))
 
 ENCRE, ROUGE, OCRE, BLEU = '#1E1C19', '#C8553D', '#E0A100', '#2F6690'
-CREME_HAUT, CREME_BAS, LISERE = '#FCF8F1', '#EFE6D7', '#CDBFAA'
+CREME_HAUT, CREME_BAS, LISERE = '#F4EADA', '#E6D8C1', '#C4B393'   # « papier » (Enzo, 17 déc. 2026) : le crème précédent se lisait comme du blanc dans le Dock
 
 
 def plaque(x0, y0, s):
