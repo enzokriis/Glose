@@ -60,10 +60,12 @@ function toast(msg, kind = '', ms = 3600, act) {
   const t = $('#toast'); t.textContent = msg; t.className = 'show ' + kind + (act ? ' act' : '');
   t.setAttribute('role', kind === 'err' ? 'alert' : 'status');
   if (act) { const b = document.createElement('button'); b.textContent = act.label; b.onclick = () => { t.className = ''; act.run(); }; t.appendChild(b); ms = Math.max(ms, 7000); }
+  // une erreur reste affichée jusqu'à ce qu'on la ferme : on ne la rate pas en levant les yeux
+  if (kind === 'err') { const x = document.createElement('button'); x.className = 'tclose'; x.textContent = 'Fermer'; x.onclick = () => { t.className = ''; }; t.appendChild(x); t.classList.add('act'); clearTimeout(toast._t); return; }
   clearTimeout(toast._t); toast._t = setTimeout(() => t.className = '', ms);
 }
 /* action faite tout de suite, annulable depuis le message (au lieu d'une demande de confirmation) */
-function toastUndo(msg) { toast(msg, '', 7000, { label: 'Annuler', run: () => undo() }); }
+function toastUndo(msg) { toast(msg, '', 7000, { label: `Annuler (${/Mac/i.test(navigator.platform) ? '⌘' : 'Ctrl+'}Z)`, run: () => undo() }); }
 function optList(items, sel, empty) {
   return (empty != null ? `<option value="">${esc(empty)}</option>` : '') + items.map(([v, l]) => `<option value="${esc(v)}"${String(v) === String(sel ?? '') ? ' selected' : ''}>${esc(l)}</option>`).join('');
 }
@@ -462,7 +464,7 @@ const idbKeys = (s = 'kv') => idbOp(s, 'readonly', st => st.getAllKeys()).catch(
 
 /* ---------- enregistrement fiable ---------- */
 const SAVE = { saving: false, dirty: false, fileMod: 0, lastBackup: 0, lastOk: 0, release: null, failures: 0, lastMirror: 0 };
-function setStatus(txt, cls = '') { const s = $('#status'); if (!s) return; const [short, long] = String(txt).split(' — '); s.textContent = short; s.className = cls; s.title = long ? txt : 'Enregistrement et sauvegardes'; }
+function setStatus(txt, cls = '') { const s = $('#status'); if (!s) return; const [short, long] = String(txt).split(' — '); const [mot, ...reste] = short.split(' · '); s.innerHTML = `<span class="st-m">${esc(mot)}</span>${reste.length ? `<span class="st-t"> · ${esc(reste.join(' · '))}</span>` : ''}`; s.className = cls; s.title = long ? txt : 'Enregistrement et sauvegardes'; }
 /* petit bus d'événements : 'change' (projet modifié), 'open', 'close' */
 const EVT = {}; function on(ev, fn) { (EVT[ev] ||= []).push(fn); }
 function emit(ev, ...a) { for (const fn of EVT[ev] || []) { try { fn(...a); } catch (e) { console.error(ev, e); } } }

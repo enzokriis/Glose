@@ -11,9 +11,11 @@ function srcModeHtml() {
   const f = srcModeFolders();
   return `<div class="srcmode"><div class="dstf">${[['type', 'Par type'], ['folders', 'Par dossier']].map(([k, l]) => `<button class="${(k === 'folders') === f ? 'on' : ''}" data-srcmode="${k}">${l}</button>`).join('')}</div>${f ? '<button class="icon" id="newFolder" title="Nouveau dossier">＋</button>' : ''}</div>`;
 }
-function ditemHtml(d, refCount, depth = 0, folderId = '') {
+// dans un groupe « Entretien », « Entretien — député B » s'affiche « député B » : le groupe le dit déjà
+function shortDocName(name, grp) { if (!grp) return name; const m = new RegExp('^' + grp.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*[—–:-]\\s+', 'i').exec(name); if (!m || name.length <= m[0].length) return name; const r = name.slice(m[0].length); return r[0].toLocaleUpperCase('fr') + r.slice(1); }
+function ditemHtml(d, refCount, depth = 0, folderId = '', grp = '') {
   return `<div class="ditem${d.id === UI.docId ? ' on' : ''}${d.status === 'done' ? ' isdone' : ''}" data-doc="${d.id}"${folderId ? ` data-infolder="${folderId}"` : ''} draggable="true" title="${esc(d.path || d.name)}" style="padding-left:${14 + depth * 14}px">
-    ${statusHtml(d)}<span class="kind ${d.kind}">${d.kind}</span><span class="dn">${esc(d.name)}</span>
+    ${statusHtml(d)}<span class="kind ${d.kind}">${d.kind}</span><span class="dn">${esc(shortDocName(d.name, grp))}</span>
     ${d.media ? '<span class="ico i-media" title="Média associé">♪</span>' : ''}${d.privacy !== 'normal' ? `<span class="ico ${d.privacy === 'pseudo' ? 'i-pseudo' : 'i-noncit'}" title="${d.privacy === 'pseudo' ? 'Pseudonymisée' : 'Non citable'}">⊘</span>` : ''}${d.aiExclude && P.settings.ai ? '<span class="ico i-noai" title="Exclue de Claude">✳̸</span>' : ''}
     ${changedDocs.has(d.id) ? '<span class="dot-warn" title="Source modifiée depuis l’import">●</span>' : ''}
     <span class="cnt">${refCount.get(d.id) || ''}</span></div>`;
@@ -108,6 +110,6 @@ document.addEventListener('drop', e => {
 document.addEventListener('dragend', () => { DRAG = null; $$('.dropon').forEach(x => x.classList.remove('dropon')); });
 function folderLineHtml(d) {
   const fs = foldersOfDoc(d);
-  return `<div class="dfolders"><span class="fic"></span>${fs.length ? fs.map(f => `<span class="fchip" title="${esc(folderPath(f.id))}">${esc(f.name)}</span>`).join('') : '<span class="muted small">aucun dossier</span>'} <button class="lnk small" data-act="docfolders">modifier</button></div>`;
+  return `<div class="dfolders"><span class="fic"></span>${fs.length ? fs.map(f => `<span class="fchip" title="${esc(folderPath(f.id))}">${esc(f.name)}</span>`).join('') : '<span class="muted small">aucun dossier</span>'} <button class="lnk small" data-act="docfolders">Modifier</button></div>`;
 }
 

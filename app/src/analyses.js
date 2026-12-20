@@ -423,7 +423,7 @@ function bindFrame() {
 /* ---------- figures pour publication (SVG / PNG) ---------- */
 function scopeNote() { const s = scopeSummary(A.scope); return s.length ? 'Portée : ' + s.join(' ; ') + '. ' : ''; }
 function heatSvg({ title, rows, cols, vals, fmt = v => v || '', note = '' }) {
-  const F = "'Times New Roman',Times,serif"; const cw = 62, rh = 24, pad = 20;
+  const F = "'Source Serif 4','Source Serif Pro',Georgia,'Times New Roman',serif"; const cw = 62, rh = 24, pad = 20;
   const lw = Math.min(300, Math.max(120, ...rows.map(r => 7 * r.label.length + 14 * (r.depth || 0)))) + 10;
   const rot = cols.some(c => String(c).length > 9);
   const hh = rot ? Math.min(170, 14 + 4.9 * Math.max(...cols.map(c => String(c).length))) : 28;
@@ -453,8 +453,8 @@ function netSvg() {
   const svg = $('#net'); if (!svg) return null;
   const c = svg.cloneNode(true); c.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); const vb = svg.viewBox.baseVal;
   c.setAttribute('width', vb.width); c.setAttribute('height', vb.height + 40); c.setAttribute('viewBox', `0 0 ${vb.width} ${vb.height + 40}`);
-  c.insertAdjacentHTML('afterbegin', `<style>.edge{stroke:#24221f;stroke-opacity:.2}.node circle{stroke:#fff;stroke-width:2}.node text{font:12px 'Times New Roman',serif;text-anchor:middle;fill:#111;paint-order:stroke;stroke:#fff;stroke-width:3px}</style><rect width="100%" height="100%" fill="#fff"/>`);
-  c.insertAdjacentHTML('beforeend', `<text x="20" y="${vb.height + 24}" font-family="Times New Roman" font-size="11" fill="#444">${xe(scopeNote())}Taille des nœuds : passages codés ; épaisseur des liens : co-occurrences (${({ overlap: 'chevauchement', para: 'même paragraphe', turn: 'même tour de parole' })[A.coMode]}). Source : Glose.</text>`);
+  c.insertAdjacentHTML('afterbegin', `<style>.edge{stroke:#24221f;stroke-opacity:.2}.node circle{stroke:#fff;stroke-width:2}.node text{font:12px 'Source Serif 4','Source Serif Pro',Georgia,'Times New Roman',serif;text-anchor:middle;fill:#111;paint-order:stroke;stroke:#fff;stroke-width:3px}</style><rect width="100%" height="100%" fill="#fff"/>`);
+  c.insertAdjacentHTML('beforeend', `<text x="20" y="${vb.height + 24}" font-family="'Source Serif 4',Georgia,'Times New Roman',serif" font-size="11" fill="#444">${xe(scopeNote())}Taille des nœuds : passages codés ; épaisseur des liens : co-occurrences (${({ overlap: 'chevauchement', para: 'même paragraphe', turn: 'même tour de parole' })[A.coMode]}). Source : Glose.</text>`);
   return new XMLSerializer().serializeToString(c);
 }
 async function exportFigure(fmt) {
@@ -490,7 +490,7 @@ const ANA_INFO = {
   time: { t: 'Frise', d: 'Les thèmes au fil du temps, par période et avec vos événements repères.', ico: '<path d="M3.5 17h17"/><path d="M6 17v-3M10 17V9M14 17v-6M18 17V7" stroke-width="2.6"/><path d="M10 5.5l1.5-1.5 1.5 1.5" opacity=".5"/>' },
   lex: { t: 'Lexique', d: 'Les mots les plus employés, dans tout le corpus ou dans les passages d’un code.', ico: '<path d="M4 6h12M4 10h9M4 14h14M4 18h6" stroke-width="2.2"/>' },
   cmp: { t: 'Comparer', d: 'Correspondances entre passages, tableau par thème, proximité, convergences et silences.', ico: '<rect x="3.5" y="5" width="7" height="14" rx="1.5"/><rect x="13.5" y="5" width="7" height="14" rx="1.5"/><path d="M8.5 12h7M13.5 10l2 2-2 2" opacity=".6"/>' },
-  frame: { t: 'Synthèse', d: 'Résumer, pour chaque source, ce qui relève de chaque thème (framework matrix).', ico: '<rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M3.5 9h17M9 4v16"/><path d="M11.5 12.5h6M11.5 15.5h4" opacity=".6"/>' },
+  frame: { t: 'Synthèse', d: 'Résumer, pour chaque source, ce qui relève de chaque thème (grille de synthèse).', ico: '<rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M3.5 9h17M9 4v16"/><path d="M11.5 12.5h6M11.5 15.5h4" opacity=".6"/>' },
 };
 const ANA_GROUPS = [['Croiser', 'Faire se rencontrer codes, sources et cas', ['matrix', 'cooc', 'net', 'query']], ['Situer', 'Placer dans le temps, mesurer les mots', ['time', 'lex']], ['Comparer et synthétiser', 'Mettre les entretiens face à face', ['cmp', 'frame']]];
 const anaIco = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ANA_INFO[k].ico}</svg>`;

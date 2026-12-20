@@ -700,3 +700,133 @@
 .cpblock.late{border-left-color:var(--rub)} .cpblock span.cpkey{font-size:12px;margin-top:2px}
 .cpbar{width:100%;margin:6px 0 4px}
 #cpSub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--mono)}
+
+/* ───────── finition (décembre 2026) : règles de design/REGLES-INTERFACE.md ─────────
+   Graisse des icônes accordée au texte, filets translucides, profondeur du mode sombre,
+   menus qui naissent du point cliqué, pastille qui glisse, « Copiée » sur place, bouton-progression. */
+
+/* icônes : le trait se règle sur la graisse du texte voisin (≈ 0,092 em), quelle que soit la taille
+   du dessin. Avant : de 0,87 px (petites icônes, trop maigres) à 1,53 px (cartes) pour le même texte. */
+:root svg[viewBox="0 0 24 24"][stroke="currentColor"]{stroke-width:clamp(1.15px,.092em,1.6px)}
+:root svg[viewBox="0 0 24 24"][stroke="currentColor"] :is(path,circle,rect,line,polyline,polygon,ellipse){vector-effect:non-scaling-stroke}
+:root.hc svg[viewBox="0 0 24 24"][stroke="currentColor"]{stroke-width:clamp(1.4px,.11em,1.9px)}
+
+/* filets : translucides, pour qu'ils prennent la teinte de n'importe quel fond (papier, carte, sombre) */
+:root .btn.warn,:root .warnfield,:root.dark .warnfield{border-color:color-mix(in srgb,var(--warn) 38%,transparent)!important}
+:root .warnbox,:root.dark .warnbox{border-color:color-mix(in srgb,var(--warn) 30%,transparent)}
+:root .memocard,:root.dark .memocard{border-color:color-mix(in srgb,var(--warn) 22%,transparent)}
+:root .cases td{border-bottom-color:var(--rule)}
+
+/* mode sombre : plus une surface est haute, plus elle est claire (fenêtre < page < dialogue < menu).
+   Avant, menus et dialogues avaient presque la teinte de la page et ne s'en détachaient que par l'ombre,
+   invisible sur fond sombre. */
+:root.dark:not(.hc){--solid:#2c2a27;--glasspop:rgba(52,49,46,.9)}
+:root.dark:not(.hc) .dbox{background:var(--solid)}
+
+/* menus : ils grandissent depuis le point cliqué (transform-origin posé par finition.js) */
+:root .ctxmenu{animation:gOrig var(--d-1) var(--e-out)}
+:root #pop[style*="block"]{animation:gOrig var(--d-2) var(--e-out)}
+@keyframes gOrig{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+
+/* sélecteurs : la pastille fantôme glisse sous les libellés pendant 190 ms */
+:root .gliding{position:relative}
+:root .gliding>button{position:relative;z-index:1}
+:root .gliding>i.glide{position:absolute;z-index:0;pointer-events:none;margin:0}
+:root .gliding>button.on.glide-to{background:transparent!important;box-shadow:none!important}
+
+/* « Copiée » sur place */
+:root .btn.copied{gap:5px}
+:root .btn.copied svg{width:14px;height:14px;flex:none}
+
+/* bouton-progression : le bouton se remplit, reste lisible, ne se clique plus */
+:root .btn.prog{position:relative;overflow:hidden;cursor:progress;opacity:1!important;font-variant-numeric:tabular-nums}
+:root .btn.prog::before{content:"";position:absolute;inset:0;transform-origin:left;transform:scaleX(var(--p,0));background:color-mix(in srgb,currentColor 16%,transparent);transition:transform .3s var(--e-out)}
+:root .btn.prog .progt{position:relative}
+:root .btn.wait{opacity:.45;pointer-events:none}
+:root.nomotion .btn.prog::before{transition:none}
+
+/* ───────── critique Impeccable du 20 décembre 2026 (voir DESIGN.md) ─────────
+   Chaque règle répond à un constat (F…) du rapport ; jetons seulement, sauf dans les jetons sombres. */
+
+/* F2 · l'état d'enregistrement garde toujours un mot ; sous 1360 px seule l'heure disparaît.
+   « En cours » est un anneau, « enregistré » un disque : la forme double la couleur. */
+@media (max-width:1360px){
+  :root #status{font-size:var(--t-meta);padding:0 9px;max-width:150px}
+  :root #status::before{margin:-2px 6px 0 0}
+  :root #status .st-t{display:none}
+  :root header .hright>#status{min-width:0}
+}
+@media (max-width:1320px){ :root #status{max-width:150px!important} }
+:root #status.pending::before{background:transparent;box-shadow:inset 0 0 0 2px #d4a13f,0 0 0 3px rgba(212,161,63,.16)}
+
+/* F6 · à 1280 px la page passe avant les colonnes : colonnes plus étroites, et plus de justification
+   quand la ligne devient trop courte (lézardes). */
+@media (max-width:1360px){ :root main{--lcw:250px;--rcw:316px} }
+:root #center{container-type:inline-size;container-name:page}
+@container page (max-width:760px){
+  :root .docview.just .ptext{text-align:left!important;hyphens:manual;-webkit-hyphens:manual}
+}
+
+/* F9 · accueils Analyses et Exports : une table des matières, pas une grille de cartes.
+   Filet au-dessus de chaque outil, titre en serif, icône rouge de rubrique sans tuile. */
+:root .agrp h2{font:600 var(--t-head) var(--display);font-variation-settings:"opsz" 24;letter-spacing:-.01em;text-transform:none;color:var(--ink);margin:0 0 8px}
+:root .agrp h2 span{font:400 var(--t-meta) var(--sans);color:var(--mute)}
+:root .acards,:root .xcards{gap:0 28px}
+:root .acard{background:transparent;border:0;border-radius:0;box-shadow:inset 0 .5px 0 var(--rule-strong);padding:14px 6px 16px 2px;gap:12px;transform:none!important}
+:root .acard:hover{background:var(--hover);box-shadow:inset 0 .5px 0 var(--rule-strong);border-radius:var(--r-sm)}
+:root .acard.last{box-shadow:inset 0 1.5px 0 var(--ink)}
+:root .aico{width:22px;height:22px;border-radius:0;background:none;color:var(--rub);margin-top:2px}
+:root .aico svg{width:20px;height:20px}
+:root .atx b{font:600 var(--t-title)/1.25 var(--display);font-variation-settings:"opsz" 24;letter-spacing:-.01em}
+:root .atx>span{font-size:var(--t-meta);line-height:1.5}
+:root .atx>em{font-size:var(--t-micro)}
+:root.hc .acard{box-shadow:inset 0 1px 0 var(--line2)}
+
+/* F10 · réseau sans cadre dans la page ; liens à l'encre comme toutes les quantités */
+:root .netwrap{border:0;background:none;border-radius:0;box-shadow:inset 0 .5px 0 var(--rule)}
+:root .edge{stroke:var(--q-ink);stroke-opacity:.2}
+:root .edge:hover{stroke:var(--rub);stroke-opacity:1}
+
+/* F12 · synthèse : un résumé s'agrandit avec son texte au lieu d'être coupé */
+:root .fwc textarea{field-sizing:content;min-height:1.5em;max-height:none;overflow:hidden;resize:none}
+
+/* F14 · accueil : sans projets récents, la carte se resserre ; le bouton suit la mesure du texte */
+:root #start .sbox:not(:has(.recents)){grid-template-columns:1fr;width:min(620px,92vw)}
+:root #start #openDir{justify-self:start;width:auto;max-width:100%;padding:0 22px}
+
+/* F15 · une erreur reste affichée, avec « Fermer » */
+:root #toast .tclose{color:inherit;opacity:.8;font-weight:500}
+:root #toast .tclose:hover{opacity:1}
+
+/* F19 · échelle typographique fermée : 11,5 / 12 / 13 / 15 / 17 / 26 */
+:root .dstf button,:root .ltabs button:not(.icon),:root .pop-tabs button,:root .tabs2 button,:root .seg3 button{font-size:var(--t-meta)!important}
+:root .ihead h2,:root #right .ihead h2,:root input.title-in{font-size:var(--t-title)!important}
+:root .mbox h3{font-size:var(--t-meta)!important}
+:root #toast{font-size:var(--t-ui)}
+
+/* F20 · dialogues : voile plus net, titre en serif comme partout */
+:root #modal{background:rgba(36,32,28,.28)}
+:root .mbox h2{font-family:var(--display)!important;font-weight:600!important;font-variation-settings:"opsz" 24;letter-spacing:-.01em}
+
+/* F21 · fenêtre de codage : l'en-tête dit que les numéros suivent les codes récents */
+:root #poplist .pi-h{font:500 var(--t-micro) var(--sans);color:var(--mute);padding:6px 12px 4px}
+
+/* F22 · le passage en cours de codage reste marqué sur la page */
+::highlight(glose-attente){background-color:rgba(176,74,51,.18)}
+:root.dark ::highlight(glose-attente){background-color:rgba(222,122,95,.28)}
+:root.hc ::highlight(glose-attente){background-color:rgba(232,170,40,.55)}
+
+/* F23 · l'opérateur d'une requête n'est pas une action : à l'encre */
+:root .qrow select[data-qop]{color:var(--ink)}
+
+/* F25 · les notifications se posent en bas à droite, hors de la page de lecture */
+:root #toast{left:auto;right:24px;transform:translateY(20px)}
+:root #toast.show{transform:none}
+
+/* F28 · « À traiter » choisi n'est pas une alerte : encre sur fond levé, pas de rouge */
+:root .dstrow button.on:not(.okb){background:var(--fill2);border-color:var(--line2);color:var(--ink);font-weight:600}
+
+/* F31 · thème sombre : contrastes (texte 4,5:1 au moins) */
+:root.dark{--mute:#a8a29a;--danger:#ea9580}
+:root.dark .ditem.on .cnt,:root.dark :is(.dstf,.ltabs,.tabs2,.seg3) button span{color:var(--ink2)!important}
+:root.dark .mpill{color:#d9a441}

@@ -53,11 +53,11 @@ async function showStart() {
     : HAS_FS ? `
       ${last ? `<button class="btn primary big" id="reopen">Rouvrir « ${esc(last.name)} »</button>` : ''}
       <button class="btn ${last ? '' : 'primary'} big" id="openDir">Ouvrir ou créer un projet (choisir un dossier)…</button>
-      <p class="muted small">Choisissez le dossier qui contient (ou contiendra) vos sources. Glose y enregistre en continu <code>${PROJECT_FILE}</code> et des sauvegardes horodatées dans <code>${BACKUP_DIR}/</code>.</p>`
+      <p class="muted small" title="${PROJECT_FILE} et ${BACKUP_DIR}/">Choisissez le dossier qui contient (ou contiendra) vos sources. Glose y enregistre tout au fur et à mesure, avec des copies de sécurité datées.</p>`
     : `<div class="warnbox"><b>Mode navigateur.</b> Ce navigateur ne permet pas de travailler dans un dossier (Safari, Firefox). Le projet est conservé dans le navigateur ; téléchargez régulièrement une sauvegarde. L’application Glose (Mac ou Windows) ou Chrome/Edge/Brave/Arc permettent de travailler dans un dossier.</div>
       ${local ? `<button class="btn primary big" id="resume">Reprendre « ${esc(localName || 'le projet')} »</button>` : ''}
       <button class="btn big" id="newLocal">Nouveau projet</button>`}
-    <div class="srow sec"><button class="btn ghost" id="demo">${lu('sparkles')}Projet d’exemple</button>
+    <div class="srow sec"><button class="btn ghost" id="demo">${lu('book-open')}Projet d’exemple</button>
     <label class="btn ghost">${lu('history')}Ouvrir une sauvegarde…<input type="file" id="openJson" accept=".json" hidden></label></div>
     <p class="muted small ver">Glose ${APP_RELEASE} · <a class="lnk" data-act="help">aide</a>${NATIVE ? ' · <a class="lnk" data-act="manual">mode d’emploi</a>' : ''}</p>
   </div>`;
@@ -210,18 +210,22 @@ async function importDialog() {
     <label class="btn">Choisir des fichiers…<input type="file" id="ifiles" multiple accept=".docx,.pdf,.md,.txt,.srt,.vtt,.json,.tsv" hidden></label>
     <p class="muted small">Word (.docx, mise en forme et notes conservées), PDF (.pdf${NATIVE ? ', les PDF scannés sont lus par reconnaissance de caractères' : ''}), Markdown (.md), texte (.txt). Transcriptions Whisper (Huma-Num ShareDocs ou autre) : .txt, .srt, .vtt, .json, .tsv — l’enregistrement de même nom placé à côté est associé automatiquement. Projet NVivo/ATLAS.ti/MAXQDA : <button class="lnk txt" data-act="importQdpx">importer un fichier REFI-QDA (.qdpx)</button>.</p>
     <div id="iprog" class="muted"></div>`, m => {
-    const run = async items => {
+    const run = async (items, btn) => {
+      if (m._importing) return; if (!items.length) { toast('Cochez au moins une source à importer'); return; } m._importing = true;
       const pr = $('#iprog', m); let n = 0, ok = 0, last = null;
+      // le bouton qui a lancé l'import devient sa barre de progression ; l'autre ne peut plus relancer
+      $$('#idoit, label.btn:has(#ifiles)', m).forEach(b => b !== btn && b.classList.add('wait'));
+      const bp = btnProgress(btn, `Import… 0/${items.length}`);
       for (const it of items) {
-        pr.textContent = `Lecture de ${it.name}… (${++n}/${items.length})`;
+        pr.textContent = `Lecture de ${it.name}… (${++n}/${items.length})`; bp.set((n - 1) / items.length, `Import… ${n}/${items.length}`);
         try { last = await importFile(await it.get(), it.path, msg => pr.textContent = `${it.name} — ${msg}`); ok++; } catch (e) { toast(`${it.name} : ${e.message}`, 'err', 6000); }
       }
-      touch(); closeModal(); if (last) { UI.docId = last.id; UI.insp = { type: 'doc', id: last.id }; UI.view = 'code'; }
+      bp.set(1); touch(); closeModal(); if (last) { UI.docId = last.id; UI.insp = { type: 'doc', id: last.id }; UI.view = 'code'; }
       renderAll(); toast(`${pl(ok, 'source(s) importée(s)')}`);
     };
     if ($('#iall', m)) { $('#iall', m).onclick = () => $$('[data-fi]', m).forEach(c => c.checked = true); $('#inone', m).onclick = () => $$('[data-fi]', m).forEach(c => c.checked = false); }
-    if ($('#idoit', m)) $('#idoit', m).onclick = () => run($$('[data-fi]:checked', m).map(c => { const f = fresh[+c.dataset.fi]; return { name: f.path, path: f.path, get: () => f.handle.getFile() }; }));
-    $('#ifiles', m).onchange = e => run([...e.target.files].map(f => ({ name: f.name, path: null, get: async () => f })));
+    if ($('#idoit', m)) $('#idoit', m).onclick = () => run($$('[data-fi]:checked', m).map(c => { const f = fresh[+c.dataset.fi]; return { name: f.path, path: f.path, get: () => f.handle.getFile() }; }), $('#idoit', m));
+    $('#ifiles', m).onchange = e => run([...e.target.files].map(f => ({ name: f.name, path: null, get: async () => f })), e.target.closest('label'));
   });
 }
 
@@ -301,7 +305,7 @@ function doAct(act, arg) {
     reimport: () => d && reimportDoc(d).catch(err => toast(err.message, 'err')),
     ocr: async () => { if (d && await askConfirm('Lire ce PDF par reconnaissance de caractères ?', 'Le texte sera remplacé par celui obtenu par OCR ; vos codages seront replacés lorsque c’est possible (sinon listés pour être recodés). Une sauvegarde est faite avant.', { ok: 'Lancer l’OCR' })) reimportDoc(d, { ocr: true }).catch(err => toast(err.message, 'err')); },
     opensrc: () => d?.path && FS.dir?.native && NATIVE.openPath(pjoin(FS.dir.path, d.path)),
-    deldoc: async () => { if (!d) return; const n = P.refs.filter(r => r.docId === d.id).length; if (!(await askConfirm(`Retirer « ${d.name} » du projet ?`, `Ses ${pl(n, 'codage(s)')} seront supprimés. Le fichier source n’est pas touché. Une sauvegarde est faite avant.`, { ok: 'Retirer', danger: true }))) return; backup('avant-retrait-source'); pushUndo(); log(`Source retirée du projet : « ${d.name} » (${pl(n, 'codage(s)')})`); P.documents = P.documents.filter(x => x !== d); for (const k of ['refs', 'caseLinks', 'restricted']) P[k] = P[k].filter(r => r.docId !== d.id); if (UI.docId2 === d.id) UI.docId2 = null; UI.docId = null; UI.insp = null; touch(); renderAll(); },
+    deldoc: async () => { if (!d) return; const n = P.refs.filter(r => r.docId === d.id).length; if (!(await askConfirm(`Retirer « ${d.name} » du projet ?`, `Ses ${pl(n, 'codage(s)')} seront supprimés. Le fichier source n’est pas touché. Une sauvegarde est faite avant.`, { ok: 'Retirer', danger: true }))) return; backup('avant-retrait-source'); pushUndo(); log(`Source retirée du projet : « ${d.name} » (${pl(n, 'codage(s)')})`); P.documents = P.documents.filter(x => x !== d); for (const k of ['refs', 'caseLinks', 'restricted']) P[k] = P[k].filter(r => r.docId !== d.id); if (UI.docId2 === d.id) UI.docId2 = null; UI.docId = null; UI.insp = null; touch(); renderAll(); toastUndo(`« ${d.name} » retiré du projet`); },
     redetect: () => { if (!d) return; d.noSpeakers = false; d.speakers = detectSpeakers(d, d.speakers || {}); touch(); renderAll(); toast(`${pl(Object.keys(d.speakers).length, 'locuteur(s) détecté(s)')}`); },
     unmedia: () => { if (!d) return; delete d.media; mediaURLs.delete(d.id); touch(); renderAll(); },
     newcase: async () => { const n = await askText('Nouveau cas', '', 'Une personne, une institution, une affaire, un événement…', 'Nom du cas'); if (!n) return; const k = createCase(n, UI.caseType || null); UI.caseId = k.id; UI.leftTab = 'cases'; UI.insp = { type: 'case', id: k.id }; renderAll(); },
