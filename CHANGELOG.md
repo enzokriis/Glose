@@ -2,9 +2,41 @@
 
 ## 4.2.0
 
+Mise à jour complète, publiée le 20 décembre 2026. Depuis la 4.1.5, elle s’installe à la main une dernière fois : les versions complètes suivantes se téléchargeront et se vérifieront toutes seules. Elle reprend tout ce qu’ont fait essayer les préversions 4.1.90 à 4.1.95 (voir leurs rubriques), avec les retouches ci-dessous. Vos projets et vos codages ne changent pas.
+
+### Pour vous
+
+- Vos projets mieux protégés : un jalon jamais effacé avant chaque nouvelle version, et une copie vers une clé USB ou un dossier synchronisé (Fichier › Sauvegarder une copie vers…)
+- Une page faite pour lire et coder : nouvelle icône, codes en glose dans la marge, tableaux d’analyse intégrés, chaque source rouverte là où vous l’aviez laissée
+- Mises à jour signées ; les prochaines versions complètes se téléchargent et se vérifient d’elles-mêmes (sur Mac, une fenêtre « glissez Glose sur Applications »)
+
 ### Détail
 
+Sûreté et mises à jour
+- Correctifs d’interface signés : Glose n’installe plus un correctif que s’il porte une signature Ed25519 de la clé de Glose, en plus de l’empreinte SHA-256. La signature couvre aussi le numéro de version et le niveau d’enveloppe (un correctif ne peut pas être resservi sous un autre numéro) ; le mode d’emploi qui l’accompagne est signé aussi (mal signé, il est écarté et celui d’origine reste). Au démarrage, une interface corrigée dont le fichier et l’empreinte ont été modifiés ensemble sur le disque est écartée grâce à la signature
+- Sûreté : le numéro de version d’un correctif (qui sert de nom de dossier) doit être de la forme 1.2.3 ; une fiche ou un état local contenant « ../ » est ignoré et rien n’est supprimé hors du dossier des correctifs
+- Publication : la fiche latest.json est signée avec le secret GLOSE_SIGN_KEY du dépôt ; la publication s’arrête si ce secret manque ou ne correspond pas à la clé publique de l’application (desktop/signature.js, empreinte SHA256:piBlaAC2888L0b35WkCKQbSt3TWVA+x9M+zrtElExyA), et vérifie la signature produite avant de publier ; la clé privée peut être au format PEM ou OpenSSH (ssh-keygen -t ed25519 -N "")
 - Mise à jour complète : une fois la nouvelle version prête, Glose crée un jalon, enregistre et se ferme d’elle-même au bout de 5 secondes (bouton « Ne pas fermer »), pour qu’on n’ait plus qu’à glisser la nouvelle version ; pas de fermeture automatique quand Glose tourne hors de l’emplacement habituel. L’enregistrement est vérifié : s’il échoue, Glose reste ouverte et le dit (avant, elle se fermait quand même). Le bouton « Quitter Glose » devient « Enregistrer et quitter »
+
+Lecture et codage
+- Fenêtre de codage : elle suit le passage quand on fait défiler la source (calée au bord de la zone de lecture s’il en sort) ; après une longue sélection, elle reste entière à l’écran sans couvrir le lecteur audio ; elle grandit depuis la sélection, le passage reste teinté, « Chercher ou créer un code… », « Récents · touches 1 à n »
+- Assistance : survoler un code proposé ne fait plus sauter le texte du paragraphe ; l’étiquette suit le pointeur et reste dans la fenêtre
+- Retirer une source : la notification propose « Annuler », comme pour les autres suppressions ; les erreurs restent affichées jusqu’à « Fermer » ; notifications en bas à droite, hors de la page de lecture
+- Citer : « Citation copiée » ou « Note copiée » s’affiche dans le bouton ; Importer : le bouton devient sa barre de progression, plus de double import
+
+Analyses
+- Relier, écarter ou déplier des échos, « Voir 8 de plus » ou changer un réglage ne ramène plus en haut de l’outil ; la pastille d’une correspondance suit son type quand on le change dans l’inspecteur
+- Accueils Analyses et Exports en table des matières ; réseau sans cadre ; figures exportées en Source Serif 4 ; synthèse : résumés qui s’agrandissent
+
+Interface
+- Icônes au trait accordé au texte voisin ; mode sombre en profondeur (dialogues et menus plus clairs que la page, textes discrets à 4,5:1 au moins) ; menus qui naissent du point cliqué, pastille des sélecteurs qui glisse
+- Petits écrans : colonnes plus étroites sous 1360 px, plus de justification sous 760 px ; l’état d’enregistrement garde un mot (anneau : en cours, disque : enregistré)
+- Petites attentions : au survol du numéro de version, le G de « Glose. » devient un instant l’icône (interrupteur dans Réglages › Général ; immobile si les animations sont coupées)
+
+Technique
+- Règles d’interface écrites (design/REGLES-INTERFACE.md, DESIGN.md, PRODUCT.md) ; code mort retiré
+- Mode d’emploi 4.2 : captures refaites ; installation par image disque, mise à jour assistée, préversions, jalons et copie hors de l’ordinateur, page annotée, reprise de la lecture, contraste, mise à jour de l’extension Claude ; README et LISEZ-MOI accordés
+- Tests : correctif non signé, signé par une autre clé, signature d’une autre version, mode d’emploi mal signé, fichier et empreinte modifiés, numéro de version avec « ../ » (e2e41) ; fermeture automatique (e2e42) ; petites attentions (e2e45)
 
 ## 4.1.95
 
@@ -98,17 +130,7 @@ Préversion de la 4.2.0, pour essai avant la publication du 5 janvier 2027. Vers
 - Lecture : chaque source rouvre là où on l’avait laissée (texte et audio)
 - Sauvegardes : « Sauvegarder une copie vers… » (clé USB, ShareDocs) avec rappel chaque semaine
 - Accessibilité : fenêtres en rôle « dialogue », progression annoncée, interrupteurs nommés
-- Détail complet : rubrique 4.2.0 ci-dessous
-
-## 4.2.0
-
-Mise à jour complète (nouvelle enveloppe), prévue le 5 janvier 2027 avec les autres changements d’enveloppe.
-
-- Correctifs d’interface signés : Glose n’installe plus un correctif que s’il porte une signature Ed25519 de la clé de Glose, en plus de l’empreinte SHA-256. La signature couvre aussi le numéro de version et le niveau d’enveloppe (un correctif ne peut pas être resservi sous un autre numéro) ; le mode d’emploi qui l’accompagne est signé aussi (mal signé, il est écarté et celui d’origine reste). Au démarrage, une interface corrigée dont le fichier et l’empreinte ont été modifiés ensemble sur le disque est écartée grâce à la signature
-- Sûreté : le numéro de version d’un correctif (qui sert de nom de dossier) doit être de la forme 1.2.3 ; une fiche ou un état local contenant « ../ » est ignoré et rien n’est supprimé hors du dossier des correctifs
-- Publication : la fiche latest.json est signée avec le secret GLOSE_SIGN_KEY du dépôt ; la publication s’arrête si ce secret manque ou ne correspond pas à la clé publique de l’application (desktop/signature.js, empreinte SHA256:piBlaAC2888L0b35WkCKQbSt3TWVA+x9M+zrtElExyA), et vérifie la signature produite avant de publier ; la clé privée peut être au format PEM ou OpenSSH (ssh-keygen -t ed25519 -N "")
-- Tests : correctif non signé, signé par une autre clé, signature d’une autre version, mode d’emploi mal signé, fichier et empreinte modifiés, numéro de version avec « ../ » (e2e41)
-- Codage : après une longue sélection, la fenêtre de codage restait sous l’écran (seul le début de l’extrait dépassait, sous le lecteur audio). Elle reste désormais entière dans la zone de lecture, près de l’endroit où la sélection s’arrête, sans couvrir le lecteur audio
+- Détail complet : rubrique 4.2.0 ci-dessus
 
 ## 4.1.5
 

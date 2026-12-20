@@ -202,13 +202,17 @@ const dlgOk = async win => { await win.waitForSelector('#dlg [data-dok], #dlg [d
     if (shot) { await win.evaluate(([v, r]) => { localStorage.setItem('glose:lastVersion', v); if (r) localStorage.setItem('glose:lastRelease', r); else localStorage.removeItem('glose:lastRelease'); whatsNew(); }, [lastV, lastR]); await win.waitForTimeout(700); if (shot === '71-nouveautes-sautees') await win.evaluate(() => { const d = $('.nw-past'); if (d) d.open = true; }); await win.screenshot({ path: SHOTS + '/' + shot + '.png' }); await win.evaluate(() => closeModal()); }
     return r; };
   const nw1 = await news('3.8', null, '70-nouveautes'); log('depuis la 3.8 : ' + JSON.stringify(nw1));
-  assert(nw1.shown && nw1.news && nw1.title.includes('4.1') && nw1.cards === 4 && nw1.past && nw1.again === false, 'nouveautés depuis la 3.8 : la 4.0 en cartes, les 3.9 repliées');
+  assert(nw1.shown && nw1.news && nw1.title.includes('4.2') && nw1.cards === 4 && nw1.past && nw1.again === false, 'nouveautés depuis la 3.8 : la 4.2 en cartes, les versions précédentes repliées');
   const nw2 = await news('3.9', '3.9.1', '72-nouveautes-corrective'); log('depuis la 3.9.1 : ' + JSON.stringify(nw2));
-  assert(nw2.shown && nw2.cards === 4 && nw2.items === 41 && nw2.h5.some(h => h.startsWith('Et dans la 4.0.1')) && !nw2.past, 'nouveautés depuis la 3.9.1 : la 4.0 en cartes et sa liste, la 4.0.1 en dessous');
+  assert(nw2.shown && nw2.cards === 4 && nw2.items === 54 && nw2.h5[0] === 'Aussi dans la 4.2' && nw2.h5.includes('4.0 · Une nouvelle allure') && nw2.past, 'nouveautés depuis la 3.9.1 : la 4.2 en cartes et sa liste, de la 4.1.5 à la 4.0 repliées');
   const nw2b = await news('4.0', '4.0.0', '73-nouveautes-401'); log('depuis la 4.0.0 : ' + JSON.stringify(nw2b));
-  assert(nw2b.shown && nw2b.cards === 0 && nw2b.items === 35 && nw2b.title.includes('4.1') && nw2b.h5.some(h => h.startsWith('4.0.1')), 'nouveautés depuis la 4.0.0 : la 4.1.5 en tête, puis les 4.1.4, 4.1.3, 4.1.2, 4.1.1, 4.1, 4.0.2 et 4.0.1');
+  assert(nw2b.shown && nw2b.cards === 4 && nw2b.items === 44 && nw2b.title.includes('4.2') && nw2b.h5.some(h => h.startsWith('4.0.1')) && !nw2b.h5.some(h => h.startsWith('4.0 ')), 'nouveautés depuis la 4.0.0 : la 4.2 en cartes, puis les 4.1.5 à 4.0.1');
+  const nw2c = await news('4.1', '4.1.5'); log('depuis la 4.1.5 : ' + JSON.stringify(nw2c));
+  assert(nw2c.shown && nw2c.cards === 4 && nw2c.items === 9 && nw2c.h5.length === 1 && !nw2c.past && nw2c.go === 1, 'nouveautés depuis la 4.1.5 (version publiée) : la 4.2 seule, en cartes et sa liste');
+  const nw2d = await news('4.1', '4.1.95'); log('depuis la préversion 4.1.95 : ' + JSON.stringify(nw2d));
+  assert(nw2d.shown && nw2d.cards === 4 && nw2d.title.includes('4.2'), 'nouveautés depuis la préversion 4.1.95 : la 4.2 aussi');
   const nw3 = await news('3.6', null, '71-nouveautes-sautees'); log('depuis la 3.6 : ' + JSON.stringify(nw3));
-  assert(nw3.shown && nw3.cards === 4 && nw3.past, 'nouveautés depuis la 3.6 : la 4.0 en cartes, les versions sautées repliées');
+  assert(nw3.shown && nw3.cards === 4 && nw3.past, 'nouveautés depuis la 3.6 : la 4.2 en cartes, les versions sautées repliées');
   const nw4 = await win.evaluate(() => { localStorage.setItem('glose:lastVersion', APP_VERSION); localStorage.setItem('glose:lastRelease', APP_RELEASE); return whatsNew(); });
   assert(nw4 === false, 'nouveautés : rien quand la version n’a pas changé');
   log('erreurs JS : ' + JSON.stringify(errs));

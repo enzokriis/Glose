@@ -68,9 +68,4 @@ function laneCells(ctx, inP) {
   }
   return cells.join('');
 }
-function stripeCell(id, inP) {
-  const c = codeById(id); const mine = inP.filter(r => r.codeId === id);
-  if (!mine.length) return '<span class="st"></span>';
-  return `<span class="st on" data-stcode="${id}" title="${esc(codePath(id))}">${mine.map(r => `<i class="seg" data-s="${r.start}" data-e="${r.end}" data-stcode="${id}" style="background:${c.color}"></i>`).join('')}</span>`;
-}
 
