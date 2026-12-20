@@ -1,0 +1,252 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-20T10:53:06Z",
+  "title": "Design System: Glose",
+  "extensions": {
+    "colorMeta": {
+      "rubric": {
+        "role": "primary",
+        "displayName": "Rouge de rubrique",
+        "canonical": "#b04a33",
+        "tonalRamp": [
+          "#3a1810",
+          "#5c2518",
+          "#7e3322",
+          "#8f3420",
+          "#b04a33",
+          "#cd6a51",
+          "#e2a493",
+          "#f6e2dc"
+        ]
+      },
+      "brand-logo": {
+        "role": "primary",
+        "displayName": "Rouge du logo",
+        "canonical": "#C8553D"
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Encre",
+        "canonical": "#24221f",
+        "tonalRamp": [
+          "#24221f",
+          "#3a3733",
+          "#4f4b46",
+          "#69655e",
+          "#8a857e",
+          "#b3aea6",
+          "#dcd8d1",
+          "#f6f5f2"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Papier",
+        "canonical": "#fdfcfa"
+      },
+      "window": {
+        "role": "neutral",
+        "displayName": "Fenêtre grège",
+        "canonical": "#efece6"
+      },
+      "mark-ochre": {
+        "role": "secondary",
+        "displayName": "Ocre de surlignage",
+        "canonical": "rgba(212,161,63,.30)"
+      }
+    },
+    "typographyMeta": {
+      "page-title": {
+        "displayName": "Titre de page",
+        "purpose": "En-tête des vues Analyses, Méthode, Exports."
+      },
+      "source-title": {
+        "displayName": "Titre de source",
+        "purpose": "Barre au-dessus de la page."
+      },
+      "section-head": {
+        "displayName": "Titre de section",
+        "purpose": "Cartes et sections."
+      },
+      "reading": {
+        "displayName": "Lecture",
+        "purpose": "Texte des sources, taille réglable."
+      },
+      "ui": {
+        "displayName": "Interface",
+        "purpose": "Texte des contrôles et des listes."
+      },
+      "meta": {
+        "displayName": "Méta",
+        "purpose": "Boutons, statut, étiquettes."
+      },
+      "micro": {
+        "displayName": "Micro",
+        "purpose": "Compteurs, horodatages, légendes."
+      },
+      "wordmark": {
+        "displayName": "Marque",
+        "purpose": "Nom « Glose. » uniquement."
+      }
+    },
+    "shadows": [
+      {
+        "name": "hair",
+        "value": "0 0 0 .5px rgba(36,32,28,.09)",
+        "purpose": "Contour de tout contrôle posé."
+      },
+      {
+        "name": "lift",
+        "value": "0 1px 2px rgba(36,32,28,.05),0 10px 28px -16px rgba(36,32,28,.20)",
+        "purpose": "Colonnes et groupes en verre."
+      },
+      {
+        "name": "float",
+        "value": "0 0 0 .5px rgba(36,32,28,.10),0 24px 60px -24px rgba(36,32,28,.32),0 2px 6px rgba(36,32,28,.05)",
+        "purpose": "Fenêtres passagères."
+      },
+      {
+        "name": "seg-lift",
+        "value": "0 0 0 .5px rgba(36,32,28,.07),0 1px 2px rgba(36,32,28,.10),0 2px 6px -3px rgba(36,32,28,.14)",
+        "purpose": "Segment actif."
+      },
+      {
+        "name": "rim",
+        "value": "inset 0 .5px 0 rgba(255,255,255,.95),inset 0 0 0 .5px rgba(255,255,255,.35)",
+        "purpose": "Reflet du verre."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ui-fast",
+        "value": "150ms ease",
+        "purpose": "Survol et état des contrôles."
+      },
+      {
+        "name": "pop-in",
+        "value": "140ms ease-out, translateY(-4px) scale(.98) → none",
+        "purpose": "Apparition des fenêtres passagères."
+      },
+      {
+        "name": "reduced",
+        "value": "none",
+        "purpose": "prefers-reduced-motion : toutes les animations coupées."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "compact-toolbar",
+        "value": "1360px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Bouton",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Pilule de verre discrète, action courante.",
+      "html": "<button class=\"ds-btn\">Exporter</button>",
+      "css": ".ds-btn{height:26px;padding:0 12px;border:0;border-radius:99px;background:rgba(255,255,255,.82);box-shadow:0 0 0 .5px rgba(36,32,28,.09),0 1px 2px rgba(36,32,28,.06);font:500 12px -apple-system,'Segoe UI',system-ui,sans-serif;color:#24221f;cursor:pointer;transition:background .15s,box-shadow .15s,transform .1s}.ds-btn:hover{background:#fdfcfa;box-shadow:0 0 0 .5px rgba(36,32,28,.13),0 2px 6px -2px rgba(36,32,28,.14)}.ds-btn:focus-visible{outline:2px solid #b04a33;outline-offset:2px}.ds-btn:active{transform:scale(.98)}"
+    },
+    {
+      "name": "Bouton principal",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Seul bouton plein de la vue, en rouge de rubrique.",
+      "html": "<button class=\"ds-btn-primary\">Coder le passage</button>",
+      "css": ".ds-btn-primary{height:26px;padding:0 12px;border:0;border-radius:99px;background:#b04a33;color:#fffaf6;box-shadow:inset 0 .5px 0 rgba(255,255,255,.22),0 4px 12px -6px rgba(150,52,30,.55);font:500 12px -apple-system,'Segoe UI',system-ui,sans-serif;cursor:pointer;transition:filter .15s,transform .1s}.ds-btn-primary:hover{filter:brightness(1.07)}.ds-btn-primary:focus-visible{outline:2px solid #b04a33;outline-offset:2px}.ds-btn-primary:active{transform:scale(.98)}"
+    },
+    {
+      "name": "Contrôle segmenté",
+      "kind": "nav",
+      "refersTo": "segmented",
+      "description": "Unique style de sélecteur à onglets ; l'onglet de page actif passe en rouge.",
+      "html": "<div class=\"ds-seg\"><button class=\"on\">Matrice</button><button>Réseau</button><button>Frise</button></div>",
+      "css": ".ds-seg{display:inline-flex;padding:2px;border-radius:8px;background:rgba(36,32,28,.05);box-shadow:inset 0 0 0 .5px rgba(36,32,28,.05)}.ds-seg button{height:24px;padding:0 9px;border:0;border-radius:6.5px;background:none;font:500 12.5px -apple-system,'Segoe UI',system-ui,sans-serif;color:#4f4b46;cursor:pointer;transition:background .15s}.ds-seg button:hover{color:#24221f}.ds-seg button:focus-visible{outline:2px solid #b04a33;outline-offset:2px}.ds-seg button.on{background:#fff;color:#b04a33;box-shadow:0 0 0 .5px rgba(36,32,28,.07),0 1px 2px rgba(36,32,28,.10),0 2px 6px -3px rgba(36,32,28,.14)}"
+    },
+    {
+      "name": "Champ de filtre",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Champ sans bordure sur fond d'encre à 5 %, halo rouge au focus.",
+      "html": "<input class=\"ds-input\" placeholder=\"Filtrer les codes\">",
+      "css": ".ds-input{height:28px;padding:0 10px;border:0;border-radius:8px;background:rgba(36,32,28,.05);font:400 13px -apple-system,'Segoe UI',system-ui,sans-serif;color:#24221f}.ds-input::placeholder{color:#69655e}.ds-input:hover{background:rgba(36,32,28,.07)}.ds-input:focus-visible,.ds-input:focus{outline:none;box-shadow:0 0 0 .5px rgba(176,74,51,.45),0 0 0 3px rgba(176,74,51,.10)}"
+    },
+    {
+      "name": "Ligne de code",
+      "kind": "custom",
+      "refersTo": "list-row-selected",
+      "description": "Ligne de l'arbre des codes avec pastille et compteur tabulaire.",
+      "html": "<div class=\"ds-row on\"><i style=\"background:#b06c54\"></i><span>Rapport au travail</span><em>24</em></div>",
+      "css": ".ds-row{display:flex;align-items:center;gap:8px;height:28px;padding:0 8px;border-radius:8px;font:400 13px -apple-system,'Segoe UI',system-ui,sans-serif;color:#24221f;cursor:pointer;width:260px}.ds-row:hover{background:rgba(36,32,28,.045)}.ds-row:focus-visible{outline:2px solid #b04a33;outline-offset:2px}.ds-row:active{background:rgba(36,32,28,.08)}.ds-row.on{background:rgba(176,74,51,.11);font-weight:600}.ds-row i{width:9px;height:9px;border-radius:50%;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.12)}.ds-row em{margin-left:auto;font:500 11.5px -apple-system,system-ui,sans-serif;font-style:normal;font-variant-numeric:tabular-nums;color:#69655e}"
+    },
+    {
+      "name": "Texte de source",
+      "kind": "custom",
+      "refersTo": "page",
+      "description": "Page de lecture en serif avec locuteur, horodatage et passage codé.",
+      "html": "<div class=\"ds-page\"><p><span class=\"ts\">12:04</span> <b class=\"spk\">Claire.</b> Au début je ne voulais pas <span class=\"hl\">parler du travail, c'était trop lourd</span>, et puis ça a changé.</p></div>",
+      "css": ".ds-page{background:#fdfcfa;border-radius:16px;box-shadow:0 0 0 .5px rgba(36,32,28,.09),0 18px 40px -26px rgba(36,32,28,.26);padding:22px 28px;max-width:520px}.ds-page p{margin:0;font:400 16px/1.72 'Source Serif 4','Iowan Old Style',Georgia,serif;color:#2b2926}.ds-page .spk{color:#b04a33;font-weight:600}.ds-page .ts{font:500 11.5px -apple-system,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#69655e;cursor:pointer}.ds-page .ts:hover{color:#b04a33}.ds-page .ts:focus-visible{outline:2px solid #b04a33}.ds-page .ts:active{color:#8f3420}.ds-page .hl{background:rgba(176,108,84,.27);border-radius:3px}"
+    },
+    {
+      "name": "Fenêtre de codage",
+      "kind": "card",
+      "refersTo": "popover",
+      "description": "Fenêtre passagère en verre qui rappelle l'extrait et propose les codes.",
+      "html": "<div class=\"ds-pop\"><div class=\"q\">« parler du travail, c'était trop lourd »</div><div class=\"b\"><button>Rapport au travail</button><button>Charge mentale</button></div></div>",
+      "css": ".ds-pop{width:400px;border-radius:18px;background:rgba(253,252,250,.86);backdrop-filter:blur(36px) saturate(160%);box-shadow:inset 0 .5px 0 rgba(255,255,255,.95),0 0 0 .5px rgba(36,32,28,.10),0 24px 60px -24px rgba(36,32,28,.32),0 2px 6px rgba(36,32,28,.05);overflow:hidden}.ds-pop .q{font:400 14.5px/1.5 'Source Serif 4',Georgia,serif;color:#2b2926;padding:14px 18px 12px;border-bottom:.5px solid rgba(36,32,28,.08)}.ds-pop .b{display:flex;gap:6px;padding:10px 14px}.ds-pop button{height:26px;padding:0 12px;border:0;border-radius:99px;background:rgba(36,32,28,.05);font:500 12px -apple-system,system-ui,sans-serif;color:#24221f;cursor:pointer}.ds-pop button:hover{background:rgba(36,32,28,.08)}.ds-pop button:focus-visible{outline:2px solid #b04a33;outline-offset:2px}.ds-pop button:active{transform:scale(.98)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "La page glosée",
+    "overview": "Glose tient son nom de la glose : la note qu'un lecteur savant écrit dans la marge d'un texte. L'interface reprend cette scène. Au centre, une page de lecture claire, composée en serif, sur laquelle le chercheur travaille longtemps ; autour, une matière de verre discrète (barre d'outils, colonne de gauche, fenêtres passagères) qui porte les outils sans jamais recouvrir le texte. La seule couleur d'identité est le rouge de rubrique, l'encre rouge des manuscrits qui signalait les titres et les repères : elle désigne ce qui est actif, la marque et l'action principale, rien d'autre.\n\nC'est un outil de recherche professionnel, pas un produit grand public : la précision passe avant l'effet, les quantités se lisent à l'encre, les cadres cèdent la place aux filets. Mais la DA ne doit pas devenir fade : contraste d'encre franc, titres en serif et touches de rouge brique restent la signature (décision d'Enzo, 14 décembre 2026).",
+    "keyCharacteristics": [
+      "Une page de papier chaud (#fdfcfa) posée sur une fenêtre grège (#efece6) légèrement grainée.",
+      "Serif Source Serif 4 pour tout ce qui se lit (texte des sources, titres) ; police système pour tout ce qui se manipule.",
+      "Rouge de rubrique (#b04a33) en touches : onglet actif, icônes d'outils, locuteur enquêté, un seul bouton plein par vue.",
+      "Contrôles arrondis en pilule, deux hauteurs (26 et 30 px), grille de 4 px.",
+      "Verre réservé à la navigation et aux fenêtres passagères ; la page elle-même est opaque.",
+      "Trois thèmes cohérents : clair, sombre, contraste élevé (clair ou sombre)."
+    ],
+    "rules": [
+      {
+        "name": "The Rubric Rule",
+        "body": "Le rouge marque ce qui est actif ou principal, jamais une surface : pas de fond rouge sauf l'unique bouton plein d'une vue.",
+        "section": "colors"
+      },
+      {
+        "name": "The Ink Quantity Rule",
+        "body": "Toute quantité (matrice, compteur, barre) s'exprime à l'encre, de 6 % à 62 % mêlée au papier (`--q-ink`, `--q-min`, `--q-max`) ; jamais en terracotta.",
+        "section": "colors"
+      },
+      {
+        "name": "The No Hard-Coded Color Rule",
+        "body": "Aucune couleur en dur dans un composant : passer par les jetons, sinon le thème sombre et le contraste élevé cassent.",
+        "section": "colors"
+      },
+      {
+        "name": "The Glass Is Navigation Rule",
+        "body": "Le verre (flou 36 px, saturation 160 %) est réservé à la barre, à la colonne de gauche et aux fenêtres passagères ; la page et l'inspecteur restent opaques. En contraste élevé, plus de verre ni de grain.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** passer par les jetons (`--ink`, `--rub`, `--line`, `--t-*`, `--r-*`) pour toute couleur, taille ou rayon.",
+      "**Do** composer en Glose Serif tout ce qui se lit et tous les titres ; police système pour les contrôles.",
+      "**Do** garder le rouge de rubrique pour l'actif et le principal : onglet actif, icônes d'outils, locuteur enquêté, un bouton plein par vue.",
+      "**Do** exprimer les quantités à l'encre (6 % à 62 %) avec des chiffres tabulaires.",
+      "**Do** vérifier chaque écran en clair, en sombre et en contraste élevé.",
+      "**Do** montrer à Enzo des captures avant/après avant toute modification d'un choix de DA qu'il a validé."
+    ],
+    "donts": [
+      "**Don't** utiliser #C8553D (rouge du logo) pour du texte d'interface.",
+      "**Don't** remplir de rouge des surfaces, des barres ou des cellules de tableau.",
+      "**Don't** ajouter des cadres dans les cadres : un seul niveau de panneau, des filets à l'intérieur.",
+      "**Don't** introduire une nouvelle taille de texte, un nouveau rayon ou une couleur en dur hors des échelles ci-dessus.",
+      "**Don't** mettre du verre sur la page de lecture ou l'inspecteur.",
+      "**Don't** utiliser Glose Marque ailleurs que dans le nom « Glose. ».",
+      "**Don't** affadir la DA en retirant la couleur : on retire des cadres, pas le contraste ni les touches de rouge."
+    ]
+  }
+}
