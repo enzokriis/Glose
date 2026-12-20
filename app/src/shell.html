@@ -280,7 +280,7 @@ header{overflow:hidden;min-width:0} #app{width:100vw;overflow:hidden} #pname{max
 @media (max-width:1280px){#nav button{padding:4px 9px}}
 .panes{display:flex;height:100%;min-height:0} .pane-doc{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0} .panes.split .pane-doc+.pane-doc{border-left:1px solid var(--line2)}
 .panes.split .docview{font-size:calc(var(--rs) * .93)} .panes.split .para{grid-template-columns:34px minmax(0,1fr) 92px}
-.para{content-visibility:auto;contain-intrinsic-size:auto 64px}
+.para{content-visibility:auto;contain-intrinsic-size:auto 64px} .para.peek{content-visibility:visible} /* peek : lecture.js mesure les vrais paragraphes avant de reprendre la lecture */
 .legend{display:flex;flex-wrap:wrap;gap:4px 10px;padding:6px 22px;border-bottom:1px solid var(--line);background:var(--paper)}
 .lg{border:0;background:none;font-size:11.5px;color:var(--ink2);cursor:pointer;display:flex;gap:5px;align-items:center;padding:1px 4px;border-radius:4px} .lg:hover{background:var(--hover)} .lg i{width:6px;height:12px;border-radius:2px}
 .margin{display:flex;flex-direction:row;gap:8px;align-items:stretch;padding-top:0} .stripes{display:flex;gap:2px;flex:none} .st{width:5px;border-radius:2px} .st.on{cursor:pointer} .st.on:hover{filter:brightness(1.2);width:7px}
