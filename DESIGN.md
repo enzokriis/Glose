@@ -154,7 +154,7 @@ components:
 
 ## Overview
 
-**Creative North Star : « La page glosée »** [proposition, à confirmer par Enzo]
+**Creative North Star : « La page glosée »** (validée par Enzo le 20 décembre 2026)
 
 Glose tient son nom de la glose : la note qu'un lecteur savant écrit dans la marge d'un texte. L'interface reprend cette scène. Au centre, une page de lecture claire, composée en serif, sur laquelle le chercheur travaille longtemps ; autour, une matière de verre discrète (barre d'outils, colonne de gauche, fenêtres passagères) qui porte les outils sans jamais recouvrir le texte. La seule couleur d'identité est le rouge de rubrique, l'encre rouge des manuscrits qui signalait les titres et les repères : elle désigne ce qui est actif, la marque et l'action principale, rien d'autre.
 
