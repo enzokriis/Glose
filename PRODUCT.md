@@ -10,27 +10,27 @@ Interface web (JavaScript sans cadriciel, assemblée en un seul fichier HTML) li
 
 ## Users
 
-**Principal : doctorantes et doctorants en sciences humaines et sociales**, francophones, qui mènent seuls leur analyse qualitative pendant la thèse. [À CONFIRMER : taille de corpus type, par ex. 15 à 60 entretiens, et part de l'audio/vidéo.]
+**Principal : chercheuses et chercheurs en sciences humaines et sociales**, francophones, qui mènent une analyse qualitative sur un corpus d'une cinquantaine d'entretiens, beaucoup en audio, peu en vidéo. Les doctorants sont le premier public visé, mais pas le seul.
 
-Situation : de longues séances de codage sur un ordinateur portable personnel, avec des données d'entretien sensibles qu'ils n'ont pas le droit de confier à un service en ligne. Peu ou pas de formation technique ; beaucoup découvrent l'analyse qualitative assistée par logiciel avec Glose.
+Situation : de longues séances de codage sur un ordinateur portable personnel, avec des données d'entretien sensibles qu'ils n'ont pas le droit de confier à un service en ligne. Beaucoup n'ont pas de formation technique et découvrent l'analyse qualitative assistée par logiciel.
 
-Tâche : transformer des entretiens et des documents en un codage défendable devant un jury (codes définis, traçabilité, citations exactes), puis en chapitres de thèse.
+Tâche : transformer des entretiens et des documents en un codage défendable (codes définis, traçabilité, citations exactes), puis en écrits de recherche : thèse, article, rapport.
 
-Secondaire : la directrice ou le directeur de thèse, qui relit, contre-code un échantillon (fiabilité) et reçoit des exports.
+Secondaire : la direction de thèse ou les collègues, qui relisent, contre-codent un échantillon (fiabilité) et reçoivent des exports.
 
 ## Product Purpose
 
 Glose permet de coder des passages de textes et de transcriptions, de les rattacher à des cas et à des locuteurs, d'interroger le corpus (matrices, co-occurrences, réseau, requêtes, frise, comparaison d'entretiens) et d'en sortir des citations, un livre de codes et des figures prêtes pour la thèse.
 
-Réussir, c'est qu'un doctorant passe de ses transcriptions à des citations correctement référencées dans Word sans perdre de données, sans exposer ses enquêtés et sans devoir apprendre un logiciel professionnel coûteux.
+Réussir, c'est qu'un chercheur passe de ses transcriptions à des citations correctement référencées dans Word sans perdre de données, sans exposer ses enquêtés et sans devoir apprendre un logiciel professionnel coûteux.
 
 ## Positioning
 
-[À CONFIRMER : laquelle de ces affirmations est la principale ?]
+**D'abord : tout reste sur l'ordinateur.** Ni compte, ni serveur, ni mesure d'audience ; la confidentialité (pseudonymisation, sources « ne jamais citer », passages non citables) s'applique à tous les exports de la même façon. C'est la promesse principale de Glose.
 
+Ensuite :
+- Pensé pour le chemin réel d'une recherche qualitative : transcriptions Whisper de Huma-Num ShareDocs avec horodatages et locuteurs, lecteur audio synchronisé, « Citer » vers Word avec note de bas de page, comparaison entre entretiens (confirme, contredit, précise…).
 - Gratuit et libre (CeCILL v2.1), conçu en français pour la recherche SHS francophone.
-- Tout reste sur l'ordinateur : ni compte, ni serveur, ni mesure d'audience ; la confidentialité (pseudonymisation, sources « ne jamais citer », passages non citables) traverse tous les exports.
-- Pensé pour le chemin réel d'une thèse : transcriptions Whisper de Huma-Num ShareDocs avec horodatages et locuteurs, lecteur audio synchronisé, « Citer » vers Word avec note de bas de page, comparaison entre entretiens (confirme, contredit, précise…).
 - Une assistance qui propose sans décider : modèle local sur l'ordinateur, et Claude en option, désactivé par défaut, sur une version filtrée du projet.
 
 ## Operating Context
@@ -43,7 +43,7 @@ Réussir, c'est qu'un doctorant passe de ses transcriptions à des citations cor
 ## Capabilities and Constraints
 
 - Fonctionnalités confirmées : voir le README (sources, codage au clavier avec favoris 1 à 9, cas et attributs, locuteurs et rôles, mémos en marge, dossiers, recherche, analyses, comparer, citer, exports, méthode, confidentialité, assistance locale, Claude).
-- Interface entièrement en français ; vocabulaire propre au domaine : source, passage, code, cas, locuteur, enquêteur/enquêté, mémo, jalon, livre de codes, correspondance. [À CONFIRMER : une version anglaise est-elle envisagée ?]
+- Interface entièrement en français ; vocabulaire propre au domaine : source, passage, code, cas, locuteur, enquêteur/enquêté, mémo, jalon, livre de codes, correspondance. Aucune version anglaise prévue.
 - Budget nul : pas de certificat de signature payant ; l'application Mac n'est pas signée par Apple.
 - Deux types de mises à jour : les correctifs d'interface s'installent dans l'application ; les mises à jour complètes (coquille Electron) obligent à retélécharger, donc on les regroupe.
 - Aucune donnée de projet ne sort de l'ordinateur sans action explicite de l'utilisateur.
@@ -65,12 +65,12 @@ Réussir, c'est qu'un doctorant passe de ses transcriptions à des citations cor
 
 1. **Les données de l'enquêté passent avant tout** : rien ne sort sans action explicite, la confidentialité s'applique partout de la même façon, et aucune action ne doit pouvoir perdre du travail.
 2. **Le chercheur décide** : l'assistance (locale ou Claude) propose et explique, ne code jamais à la place de quelqu'un.
-3. **Défendable devant un jury** : traçabilité (journal, jalons, définitions, fiabilité) et citations exactes avant les effets.
-4. **Apprendre en faisant** : un doctorant sans formation doit pouvoir coder son premier entretien sans lire le manuel.
+3. **Défendable devant un jury ou des pairs** : traçabilité (journal, jalons, définitions, fiabilité) et citations exactes avant les effets.
+4. **Apprendre en faisant** : un chercheur sans formation doit pouvoir coder son premier entretien sans lire le manuel.
 5. **Améliorer l'existant** : on consolide l'application actuelle plutôt que d'ajouter de nouveaux pans.
 
 ## Accessibility & Inclusion
 
 - Mode contraste élevé disponible (réglage, désactivé par défaut) ; thème clair et sombre.
 - Codage possible au clavier ; « mouvement réduit » respecté.
-- Objectif de lisibilité pendant de longues séances de lecture : contrastes du texte au moins AA. [À CONFIRMER : y a-t-il des besoins connus, par ex. dyslexie, lecteurs d'écran ?]
+- Objectif de lisibilité pendant de longues séances de lecture : contrastes du texte au moins AA (WCAG 2.1). Aucun besoin particulier connu chez les utilisateurs actuels.
