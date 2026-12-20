@@ -56,11 +56,22 @@ s'effacer devant lui, répondre tout de suite et ne jamais distraire pendant le 
 - On anime ce qui change et seulement quand ça change :
   - **un menu naît du point cliqué** (`transform-origin` au point du clic ; la fenêtre de codage grandit
     depuis la sélection) ;
-  - **la pastille d'un sélecteur glisse** vers le nouvel onglet (sélecteurs segmentés, `finition.js`) ;
+  - **la pastille d'un sélecteur glisse** vers le nouveau choix, et **tous les sélecteurs à pastille glissent
+    de la même façon** (règle d'Enzo, 20 décembre 2026) : 190 ms, même courbe, horizontal ou vertical,
+    aspect d'arrivée pris en route, aucun fondu des libellés. C'est un composant commun de `finition.js` :
+    tout conteneur de boutons dont un seul est choisi (`.on`, `aria-selected`, `aria-pressed`,
+    `aria-checked`) et se distingue par son fond ou son ombre glisse d'office ; un nouveau sélecteur n'a
+    rien à déclarer, il suffit de suivre ce schéma. Exclure explicitement ce qui n'est pas un choix unique :
+    interrupteurs indépendants (`.tgl`), nuancier (`.swatches`), ou `data-noglide` sur le conteneur ;
   - **un retour d'action reste sur place** : « Copier » devient « Copiée » dans le bouton (fondu flou,
     `copiedSwap`), plutôt que seulement une notification ailleurs ;
   - **un bouton qui lance un travail long devient sa barre de progression** (`btnProgress`) : il se
     désactive, se remplit et ne peut plus être cliqué deux fois.
+- L'application doit **faire ressentir sa fluidité** : un changement d'état visible (choix, ouverture, apparition)
+  passe par un mouvement court plutôt que par un saut, dans les limites ci-dessus (rien sur le texte des sources).
+- Une animation se vérifie **à l'image près sur le vrai composant** (images figées ou vidéo ralentie, en clair
+  et en sombre) : vérifier qu'elle se lance ne suffit pas (leçon de la 4.2.0, où la pastille s'effaçait au lieu
+  de glisser parce qu'un fondu CSS du bouton la masquait).
 - Toute animation se coupe quand Réglages › Animations est sur « Non » ou que le système demande moins
   de mouvement : tester `motionOK()` en JavaScript, prévoir `:root.nomotion` en CSS.
 

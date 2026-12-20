@@ -244,6 +244,8 @@ Pilules de verre discrètes. 26 px de haut (36 px pour la version grande), fond 
 ### Contrôle segmenté
 Un seul style pour tous les sélecteurs à onglets : rail d'encre à 5 % (rayon 8 px, 2 px de marge intérieure), segment actif blanc levé (rayon 6,5 px, 24 px de haut). Sur un onglet de page, le texte et l'icône actifs passent en rouge de rubrique.
 
+**Tous les sélecteurs à pastille glissent, et tous de la même façon** (règle d'Enzo, décembre 2026 : l'application doit faire ressentir sa fluidité). Quand on change de choix, la pastille va de l'ancien au nouveau en 190 ms (`cubic-bezier(.2,.7,.2,1)`), à l'horizontale ou à la verticale, en prenant en route l'aspect d'arrivée (« Traitée » passe au vert) ; les libellés ne font aucun fondu. C'est un composant commun (`app/src/finition.js`, « la pastille des sélecteurs glisse ») : un conteneur de boutons dont un seul est choisi (classe `.on`, ou `aria-selected` / `aria-pressed` / `aria-checked`) et se distingue par son fond ou son ombre glisse d'office, sans rien déclarer. Exceptions explicites : interrupteurs indépendants (`.tgl`), nuancier (`.swatches`), et tout conteneur marqué `data-noglide`. Coupé quand les animations le sont.
+
 ### Navigation principale
 Pilules de 28 px dans un rail arrondi ; l'onglet actif est un segment blanc levé, texte encre.
 
@@ -266,7 +268,7 @@ Verre clair (rgba(253,252,250,.86)), rayon 18 px, 400 px de large, ombre « flot
 Serif de lecture ; locuteur enquêté en rouge de rubrique, enquêteur en gris ; horodatages en micro tabulaire, cliquables (rouge au survol) ; passages codés teintés de la couleur du code.
 
 ### Focus et mouvement
-Focus visible : contour 2 px rouge de rubrique, décalé de 2 px (bleu #0b4fb3 en contraste élevé). Transitions de 100 à 200 ms ; toutes coupées si le système demande de réduire les animations.
+Focus visible : contour 2 px rouge de rubrique, décalé de 2 px (bleu #0b4fb3 en contraste élevé). Transitions de 100 à 200 ms ; toutes coupées si le système demande de réduire les animations. Une animation se vérifie à l'image près sur le vrai composant (vidéo ralentie ou images figées), pas seulement en constatant qu'elle se lance.
 
 ## Do's and Don'ts
 

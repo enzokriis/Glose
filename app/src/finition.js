@@ -29,54 +29,83 @@ const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
   };
 }
 
-/* ---------- 2. la pastille des sélecteurs glisse ----------
-   Les sélecteurs sont souvent redessinés au clic : on relève la pastille avant, on retrouve le
-   sélecteur après (même identifiant, ou même rang parmi ceux de sa classe), et une pastille
-   fantôme fait le trajet sous les libellés. */
-const GLIDE_SEL = ['#nav', '.dstf', '.ltabs', '.pop-tabs', '.tabs2', '.seg3', '.seg'];
+/* ---------- 2. la pastille des sélecteurs glisse (composant commun) ----------
+   Règle (design/REGLES-INTERFACE.md, « sélecteurs à pastille ») : TOUT sélecteur dont l'élément choisi porte
+   une pastille fait glisser cette pastille vers le nouveau choix, de la même façon partout. Aucune liste à
+   tenir : est un sélecteur à pastille tout conteneur dont les boutons enfants directs ont exactement un
+   bouton « on » (classe .on, ou aria-selected / aria-pressed / aria-checked="true") dont le fond ou l'ombre
+   le distingue de ses voisins. Un nouveau sélecteur l'a donc d'office. Pour s'en exclure (interrupteurs
+   indépendants, nuancier…) : data-noglide sur le conteneur.
+   Déroulé : au clic (souris ou clavier), on relève la pastille sur l'ancien choix ; le sélecteur est souvent
+   redessiné, on le retrouve après (même identifiant, ou même rang parmi ceux de même classe) ; une pastille
+   fantôme fait le trajet sous les libellés, horizontal ou vertical, en GLIDE_MS ; les boutons ne font aucun
+   fondu pendant ce temps ; à l'arrivée la vraie pastille reprend sa place sans transition. */
+const GLIDE_MS = 190, GLIDE_EASE = 'cubic-bezier(.2,.7,.2,1)';
+const isOnBtn = k => k.classList.contains('on') || ['aria-selected', 'aria-pressed', 'aria-checked'].some(a => k.getAttribute(a) === 'true');
+const glideKids = g => [...g.children].filter(k => k.tagName === 'BUTTON' || /^(tab|radio)$/.test(k.getAttribute('role') || ''));
+const glideOn = g => { const on = glideKids(g).filter(isOnBtn); return on.length === 1 ? on[0] : null; };
+const glideLook = e => { const cs = getComputedStyle(e); return { bg: cs.backgroundColor, sh: cs.boxShadow, rad: cs.borderRadius }; };
+// un sélecteur à pastille : plusieurs boutons, un seul choisi, et ce choix se voit par son fond ou son ombre
+function glideGroup(b) {
+  const g = b?.parentElement; if (!g || g.closest('[data-noglide]') || g.classList.contains('swatches')) return null;
+  const kids = glideKids(g); if (kids.length < 2 || !kids.includes(b) || kids.some(k => k.classList.contains('tgl'))) return null;
+  const from = glideOn(g); if (!from) return null;
+  const off = kids.find(k => k !== from), lf = glideLook(from), lo = glideLook(off);
+  const seen = c => c && c !== 'none' && c !== 'rgba(0, 0, 0, 0)' && c !== 'transparent';
+  if (!(seen(lf.bg) && lf.bg !== lo.bg) && !(seen(lf.sh) && lf.sh !== lo.sh)) return null;
+  return { g, from, look: lf };
+}
 const glideKey = g => {
   if (g.id) return '#' + g.id;
-  const c = GLIDE_SEL.find(s => s[0] === '.' && g.classList.contains(s.slice(1)));
-  return c ? [c, $$(c).indexOf(g)] : null;
+  const sel = g.tagName.toLowerCase() + [...g.classList].filter(c => c !== 'gliding' && c !== 'glide-rel').map(c => '.' + CSS.escape(c)).join('');
+  return [sel, $$(sel).indexOf(g)];
 };
 const glideFind = k => !k ? null : typeof k === 'string' ? $(k) : $$(k[0])[k[1]] || null;
 let glideFrom = null;
+const glideNote = b => {
+  const x = glideGroup(b); if (!x || x.from === b) return null;
+  return { key: glideKey(x.g), fromEl: x.from, r: x.from.getBoundingClientRect(), ...x.look };
+};
 document.addEventListener('pointerdown', e => {
   glideFrom = null;
   if (e.button !== 0 || !motionOK()) return;
-  const b = e.target.closest?.('button'), g = b?.parentElement;
-  if (!g || !GLIDE_SEL.some(s => g.matches(s))) return;
-  const from = $(':scope > button.on', g); if (!from || from === b) return;
-  // l'aspect de la pastille se relève ici, sur l'ancien onglet : le nouveau est encore en pleine transition
-  // de fond (#nav : transition .18s) et donnerait une pastille presque transparente
-  const cs = getComputedStyle(from);
-  glideFrom = { key: glideKey(g), r: from.getBoundingClientRect(), bg: cs.backgroundColor, sh: cs.boxShadow, rad: cs.borderRadius };
+  glideFrom = glideNote(e.target.closest?.('button,[role=tab],[role=radio]'));
 }, true);
-document.addEventListener('click', () => {
-  const s = glideFrom; glideFrom = null; if (!s) return;
-  requestAnimationFrame(() => glideRun(s));
+document.addEventListener('click', e => {
+  // clic au clavier (Entrée, Espace) : pas de pointerdown, on relève ici, avant les gestionnaires de l'application
+  let s = glideFrom; glideFrom = null;
+  if (!s && e.detail === 0 && motionOK()) s = glideNote(e.target.closest?.('button,[role=tab],[role=radio]'));
+  if (s) requestAnimationFrame(() => glideRun(s));
 }, true);
 function glideRun(s) {
-  const g = glideFind(s.key); const to = g && $(':scope > button.on', g); if (!to) return;
+  const g = glideFind(s.key); const to = g && glideOn(g); if (!to) return;
+  if (s.fromEl.isConnected && s.fromEl !== to && isOnBtn(s.fromEl)) return; // interrupteurs : l'ancien est resté choisi
   const tr = to.getBoundingClientRect(); if (!tr.width || (Math.abs(tr.left - s.r.left) < 1 && Math.abs(tr.top - s.r.top) < 1)) return;
-  if (Math.abs(tr.top - s.r.top) > tr.height) return; // passé à la ligne : pas de trajet en diagonale
+  const horiz = Math.abs(tr.top - s.r.top) < tr.height / 2, vert = Math.abs(tr.left - s.r.left) < tr.width / 2;
+  if (!horiz && !vert) return; // passé à la ligne : pas de trajet en diagonale
   const gr = g.getBoundingClientRect();
   const ghost = document.createElement('i'); ghost.className = 'glide'; ghost.setAttribute('aria-hidden', 'true');
   Object.assign(ghost.style, {
-    left: (tr.left - gr.left - g.clientLeft) + 'px', top: (tr.top - gr.top - g.clientTop) + 'px', width: tr.width + 'px', height: tr.height + 'px',
+    left: (tr.left - gr.left - g.clientLeft + g.scrollLeft) + 'px', top: (tr.top - gr.top - g.clientTop + g.scrollTop) + 'px', width: tr.width + 'px', height: tr.height + 'px',
     borderRadius: s.rad, background: s.bg, boxShadow: s.sh
   });
-  // pendant le trajet, aucun fondu des onglets eux-mêmes : seule la pastille fantôme bouge
-  g.classList.add('gliding'); to.classList.add('glide-to'); g.prepend(ghost);
+  if (getComputedStyle(g).position === 'static') g.classList.add('glide-rel');
+  // transitions coupées d'abord : l'aspect final du nouveau choix se lit alors sans fondu (pastille d'une autre
+  // couleur, comme « Traitée » en vert) ; la pastille fantôme passe d'un aspect à l'autre en route
+  g.classList.add('gliding'); const end1 = glideLook(to);
+  // au repos, la fantôme a l'aspect d'arrivée : si la fin de l'animation précède d'une image son retrait, rien ne clignote
+  Object.assign(ghost.style, { background: end1.bg, boxShadow: end1.sh });
+  to.classList.add('glide-to'); g.prepend(ghost);
   let done = false;
   const end = () => {
     if (done) return; done = true;
     to.classList.remove('glide-to'); void to.offsetWidth; // la vraie pastille revient d'un coup, sans transition
-    ghost.remove(); requestAnimationFrame(() => g.classList.remove('gliding'));
+    ghost.remove(); requestAnimationFrame(() => g.classList.remove('gliding', 'glide-rel'));
   };
-  const a = ghost.animate([{ transform: `translateX(${s.r.left - tr.left}px)`, width: s.r.width + 'px' }, { transform: 'none', width: tr.width + 'px' }],
-    { duration: 190, easing: 'cubic-bezier(.2,.7,.2,1)' });
-  a.onfinish = a.oncancel = end; setTimeout(end, 400);
+  const a = ghost.animate([
+    { transform: `translate(${s.r.left - tr.left}px,${s.r.top - tr.top}px)`, width: s.r.width + 'px', height: s.r.height + 'px', background: s.bg, boxShadow: s.sh },
+    { transform: 'none', width: tr.width + 'px', height: tr.height + 'px', background: end1.bg, boxShadow: end1.sh }], { duration: GLIDE_MS, easing: GLIDE_EASE, fill: 'forwards' });
+  a.onfinish = a.oncancel = end; setTimeout(end, GLIDE_MS + 250);
 }
 
 /* ---------- 3. « Copiée » sur place ----------

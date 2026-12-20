@@ -1,5 +1,14 @@
 # Journal des versions
 
+## 4.2.2
+
+Correctif d’interface, installé dans Glose sans rien retélécharger.
+
+- Toutes les pastilles glissent de la même façon : statut de la source, outils d’analyse, sous-onglets de Comparer et menu des Réglages s’y ajoutent
+- Marge : l’étiquette d’un code proposé ne s’affiche plus au mauvais endroit après un redimensionnement, ni par-dessus la fenêtre de codage ; modifier la note d’une correspondance met aussi la source à jour
+- Fenêtre de codage : le surlignage « en attente » suit l’étendue choisie (paragraphe, phrase ou tour de parole) ; un en-tête « Favoris et récents » quand des favoris occupent les touches 1 à 9
+- Mode sombre : les avertissements et la pastille des mémos prennent un ocre plus lisible sur le fond sombre
+
 ## 4.2.1
 
 Correctif d’interface, installé dans Glose sans rien retélécharger.

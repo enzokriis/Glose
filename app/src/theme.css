@@ -729,10 +729,10 @@
 @keyframes gOrig{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
 
 /* sélecteurs : la pastille fantôme glisse sous les libellés pendant 190 ms */
-:root .gliding{position:relative}
-:root .gliding>button{position:relative;z-index:1;transition:none!important}
+:root .gliding.glide-rel{position:relative}
+:root .gliding>:not(i.glide){position:relative;z-index:1;transition:none!important}
 :root .gliding>i.glide{position:absolute;z-index:0;pointer-events:none;margin:0}
-:root .gliding>button.on.glide-to{background:transparent!important;box-shadow:none!important}
+:root .gliding>.glide-to{background:transparent!important;box-shadow:none!important}
 
 /* « Copiée » sur place */
 :root .btn.copied{gap:5px}
@@ -827,6 +827,6 @@
 :root .dstrow button.on:not(.okb){background:var(--fill2);border-color:var(--line2);color:var(--ink);font-weight:600}
 
 /* F31 · thème sombre : contrastes (texte 4,5:1 au moins) */
-:root.dark{--mute:#a8a29a;--danger:#ea9580}
+:root.dark{--mute:#a8a29a;--danger:#ea9580;--warn:#d9a441} /* --warn hérité du clair (#a86a1c) : 2,9:1 sur le papier sombre */
 :root.dark .ditem.on .cnt,:root.dark :is(.dstf,.ltabs,.tabs2,.seg3) button span{color:var(--ink2)!important}
-:root.dark .mpill{color:#d9a441}
+:root.dark .mpill{color:var(--warn)}
