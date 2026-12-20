@@ -181,7 +181,9 @@ await b.close();})();"""
     with tempfile.NamedTemporaryFile('w', suffix='.json', delete=False) as f:
         json.dump(travaux, f)
     js = os.path.join(tempfile.gettempdir(), 'glose-rasteriser.js'); open(js, 'w').write(script)
-    subprocess.run(['node', js, f.name], check=True)
+    # le script temporaire est hors du dépôt : on lui indique le Playwright du projet (e2e/node_modules, « npm install » dans e2e)
+    env = dict(os.environ, NODE_PATH=os.pathsep.join(p for p in (os.path.join(RACINE, 'e2e', 'node_modules'), os.environ.get('NODE_PATH', '')) if p))
+    subprocess.run(['node', js, f.name], check=True, env=env)
 
 
 def ecrire_icns(chemin, images):
