@@ -11,7 +11,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 
-const VERSION = '4.2.0';
+const VERSION = '4.2.1';
 function bridgeDir() {
   if (process.env.GLOSE_BRIDGE) return process.env.GLOSE_BRIDGE;
   const h = os.homedir();

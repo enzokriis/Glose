@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 4.2.1
+
+Correctif d’interface, installé dans Glose sans rien retélécharger.
+
+- Barre du haut et sélecteurs (Codage, Recherche, Analyses…, onglets des volets, fenêtre de codage) : la pastille glisse vraiment jusqu’à l’onglet choisi. Elle s’effaçait puis réapparaissait, parce que son aspect était relevé sur le nouvel onglet en plein fondu ; il l’est désormais sur l’ancien, et les onglets ne font plus de fondu pendant le trajet
+
 ## 4.2.0
 
 Mise à jour complète, publiée le 20 décembre 2026. Depuis la 4.1.5, elle s’installe à la main une dernière fois : les versions complètes suivantes se téléchargeront et se vérifieront toutes seules. Elle reprend tout ce qu’ont fait essayer les préversions 4.1.90 à 4.1.95 (voir leurs rubriques), avec les retouches ci-dessous. Vos projets et vos codages ne changent pas.

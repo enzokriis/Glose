@@ -204,11 +204,13 @@ const dlgOk = async win => { await win.waitForSelector('#dlg [data-dok], #dlg [d
   const nw1 = await news('3.8', null, '70-nouveautes'); log('depuis la 3.8 : ' + JSON.stringify(nw1));
   assert(nw1.shown && nw1.news && nw1.title.includes('4.2') && nw1.cards === 4 && nw1.past && nw1.again === false, 'nouveautés depuis la 3.8 : la 4.2 en cartes, les versions précédentes repliées');
   const nw2 = await news('3.9', '3.9.1', '72-nouveautes-corrective'); log('depuis la 3.9.1 : ' + JSON.stringify(nw2));
-  assert(nw2.shown && nw2.cards === 4 && nw2.items === 54 && nw2.h5[0] === 'Aussi dans la 4.2' && nw2.h5.includes('4.0 · Une nouvelle allure') && nw2.past, 'nouveautés depuis la 3.9.1 : la 4.2 en cartes et sa liste, de la 4.1.5 à la 4.0 repliées');
+  assert(nw2.shown && nw2.cards === 4 && nw2.items === 55 && nw2.h5[0] === 'Aussi dans la 4.2' && nw2.h5.includes('4.0 · Une nouvelle allure') && nw2.past, 'nouveautés depuis la 3.9.1 : la 4.2 en cartes et sa liste, de la 4.1.5 à la 4.0 repliées');
   const nw2b = await news('4.0', '4.0.0', '73-nouveautes-401'); log('depuis la 4.0.0 : ' + JSON.stringify(nw2b));
-  assert(nw2b.shown && nw2b.cards === 4 && nw2b.items === 44 && nw2b.title.includes('4.2') && nw2b.h5.some(h => h.startsWith('4.0.1')) && !nw2b.h5.some(h => h.startsWith('4.0 ')), 'nouveautés depuis la 4.0.0 : la 4.2 en cartes, puis les 4.1.5 à 4.0.1');
+  assert(nw2b.shown && nw2b.cards === 4 && nw2b.items === 45 && nw2b.title.includes('4.2') && nw2b.h5.some(h => h.startsWith('4.0.1')) && !nw2b.h5.some(h => h.startsWith('4.0 ')), 'nouveautés depuis la 4.0.0 : la 4.2 en cartes, puis les 4.1.5 à 4.0.1');
   const nw2c = await news('4.1', '4.1.5'); log('depuis la 4.1.5 : ' + JSON.stringify(nw2c));
-  assert(nw2c.shown && nw2c.cards === 4 && nw2c.items === 9 && nw2c.h5.length === 1 && !nw2c.past && nw2c.go === 1, 'nouveautés depuis la 4.1.5 (version publiée) : la 4.2 seule, en cartes et sa liste');
+  assert(nw2c.shown && nw2c.cards === 4 && nw2c.items === 10 && nw2c.h5.length === 2 && nw2c.h5[1].startsWith('Et dans la 4.2.1') && !nw2c.past && nw2c.go === 1, 'nouveautés depuis la 4.1.5 (version publiée) : la 4.2 en cartes et sa liste, puis la 4.2.1');
+  const nw2e = await news('4.2', '4.2.0'); log('depuis la 4.2.0 : ' + JSON.stringify(nw2e));
+  assert(nw2e.shown && nw2e.title.includes('4.2.1') && nw2e.items === 1 && !nw2e.past, 'nouveautés depuis la 4.2.0 : la retouche 4.2.1 seule');
   const nw2d = await news('4.1', '4.1.95'); log('depuis la préversion 4.1.95 : ' + JSON.stringify(nw2d));
   assert(nw2d.shown && nw2d.cards === 4 && nw2d.title.includes('4.2'), 'nouveautés depuis la préversion 4.1.95 : la 4.2 aussi');
   const nw3 = await news('3.6', null, '71-nouveautes-sautees'); log('depuis la 3.6 : ' + JSON.stringify(nw3));
