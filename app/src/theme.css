@@ -182,7 +182,7 @@
 :root .ltabs{margin:12px 12px 8px;align-items:center}
 :root .ltabs .icon{flex:none;margin-left:4px;width:24px;height:24px}
 :root .ctools{display:flex;gap:2px;align-items:center;padding:0 10px 6px 12px}
-:root .ctools .filter{margin:0;flex:1}
+:root .ctools .filter{margin:0;flex:1;min-width:0;width:0}
 :root .cnode{height:28px;margin:0 8px;padding-right:8px!important;border-radius:var(--r-sm);gap:8px}
 :root .cnode:hover{background:var(--hover)}
 :root .cnode.on,:root .cnode.sel{background:var(--sel)}
@@ -537,7 +537,6 @@
 :root #modal .mbox,:root #dlg .dbox,:root #pop[style*="block"],:root #palette[style*="flex"] > *{animation:gIn var(--d-2) var(--e-out)}
 :root .ctxmenu,:root .findbar{animation:gMenu var(--d-1) var(--e-out)}
 :root .legpop{animation:g4pop var(--d-2) var(--e-out)}
-:root .cnode.enter{animation:gSlide var(--d-2) var(--e-out) both}
 /* coder : le surligneur passe ligne après ligne (durée et décalage posés par flashRange), puis la bande se dépose */
 :root .ptext span.justcoded{animation:gInk var(--ink-d,.32s) var(--ink-e,linear) var(--ink-t,0s) both;background-color:transparent!important;box-shadow:none!important;
   background-image:linear-gradient(color-mix(in srgb,var(--fl,var(--hc,var(--ink))) 23%,transparent),color-mix(in srgb,var(--fl,var(--hc,var(--ink))) 23%,transparent)),linear-gradient(var(--fl,var(--hc,var(--ink))),var(--fl,var(--hc,var(--ink))));
@@ -744,6 +743,16 @@
 :root .btn.prog .progt{position:relative}
 :root .btn.wait{opacity:.45;pointer-events:none}
 :root.nomotion .btn.prog::before{transition:none}
+
+/* rien ne saute : listes qui se réarrangent (finition.js, flipAvant) et sections qui se déplient (plier) */
+:root .flip-rel{position:relative}
+:root .flip-pli{position:absolute;z-index:0;overflow:hidden;pointer-events:none}
+:root .pliant{overflow:clip!important}
+:root .flip-open{overflow:visible!important}
+/* <details> : le contenu se déplie au lieu d'apparaître d'un coup (pas les menus « ⋯ », qui flottent) */
+:root:not(.nomotion) details:not(.cmore){interpolate-size:allow-keywords}
+:root:not(.nomotion) details:not(.cmore)::details-content{height:0;overflow:clip;opacity:0;transition:height var(--d-2) var(--e-out),opacity var(--d-2) var(--e-out),content-visibility var(--d-2) allow-discrete}
+:root:not(.nomotion) details[open]:not(.cmore)::details-content{height:auto;opacity:1}
 
 /* ───────── critique Impeccable du 20 décembre 2026 (voir DESIGN.md) ─────────
    Chaque règle répond à un constat (F…) du rapport ; jetons seulement, sauf dans les jetons sombres. */

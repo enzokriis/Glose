@@ -1,5 +1,13 @@
 # Journal des versions
 
+## 4.2.3
+
+Correctif d’interface, installé dans Glose sans rien retélécharger.
+
+- Dépliages en douceur : sous-codes, dossiers, sections de l’inspecteur, sources dans la recherche et blocs repliables s’ouvrent et se referment en glissant
+- Plus de sauts : quand une liste change (statut d’une source, code replié, source repliée dans la recherche), les lignes glissent à leur place, et la liste garde sa position au lieu de remonter tout en haut
+- Arbre des codes : les boutons « Tout replier » et « Tout déplier », qui débordaient du volet, sont de nouveau visibles
+
 ## 4.2.2
 
 Correctif d’interface, installé dans Glose sans rien retélécharger.

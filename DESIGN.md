@@ -268,7 +268,7 @@ Verre clair (rgba(253,252,250,.86)), rayon 18 px, 400 px de large, ombre « flot
 Serif de lecture ; locuteur enquêté en rouge de rubrique, enquêteur en gris ; horodatages en micro tabulaire, cliquables (rouge au survol) ; passages codés teintés de la couleur du code.
 
 ### Focus et mouvement
-Focus visible : contour 2 px rouge de rubrique, décalé de 2 px (bleu #0b4fb3 en contraste élevé). Transitions de 100 à 200 ms ; toutes coupées si le système demande de réduire les animations. Une animation se vérifie à l'image près sur le vrai composant (vidéo ralentie ou images figées), pas seulement en constatant qu'elle se lance.
+Focus visible : contour 2 px rouge de rubrique, décalé de 2 px (bleu #0b4fb3 en contraste élevé). Transitions de 100 à 200 ms ; toutes coupées si le système demande de réduire les animations. Une animation se vérifie à l'image près sur le vrai composant (vidéo ralentie ou images figées), pas seulement en constatant qu'elle se lance. Rien ne saute : une liste redessinée fait glisser ses lignes (160 ms, sans cascade), une section repliable se déplie en hauteur, la position de défilement est gardée (voir design/REGLES-INTERFACE.md).
 
 ## Do's and Don'ts
 
