@@ -730,7 +730,7 @@
 
 /* sélecteurs : la pastille fantôme glisse sous les libellés pendant 190 ms */
 :root .gliding{position:relative}
-:root .gliding>button{position:relative;z-index:1}
+:root .gliding>button{position:relative;z-index:1;transition:none!important}
 :root .gliding>i.glide{position:absolute;z-index:0;pointer-events:none;margin:0}
 :root .gliding>button.on.glide-to{background:transparent!important;box-shadow:none!important}
 

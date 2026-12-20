@@ -47,7 +47,10 @@ document.addEventListener('pointerdown', e => {
   const b = e.target.closest?.('button'), g = b?.parentElement;
   if (!g || !GLIDE_SEL.some(s => g.matches(s))) return;
   const from = $(':scope > button.on', g); if (!from || from === b) return;
-  glideFrom = { key: glideKey(g), r: from.getBoundingClientRect() };
+  // l'aspect de la pastille se relève ici, sur l'ancien onglet : le nouveau est encore en pleine transition
+  // de fond (#nav : transition .18s) et donnerait une pastille presque transparente
+  const cs = getComputedStyle(from);
+  glideFrom = { key: glideKey(g), r: from.getBoundingClientRect(), bg: cs.backgroundColor, sh: cs.boxShadow, rad: cs.borderRadius };
 }, true);
 document.addEventListener('click', () => {
   const s = glideFrom; glideFrom = null; if (!s) return;
@@ -57,14 +60,20 @@ function glideRun(s) {
   const g = glideFind(s.key); const to = g && $(':scope > button.on', g); if (!to) return;
   const tr = to.getBoundingClientRect(); if (!tr.width || (Math.abs(tr.left - s.r.left) < 1 && Math.abs(tr.top - s.r.top) < 1)) return;
   if (Math.abs(tr.top - s.r.top) > tr.height) return; // passé à la ligne : pas de trajet en diagonale
-  const cs = getComputedStyle(to), gr = g.getBoundingClientRect();
+  const gr = g.getBoundingClientRect();
   const ghost = document.createElement('i'); ghost.className = 'glide'; ghost.setAttribute('aria-hidden', 'true');
   Object.assign(ghost.style, {
     left: (tr.left - gr.left - g.clientLeft) + 'px', top: (tr.top - gr.top - g.clientTop) + 'px', width: tr.width + 'px', height: tr.height + 'px',
-    borderRadius: cs.borderRadius, background: cs.backgroundColor, boxShadow: cs.boxShadow
+    borderRadius: s.rad, background: s.bg, boxShadow: s.sh
   });
+  // pendant le trajet, aucun fondu des onglets eux-mêmes : seule la pastille fantôme bouge
   g.classList.add('gliding'); to.classList.add('glide-to'); g.prepend(ghost);
-  const end = () => { ghost.remove(); g.classList.remove('gliding'); to.classList.remove('glide-to'); };
+  let done = false;
+  const end = () => {
+    if (done) return; done = true;
+    to.classList.remove('glide-to'); void to.offsetWidth; // la vraie pastille revient d'un coup, sans transition
+    ghost.remove(); requestAnimationFrame(() => g.classList.remove('gliding'));
+  };
   const a = ghost.animate([{ transform: `translateX(${s.r.left - tr.left}px)`, width: s.r.width + 'px' }, { transform: 'none', width: tr.width + 'px' }],
     { duration: 190, easing: 'cubic-bezier(.2,.7,.2,1)' });
   a.onfinish = a.oncancel = end; setTimeout(end, 400);
