@@ -10,7 +10,7 @@ function renderLeft() {
   const order = [...(P.attributes.find(a => a.id === 'a_type')?.options || []), 'Sans type'];
   const gkeys = [...groups.keys()].sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99) || collator.compare(a, b));
   const refCount = new Map(); for (const r of P.refs) if (!r.orphan) refCount.set(r.docId, (refCount.get(r.docId) || 0) + 1);
-  const docsHtml = srcModeFolders() ? foldersHtml(docs, refCount) : gkeys.map(g => `<div class="grp">${esc(g)} <span>${groups.get(g).length}</span></div>` + groups.get(g).sort((a, b) => collator.compare(a.name, b.name)).map(d => ditemHtml(d, refCount)).join('')).join('');
+  const docsHtml = srcModeFolders() ? foldersHtml(docs, refCount) : gkeys.map(g => `<div class="grp">${esc(g)} <span>${groups.get(g).length}</span></div>` + groups.get(g).sort((a, b) => collator.compare(a.name, b.name)).map(d => ditemHtml(d, refCount, 0, '', g)).join('')).join('');
   const tab = UI.leftTab;
   let body = '';
   if (tab === 'codes') {
@@ -208,13 +208,13 @@ function renderDocInspector(R, d) {
   R.innerHTML = `
     <div class="ihead"><span class="eyebrow">Source</span><input class="title-in" id="docName" value="${esc(d.name)}">
       <div class="dstrow">${[['', 'À traiter'], ['wip', WIPI + ' En cours'], ['done', '✓ Traitée']].map(([k, l]) => `<button class="${(d.status || '') === k ? 'on' : ''}${k === 'done' ? ' okb' : ''}" data-dstset="${k}">${l}</button>`).join('')}</div>${folderLineHtml(d)}</div>
-    <div class="isec"><h4>Attributs <button class="lnk" data-act="attrs">gérer…</button></h4>
+    <div class="isec"><h4>Attributs <button class="lnk" data-act="attrs">Gérer…</button></h4>
       <div class="attrs">${P.attributes.map(a => `<label><span>${esc(a.name)}</span>${attrInput(a, d.attrs?.[a.id])}</label>`).join('')}
         <label><span>Zotero</span><span class="zrow"><input id="docKey" placeholder="clé de citation (citekey)" value="${esc(d.citekey || '')}">${d.citekey ? `<a class="lnk" href="zotero://select/items/@${encodeURIComponent(d.citekey)}" title="Ouvrir dans Zotero (Better BibTeX)">↗</a>` : ''}</span></label></div></div>
     <div class="isec"><h4>Cas rattachés à toute la source</h4>
       <div class="chips">${d.caseIds.map(id => caseById(id) ? `<span class="kpill" data-case="${id}">◆ ${esc(caseById(id).name)} <button class="x" data-unlinkdoc="${id}">×</button></span>` : '').join('') || '<span class="muted small">aucun</span>'}</div>
-      ${P.cases.items.length ? `<select id="docAddCase">${optList(caseOpts, '', '＋ rattacher un cas…')}</select>` : '<p class="muted small">Créez des cas dans l’onglet Cas.</p>'}</div>
-    ${spk.length ? `<div class="isec"><h4>Locuteurs <span class="muted">${spk.length}</span> <button class="lnk" data-act="speakers">attribuer…</button> <button class="lnk" data-act="redetect">redétecter</button></h4>
+      ${P.cases.items.length ? `<select id="docAddCase">${optList(caseOpts, '', '＋ Rattacher un cas…')}</select>` : '<p class="muted small">Créez des cas dans l’onglet Cas.</p>'}</div>
+    ${spk.length ? `<div class="isec"><h4>Locuteurs <span class="muted">${spk.length}</span> <button class="lnk" data-act="speakers">Attribuer…</button> <button class="lnk" data-act="redetect">Redétecter</button></h4>
       <div class="spk-list">${spk.map(([lab, s]) => `<div class="spk-b"><div class="spk-n" title="${esc(lab)}">${esc(lab)}<button class="x spk-x" data-spkdel="${esc(lab)}" title="Retirer ce locuteur : ses paragraphes ne sont plus traités comme des tours de parole (le texte n’est pas modifié)" aria-label="Retirer ${esc(lab)}">×</button></div>
         <div class="spk-g"><label>Rôle<select data-spkrole="${esc(lab)}">${optList(Object.entries(ROLES).filter(([k]) => k), s.role)}</select></label>
         <label>Cas<select data-spkcase="${esc(lab)}">${optList(allCases, s.caseId, '—')}</select></label>
@@ -352,7 +352,7 @@ function renderCaseInspector(R, k) {
   const byCode = new Map(); for (const r of inCase) byCode.set(r.codeId, (byCode.get(r.codeId) || 0) + 1);
   const memos = memosLinkedTo('case', k.id);
   R.innerHTML = `<div class="ihead"><span class="eyebrow">Cas · ${esc(t?.name || '')}</span><input class="title-in" id="caseName" value="${esc(k.name)}"></div>
-    <div class="isec"><h4>Attributs <button class="lnk" data-act="casetypes">gérer…</button></h4>
+    <div class="isec"><h4>Attributs <button class="lnk" data-act="casetypes">Gérer…</button></h4>
       <div class="attrs">${(t?.attrs || []).map(a => `<label><span>${esc(a.name)}</span>${attrInput(a, k.attrs?.[a.id], 'kattr')}</label>`).join('') || '<p class="muted small">Ce type de cas n’a pas encore d’attributs.</p>'}
       <label><span>Type</span><select id="caseType">${optList(P.cases.types.map(x => [x.id, x.name]), k.typeId)}</select></label></div></div>
     <div class="isec"><h4>Mémo</h4><textarea id="caseMemo" rows="3">${esc(k.memo || '')}</textarea>

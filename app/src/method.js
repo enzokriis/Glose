@@ -41,7 +41,7 @@ function journalView() {
   if (cur) html += '</div>';
   const nn = P.journal.filter(j => j.kind === 'note').length;
   return `<p class="anadesc">La trace datée des décisions de codage (créations, fusions, redéfinitions, imports…) et vos notes réflexives : la matière du chapitre méthodologique.</p>
-    <div class="jadd2"><textarea id="jNote" rows="2" placeholder="Une décision, un doute, un changement d’orientation… (⌘↵ pour ajouter)"></textarea><button class="btn primary sm" id="jAdd">Ajouter</button></div>
+    <div class="jadd2"><textarea id="jNote" rows="2" placeholder="Une décision, un doute, un changement d’orientation… (${/Mac/i.test(navigator.platform) ? '⌘' : 'Ctrl+'}↵ pour ajouter)"></textarea><button class="btn primary sm" id="jAdd">Ajouter</button></div>
     <div class="jtool"><div class="seg">${[['all', `Tout <span>${P.journal.length}</span>`], ['note', `Mes notes <span>${nn}</span>`], ['auto', `Événements <span>${P.journal.length - nn}</span>`]].map(([k, l]) => `<button data-jf="${k}" class="${f === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       <div class="cfilter">${SV('<circle cx="10.8" cy="10.8" r="6.3"/><path d="M15.4 15.4l4.6 4.6"/>')}<input id="jq" placeholder="Chercher dans le journal…" value="${esc(UI.method.jq || '')}"></div><span class="grow"></span><button class="btn sm" id="jMd">Exporter (Markdown)</button>
       <select id="jFilter" hidden>${optList([['all', 'tout'], ['note', 'mes notes'], ['auto', 'événements automatiques']], f)}</select></div>

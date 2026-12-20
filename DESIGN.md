@@ -24,6 +24,7 @@ colors:
   paper-dark: "#232220"
   window-dark: "#1b1a18"
   ink-dark: "#ece8e1"
+  mute-dark: "#a8a29a"
   focus-contrast: "#0b4fb3"
 typography:
   page-title:
@@ -67,7 +68,7 @@ typography:
     fontWeight: 500
     fontFeature: '"tnum"'
   wordmark:
-    fontFamily: "Glose Marque (Newsreader italic), Glose Serif, Georgia, serif"
+    fontFamily: "Glose Marque (Fraunces italic), Glose Serif, Georgia, serif"
     fontSize: "23px"
     fontWeight: 640
     lineHeight: 1
@@ -177,7 +178,8 @@ Une palette d'encre et de papier, presque monochrome, réchauffée par un seul r
 
 ### Secondary
 - **Ocre de surlignage** (rgba(212,161,63,.30)) : résultats de recherche (`mark`), éléments en attente, flash de repérage.
-- **Vert d'état** (#4f8f5a) et **ambre d'alerte** (#a86a1c) : uniquement pour l'état d'enregistrement et les avertissements.
+- **Bleu d'information** : liens et informations (règle de `design/REGLES-INTERFACE.md`).
+- **Vert d'état** (#4f8f5a) et **ambre d'alerte** (#a86a1c) : uniquement pour l'état d'enregistrement et les avertissements. Le disque vert veut dire « enregistré », l'anneau ambre « en cours » : la forme double la couleur.
 
 ### Neutral
 - **Encre** (#24221f) : titres, texte d'interface, quantités.
@@ -198,7 +200,7 @@ Les codes portent leurs propres teintes, tirées d'une palette de 50 couleurs no
 
 **Lecture et titres :** Glose Serif, c'est-à-dire Source Serif 4 embarquée (OFL), avec axe de taille optique ; repli Iowan Old Style, Georgia. Une serif de lecture longue, sérieuse sans être austère.
 **Interface :** police du système (SF Pro sur Mac, Segoe UI Variable sur Windows), pour que les contrôles se sentent natifs.
-**Marque :** Glose Marque (Newsreader italique), uniquement pour le nom « Glose. », dont le point est en rouge de rubrique.
+**Marque :** Glose Marque (Fraunces italique), uniquement pour le nom « Glose. », dont le point est en rouge de rubrique.
 
 ### Hierarchy
 - **Titre de page** (600, 26 px, interligne 1,15, approche −0,015 em, opsz 48) : en-tête des vues Analyses, Méthode, Exports.
@@ -216,7 +218,7 @@ Les codes portent leurs propres teintes, tirées d'une palette de 50 couleurs no
 - Fenêtre à trois colonnes : gauche 270 px (sources et codes), centre fluide (la page), droite 340 px (inspecteur) ; barre d'outils de 56 px sans bordure, qui sert aussi de zone de déplacement de la fenêtre.
 - Les colonnes flottent avec 12 px de marge sur la fenêtre ; la page centrale a ses coins arrondis (16 px).
 - Grille de 4 px ; lignes de liste de 28 à 30 px ; marges intérieures de 8 à 18 px.
-- Sous 1360 px de large, le statut ne garde que sa pastille et les onglets se resserrent.
+- Sous 1360 px de large, les colonnes passent à 250 et 316 px, le statut garde son mot (sans l'heure) et les onglets se resserrent. Quand la page fait moins de 760 px, le texte n'est plus justifié (pas de lézardes).
 
 ## Elevation & Depth
 
@@ -251,8 +253,14 @@ Fond d'encre à 5 %, sans bordure, rayon 8 px, 28 px de haut ; focus : halo roug
 ### Lignes de liste (sources, codes)
 30 px (28 pour l'arbre des codes), rayon 8 px ; survol encre à 4,5 % ; sélection teintée de rouge à 11 % et texte en 600. Chaque code a sa pastille de 9 px.
 
+### Gloses de marge (composant signature)
+À droite du texte, chaque passage codé porte le nom de son code en Source Serif 4 italique, précédé d'un trait de la couleur du code : la page se lit comme une édition annotée. Un code ne se reconnaît jamais à sa seule couleur.
+
+### Accueils Analyses et Exports
+Une table des matières, pas une grille de cartes : filet au-dessus de chaque outil, titre en serif 17 px, icône en rouge de rubrique sans tuile, description en 12 px.
+
 ### Fenêtre de codage (composant signature)
-Verre clair (rgba(253,252,250,.86)), rayon 18 px, 400 px de large, ombre « flotter », apparition en 140 ms (léger glissement vers le haut). L'extrait sélectionné y est rappelé en serif 14,5 px.
+Verre clair (rgba(253,252,250,.86)), rayon 18 px, 400 px de large, ombre « flotter », apparition en 140 ms (léger glissement vers le haut). L'extrait sélectionné y est rappelé en serif 14,5 px et reste teinté sur la page tant que la fenêtre est ouverte ; un en-tête indique que les numéros 1 à 9 suivent les codes récents.
 
 ### Texte de source (composant signature)
 Serif de lecture ; locuteur enquêté en rouge de rubrique, enquêteur en gris ; horodatages en micro tabulaire, cliquables (rouge au survol) ; passages codés teintés de la couleur du code.
