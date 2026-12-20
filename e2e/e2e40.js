@@ -93,14 +93,16 @@ let ok = 0, ko = 0; const T = (c, m, x) => { if (c) { ok++; console.log('✓ ' +
   // 10. Analyses › Comparer : relier ou redessiner garde l'endroit où l'on lisait ; changer le type d'une correspondance met la pastille à jour
   const cmp = await win.evaluate(async () => {
     const rows = []; for (const d of P.documents) paras(d).forEach(q => { if (q.end - q.start > 80) rows.push({ docId: d.id, start: q.start, end: q.end }); });
-    const fresh = []; for (let k = 0; k < 8; k++) { const a = rows[k], b = rows.findLast(r => r.docId !== a.docId); if (b) fresh.push(createLink(a, b, 'confirme', '')); }
+    const fresh = []; try {
+    for (let k = 0; k < 8; k++) { const a = rows[k], b = rows.findLast(r => r.docId !== a.docId); if (b) fresh.push(createLink(a, b, 'confirme', '')); }
     setView('ana'); A.tab = 'cmp'; A.cmp.sub = 'links'; A.cmp.type = ''; renderAnalyses(); await new Promise(r => setTimeout(r, 200));
     const pane = () => document.querySelector('#center .pane'); pane().scrollTop = 400; const top0 = pane().scrollTop;
     renderAnalyses(); const top1 = pane().scrollTop;
     const id = fresh[0]; document.querySelector(`#center [data-xlopen="${id}"]`).click(); await new Promise(r => setTimeout(r, 200));
     document.querySelector('#right [data-xlset="contredit"]').click(); await new Promise(r => setTimeout(r, 200));
     const lab = document.querySelector(`#center [data-xlopen="${id}"]`)?.innerText.replace(/\s+/g, ' ').trim();
-    for (const x of fresh) deleteLink(x); setView('code'); return { top0, top1, lab };
+    return { top0, top1, lab };
+    } finally { for (const x of fresh) deleteLink(x); setView('code'); }
   });
   T(cmp.top0 > 0 && cmp.top1 === cmp.top0, 'Comparer : redessiner la page garde la position de lecture', cmp);
   T(/contredit/.test(cmp.lab || ''), 'Comparer : changer le type d’une correspondance met sa pastille à jour', cmp);

@@ -820,6 +820,8 @@ function iaSugTip(b, out, e) {
     // la page défile ou change sous l'étiquette : elle disparaît
     addEventListener('scroll', () => { t.hidden = true; t._for = null; }, true);
   }
+  // le pointeur glisse le long de la même bande : on ne fait que suivre sa hauteur, sans remesurer l'étiquette
+  if (t._for === b && e?.type === 'mousemove' && t._geo) { const g = t._geo; t.style.top = Math.round(Math.max(4, Math.min(Math.max(g.top, Math.min(e.clientY - g.h / 2, g.bottom - g.h)), innerHeight - g.h - 4))) + 'px'; return; }
   if (t._for !== b) { t._for = b; t.textContent = b.dataset.label || ''; t.style.setProperty('--c', getComputedStyle(b).getPropertyValue('--c')); }
   const box = (b.closest('.pane') || b.closest('#center') || document.body).getBoundingClientRect(), r = b.getBoundingClientRect();
   const room = Math.floor(Math.min(box.right, innerWidth) - r.right - 12 - 8);
@@ -830,6 +832,7 @@ function iaSugTip(b, out, e) {
   // toujours entière dans la fenêtre, même quand la place manque des deux côtés ou en bas
   t.style.left = Math.round(Math.max(4, Math.min(flip ? r.left - 12 - w : r.right + 12, innerWidth - w - 4))) + 'px';
   t.style.top = Math.round(Math.max(4, Math.min(Math.max(r.top, Math.min(y, r.bottom - h)), innerHeight - h - 4))) + 'px';
+  t._geo = { top: r.top, bottom: r.bottom, h };
 }
 const iaMarginSoon = debounce(iaMarginPaint, 400);
 { const rv = renderViewer; renderViewer = function () { const r = rv.apply(this, arguments); if (iaMarges() && iaReady()) iaMarginSoon(); return r; }; }

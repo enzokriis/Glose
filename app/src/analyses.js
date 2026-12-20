@@ -476,7 +476,7 @@ if (!A.tab || A.tab === 'matrix') A.tab = localStorage.getItem('glose:anaLast') 
     const echoAt = oldEcho ? oldEcho.offsetTop : null, keep = same ? old.scrollTop : null;
     ra.apply(this, arguments);
     const pane = $('.pane', C); if (pane) pane._ana = A.tab;   // propriété, pas attribut : le HTML de la page reste le même
-    const back = () => { if (!pane || !keep) return; const e = echoAt != null && $('.echosug', pane); pane.scrollTop = keep + (e ? e.offsetTop - echoAt : 0); };
+    const back = () => { if (!pane || keep == null) return; const e = echoAt != null && $('.echosug', pane); pane.scrollTop = keep + (e ? e.offsetTop - echoAt : 0); };
     const head = $('.panehead', C); if (!head) return back();
     head.className = 'panehead anahead';
     head.innerHTML = `<button class="crumb" data-atab="home" title="Toutes les analyses">${SV('<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>')}<span>Analyses</span></button>
