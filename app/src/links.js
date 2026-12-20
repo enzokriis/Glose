@@ -62,7 +62,7 @@ function renderLinkInspector(R) {
     <div class="isec"><div class="btnrow"><button class="btn sm" id="xlSide">Voir côte à côte</button><button class="btn sm danger" id="xlDel">Supprimer le lien</button></div></div>`;
   // le type ou la note changent aussi ce qu'affiche la vue derrière : la source (bandes) ou les analyses (pastille, ✎)
   const behind = () => { if (UI.view === 'code') rerenderViewerKeep(); else if (UI.view === 'ana') renderAnalyses(); };
-  $$('[data-xlset]', R).forEach(btn => btn.onclick = () => { pushUndo(); l.type = btn.dataset.xlset; touch(); renderInspector(); behind(); });
+  $$('[data-xlset]', R).forEach(btn => btn.onclick = () => { if (l.type === btn.dataset.xlset) return; pushUndo(); l.type = btn.dataset.xlset; touch(); renderInspector(); behind(); });
   $('#xlEdit', R).onchange = e => { l.note = e.target.value.trim(); touch(); if (UI.view === 'ana') renderAnalyses(); };
   $('#xlDel', R).onclick = () => deleteLink(l.id);
   $('#xlSide', R).onclick = () => { if (!a || !b) return; UI.docId = a.docId; UI.docId2 = b.docId !== a.docId ? b.docId : null; UI.view = 'code'; renderAll(); };

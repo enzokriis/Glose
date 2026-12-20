@@ -471,8 +471,8 @@ if (!A.tab || A.tab === 'matrix') A.tab = localStorage.getItem('glose:anaLast') 
     try { localStorage.setItem('glose:anaLast', A.tab); } catch { }
     // redessiner le même outil (relier, écarter, « Voir 8 de plus », changer un réglage…) garde l'endroit où l'on lisait :
     // seul un changement d'outil ramène en haut
-    // quand une liste du dessus grandit (une correspondance de plus au-dessus des échos), on garde les échos sous les yeux
-    const old = $('.pane', C), same = !!old && old._ana === A.tab, oldEcho = same && $('.echosug', old);
+    // quand une liste du dessus grandit (une correspondance de plus au-dessus des échos) alors qu'on lit les échos, on les garde sous les yeux
+    const old = $('.pane', C), same = !!old && old._ana === A.tab, oldEcho = same && $('.echosug', old) && $('.echosug', old).getBoundingClientRect().top < old.getBoundingClientRect().bottom && $('.echosug', old);
     const echoAt = oldEcho ? oldEcho.offsetTop : null, keep = same ? old.scrollTop : null;
     ra.apply(this, arguments);
     const pane = $('.pane', C); if (pane) pane._ana = A.tab;   // propriété, pas attribut : le HTML de la page reste le même

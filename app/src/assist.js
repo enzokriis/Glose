@@ -799,8 +799,9 @@ function iaMarginPaint() {
       b.dataset.label = c.name + ' ?'; b.title = `Pourrait relever de « ${c.name} » — cliquer pour coder`; b.setAttribute('aria-label', b.title);
       if (lab) b.innerHTML = `<i style="background:${c.color}"></i>${esc(c.name)} ?`;
       // l'étiquette du survol flotte au-dessus de la page, à hauteur du pointeur (voir iaSugTip)
-      if (!lab) { b.onmouseenter = b.onmousemove = b.onfocus = e => iaSugTip(b, false, e); b.onmouseleave = b.onblur = () => iaSugTip(b, true); }
-      b.onclick = e => { e.stopPropagation(); iaSugTip(b, true); selectOffsets(m.s, m.e, d.id); const sel = getSelection(); const rect = sel.rangeCount ? sel.getRangeAt(0).getBoundingClientRect() : b.getBoundingClientRect(); openCodePopover({ docId: d.id, start: m.s, end: m.e, rect }); };
+      // après un clic, la fenêtre de codage est ouverte : plus d'étiquette tant que le pointeur n'a pas quitté la bande
+      if (!lab) { b.onmouseenter = b.onmousemove = b.onfocus = e => { if (!b._quiet) iaSugTip(b, false, e); }; b.onmouseleave = b.onblur = () => { b._quiet = false; iaSugTip(b, true); }; }
+      b.onclick = e => { e.stopPropagation(); b._quiet = true; iaSugTip(b, true); selectOffsets(m.s, m.e, d.id); const sel = getSelection(); const rect = sel.rangeCount ? sel.getRangeAt(0).getBoundingClientRect() : b.getBoundingClientRect(); openCodePopover({ docId: d.id, start: m.s, end: m.e, rect }); };
       if (lab) { const x = $('.mextra', mg) || mg; x.prepend(b); }
       else { const st = $('.stripes', mg); if (st) st.after(b); else mg.prepend(b); }
     }
@@ -826,8 +827,9 @@ function iaSugTip(b, out, e) {
   t.style.maxWidth = Math.max(Math.min(flip ? back : room, 240), 60) + 'px'; t.hidden = false;
   const w = t.offsetWidth, h = t.offsetHeight;
   const y = e && e.type !== 'focus' && e.clientY ? e.clientY - h / 2 : r.top;
-  t.style.left = Math.round(flip ? r.left - 12 - w : r.right + 12) + 'px';
-  t.style.top = Math.round(Math.max(r.top, Math.min(y, r.bottom - h), 4)) + 'px';
+  // toujours entière dans la fenêtre, même quand la place manque des deux côtés ou en bas
+  t.style.left = Math.round(Math.max(4, Math.min(flip ? r.left - 12 - w : r.right + 12, innerWidth - w - 4))) + 'px';
+  t.style.top = Math.round(Math.max(4, Math.min(Math.max(r.top, Math.min(y, r.bottom - h)), innerHeight - h - 4))) + 'px';
 }
 const iaMarginSoon = debounce(iaMarginPaint, 400);
 { const rv = renderViewer; renderViewer = function () { const r = rv.apply(this, arguments); if (iaMarges() && iaReady()) iaMarginSoon(); return r; }; }
