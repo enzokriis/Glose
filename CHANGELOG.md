@@ -1,5 +1,20 @@
 # Journal des versions
 
+## 4.1.95
+
+Sixième et dernière préversion de la 4.2.0 : icône définitive et dernières retouches. Version complète (enveloppe au niveau 8, celle de la 4.2.0).
+
+### Pour vous
+
+- Icône : une plaque crème « papier », qu’on distingue des icônes blanches voisines dans le Dock
+- Claude Desktop : l’extension Glose s’installe de nouveau (elle était refusée par les dernières versions de Claude Desktop), et Glose propose une fois de la mettre à jour quand elle date d’une version précédente
+- Codage : après une longue sélection, la fenêtre de codage reste entière à l’écran, sans couvrir le lecteur audio
+
+### Détail
+
+- Extension pour Claude : invite « comparer-entretiens » conforme au format MCPB ; icônes de 16 à 512 px ; l’extension note sa version (extension.json) au démarrage
+- Point de « Glose. » au rouge de l’icône (sauf en contraste élevé) ; icône d’onglet pour la version web
+
 ## 4.1.94
 
 Cinquième préversion de la 4.2.0 : vos projets sont protégés avant chaque changement de version, et la copie hors de l’ordinateur entre dans le menu Fichier. Version complète (nouvelle enveloppe, celle de la 4.2.0).

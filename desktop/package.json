@@ -1,6 +1,6 @@
 {
   "name": "glose",
-  "version": "4.1.94",
+  "version": "4.1.95",
   "description": "Glose — analyse qualitative de données textuelles",
   "main": "main.js",
   "keywords": [],
@@ -17,5 +17,5 @@
   },
   "productName": "Glose",
   "private": true,
-  "gloseShell": 7
+  "gloseShell": 8
 }

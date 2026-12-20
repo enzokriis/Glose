@@ -23,7 +23,7 @@ RACINE = os.path.dirname(os.path.dirname(ICI))
 G = json.load(open(os.path.join(ICI, 'glyphe-G-fraunces.json')))
 
 ENCRE, ROUGE, OCRE, BLEU = '#1E1C19', '#C8553D', '#E0A100', '#2F6690'
-CREME_HAUT, CREME_BAS, LISERE = '#FCF8F1', '#EFE6D7', '#CDBFAA'
+CREME_HAUT, CREME_BAS, LISERE = '#F4EADA', '#E6D8C1', '#C4B393'   # « papier » (Enzo, 17 déc. 2026) : le crème précédent se lisait comme du blanc dans le Dock
 
 
 def plaque(x0, y0, s):
@@ -33,49 +33,6 @@ def plaque(x0, y0, s):
             f'V{y0+s-r:.1f} C{x0+s},{y0+s-k:.1f} {x0+s-k:.1f},{y0+s} {x0+s-r:.1f},{y0+s} '
             f'H{x0+r:.1f} C{x0+k:.1f},{y0+s} {x0},{y0+s-k:.1f} {x0},{y0+s-r:.1f} '
             f'V{y0+r:.1f} C{x0},{y0+k:.1f} {x0+k:.1f},{y0} {x0+r:.1f},{y0}Z')
-
-
-def motifs(x0, y0, S, petit=False, filets=False, grille=None):
-    """Place le G et la bande dans un carré (x0, y0, S). Renvoie (chemin du G, transformation, segments de bande).
-
-    - hauteur de capitale du G : 58 % du carré (l'ancien logo : environ 46 %)
-    - centrage optique : moyenne du centre de la boîte et du centre de masse (le G italique penche)
-    - la bande : trois segments rouge, ocre, bleu, de la hauteur du G, bouts arrondis
-    """
-    H = S * 0.58
-    s = H / G['cap']
-    b0, _, b2, _ = G['b']
-    gw = (b2 - b0) * s
-    sw = S * (0.075 if petit else 0.062)
-    gap = S * (0.07 if petit else 0.06)
-    total = gw + gap + sw
-    aire_g, aire_b = gw * H * 0.42, sw * H
-    masse = ((G['cx'] - b0) * s * aire_g + (gw + gap + sw / 2) * aire_b) / (aire_g + aire_b)
-    cx = 0.5 * (total / 2) + 0.5 * masse
-    gauche = x0 + S / 2 - cx
-    base = y0 + S / 2 + H / 2 - S * 0.012
-    transfo = f'translate({gauche - b0*s:.2f},{base:.2f}) scale({s:.5f},{-s:.5f})'
-    bx, haut, seg = gauche + gw + gap, base - H, H / 3
-    if grille:
-        # petites tailles : la bande tombe pile sur les pixels (largeur entière, bords et changements de couleur
-        # alignés), sinon elle devient une traînée floue ; grille = taille finale en pixels
-        u = 1024 / grille; cale = lambda v: round(v / u) * u
-        sw = max(1, round(sw / u)) * u; bx = cale(bx); haut = cale(haut); base_b = cale(base); seg = (base_b - haut) / 3
-    else:
-        base_b = base
-    r = sw / 2
-    k = r * 0.5523
-    # segment du haut (bout arrondi en haut), du milieu (droit), du bas (bout arrondi en bas). Option filets : un filet
-    # couleur de plaque entre les segments ; essayé et écarté (avec le relief, la bande devenait un thermomètre)
-    e = S * 0.007 if filets and not petit else -0.5
-    y1, y2, y3 = haut + seg, haut + 2 * seg, base_b
-    if grille: y1, y2 = cale(y1), cale(y2)
-    haut_d = (f'M{bx:.2f},{y1-e:.2f} V{haut+r:.2f} C{bx:.2f},{haut+r-k:.2f} {bx+r-k:.2f},{haut:.2f} {bx+r:.2f},{haut:.2f} '
-              f'C{bx+r+k:.2f},{haut:.2f} {bx+sw:.2f},{haut+r-k:.2f} {bx+sw:.2f},{haut+r:.2f} V{y1-e:.2f}Z')
-    milieu_d = f'M{bx:.2f},{y1+e:.2f} H{bx+sw:.2f} V{y2-e:.2f} H{bx:.2f}Z'
-    bas_d = (f'M{bx:.2f},{y2+e:.2f} H{bx+sw:.2f} V{y3-r:.2f} C{bx+sw:.2f},{y3-r+k:.2f} {bx+r+k:.2f},{y3:.2f} {bx+r:.2f},{y3:.2f} '
-             f'C{bx+r-k:.2f},{y3:.2f} {bx:.2f},{y3-r+k:.2f} {bx:.2f},{y3-r:.2f}Z')
-    return transfo, [(haut_d, ROUGE), (milieu_d, OCRE), (bas_d, BLEU)]
 
 
 # Coupes du G, en unités de la police (2000/em) : elles passent aux endroits naturels de la lettre, sous le bec du haut
