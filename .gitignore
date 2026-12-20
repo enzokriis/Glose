@@ -8,3 +8,9 @@ release/
 *.log
 .DS_Store
 desktop/LICENCE
+
+# Impeccable (skill de design pour Claude Code)
+.claude/settings.local.json
+.impeccable/config.local.json
+.impeccable/hook.cache.json
+.claude/skills/impeccable/scripts/bin/
