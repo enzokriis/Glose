@@ -800,7 +800,7 @@ function iaMarginPaint() {
       if (lab) b.innerHTML = `<i style="background:${c.color}"></i>${esc(c.name)} ?`;
       // l'étiquette du survol flotte au-dessus de la page, à hauteur du pointeur (voir iaSugTip)
       // après un clic, la fenêtre de codage est ouverte : plus d'étiquette tant que le pointeur n'a pas quitté la bande
-      if (!lab) { b.onmouseenter = b.onmousemove = b.onfocus = e => { if (!b._quiet) iaSugTip(b, false, e); }; b.onmouseleave = b.onblur = () => { b._quiet = false; iaSugTip(b, true); }; }
+      if (!lab) { b.onmouseenter = b.onmousemove = b.onfocus = e => { if (!b._quiet) iaSugTip(b, false, e); }; b.onmouseleave = () => { b._quiet = false; iaSugTip(b, true); }; b.onblur = () => iaSugTip(b, true); }
       b.onclick = e => { e.stopPropagation(); b._quiet = true; iaSugTip(b, true); selectOffsets(m.s, m.e, d.id); const sel = getSelection(); const rect = sel.rangeCount ? sel.getRangeAt(0).getBoundingClientRect() : b.getBoundingClientRect(); openCodePopover({ docId: d.id, start: m.s, end: m.e, rect }); };
       if (lab) { const x = $('.mextra', mg) || mg; x.prepend(b); }
       else { const st = $('.stripes', mg); if (st) st.after(b); else mg.prepend(b); }
@@ -817,8 +817,9 @@ function iaSugTip(b, out, e) {
   if (!b.isConnected) return;
   if (!t) {
     t = document.createElement('div'); t.id = 'iaSugTip'; t.className = 'iasugtip'; t.setAttribute('aria-hidden', 'true'); t.hidden = true; document.body.appendChild(t);
-    // la page défile ou change sous l'étiquette : elle disparaît
-    addEventListener('scroll', () => { t.hidden = true; t._for = null; }, true);
+    // la page défile ou la fenêtre change de taille sous l'étiquette : elle disparaît (elle sera remesurée au prochain survol)
+    const hide = () => { t.hidden = true; t._for = null; };
+    addEventListener('scroll', hide, true); addEventListener('resize', hide);
   }
   // le pointeur glisse le long de la même bande : on ne fait que suivre sa hauteur, sans remesurer l'étiquette
   if (t._for === b && e?.type === 'mousemove' && t._geo) { const g = t._geo; t.style.top = Math.round(Math.max(4, Math.min(Math.max(g.top, Math.min(e.clientY - g.h / 2, g.bottom - g.h)), innerHeight - g.h - 4))) + 'px'; return; }
