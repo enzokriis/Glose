@@ -16,7 +16,8 @@ const ST_ICO = {
 const ST_TABS = [['general', 'Général'], ['lecture', 'Lecture'], ['codage', 'Codage'], ['ia', 'Assistance locale'], ['claude', 'Claude'], ['projet', 'Projet']];
 const stIco = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ST_ICO[k]}</svg>`;
 const stScope = w => `<span class="stscope ${w}">${w === 'pc' ? 'Sur ' + THIS_PC : 'Dans ce projet'}</span>`;
-const stRow = (title, desc, ctl, extra = '') => `<div class="srow${extra}"><div class="stx"><b>${title}</b>${desc ? `<span>${desc}</span>` : ''}</div><div class="sct">${ctl}</div></div>`;
+// 4.2 : le contrôle de la ligne prend son titre comme nom accessible (lecteurs d'écran), s'il n'en a pas déjà un
+const stRow = (title, desc, ctl, extra = '') => `<div class="srow${extra}"><div class="stx"><b>${title}</b>${desc ? `<span>${desc}</span>` : ''}</div><div class="sct">${String(ctl).replace(/<(input|select)\b(?![^>]*aria-label)/, `<$1 aria-label="${String(title).replace(/<[^>]+>/g, '').replace(/"/g, '&quot;')}"`)}</div></div>`;
 const stSwitch = (id, on, dis) => `<label class="switch acc"><input type="checkbox" id="${id}"${on ? ' checked' : ''}${dis ? ' disabled' : ''}><span></span></label>`;
 const stSeg = (id, opts, v) => `<div class="seg stseg" id="${id}" role="radiogroup">${opts.map(([k, l]) => `<button type="button" role="radio" data-v="${k}" aria-checked="${k === String(v)}" class="${k === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
 const stGroup = (title, scope, rows) => `<section class="sgroup"><div class="sgh"><h3>${title}</h3>${scope ? stScope(scope) : ''}</div><div class="scard">${rows}</div></section>`;
@@ -28,16 +29,18 @@ function stPane(k) {
     case 'general': return stGroup('Apparence', 'pc',
       stRow('Thème', 'Automatique : suit le réglage de ' + (NATIVE?.platform === 'win32' ? 'Windows' : 'macOS') + '.', stSeg('stTheme', [['auto', 'Automatique'], ['light', 'Clair'], ['dark', 'Sombre']], th)) +
       stRow('Contraste', 'Textes plus foncés, contours nets, aucune transparence. «\u00a0Comme le système\u00a0» suit ' + (NATIVE?.platform === 'win32' ? 'les thèmes de contraste de Windows.' : '«\u00a0Augmenter le contraste\u00a0» de macOS.'), stSeg('stContrast', [['normal', 'Standard'], ['high', 'Augmenté'], ['auto', 'Comme le système']], pr.contrast || 'normal')) +
-      stRow('Animations', 'Les transitions et le reflet d’un passage qui vient d’être codé.', stSeg('stAnim', [['auto', 'Comme le système'], ['on', 'Oui'], ['off', 'Non']], pr.anim || 'auto'))) +
+      stRow('Animations', 'Les transitions et le reflet d’un passage qui vient d’être codé.', stSeg('stAnim', [['auto', 'Comme le système'], ['on', 'Oui'], ['off', 'Non']], pr.anim || 'auto')) +
+      stRow('Petites attentions', 'De rares clins d’œil cachés dans l’interface. Ils ne touchent jamais à vos données.', stSwitch('stEgg', pr.attentions !== false))) +
       (NATIVE ? stGroup('Mises à jour', 'pc',
         stRow('Vérifier chaque jour', 'Glose demande seulement à GitHub le numéro de la dernière version ; rien d’autre n’est envoyé.', stSwitch('stUpd', pr.updates !== false)) +
+        (NATIVE.setChannel ? stRow('Recevoir les préversions', 'Essayez les prochaines versions avant leur sortie et signalez ce qui ne va pas. Elles peuvent contenir des défauts : travaillez sur une copie de votre projet, pas sur votre corpus de thèse. Quand la version publiée les rattrape, Glose y revient d’elle-même.', stSwitch('stBeta', false)) : '') +
         stRow('Version installée', `Glose ${esc(NINFO?.version || APP_RELEASE)}${NINFO?.patched ? ` <span class="muted">· correctif installé (application ${esc(NINFO.shellVersion)})</span>` : ''}`, `${NINFO?.patched ? '<button class="btn sm ghost" id="stUpdRevert" title="Retirer le correctif et revenir à la version de l’application">Revenir à l’origine</button>' : ''}<button class="btn sm" id="stUpdNow">Rechercher maintenant</button>`)) : '');
     case 'lecture': return stGroup('Texte des sources', 'pc',
       stRow('Taille du texte', '', `<div class="srange"><input type="range" id="stSize" min="13" max="22" step="0.5" value="${val('readSize', 16.5)}"><output id="stSizeV">${String(val('readSize', 16.5)).replace('.', ',')}</output></div>`) +
       stRow('Largeur de lecture', 'Une ligne de 60 à 80 signes se lit le plus confortablement.', `<div class="srange"><input type="range" id="stWidth" min="560" max="1200" step="20" value="${val('readWidth', 860)}"><output id="stWidthV">${val('readWidth', 860)}</output></div>`) +
       stRow('Texte justifié', 'Avec césure, comme dans un livre.', stSwitch('stJust', !!val('justify', true))) +
       `<div class="sprev" id="stPrev" style="font-size:${val('readSize', 16.5)}px;max-width:${Math.min(val('readWidth', 860), 560)}px;text-align:${val('justify', true) ? 'justify' : 'left'}">Le rappel à l’ordre relève du président de séance, il est décidé dans l’instant. Nous intervenons en amont : nous rappelons les articles du règlement applicables.</div>`) +
-      stGroup('Marge', 'pc', stRow('Passages codés', 'Des bandes de couleur, discrètes, ou le nom des codes en toutes lettres.', stSeg('stMargin', [['stripes', 'Bandes'], ['labels', 'Étiquettes']], val('margin', 'stripes'))));
+      stGroup('Marge', 'pc', stRow('Passages codés', 'Le nom des codes à la hauteur de leur passage, ou des bandes de couleur, plus discrètes. Automatique : les noms quand la fenêtre est assez large.', stSeg('stMargin', [['auto', 'Automatique'], ['labels', 'Étiquettes'], ['stripes', 'Bandes']], ['auto', 'labels'].includes(P?.settings.margin) ? P.settings.margin : 'stripes')));
     case 'codage': return stGroup('Sélection', 'pc',
       stRow('Ajuster au mot entier', 'Une sélection commencée au milieu d’un mot s’étend au mot entier. Maintenir Alt pour s’en dispenser.', stSwitch('stSnap', val('snapWords', true) !== false))) +
       (P ? stGroup('Sources', 'projet',
@@ -52,7 +55,9 @@ function stPane(k) {
       (NATIVE ? stGroup('Extension', 'pc', stRow('Glose pour Claude Desktop', 'À installer une fois dans Claude Desktop.', `<button class="btn sm" data-stgo="aiinst">Installer…</button>`)) : '') : '';
     case 'projet': return P ? stGroup('Enregistrement', 'projet',
         stRow('Copies de sauvegarde', 'Une copie datée du projet, rangée dans « ' + esc(BACKUP_DIR) + ' ».', `<select id="stBk">${optList([[5, 'Toutes les 5 min'], [15, 'Toutes les 15 min'], [30, 'Toutes les 30 min'], [60, 'Toutes les heures']], s.backupMin)}</select>`) +
-        stRow('Sauvegardes', 'Les consulter, en restaurer une.', `<button class="btn sm" data-stgo="backups">Ouvrir…</button>`)) +
+        stRow('Sauvegardes', 'Les consulter, en restaurer une.', `<button class="btn sm" data-stgo="backups">Ouvrir…</button>`) +
+        (copyAvail() ? stRow('Copie hors de ' + THIS_PC, esc(copyStatusText()) + ' Clé USB, disque externe ou dossier ShareDocs (Huma-Num).', `<button class="btn sm" data-stgo="copyout">${copyState().folder ? 'Mettre à jour' : 'Sauvegarder…'}</button>`) +
+          stRow('Rappel chaque semaine', 'Un message discret quand la dernière copie date de plus de sept jours.', stSwitch('stCpRem', copyState().remind !== false)) : '')) +
       (FS.dir?.native ? stGroup('Dossier du projet', '', stRow(esc(P.name), `<span class="stpath">${esc(FS.dir.path)}</span>`, `<button class="btn sm" data-stgo="reveal">Afficher</button>`)) : '') : '';
   }
   return '';
@@ -80,8 +85,11 @@ function stBind(m, k) {
   seg('stTheme', v => { localStorage.setItem('glose:theme', v); applyTheme(); });
   seg('stAnim', v => { savePref('anim', v); applyMotion(); });
   seg('stContrast', v => { savePref('contrast', v); applyContrast(); });
+  chk('stEgg', v => savePref('attentions', v));
   seg('stMargin', v => set('margin', v, true));
   chk('stUpd', v => savePref('updates', v));
+  // canal des mises à jour (4.2) : gardé par l'application, hors des préférences de l'interface
+  if ($('#stBeta', pane)) { NATIVE.getChannel().then(c => { const x = $('#stBeta', pane); if (x) x.checked = c === 'test'; }).catch(() => { }); chk('stBeta', async v => { await NATIVE.setChannel(v ? 'test' : 'stable'); toast(v ? 'Préversions activées : Glose les proposera à la prochaine vérification (Aide › Rechercher des mises à jour)' : 'Préversions coupées : vous gardez la version installée, et recevrez la prochaine version publiée', '', 7000); }); }
   const un = $('#stUpdNow', pane); if (un) un.onclick = () => checkUpdates(true);
   const ur = $('#stUpdRevert', pane); if (ur) ur.onclick = async () => { if (!(await askConfirm('Revenir à la version d’origine ?', `Le correctif ${NINFO.version} sera retiré ; Glose redémarre avec la version ${NINFO.shellVersion} de l’application. Votre projet est enregistré et fermé avant.`, { ok: 'Revenir à l’origine' }))) return; closeModal(); if (P) await closeProject(true); await NATIVE.revertPatch(); };
   const sz = $('#stSize', pane); if (sz) sz.oninput = () => { $('#stSizeV', pane).textContent = String(sz.value).replace('.', ','); prev(); set('readSize', +sz.value, true); };
@@ -90,6 +98,7 @@ function stBind(m, k) {
   chk('stSnap', v => set('snapWords', v));
   chk('stSpk', v => { P.settings.speakers = v; touch(); renderAll(); });
   const oc = $('#stOcr', pane); if (oc) oc.onchange = () => { P.settings.ocrLang = oc.value; touch(); };
+  chk('stCpRem', v => copySetState({ remind: v }));
   const bk = $('#stBk', pane); if (bk) bk.onchange = () => { P.settings.backupMin = +bk.value; touch(); };
   chk('stIa', v => { iaSetPref(v ? 'on' : 'off'); if (v) IA._announce = true; stShow(m, 'ia'); });
   chk('stIaM', v => { localStorage.setItem('glose:iaMarges', v ? '1' : '0'); iaMarginPaint(); });
@@ -102,6 +111,7 @@ function stBind(m, k) {
     else if (g === 'aiprev') { closeModal(); aiPreview(); }
     else if (g === 'aiinst') aiInstall();
     else if (g === 'backups') { closeModal(); showBackups(); }
+    else if (g === 'copyout') { closeModal(); copyOut(); }
     else if (g === 'reveal') NATIVE.showItem(pjoin(FS.dir.path, PROJECT_FILE));
   });
 }

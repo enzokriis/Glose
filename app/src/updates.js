@@ -59,6 +59,8 @@ async function checkUpdates(manual) {
   let info; try { info = await NATIVE.checkUpdate(); } catch (e) { if (manual) toast('Impossible de vérifier les mises à jour : ' + e.message, 'err', 6000); return; }
   const i = await NATIVE.info(); const cur = i.version || APP_RELEASE;
   if (!info?.version || cmpVer(info.version, cur) <= 0) { if (manual) toast(`Glose est à jour (version ${cur})`); return; }
+  // 4.2 : ce correctif a déjà été essayé ici et n'a pas démarré (Glose est revenue d'elle-même à la version d'avant)
+  if (info.failed) { if (manual) toast(`Le correctif ${info.failed} n’a pas pu démarrer sur cet ordinateur : Glose garde la version ${cur}. Aide › Signaler un problème nous aide à le corriger.`, 'err', 9000); return; }
   if (!manual && !updateDue(info, p)) return;
   if (info.patch) savePref('patchShown', Date.now());
   const win = i.platform === 'win32';
@@ -72,7 +74,7 @@ async function checkUpdates(manual) {
     openModal(`Correctif Glose ${info.version}`, `
       <div class="upkind patch"><span class="upk">Correctif</span><span>S’installe en quelques secondes, sans retélécharger l’application (${mo} Mo).</span></div>
       ${head}
-      <p class="small muted">Glose enregistre et ferme votre projet, installe le correctif, puis redémarre : vous rouvrez le projet d’un clic. En cas de problème au démarrage, Glose revient de lui-même à la version actuelle.</p>
+      <p class="small muted">Glose enregistre et ferme votre projet, installe le correctif, puis redémarre : vous rouvrez le projet d’un clic. En cas de problème au démarrage, Glose revient d’elle-même à la version actuelle.</p>
       <div class="btnrow"><button class="btn primary" id="upPatch">Installer et relancer</button>${later}</div>`, m => {
       $('#upPatch', m).onclick = async e => {
         const b = e.currentTarget; b.disabled = true; b.textContent = 'Installation…';
@@ -83,22 +85,172 @@ async function checkUpdates(manual) {
     });
     return;
   }
-  // mise à jour complète : l'application elle-même change, il faut la retélécharger
-  const mo = win ? FULL_MO.win : FULL_MO.mac;
-  const steps = win ? `
+  // mise à jour complète : l'application elle-même change
+  if (info.full?.assisted && NATIVE.fullDownload) return showFullAssisted(info, i, head, later, bindLater);
+  const mo = info.full?.size ? Math.round(info.full.size / 1e6) : win ? FULL_MO.win : FULL_MO.mac;
+  openModal(`Glose ${info.version} est disponible`, `
+    <div class="upkind full"><span class="upk">Version complète</span><span>Cette version modifie l’application elle-même : il faut la retélécharger (environ ${mo} Mo).</span></div>
+    ${head}
+    <div class="box small"><b>Installer</b><ol>${manualSteps(i)}<li>Vos projets, vos réglages et le modèle d’assistance déjà installé ne bougent pas.</li></ol>${win ? '' : '<p class="muted">Si macOS dit « Glose est endommagée », c’est le même blocage : la parade est dans le mode d’emploi, chapitre 2 « Installer l’application ».</p>'}</div>
+    <div class="btnrow"><button class="btn primary" id="upGo">Télécharger</button>${later}</div>`, m => {
+    $('#upGo', m).onclick = () => { NATIVE.openExternal(url); closeModal(); toast('Téléchargement lancé dans votre navigateur', '', 5000); };
+    bindLater(m);
+  });
+}
+/* étapes à la main (téléchargement par le navigateur) : versions sans téléchargement assisté, ou en secours */
+function manualSteps(i) {
+  return i.platform === 'win32' ? `
       <li>Téléchargez l’archive Windows. Avant de l’ouvrir : clic droit sur l’archive › <b>Propriétés</b>, cochez <b>Débloquer</b> en bas si la case est présente, puis OK.</li>
       <li>Quittez Glose. Clic droit sur l’archive › <b>Extraire tout…</b>, choisissez le dossier qui contient déjà le dossier « Glose » et remplacez-le (vos raccourcis continuent de fonctionner).</li>
       <li>Ouvrez Glose. Si Windows affiche « Windows a protégé votre ordinateur » : <b>Informations complémentaires</b> › <b>Exécuter quand même</b>. Cela peut revenir à chaque version complète, tant que Glose n’est pas signée.</li>` : `
       <li>Téléchargez l’archive (${i.arch === 'arm64' ? 'Mac Apple Silicon' : 'Mac Intel'}), puis ouvrez-la d’un double-clic.</li>
       <li>Quittez Glose et glissez la nouvelle Glose dans <b>Applications</b>, en choisissant « Remplacer ».</li>
       <li>Ouvrez Glose. Si macOS la bloque : cliquez <b>Terminé</b>, ouvrez <b>Réglages Système › Confidentialité et sécurité</b>, et en bas cliquez <b>Ouvrir quand même</b> (le mot de passe du Mac est demandé). Cela revient à chaque version complète, tant que Glose n’est pas signée par Apple.</li>`;
+}
+/* 4.2 : version complète téléchargée, vérifiée (empreinte et signature), décompressée dans Téléchargements (ou image disque
+   ouverte, sur Mac) ; ce que Glose a déposé part à la corbeille au premier lancement de la nouvelle version ;
+   l'utilisateur la glisse à la place de l'ancienne. Rien n'est remplacé sans lui. */
+let fullProgressBound = false;
+function showFullAssisted(info, i, head, later, bindLater) {
+  const win = i.platform === 'win32', mo = Math.max(1, Math.round(info.full.size / 1e6));
+  const loc = info.location || {};
+  const browserUrl = (win ? info.url_win : i.arch === 'arm64' ? info.url_arm64 : info.url_x64) || info.page;
   openModal(`Glose ${info.version} est disponible`, `
-    <div class="upkind full"><span class="upk">Version complète</span><span>Cette version modifie l’application elle-même : il faut la retélécharger (environ ${mo} Mo).</span></div>
-    ${head}
-    <div class="box small"><b>Installer</b><ol>${steps}<li>Vos projets, vos réglages et le modèle d’assistance déjà installé ne bougent pas.</li></ol>${win ? '' : '<p class="muted">Si macOS dit « Glose est endommagée », c’est le même blocage : la parade est dans le mode d’emploi, chapitre 2 « Installer l’application ».</p>'}</div>
-    <div class="btnrow"><button class="btn primary" id="upGo">Télécharger</button>${later}</div>`, m => {
-    $('#upGo', m).onclick = () => { NATIVE.openExternal(url); closeModal(); toast('Téléchargement lancé dans votre navigateur', '', 5000); };
+    <div id="upIntro">
+      <div class="upkind full"><span class="upk">Version complète</span><span>${mo} Mo, à installer vous-même en deux minutes. Glose la télécharge et la vérifie pour vous.</span></div>
+      ${head}
+    </div>
+    <div id="upFull">
+      ${!win && info.full.dmg ? '<p class="small">Glose la télécharge depuis GitHub, vérifie qu’elle vient bien de Glose et ouvre sa fenêtre d’installation : vous n’aurez plus qu’à la glisser sur Applications. Rien ne traîne ensuite : Glose efface ce qu’elle a téléchargé dès que la nouvelle version est ouverte.</p>'
+        : `<p class="small">Glose la télécharge depuis GitHub, vérifie qu’elle vient bien de Glose et la range dans <b>Téléchargements</b>. Vous n’aurez plus qu’à la glisser à la place de l’ancienne ; une fois la nouvelle version ouverte, Glose met ce dossier à la corbeille.</p>
+      ${win ? '' : '<p class="small muted">Si macOS demande l’accès au dossier Téléchargements, cliquez <b>Autoriser</b> (sinon, Glose la range dans son propre dossier).</p>'}`}
+      <p class="small muted">Vos projets et vos réglages ne changent pas. Vous pouvez continuer à travailler pendant le téléchargement.</p>
+      <div class="btnrow"><button class="btn primary" id="upFullGo">Télécharger et vérifier</button>${later}</div>
+    </div>`, m => {
     bindLater(m);
+    const box = $('#upFull', m);
+    const intro = $('#upIntro', m);
+    const fail = msg => {
+      setModalTitle('Le téléchargement n’a pas abouti'); if (intro) intro.hidden = false;
+      const bad = /empreinte|signature|taille|gros/.test(msg);
+      box.innerHTML = `<p class="small" role="alert">${bad ? 'Le fichier reçu n’est pas identique à celui publié (coupure ou altération en route).' : esc(msg.charAt(0).toUpperCase() + msg.slice(1)) + '.'} <b>Rien n’a été installé, votre Glose n’a pas changé.</b></p>
+        ${bad ? `<p class="small muted">Détail : ${esc(msg)}.</p>` : ''}
+        <div class="btnrow"><button class="btn primary" id="upFullGo">Réessayer</button><button class="btn" id="upFullBrowser">Télécharger avec le navigateur</button></div>
+        <details class="small"><summary>Installer à la main, avec le navigateur</summary><ol>${manualSteps(i)}</ol></details>`;
+      $('#upFullGo', box).onclick = go;
+      $('#upFullBrowser', box).onclick = () => { NATIVE.openExternal(browserUrl); closeModal(); toast('Téléchargement lancé dans votre navigateur', '', 5000); };
+    };
+    const ready = r => {
+      const cur = r.current || loc;
+      const warnPlace = !win && (cur.translocated || cur.inDownloads) ? `<p class="small warnbox">La Glose que vous utilisez n’est pas dans <b>Applications</b>${cur.translocated ? ' (macOS la fait tourner depuis un emplacement provisoire)' : ''} : glissez la nouvelle directement dans <b>Applications</b>, puis supprimez l’ancienne.</p>` : '';
+      // Mac rangée ailleurs que dans Applications (dossier Applications personnel, autre dossier) : on nomme ce dossier-là
+      const macDir = !win && !cur.translocated && !cur.inDownloads && cur.inApplications === false && cur.parent ? cur.parent : null;
+      const folderName = String(r.folder).split(/[\\/]/).pop();
+      const where = r.where === 'reglages' ? `dans un dossier de Glose (« ${esc(folderName)} »), car l’accès à Téléchargements a été refusé` : `dans Téléchargements › « ${esc(folderName)} »`;
+      setModalTitle(`Glose ${r.version} est prête à installer`); if (intro) intro.hidden = true;
+      // projet ouvert : « Créer un jalon puis quitter » garde l'état du projet avant la mise à jour, jamais effacé
+      const mile = !!P && FS.mode === 'fs', saves = !!P && FS.mode !== 'demo';
+      // fermeture automatique : la fenêtre d'installation passe devant, inutile de revenir dans Glose pour la quitter.
+      // Pas quand Glose tourne hors de l'emplacement habituel : il faut d'abord lire les consignes particulières.
+      const auto = !warnPlace && !macDir;
+      const quitStep = auto ? `<li>Glose ${mile ? 'enregistre le projet, en garde une copie qu’elle n’effacera jamais (jalon)' : saves ? 'enregistre votre travail' : 'se ferme'}${saves ? ', puis se ferme' : ''} d’elle-même dans quelques secondes.</li>`
+        : mile ? '<li>Cliquez <b>Créer un jalon puis quitter</b> : Glose enregistre le projet, en garde une copie qu’elle n’effacera jamais, puis se ferme.</li>'
+        : `<li>Cliquez <b>${saves ? 'Enregistrer et quitter' : 'Quitter Glose'}</b> ci-dessous${saves ? ' : Glose enregistre votre travail puis se ferme' : ''}.</li>`;
+      const AUTO_S = 5;
+      const startAuto = quit => {
+        box.dataset.auto = auto ? '1' : '0';
+        if (!auto) return;
+        const p = document.createElement('p'); p.className = 'small warnbox'; p.id = 'upAuto'; p.setAttribute('role', 'status');
+        p.innerHTML = `${saves ? (mile ? 'Glose crée un jalon, enregistre' : 'Glose enregistre') + ' et se ferme' : 'Glose se ferme'} dans <b>${AUTO_S}</b> s, pour que vous glissiez la nouvelle version. <button class="btn ghost" id="upStay">Ne pas fermer</button>`;
+        box.prepend(p);
+        let n = AUTO_S; const b = p.querySelector('b');
+        const stop = () => { clearInterval(t); p.remove(); };
+        const t = setInterval(async () => {
+          if (!document.body.contains(p)) return clearInterval(t);
+          if (--n > 0) { b.textContent = n; return; }
+          stop();
+          const m = $('#upMile', box); if (m) m.click(); else await quit();
+        }, 1000);
+        p.querySelector('#upStay').onclick = stop;
+        box.querySelectorAll('#upMile, #upQuit').forEach(x => x.addEventListener('click', stop));
+      };
+      const quitBtns = mile ? '<button class="btn primary" id="upMile">Créer un jalon puis quitter</button><button class="btn" id="upQuit">Enregistrer et quitter</button>'
+        : `<button class="btn primary" id="upQuit">${saves ? 'Enregistrer et quitter' : 'Quitter Glose'}</button>`;
+      // enregistrement vérifié avant de fermer : si l'écriture échoue, Glose reste ouverte (closeProject ignore l'échec)
+      const saveOk = async () => {
+        if (!P || FS.mode === 'demo') return true;
+        for (let k = 0; SAVE.saving && k < 50; k++) await new Promise(res => setTimeout(res, 100));
+        if (await save(true)) return true;
+        toast('Enregistrement impossible : Glose reste ouverte. Réessayez, ou téléchargez une sauvegarde avant de quitter.', 'err', 10000); return false;
+      };
+      const bindMile = after => { const b = $('#upMile', box); if (b) b.onclick = async () => {
+        b.disabled = true;
+        try {
+          if (!(await saveOk())) { b.disabled = false; return; }
+          const t0 = SAVE.lastBackup;
+          await backup('jalon-Avant-mise-a-jour-' + String(r.version).replace(/\./g, '-'));
+          if (SAVE.lastBackup === t0) throw new Error('la sauvegarde n’a pas pu être écrite');
+          log(`Jalon créé avant la mise à jour vers Glose ${r.version}.`); await save(true);
+        }
+        catch (e) { b.disabled = false; toast('Jalon impossible : ' + e.message + '. Rien n’a été fermé.', 'err', 8000); return; }
+        await after();
+      }; };
+      if (r.dmg) {   // Mac, image disque : sa fenêtre « glissez sur Applications » est ouverte
+        box.innerHTML = `<p class="small" role="status"><b>Glose ${esc(r.version)} est prête</b>, vérifiée. Sa fenêtre d’installation est ouverte (image disque « ${esc(folderName)} »).</p>
+          ${warnPlace}
+          <ol class="small">
+            ${quitStep}
+            ${macDir ? `<li>Dans la fenêtre « Glose ${esc(r.version)} », glissez Glose dans le dossier où se trouve l’actuelle (<code>${esc(macDir)}</code>) et choisissez <b>Remplacer</b>.</li>` : `<li>Dans la fenêtre « Glose ${esc(r.version)} », glissez Glose sur <b>Applications</b> et choisissez <b>Remplacer</b>.${cur.writable === false ? ' Le Finder demande alors le mot de passe du Mac.' : ''}</li>`}
+            <li>Ouvrez Glose${macDir ? '' : ' depuis Applications'} : c’est la ${esc(r.version)}. Elle éjecte et efface l’image disque d’elle-même peu après.</li>
+          </ol>
+          <div class="btnrow">${quitBtns}<button class="btn" id="upShow">Montrer la fenêtre d’installation</button></div>`;
+        const quit = async () => { if (!(await saveOk())) return; if (P) await closeProject(true); NATIVE.quitApp(); };
+        $('#upQuit', box).onclick = quit; bindMile(quit);
+        $('#upShow', box).onclick = () => NATIVE.fullReveal();
+        startAuto(quit);
+        return;
+      }
+      box.innerHTML = `<p class="small" role="status"><b>Glose ${esc(r.version)} est prête</b>, vérifiée, ${where}. ${win ? 'L’Explorateur' : 'Le Finder'} vient de l’afficher.</p>
+        ${warnPlace}
+        <ol class="small">${win ? `
+          ${quitStep}
+          <li>Glissez le nouveau dossier « Glose » dans le dossier qui contient l’actuel${cur.parent ? ` (<code>${esc(cur.parent)}</code>, que Glose ouvre en quittant)` : ''}. Windows propose de remplacer des fichiers : choisissez <b>Remplacer les fichiers dans la destination</b>.${cur.writable === false ? ' Windows demandera aussi une autorisation d’administrateur : cliquez <b>Continuer</b>.' : ''} Vos raccourcis continuent de fonctionner.</li>
+          <li>Ouvrez Glose : c’est la ${esc(r.version)}.</li>` : `
+          ${quitStep}
+          ${macDir ? `<li>Dans la fenêtre du Finder, glissez la nouvelle Glose dans le dossier où se trouve l’actuelle (<code>${esc(macDir)}</code>) et choisissez <b>Remplacer</b>.</li>
+          <li>Ouvrez Glose depuis ce dossier : c’est la ${esc(r.version)}.</li>` : `<li>Dans la fenêtre du Finder, glissez la nouvelle Glose sur <b>Applications</b>, dans la colonne de gauche, et choisissez <b>Remplacer</b>.${cur.writable === false ? ' Le Finder demande alors le mot de passe du Mac.' : ''}</li>
+          <li>Ouvrez Glose depuis Applications : c’est la ${esc(r.version)}.</li>`}`}
+        </ol>
+        ${r.guide ? `<p class="small muted">Ces étapes sont aussi dans le fichier « ${esc(String(r.guide).split(/[\\/]/).pop())} », à côté de la nouvelle version.</p>` : ''}
+        <div class="btnrow">${quitBtns}<button class="btn" id="upShow">Montrer la nouvelle version</button>${win ? '<button class="btn ghost" id="upShowCur">Montrer l’actuelle</button>' : ''}</div>`;
+      const quit = async () => { if (!(await saveOk())) return; if (P) await closeProject(true); if (win) await NATIVE.appReveal().catch(() => { }); NATIVE.quitApp(); };   // Windows : les deux dossiers ouverts, prêts pour le glisser
+      $('#upQuit', box).onclick = quit; bindMile(quit);
+      $('#upShow', box).onclick = () => NATIVE.fullReveal();
+      if (win) $('#upShowCur', box).onclick = () => NATIVE.appReveal();
+      startAuto(quit);
+    };
+    async function go() {
+      setModalTitle(`Téléchargement de Glose ${info.version}`); if (intro) intro.hidden = true;
+      box.innerHTML = `<p class="small" id="upStep" role="status" aria-live="polite">Téléchargement…</p><div class="prog" role="progressbar" aria-label="Téléchargement de Glose ${esc(info.version)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i style="width:0%"></i></div>
+        <div class="btnrow" style="margin-top:12px"><button class="btn" id="upCancel">Annuler</button></div>`;
+      $('#upCancel', box).onclick = () => NATIVE.fullCancel();
+      try { ready(await NATIVE.fullDownload()); }
+      catch (e) { const msg = String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''); if (/annulé/.test(msg)) { closeModal(); toast('Téléchargement annulé : rien n’a été installé'); } else fail(msg); }
+    }
+    if (!fullProgressBound && NATIVE.onFullProgress) {
+      fullProgressBound = true;
+      NATIVE.onFullProgress(p => {
+        const st = document.getElementById('upStep'), bar = document.querySelector('#upFull .prog'); if (!st) return;
+        if (p.step === 'download') {
+          const pc = p.total ? Math.floor(100 * p.got / p.total) : 0, txt = `${Math.round(p.got / 1e6)} Mo sur ${Math.round(p.total / 1e6)}`;
+          // texte annoncé par les lecteurs d'écran : tous les 10 % seulement
+          if (Math.floor(pc / 10) !== Number(st.dataset.dix ?? -1)) { st.dataset.dix = Math.floor(pc / 10); st.textContent = `Téléchargement… ${pc} %`; }
+          if (bar) { bar.firstElementChild.style.width = pc + '%'; bar.setAttribute('aria-valuenow', pc); bar.setAttribute('aria-valuetext', txt); bar.title = txt; }
+        }
+        else if (p.step === 'extract') { st.textContent = info.full?.dmg ? 'Fichier vérifié. Ouverture de la fenêtre d’installation…' : 'Fichier vérifié. Décompression…'; if (bar) { bar.firstElementChild.style.width = '100%'; bar.setAttribute('aria-valuenow', 100); } const c = document.getElementById('upCancel'); if (c) c.disabled = true; }
+      });
+    }
+    $('#upFullGo', m).onclick = go;
   });
 }
 function askUpdateConsent() {
@@ -114,6 +266,14 @@ function askUpdateConsent() {
    À la première ouverture après une mise à jour : la version, une phrase, les nouveautés principales en cartes (avec un
    bouton qui y mène), les améliorations plus petites, et — si l'on a sauté des versions — ce qu'elles apportaient. */
 const NEWS = {
+  '4.2': { title: 'Vos projets à l’abri, une page pour lire', lead: 'Glose protège mieux vos projets, se lit comme une page annotée et se met à jour en sûreté. Vos projets et vos codages ne changent pas.',
+    cards: [
+      { ic: 'history', t: 'Vos projets à l’abri', d: 'Un jalon jamais effacé avant chaque nouvelle version, et une copie vers une clé USB ou un dossier synchronisé : Fichier › Sauvegarder une copie vers…', go: { label: 'Ouvrir les sauvegardes', when: () => !!P && FS.mode === 'fs', run: () => showBackups() } },
+      { ic: 'surligne', t: 'Une page annotée', d: 'Les codes en glose dans la marge quand la fenêtre est large, les locuteurs en petites capitales, des titres en sérif. Bouton Marge pour revenir aux bandes.' },
+      { ic: 'lire', t: 'Reprendre la lecture', d: 'Chaque source rouvre là où vous l’aviez laissée, texte et audio ; l’accueil du projet propose « Reprendre la lecture ».' },
+      { ic: '⤓', t: 'Des mises à jour sûres', d: 'Chaque mise à jour est signée. Les versions complètes se téléchargent et se vérifient d’elles-mêmes ; Glose enregistre et se ferme, il ne reste qu’à glisser la nouvelle.' },
+    ],
+    items: ['Tableaux d’analyse intégrés : lavis d’encre au lieu de cases colorées, co-occurrences en triangle, tuiles arrondies', 'Nouvelle icône : un G d’encre dont un passage, en rouge, est codé ; sur Mac, une fenêtre « glissez Glose sur Applications »', 'Fenêtre de codage : elle suit le passage quand le texte défile et reste entière à l’écran après une longue sélection', 'Analyses : relier ou déplier des échos ne ramène plus en haut ; survoler un code proposé ne fait plus bouger le texte', 'Claude Desktop : l’extension Glose s’installe de nouveau, et Glose propose de la mettre à jour quand elle date d’une version précédente', 'Mode sombre plus lisible, icônes accordées au texte, menus qui naissent du point cliqué ; « Animations : Non » respecté partout', 'Retirer une source se rattrape avec « Annuler » ; les erreurs restent affichées jusqu’à ce que vous les fermiez', 'Sécurité : l’interface n’a plus accès au réseau, les liens vers d’autres sites sont confirmés avant ouverture', 'Réglages › Mises à jour : « Recevoir les préversions », pour essayer les versions avant leur sortie'] },
   '4.1.5': { title: 'Confidentialité tenue', items: ['Confidentialité : quand « respecter la confidentialité » est cochée, le livre de codes (exemple type), le journal, le tableau des passages (.csv), les figures, l’export Obsidian et le rapport l’appliquent aussi ; le lieu, l’établissement ou le contact d’une personne pseudonymisée ne sortent plus', 'Pseudonymisation par mot entier : « Paul » ne transforme plus « Paulette », et « PAUL » ou « paul » sont remplacés aussi (y compris dans ce que lit Claude)', 'Mises à jour : la fenêtre donne la vraie taille à télécharger, les changements qui vous concernent et les étapes exactes pour macOS et Windows', 'Les correctifs ordinaires sont proposés au plus une fois par semaine, ceux qui protègent vos données tout de suite ; « Me le rappeler dans une semaine » remplace « Ignorer »', 'Texte d’aide plus lisible et contour bien visible autour de l’élément actif au clavier', 'Un seul numéro de version partout ; « Signaler un problème » précise l’application et le correctif installés', 'Barre du haut : l’indicateur « Enregistré · heure » n’est plus coupé quand la fenêtre est moyennement large'] },
   '4.1.4': { title: 'Retouche', items: ['Liste des passages : au survol d’un passage, les boutons Déplacer, Code et Retirer se rangent sur la ligne de « ± contexte » et « citer » au lieu de les recouvrir ; « citer » redevient cliquable'] },
   '4.1.3': { title: 'Sauvegardes protégées', items: ['Sauvegardes : celles prises avant une opération risquée (suppression de code, fusion, import…) ne sont plus effacées au bout de quelques heures ; les sauvegardes courantes s’espacent avec le temps au lieu de disparaître', 'Jalons : « Créer un jalon… », dans la fenêtre des sauvegardes, garde pour toujours une version nommée du projet (version envoyée au directeur, avant la soutenance…)', 'Fusionner ou supprimer un code ne détache plus en silence les mémos qui lui étaient liés ; l’exemple type suit la fusion', 'Écran Cas : la colonne « Passages codés » compte aussi la parole du locuteur rattaché au cas', 'Inspecteur : le rôle « Enquêteur » s’affiche en entier', 'Sélection : un horodatage [00:01:05] coupé au bord de la sélection n’est plus codé', 'Import PDF : protection contre une faille connue de la bibliothèque qui lit les PDF'] },
@@ -153,7 +313,7 @@ const GI_NEWS = { '⤓': '<path d="M12 4.5v11M7.5 11l4.5 4.5 4.5-4.5M5 19.5h14"/
   lire: '<path d="M12 5v16"/><path d="M16 13h2"/><path d="M16 9h2"/><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/><path d="M6 13h2"/><path d="M6 9h2"/>',
   verre: '<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/>',
   palette: '<path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".6" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".6" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".6" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".6" fill="currentColor"/>',
-  surligne: '<path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/>' };
+  surligne: '<path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/>', get history() { return LU_PATH.history; } };   // LU_PATH (icons.js) est chargé après ce fichier
 const newsIcon = ch => GI_NEWS[ch] ? `<svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${GI_NEWS[ch]}</svg>` : gi(ch);
 function whatsNew() {
   const lastR = localStorage.getItem('glose:lastRelease'), lastV = localStorage.getItem('glose:lastVersion');

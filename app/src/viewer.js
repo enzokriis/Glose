@@ -19,8 +19,8 @@ function paneCtx(doc) {
     links: P.caseLinks.filter(l => l.docId === doc.id && !l.orphan), rx: P.restricted.filter(x => x.docId === doc.id && !x.orphan), xe: (P.xends || []).filter(x => x.docId === doc.id && !x.orphan),
     marks: [...(doc.marks || [])].sort((a, b) => a.s - b.s), turns: speakerTurns(doc), ps: paras(doc),
     pages: new Map((doc.pageStarts || []).map((s, i) => [s, i + 1])), media: !!doc.media, mm: posMemos(doc.id),
-    cols: P.settings.margin === 'labels' ? null : stripeCols(doc),
-    lanes: P.settings.margin === 'labels' ? null : stripeLanes(doc, show),
+    cols: marginMode() === 'labels' ? null : stripeCols(doc),
+    lanes: marginMode() === 'labels' ? null : stripeLanes(doc, show),
   };
 }
 function paraHtml(ctx, i) {
@@ -75,14 +75,18 @@ function paraHtml(ctx, i) {
     const cells = laneCells(ctx, inP);
     margin = `<div class="stripes">${cells}</div><div class="mextra">${extra.join('')}</div>`;
   } else {
-    const chips = inP.filter(r => r.start >= p.start).map(r => { const c = codeById(r.codeId); return c ? `<button class="chip" data-ref="${r.id}" title="${esc(codePath(c.id))}${r.comment ? ' — ' + esc(r.comment) : ''}"><i style="background:${c.color}"></i>${esc(c.name)}${r.comment ? ' ✎' : ''}</button>` : ''; });
-    margin = `<div class="mextra">${chips.join('')}${extra.join('')}</div>`;
+    const chips = inP.filter(r => r.start >= p.start).map(r => { const c = codeById(r.codeId); return c ? `<button class="chip" data-ref="${r.id}" data-s="${r.start}" title="${esc(codePath(c.id))}${r.comment ? ' — ' + esc(r.comment) : ''}"><i style="background:${c.color}"></i>${esc(c.name)}${r.comment ? ' ✎' : ''}</button>` : ''; });
+    margin = `<div class="mextra glose">${chips.join('')}${extra.join('')}</div>`;
   }
   const pt = doc.ptypes?.[i] || '';
   const role = turn ? (doc.speakers[turn.label]?.role || '') : '';
   return html + `<div class="para ${pt ? 'pt-' + pt : ''}" data-i="${i}" data-start="${p.start}" data-end="${p.end}"><span class="pn${role ? ' role-' + role : ''}" title="${turn ? esc(turn.label) + (role ? ' · ' + ROLES[role] : '') : ''}">${i + 1}</span><p class="ptext">${inner || '&nbsp;'}</p><div class="margin">${margin}</div></div>`;
 }
+/* marge : « étiquettes » (la glose), « bandes », ou « auto » (nouveaux projets) : la glose quand la fenêtre est assez large et qu'une seule source est ouverte */
+function marginMode() { const m = P?.settings.margin; if (m === 'labels' || m === 'stripes') return m; return m === 'auto' && innerWidth >= 1280 && !UI.docId2 ? 'labels' : 'stripes'; }
+{ let t; window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { if (P?.settings.margin === 'auto' && UI.view === 'code' && UI.mm && marginMode() !== UI.mm) rerenderViewerKeep(); }, 200); }); }
 function paneHtml(doc, slot) {
+  UI.mm = marginMode();
   const ctx = paneCtx(doc); doc._cols = ctx.cols ? ctx.cols.join(',') : null; doc._lanes = ctx.lanes;
   let body = ''; for (let i = 0; i < ctx.ps.length; i++) body += paraHtml(ctx, i);
   const changed = changedDocs.has(doc.id);
@@ -94,7 +98,7 @@ function paneHtml(doc, slot) {
       <div class="docbar-r">
         ${changed && slot === 1 ? '<button class="btn warn sm" data-act="reimport">Source modifiée — mettre à jour</button>' : ''}
         ${legend}
-        <div class="docgrp">${slot === 1 ? `<button class="icon" data-act="margin" title="Marge : bandes de codage ou étiquettes">${P.settings.margin === 'labels' ? '≡' : '⦀'}</button>
+        <div class="docgrp">${slot === 1 ? `<button class="icon" data-act="margin" title="Marge : bandes de codage ou étiquettes">${marginMode() === 'labels' ? '≡' : '⦀'}</button>
           ${UI.docId2 ? '' : '<button class="icon" data-act="split" title="Comparer avec une autre source">◫</button>'}` : '<button class="icon" data-act="unsplit" title="Fermer la comparaison">✕</button>'}</div>
       </div>
     </div>
@@ -125,7 +129,7 @@ function renderViewer() {
   if (UI.flash) {
     const f = UI.flash; UI.flash = null;
     const el = $(`#doc .para[data-i="${f.p}"]`);
-    if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); }
+    if (el) { el.scrollIntoView({ block: 'center' }); markPara(el); }
     if (f.start != null) selectOffsets(f.start, f.end, doc.id);
   } else if (!restoreAnchor(sc, $('#doc'), anc1)) sc.scrollTop = keep;
   if (sc2 && !restoreAnchor(sc2, $('#doc2'), anc2)) sc2.scrollTop = keep2;
@@ -219,7 +223,7 @@ function currentSelectionOffsets(noSnap) {
   // fin de la sélection (là où se trouve la souris) : sert à placer la fenêtre de codage quand la sélection dépasse l'écran
   let focusRect = null;
   try { const f = document.createRange(); f.setStart(sel.focusNode, sel.focusOffset); f.collapse(true); const rs = f.getClientRects(); focusRect = rs.length ? rs[rs.length - 1] : null; if (focusRect && !focusRect.height) focusRect = null; } catch {}
-  return { docId: d.id, start: s, end: e, rect: r.getBoundingClientRect(), focusRect };
+  return { docId: d.id, start: s, end: e, rect: r.getBoundingClientRect(), focusRect, scrollTop: art.closest('.docscroll')?.scrollTop };
 }
 
 /* ---------- codes rapides : favoris 1–9, répétition ---------- */
@@ -241,16 +245,26 @@ function codeSelectionWith(codeId) {
 let popState = null;
 function openCodePopover(sel, mode = 'code') {
   popState = { ...sel, hi: 0, mode };
+  // le passage reste marqué sur la page tant que la fenêtre est ouverte (la sélection du système, elle, peut disparaître)
+  try { const ws = getSelection(); if (window.Highlight && CSS.highlights && ws.rangeCount && !ws.isCollapsed && ws.anchorNode?.parentElement?.closest('article.docview')) CSS.highlights.set('glose-attente', new Highlight(ws.getRangeAt(0).cloneRange())); } catch { }
   const pop = $('#pop');
   pop.innerHTML = `
     <div class="pop-prev"><span class="pq"></span><span class="pop-acts"><button class="lnk" data-pop="rx" title="Non citable : exclure ce passage des exports de citations" aria-label="Non citable">⊘</button><button class="lnk" data-pop="memo" title="Écrire un mémo sur ce passage" aria-label="Mémo">✎</button></span></div>
-    <div class="pop-tabs"><button data-pmode="code" class="${mode === 'code' ? 'on' : ''}">Coder</button><button data-pmode="case" class="${mode === 'case' ? 'on' : ''}">Rattacher à un cas</button><span class="pop-k" title="⇧ Tab quand un code est mis en avant">Tab</span></div>
+    <div class="pop-tabs"><button data-pmode="code" class="${mode === 'code' ? 'on' : ''}">Coder</button><button data-pmode="case" class="${mode === 'case' ? 'on' : ''}">Rattacher à un cas</button><span class="pop-k" title="Tab : passer de « Coder » à « Rattacher à un cas » (⇧ Tab quand un code est mis en avant)">⇥ Tab</span></div>
     <input id="popq" autocomplete="off">
     <div id="poplist"></div>
     <div class="pop-foot">
       <span class="ext"><span class="pf-l">Étendre</span><button class="lnk" data-pop="sent">Phrase</button><button class="lnk" data-pop="para">Paragraphe</button><button class="lnk" data-pop="turn">Tour de parole</button></span>
     </div>`;
   pop.style.display = 'block'; popState.side = null; $('#poplist').style.maxHeight = '';
+  // zone de lecture de la sélection et son défilement à l'ouverture : la fenêtre suit le texte quand on fait défiler.
+  // Si le texte a défilé depuis la lecture de la sélection (ex. via le menu contextuel), on recale son rectangle d'autant.
+  const sc = popState.rect && popBounds(popState.rect).scroller;
+  if (sc && sel.scrollTop != null && sc.scrollTop !== sel.scrollTop) {
+    const d = sc.scrollTop - sel.scrollTop, mv = r => r && new DOMRect(r.left, r.top - d, r.width, r.height);
+    popState.rect = mv(popState.rect); popState.focusRect = mv(popState.focusRect);
+  }
+  popState.scroller = sc || null; popState.scrollTop = sc ? sc.scrollTop : 0;
   updatePopPreview(); setPopMode(mode); placePop();
 }
 /* place la fenêtre de codage d'après sa vraie hauteur : sous la sélection s'il y a la place, sinon au-dessus ; toujours
@@ -264,7 +278,7 @@ function popBounds(r) {
   const sc = $$('.docscroll').map(el => ({ el, b: el.getBoundingClientRect() })).find(o => o.b.width && cx >= o.b.left && cx <= o.b.right);
   let top = POP_MARGIN, bottom = vh - POP_MARGIN;
   if (sc) { top = Math.max(top, sc.b.top + 4); bottom = Math.min(bottom, sc.b.bottom - 4); }
-  return { top, bottom, pane: sc?.el.parentElement || null };
+  return { top, bottom, pane: sc?.el.parentElement || null, scroller: sc?.el || null };
 }
 function placePop() {
   const pop = $('#pop'); if (!popState || pop.style.display !== 'block' || !popState.rect) return;
@@ -303,10 +317,22 @@ function placePop() {
 }
 if (typeof ResizeObserver === 'function') { let busy = false; new ResizeObserver(() => { if (busy) return; busy = true; requestAnimationFrame(() => { placePop(); busy = false; }); }).observe(document.getElementById('pop') || document.body); }
 window.addEventListener('resize', () => placePop());
+/* la fenêtre de codage accompagne le passage quand le texte défile (molette, barre de défilement, recherche) ; si le passage
+   sort de la zone de lecture, elle reste calée au bord le plus proche, entière et utilisable */
+function followPopScroll(e) {
+  const sc = popState?.scroller; if (!sc || e.target !== sc || !popState.rect) return;
+  const d = sc.scrollTop - popState.scrollTop; if (!d) return;
+  popState.scrollTop = sc.scrollTop;
+  const mv = r => r && new DOMRect(r.left, r.top - d, r.width, r.height);
+  popState.rect = mv(popState.rect); popState.focusRect = mv(popState.focusRect);
+  // un seul placement par image, même si le défilement émet plusieurs événements
+  if (!popState.raf) popState.raf = requestAnimationFrame(() => { if (popState) { popState.raf = 0; placePop(); } });
+}
+document.addEventListener('scroll', followPopScroll, { capture: true, passive: true });
 function setPopMode(mode) {
   popState.mode = mode; popState.hi = 0;
   $$('.pop-tabs button').forEach(b => b.classList.toggle('on', b.dataset.pmode === mode));
-  const q = $('#popq'); q.value = ''; q.placeholder = mode === 'code' ? 'Coder sous… (chercher ou créer un code)' : 'Cas… (chercher ou créer un cas)';
+  const q = $('#popq'); q.value = ''; q.placeholder = mode === 'code' ? 'Chercher ou créer un code…' : 'Cas… (chercher ou créer un cas)';
   q.focus();
   q.oninput = () => { popState.hi = 0; renderPopList(); };
   q.onkeydown = e => {
@@ -351,6 +377,8 @@ function renderPopList() {
       if (it.t === 'code') { const c = codeById(it.id); const path = c.parentId ? codePath(c.parentId) : ''; return `<div class="pi${i === popState.hi ? ' hi' : ''}" data-code="${c.id}"><i style="background:${c.color}"></i><span class="pp">${esc(path)}</span><span class="pn2">${esc(c.name)}</span>${it.label ? `<em class="${/^\d$/.test(it.label) ? 'num' : ''}">${it.label}</em>` : ''}</div>`; }
       return `<div class="pi new${i === popState.hi ? ' hi' : ''}" data-new="${esc(it.name)}" data-parent="${it.parent || ''}">＋ Créer « ${esc(it.name)} » <span class="pp">${it.parent ? 'sous ' + esc(codeById(it.parent).name) : 'à la racine'}</span></div>`;
     }).join('') || '<div class="pi muted">Aucun code — tapez un nom pour créer le premier</div>';
+    // les numéros suivent les codes employés récemment (touches 1 à 9), pas l'ordre de l'arbre : on le dit
+    if (!q && qc.length) html = `<div class="pi-h">Récents · touches 1 à ${Math.min(9, qc.length)}</div>` + html;
   } else {
     let items = []; const pool = P.cases.items;
     if (!q) { const ids = [...new Set([UI.caseId, ...UI.recentCases].filter(id => id && caseById(id)))]; items = ids.map(id => ({ t: 'case', id })); for (const k of [...pool].sort((a, b) => collator.compare(a.name, b.name))) if (!ids.includes(k.id) && items.length < 16) items.push({ t: 'case', id: k.id }); }
@@ -363,7 +391,7 @@ function renderPopList() {
   list.innerHTML = html;
   $('#poplist .pi.hi')?.scrollIntoView({ block: 'nearest' });
 }
-function closePop() { $('#pop').style.display = 'none'; popState = null; }
+function closePop() { $('#pop').style.display = 'none'; popState = null; try { CSS.highlights?.delete('glose-attente'); } catch { } }
 function popAction(target) {
   if (!popState) return;
   const d = docById(popState.docId);

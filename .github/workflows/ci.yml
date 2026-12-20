@@ -22,7 +22,7 @@ jobs:
         working-directory: app
       - run: npm run build
         working-directory: app
-      - run: node --check claude-extension/server/index.js && node --check desktop/main.js && node --check desktop/preload.js
+      - run: node --check claude-extension/server/index.js && node --check desktop/main.js && node --check desktop/preload.js && node --check desktop/signature.js
   interface:
     # filet de la refonte des couches v31–v38 : les écrans du projet d'exemple doivent rester identiques à ceux de
     # la branche visée. Une PR qui change l'interface exprès le fait échouer : les écarts sont joints en artefact.
@@ -96,11 +96,35 @@ jobs:
         timeout-minutes: 10
         run: node e2e41.js
         env: { GLOSE_APP: '${{ github.workspace }}/desktop' }
+      - name: "Tests de bout en bout (enveloppe 4.2 : interface hors ligne, version complète assistée, clé de secours)"
+        if: always()
+        working-directory: e2e
+        timeout-minutes: 10
+        run: node e2e42.js
+        env: { GLOSE_APP: '${{ github.workspace }}/desktop' }
       - name: "Tests de bout en bout (Glose 4 : apparence, ouverture des projets 3.9)"
         if: always()
         working-directory: e2e
         timeout-minutes: 12
         run: node e2e40.js
+        env: { GLOSE_APP: '${{ github.workspace }}/desktop' }
+      - name: "Tests de bout en bout (copie du projet hors de l’ordinateur)"
+        if: always()
+        working-directory: e2e
+        timeout-minutes: 8
+        run: node e2e43.js
+        env: { GLOSE_APP: '${{ github.workspace }}/desktop' }
+      - name: "Tests de bout en bout (mise à jour de l’extension dans Claude)"
+        if: always()
+        working-directory: e2e
+        timeout-minutes: 6
+        run: node e2e44.js
+        env: { GLOSE_APP: '${{ github.workspace }}/desktop', GLOSE_EXT: '${{ github.workspace }}/claude-extension/server/index.js' }
+      - name: "Tests de bout en bout (petites attentions)"
+        if: always()
+        working-directory: e2e
+        timeout-minutes: 6
+        run: node e2e45.js
         env: { GLOSE_APP: '${{ github.workspace }}/desktop' }
       - name: Tests de bout en bout (assistance locale, vrai modèle)
         if: always()
@@ -111,9 +135,20 @@ jobs:
       - name: Archive Windows (fabrication et contrôle)
         if: matrix.cle == 'windows'
         run: node scripts/package-win.mjs
-      - name: Archive Mac (fabrication et contrôle de la signature)
+      - name: Archive Mac (fabrication et contrôle de la signature ad hoc)
         if: matrix.cle == 'mac'
         run: ./scripts/package-mac.sh && ./scripts/verifier-mac.sh release/Glose-*-Mac-*.zip
+      - name: Archive Mac signée par un certificat auto-signé jetable (même chaîne que la Publication)
+        if: matrix.cle == 'mac'
+        run: |
+          ./scripts/certificat-mac.sh "$RUNNER_TEMP/cert" > "$RUNNER_TEMP/cert.txt"
+          PASS=$(awk '/GLOSE_MAC_CERT_PASSWORD/ {print $3}' "$RUNNER_TEMP/cert.txt")
+          ./scripts/trousseau-mac.sh "$RUNNER_TEMP/cert/glose-mac.p12" "$PASS"
+          GLOSE_MAC_IDENTITY=$(grep GLOSE_MAC_IDENTITY "$GITHUB_ENV" | tail -1 | cut -d= -f2) ./scripts/package-mac.sh
+          ./scripts/verifier-mac.sh release/Glose-*-Mac-*.zip
+          T=$(mktemp -d) && ditto -x -k release/Glose-*-Mac-AppleSilicon.zip "$T"
+          codesign -d -r- "$T/Glose.app" 2>&1 | tee "$RUNNER_TEMP/exigence.txt"
+          grep -Eq 'certificate (leaf|root) = H"' "$RUNNER_TEMP/exigence.txt" || { echo "::error::l'exigence de signature ne repose pas sur le certificat : l'identité ne sera pas stable"; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'captures-${{ matrix.cle }}', path: '${{ runner.temp }}/shots', if-no-files-found: ignore }

@@ -60,8 +60,10 @@ function renderLinkInspector(R) {
     <div class="isec"><h4>Type</h4><div class="xltypes">${XL_TYPES.map(([k, t, c]) => `<button class="xlt${k === l.type ? ' on' : ''}" data-xlset="${k}" style="--c:${c}">${t}</button>`).join('')}</div>
       <h4>Note</h4><textarea id="xlEdit" rows="3" placeholder="En quoi ces passages se répondent">${esc(l.note || '')}</textarea></div>
     <div class="isec"><div class="btnrow"><button class="btn sm" id="xlSide">Voir côte à côte</button><button class="btn sm danger" id="xlDel">Supprimer le lien</button></div></div>`;
-  $$('[data-xlset]', R).forEach(btn => btn.onclick = () => { pushUndo(); l.type = btn.dataset.xlset; touch(); renderInspector(); if (UI.view === 'code') rerenderViewerKeep(); });
-  $('#xlEdit', R).onchange = e => { l.note = e.target.value.trim(); touch(); };
+  // le type ou la note changent aussi ce qu'affiche la vue derrière : la source (bandes) ou les analyses (pastille, ✎)
+  const behind = () => { if (UI.view === 'code') rerenderViewerKeep(); else if (UI.view === 'ana') renderAnalyses(); };
+  $$('[data-xlset]', R).forEach(btn => btn.onclick = () => { if (l.type === btn.dataset.xlset) return; pushUndo(); l.type = btn.dataset.xlset; touch(); renderInspector(); behind(); });
+  $('#xlEdit', R).onchange = e => { l.note = e.target.value.trim(); touch(); if (UI.view === 'ana') renderAnalyses(); };
   $('#xlDel', R).onclick = () => deleteLink(l.id);
   $('#xlSide', R).onclick = () => { if (!a || !b) return; UI.docId = a.docId; UI.docId2 = b.docId !== a.docId ? b.docId : null; UI.view = 'code'; renderAll(); };
 }
@@ -139,7 +141,7 @@ function cmpProxHtml() {
     <div class="proxgrid"><div><h4>Les plus proches de <select id="cmpNear">${optList(docs.map(d => [d.id, d.name]), target.id)}</select></h4>
       <div class="nearlist">${near.slice(0, 12).map(({ d, s }) => `<div class="nearrow" data-pair="${target.id}|${d.id}"><span>${esc(d.name)}</span><span class="nbar"><i style="width:${Math.round(s * 100)}%"></i></span><b>${Math.round(s * 100)} %</b></div>`).join('')}</div></div>
       ${pairHtml}</div>
-    ${big ? '<p class="muted">Plus de 40 sources : la carte de chaleur est masquée ; utilisez la liste ci-dessus ou réduisez la portée (dossier, attribut).</p>' : `<h4>Carte de proximité</h4><div class="mwrap"><table class="matrix prox"><tr><th></th>${docs.map(d => `<th class="vh"><span>${esc(short(d.name))}</span></th>`).join('')}</tr>${docs.map(a => `<tr><th class="rh" title="${esc(a.name)}">${esc(short(a.name))}</th>${docs.map(b => { if (a === b) return '<td class="diag"></td>'; const s = S(a, b); return `<td data-pair="${a.id}|${b.id}" style="${heat(Math.round(s * 100), 100)}" title="${esc(a.name)} ⇄ ${esc(b.name)}">${Math.round(s * 100)}</td>`; }).join('')}</tr>`).join('')}</table></div><p class="muted small">Cliquez une case pour voir les codes partagés et ceux propres à chaque source.</p>`}`;
+    ${big ? '<p class="muted">Plus de 40 sources : la carte de chaleur est masquée ; utilisez la liste ci-dessus ou réduisez la portée (dossier, attribut).</p>' : `<h4>Carte de proximité</h4><div class="mwrap"><table class="matrix prox"><tr><th></th>${docs.map(d => `<th class="vh"><span>${esc(short(d.name))}</span></th>`).join('')}</tr>${docs.map(a => `<tr><th class="rh" title="${esc(a.name)}">${esc(short(a.name))}</th>${docs.map(b => { if (a === b) return '<td class="diag"></td>'; const s = S(a, b); return `<td data-pair="${a.id}|${b.id}"${heatAttr(Math.round(s * 100), 100)} title="${esc(a.name)} ⇄ ${esc(b.name)}">${Math.round(s * 100) || ''}</td>`; }).join('')}</tr>`).join('')}</table></div><p class="muted small">Cliquez une case pour voir les codes partagés et ceux propres à chaque source.</p>`}`;
 }
 function cmpConvHtml() {
   const C = A.cmp; const docs = cmpDocs(); const N = docs.length;

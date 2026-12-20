@@ -66,8 +66,8 @@ function openCite(rng) {
     $('#ctTpl', m).oninput = () => { draw(); };
     $('#ctTpl', m).onchange = e => { P.settings.noteTpl = e.target.value; touch(); };
     $('#ctPre', m).onchange = e => { if (!e.target.value) return; $('#ctTpl', m).value = e.target.value; P.settings.noteTpl = e.target.value; touch(); draw(); };
-    const copyQ = async () => { const c = citeBuild(rng, pseudo); await copyRich({ text: c.plain, html: c.html }); toast('Citation copiée — collez-la dans votre texte'); $('#ctN', m).focus(); };
-    const copyN = async () => { const t = noteFor(rng, $('#ctTpl', m).value, pseudo); await copyRich({ text: t, html: esc(t) }); toast('Note copiée'); };
+    const copyQ = async () => { const c = citeBuild(rng, pseudo); await copyRich({ text: c.plain, html: c.html }); copiedSwap($('#ctQ', m), 'Citation copiée'); toast('Citation copiée — collez-la dans votre texte'); $('#ctN', m).focus(); };
+    const copyN = async () => { const t = noteFor(rng, $('#ctTpl', m).value, pseudo); await copyRich({ text: t, html: esc(t) }); copiedSwap($('#ctN', m), 'Note copiée'); toast('Note copiée'); };
     $('#ctQ', m).onclick = copyQ; $('#ctN', m).onclick = copyN;
     const f = $('#ctForce', m); if (f) f.onclick = () => { $('#ctQ', m).disabled = false; $('#ctN', m).disabled = false; f.parentElement.classList.add('dim'); $('#ctQ', m).focus(); };
     if (!blocked) setTimeout(() => $('#ctQ', m)?.focus(), 30);

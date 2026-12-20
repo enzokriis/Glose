@@ -23,9 +23,34 @@ function renderAnalyses() {
 function showList(title, items) {
   UI.insp = { type: 'list', title, items }; showInspector(); renderInspector(); $('#right').scrollTop = 0;
 }
-const hh = () => '';
-const heat = (v, max) => v ? `background:rgba(47,72,110,${(.07 + .63 * v / max).toFixed(3)});${v / max > .55 ? 'color:#fff;' : ''}` : '';
-const figBtns = () => '<span class="figb"><button class="btn sm" data-fig="svg" title="Figure vectorielle pour Word ou LaTeX">Figure SVG</button><button class="btn sm" data-fig="png" title="Image haute définition">PNG</button></span>';
+/* Quantités : lavis d'encre (jetons --q-* de tables.css). --t = part du maximum (0..1).
+   Le chiffre s'inverse au point où le noir et le blanc se valent (≥ 4,5:1 des deux côtés) : « qa » en sombre, « qb » en clair. */
+const qT = (v, max) => Math.min(1, v / max);
+/* option « couleurs des codes » : la case prend la couleur du code de sa ligne. Le chiffre passe en encre ou en blanc
+   selon la teinte, calculé pour le thème clair (--qtl) et sombre (--qtd) : contraste ≥ 4,5:1 quelle que soit la couleur. */
+A.qColor = localStorage.getItem('glose:qColor') === '1';
+const QC = { l: [[253, 252, 250], .10, .80], d: [[35, 34, 32], .12, .64] };
+const qLum = c => c.map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }).reduce((s, v, i) => s + v * [.2126, .7152, .0722][i], 0);
+function qcStyle(hex, t) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return '';
+  const c = [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16)); let out = `;--qc:#${m[1]}`;
+  for (const [k, [paper, a, b]] of Object.entries(QC)) { const w = a + (b - a) * t; const L = qLum(c.map((v, i) => v * w + paper[i] * (1 - w))); out += `;--qt${k}:${(L + .05) / .05 >= 1.05 / (L + .05) ? '#000' : '#fff'}`; }
+  return out;
+}
+const heatAttr = (v, max, color) => { if (!v) return ' class="z"'; const t = qT(v, max); const qc = A.qColor && color ? qcStyle(color, t) : ''; return ` class="q${t >= .62 ? ' qa' : ''}${t >= .79 ? ' qb' : ''}${qc ? ' qc' : ''}" style="--t:${t.toFixed(3)}${qc}"`; };
+const qColorChk = () => `<label class="chk" title="Chaque case prend la couleur du code de sa ligne"><input type="checkbox" id="qcolor"${A.qColor ? ' checked' : ''}> couleurs des codes</label>`;
+const bindQColor = () => { const el = $('#qcolor'); if (el) el.onchange = () => { A.qColor = el.checked; try { localStorage.setItem('glose:qColor', A.qColor ? '1' : '0'); } catch { } renderAnalyses(); }; };
+const rowHead = (code, depth, num) => `<th class="rh${depth ? ' sub' : ''}" style="padding-left:${depth * 18}px" title="${esc(codePath(code.id))}"><span class="rl">${num ? `<b class="rn">${num}</b>` : ''}<i style="background:${code.color}"></i><span>${esc(code.name)}</span></span></th>`;
+const totCell = (v, max, attrs = '') => `<td class="tot"${attrs}>${v ? `${v}<i class="tb" style="--t:${(v / Math.max(1, max)).toFixed(3)}"></i>` : ''}</td>`;
+/* survol en croix : ligne et colonne de la case survolée */
+function bindCross(root = document) {
+  $$('table.matrix', root).forEach(t => {
+    const clear = () => t.querySelectorAll('.xh').forEach(x => x.classList.remove('xh'));
+    t.onmouseover = e => { const td = e.target.closest('td'); clear(); if (!td || td.classList.contains('up')) return; const tr = td.parentElement; tr.classList.add('xh'); const j = [...tr.children].indexOf(td); const hr = t.tHead?.rows[t.tHead.rows.length - 1]; hr?.children[j]?.classList.add('xh'); for (const r of t.tBodies[0]?.rows || []) r.children[j]?.classList.add('xh'); };
+    t.onmouseleave = clear;
+  });
+}
+const figBtns = (extra = '') => '<span class="figb">' + extra + '<button class="btn sm" data-fig="svg" title="Figure vectorielle pour Word ou LaTeX">Figure SVG</button><button class="btn sm" data-fig="png" title="Image haute définition">PNG</button></span>';
 const bindFig = () => $$('[data-fig]').forEach(b => b.onclick = () => exportFigure(b.dataset.fig).catch(e => toast('Figure : ' + e.message, 'err')));
 const ctlRow = inner => `<div class="qctl">${inner}</div>`;
 function bindSel(id, obj, key, after, cast = v => v) { const el = $(id); if (el) el.onchange = () => { obj[key] = cast(el.type === 'checkbox' ? el.checked : el.value); after(); }; }
@@ -76,21 +101,23 @@ function matrixView() {
   if (A.measure === 'docs') A.pct = '';
   const { cols, data, colDen } = matrixData(); A._m = { cols, data, colDen };
   const max = Math.max(1e-9, ...data.flatMap(r => r.disp));
-  const fmtv = v => A.pct ? (v ? (v < 10 ? v.toFixed(1) : Math.round(v)) + ' %' : '·') : (v || '·');
+  const fmtv = v => A.pct ? (v ? (v < 10 ? v.toFixed(1).replace('.', ',') : Math.round(v)) + ' %' : '') : (v || '');
+  const tmax = Math.max(1, ...data.map(r => r.total));
   return ctlRow(`<label>Colonnes <select id="qcols">${optList(colOptions(), A.cols)}</select></label>
       <label>Mesure <select id="qmeas">${optList([['refs', 'nombre de passages'], ['docs', 'nombre de sources'], ['words', 'mots codés']], A.measure)}</select></label>
       <label>Afficher <select id="qpct"${A.measure === 'docs' ? ' disabled' : ''}>${optList([['', 'effectifs'], ['row', '% de la ligne'], ['col', '% de la colonne']], A.pct)}</select></label>
-      <label class="chk"><input type="checkbox" id="qagg"${A.agg ? ' checked' : ''}> agréger les sous-codes</label>
-      <button class="btn sm" id="qcsv">CSV</button>${figBtns()}`) + (A.pct === 'col' ? '<p class="muted small">% de la colonne : part des passages de la colonne qui portent le code (un passage peut porter plusieurs codes : les colonnes ne somment pas à 100 %).</p>' : '') +
-    (!cols.length ? '<p class="muted pad">Aucune colonne pour ce choix.</p>' : `<div class="qwrap"><table class="matrix"><thead><tr><th class="rh">Code</th>${cols.map(c => `<th title="${esc(c.label)}" style="${hh(cols.map(x => x.label))}"><div>${esc(c.label)}</div></th>`).join('')}<th class="tot">Total</th></tr></thead><tbody>
-    ${data.map((r, i) => `<tr><th class="rh" style="padding-left:${10 + r.depth * 16}px"><i style="background:${r.code.color}"></i>${esc(r.code.name)}</th>
-      ${r.disp.map((v, j) => `<td data-cell="${i}|${j}" style="${heat(v, max)}" class="${r.cells[j] ? '' : 'z'}">${fmtv(v)}</td>`).join('')}
-      <td class="tot" data-cell="${i}|t">${r.total || '·'}</td></tr>`).join('')}
+      <label class="chk"><input type="checkbox" id="qagg"${A.agg ? ' checked' : ''}> agréger les sous-codes</label>${qColorChk()}
+      ${figBtns('<button class="btn sm" id="qcsv" title="Tableau pour Excel, R ou SPSS">CSV</button>')}`) + (A.pct === 'col' ? '<p class="muted small">% de la colonne : part des passages de la colonne qui portent le code (un passage peut porter plusieurs codes : les colonnes ne somment pas à 100 %).</p>' : '') +
+    (!cols.length ? '<p class="muted pad">Aucune colonne pour ce choix.</p>' : `<div class="qwrap"><table class="matrix"><thead><tr><th class="rh">Code</th>${cols.map(c => `<th title="${esc(c.label)}"><div>${esc(c.label)}</div></th>`).join('')}<th class="tot">Total</th></tr></thead><tbody>
+    ${data.map((r, i) => `<tr>${rowHead(r.code, r.depth)}
+      ${r.disp.map((v, j) => `<td data-cell="${i}|${j}"${heatAttr(r.cells[j] ? v : 0, max, r.code.color)}>${fmtv(v)}</td>`).join('')}
+      ${totCell(r.total, tmax, ` data-cell="${i}|t"`)}</tr>`).join('')}
       ${A.pct === 'col' ? `<tr class="den"><th class="rh">Passages de la colonne</th>${colDen.map(v => `<td>${v}</td>`).join('')}<td></td></tr>` : ''}</tbody></table></div>`);
 }
 function bindMatrix() {
-  bindSel('#qcols', A, 'cols', renderAnalyses); bindSel('#qmeas', A, 'measure', renderAnalyses); bindSel('#qagg', A, 'agg', renderAnalyses); bindSel('#qpct', A, 'pct', renderAnalyses); bindFig();
+  bindSel('#qcols', A, 'cols', renderAnalyses); bindSel('#qmeas', A, 'measure', renderAnalyses); bindSel('#qagg', A, 'agg', renderAnalyses); bindSel('#qpct', A, 'pct', renderAnalyses); bindFig(); bindQColor(); bindCross($('#anabody'));
   $$('td[data-cell]').forEach(td => td.onclick = () => {
+    if (td.classList.contains('z') || !td.textContent) return;
     const [i, j] = td.dataset.cell.split('|'); const r = A._m.data[+i];
     const rs = j === 't' ? r.totRefs : r.refs[+j]; const uniq = [...new Map(rs.map(x => [x.id, x])).values()];
     $$('td.sel').forEach(x => x.classList.remove('sel')); td.classList.add('sel');
@@ -125,21 +152,21 @@ function coPairs(Aa, B) {
 }
 function coControls() {
   return `<label>Proximité <select id="qco">${optList([['overlap', 'passages qui se chevauchent'], ['para', 'même paragraphe'], ['turn', 'même tour de parole']], A.coMode)}</select></label>
-    <label>Codes <select id="qlev">${optList([['all', 'tous'], ['root', 'codes racines (agrégés)']], A.coLevel)}</select></label>`;
+    <label>Codes <select id="qlev">${optList([['all', 'tous'], ['root', 'codes racines (agrégés)']], A.coLevel)}</select></label>${qColorChk()}`;
 }
 function coocView() {
   const cs = coCodes(); A._co = cs;
   if (cs.length < 2) return ctlRow(coControls()) + '<p class="muted pad">Il faut au moins deux codes utilisés dans la portée choisie.</p>';
   const M = cs.map(a => cs.map(b => a === b ? null : coPairs(a, b).length)); A._coM = M;
   const max = Math.max(1, ...M.flat().filter(v => v != null));
-  return ctlRow(coControls() + figBtns()) + `<div class="qwrap"><table class="matrix cooc"><thead><tr><th class="rh"></th>${cs.map(c => `<th title="${esc(codePath(c.code.id))}" style="${hh(cs.map(x => x.code.name), 16)}"><div><i style="background:${c.code.color}"></i>${esc(c.code.name)}</div></th>`).join('')}</tr></thead><tbody>
-  ${cs.map((a, i) => `<tr><th class="rh" style="padding-left:${10 + (a.depth || 0) * 16}px"><i style="background:${a.code.color}"></i>${esc(a.code.name)}</th>${cs.map((b, j) => i === j ? '<td class="diag"></td>' : `<td data-co="${i}|${j}" class="${M[i][j] ? '' : 'z'}" style="${heat(M[i][j], max)}">${M[i][j] || '·'}</td>`).join('')}</tr>`).join('')}
+  return ctlRow(coControls() + figBtns()) + `<div class="qwrap"><table class="matrix cooc"><thead><tr><th class="rh">Code</th>${cs.map((c, j) => `<th title="${esc(codePath(c.code.id))}"><div class="cn">${j + 1}</div></th>`).join('')}</tr></thead><tbody>
+  ${cs.map((a, i) => `<tr>${rowHead(a.code, a.depth || 0, i + 1)}${cs.map((b, j) => j > i ? '<td class="up"></td>' : i === j ? '<td class="diag"></td>' : `<td data-co="${i}|${j}"${heatAttr(M[i][j], max, a.code.color)} title="${esc(a.code.name)} ∩ ${esc(b.code.name)}">${M[i][j] || ''}</td>`).join('')}</tr>`).join('')}
   </tbody></table></div>`;
 }
-function bindCoControls() { bindSel('#qco', A, 'coMode', renderAnalyses); bindSel('#qlev', A, 'coLevel', renderAnalyses); }
+function bindCoControls() { bindSel('#qco', A, 'coMode', renderAnalyses); bindSel('#qlev', A, 'coLevel', renderAnalyses); bindQColor(); }
 function bindCooc() {
-  bindCoControls(); bindFig();
-  $$('td[data-co]').forEach(td => td.onclick = () => { const [i, j] = td.dataset.co.split('|').map(Number); const a = A._co[i], b = A._co[j]; $$('td.sel').forEach(x => x.classList.remove('sel')); td.classList.add('sel'); showList(`${a.code.name} ∩ ${b.code.name}`, coPairs(a, b), 'passages'); });
+  bindCoControls(); bindFig(); bindCross($('#anabody'));
+  $$('td[data-co]').forEach(td => td.onclick = () => { if (td.classList.contains('z')) return; const [i, j] = td.dataset.co.split('|').map(Number); const a = A._co[i], b = A._co[j]; $$('td.sel').forEach(x => x.classList.remove('sel')); td.classList.add('sel'); showList(`${a.code.name} ∩ ${b.code.name}`, coPairs(a, b), 'passages'); });
 }
 function netView() {
   const cs = coCodes(); A._co = cs;
@@ -167,9 +194,13 @@ function netView() {
       ${cs.map((c, k) => { const r = 8 + 22 * Math.sqrt(c.refs.length / maxr); return `<g class="node" data-node="${k}" transform="translate(${nodes[k].x},${nodes[k].y})"><circle r="${r}" fill="${c.code.color}"/><text y="${r + 14}">${esc(c.code.name)}</text><title>${esc(codePath(c.code.id))} : ${pl(c.refs.length, 'passage(s)')}</title></g>`; }).join('')}
     </svg></div>`;
 }
+let netRO = null;
 function bindNet() {
   bindCoControls(); bindFig();
   const svg = $('#net'); if (!svg) return;
+  // étiquettes à taille fixe à l'écran : le graphe est mis à l'échelle de la fenêtre, pas son texte
+  const fit = () => { const r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal; const k = Math.min(r.width / vb.width, r.height / vb.height); if (k > 0) svg.style.setProperty('--nk', (1 / k).toFixed(3)); };
+  netRO?.disconnect(); netRO = new ResizeObserver(fit); netRO.observe(svg); fit();
   let drag = null, moved = false;
   const pt = e => { const r = svg.getBoundingClientRect(); const vb = svg.viewBox.baseVal; return { x: (e.clientX - r.left) * vb.width / r.width, y: (e.clientY - r.top) * vb.height / r.height }; };
   $$('.node', svg).forEach(g => g.onpointerdown = e => { drag = +g.dataset.node; moved = false; g.setPointerCapture(e.pointerId); });
@@ -196,7 +227,7 @@ function queryView() {
     ${Q.unit === 'para' ? `<label>Proximité <select id="qnear">${optList([['0', 'même paragraphe'], ['1', '± 1 paragraphe'], ['2', '± 2 paragraphes'], ['3', '± 3 paragraphes']], Q.near)}</select></label>` : ''}
     <button class="btn primary sm" id="qrun">Lancer</button></div></div>
     ${res ? `<div class="codebar"><span><b>${res.length}</b> ${pl(res.length, 'unité(s) trouvée(s)').replace(/^\S+ /, '')}</span><span class="cb-r"><button class="btn sm" id="qsave">Enregistrer comme code…</button></span></div>
-      <div class="reflist">${res.slice(0, 300).map(u => passageCard(u, u.codes.map(id => `<span class="tag" style="--c:${codeById(id).color}">${esc(codeById(id).name)}</span>`).join(''))).join('') || '<p class="muted">Aucun résultat.</p>'}</div>${res.length > 300 ? '<p class="muted">… résultats suivants non affichés</p>' : ''}` : '<p class="muted pad">Combinez des codes : « Sanction ET Réaction SAUF Humour », par paragraphe, tour de parole ou source.</p>'}`;
+      <div class="reflist">${res.slice(0, 300).map(u => passageCard(u, u.codes.map(id => `<span class="tag" style="--c:${codeById(id).color}">${esc(codeById(id).name)}</span>`).join(''))).join('') || '<p class="muted">Aucun résultat.</p>'}</div>${res.length > 300 ? '<p class="muted">… résultats suivants non affichés</p>' : ''}` : '<p class="muted pad">Choisissez au moins un code, puis « Lancer ».</p>'}`;
 }
 function runQuery() {
   const Q = A.q; const rows = Q.rows.filter(r => r.code && codeById(r.code)); if (!rows.length) { toast('Choisissez au moins un code'); return; }
@@ -280,17 +311,17 @@ function timeView() {
   const evs = P.events.filter(e => e.date).map(e => ({ ...e, bi: bins.findIndex(b => b.test(new Date(e.date))) })).filter(e => e.bi >= 0);
   return ctlRow(timeCtl(srcs)) + `<div class="qwrap"><table class="matrix tl"><thead>
       ${evs.length ? `<tr class="evrow"><th class="rh">Événements</th>${bins.map((b, i) => { const es = evs.filter(e => e.bi === i); return `<td>${es.length ? `<span class="ev" title="${esc(es.map(e => fmtDay(e.date) + ' — ' + e.label).join('\n'))}">▼${es.length > 1 ? es.length : ''}</span>` : ''}</td>`; }).join('')}</tr>` : ''}
-      <tr><th class="rh">Code</th>${bins.map(b => `<th style="${hh(bins.map(x => x.label))}${b.color ? `;box-shadow:inset 0 -3px ${b.color}` : ''}"><div>${esc(b.label)}</div></th>`).join('')}</tr></thead><tbody>
-      ${rows.map(({ code, depth }) => `<tr><th class="rh" style="padding-left:${10 + depth * 16}px"><i style="background:${code.color}"></i>${esc(code.name)}</th>${bins.map((b, i) => { const v = (cell.get(code.id + '§' + i) || []).length; return `<td data-tl="${code.id}§${i}" class="${v ? '' : 'z'}" style="${heat(v, max)}">${v || '·'}</td>`; }).join('')}</tr>`).join('')}
+      <tr><th class="rh">Code</th>${bins.map(b => `<th${b.color ? ` class="per" style="--pc:${b.color}"` : ''}><div>${esc(b.label)}</div></th>`).join('')}</tr></thead><tbody>
+      ${rows.map(({ code, depth }) => `<tr>${rowHead(code, depth)}${bins.map((b, i) => { const v = (cell.get(code.id + '§' + i) || []).length; return `<td data-tl="${code.id}§${i}"${heatAttr(v, max, code.color)}>${v || ''}</td>`; }).join('')}</tr>`).join('')}
     </tbody></table></div><p class="muted small">${pl(ok.length, 'passage(s) daté(s)')}${undated ? ` · ${undated} sans date (non représentés)` : ''} · les sous-codes sont agrégés dans leur parent.</p>`;
 }
 function timeCtl(srcs) {
   return `<label>Date des passages <select id="tlDate">${optList(srcs, A.tl.date)}</select></label>
     <label>Découpage <select id="tlGran">${optList([['auto', 'automatique'], ['year', 'année'], ['decade', 'décennie'], ['month', 'mois'], ['period', 'mes périodes']], A.tl.gran)}</select></label>
-    <button class="btn sm" data-act="periods">Périodes et événements…</button>${figBtns()}`;
+    ${qColorChk()}<button class="btn sm" data-act="periods">Périodes et événements…</button>${figBtns()}`;
 }
 function bindTime() {
-  bindFig();
+  bindFig(); bindQColor(); bindCross($('#anabody'));
   bindSel('#tlDate', A.tl, 'date', renderAnalyses); bindSel('#tlGran', A.tl, 'gran', renderAnalyses);
   $$('td[data-tl]').forEach(td => td.onclick = () => { if (td.classList.contains('z')) return; const [cid, bi] = td.dataset.tl.split('§'); const rs = [...new Map((A._tl.cell.get(td.dataset.tl) || []).map(r => [r.id, r])).values()]; showList(`${codeById(cid).name} — ${A._tl.bins[+bi].label}`, rs); });
 }
@@ -370,11 +401,11 @@ function frameView() {
   if (!F.codeIds.length) F.codeIds = childrenOf(null).slice(0, 5).map(c => c.id);
   F.codeIds = F.codeIds.filter(codeById);
   const rows = frameRows();
-  return `<p class="muted">Résumez, pour chaque ${F.rows === 'docs' ? 'source' : 'cas'}, ce qui relève de chaque thème — à la manière des « framework matrices ». Le chiffre renvoie aux passages codés.</p>` +
+  return `<p class="muted small">Le chiffre de chaque case renvoie aux passages codés : cliquez-le pour les lire.</p>` +
     ctlRow(`<label>Lignes <select id="fwRows">${optList([['docs', 'sources'], ...P.cases.types.map(t => [t.id, 'cas · ' + t.name])], F.rows)}</select></label>
       <label>Colonnes <select id="fwAdd">${codeOptions('', '＋ ajouter un code…')}</select></label>
       <button class="btn sm" id="fwDocx">Exporter (Word)</button>`) +
-    `<div class="chips">${F.codeIds.map(id => `<span class="lpill" style="border-color:${codeById(id).color}">${esc(codeById(id).name)} <button class="x" data-fwdel="${id}">×</button></span>`).join('')}</div>
+    `<div class="chips">${F.codeIds.map(id => `<span class="lpill" style="--c:${codeById(id).color}">${esc(codeById(id).name)} <button class="x" data-fwdel="${id}">×</button></span>`).join('')}</div>
     <div class="qwrap fw"><table class="frame"><thead><tr><th class="rh"></th>${F.codeIds.map(id => `<th><i style="background:${codeById(id).color}"></i>${esc(codeById(id).name)}</th>`).join('')}</tr></thead><tbody>
     ${rows.map(r => `<tr><th class="rh">${esc(r.label)}</th>${F.codeIds.map(cid => { const rs = refsFor(descendants(cid), r.match); const k = r.id + '|' + cid; return `<td><div class="fwc"><button class="fwn${rs.length ? '' : ' z'}" data-fwref="${k}">${rs.length}</button><textarea data-fw="${k}" rows="3" placeholder="synthèse…">${esc(F.cells[k] || '')}</textarea></div></td>`; }).join('')}</tr>`).join('') || `<tr><td class="muted pad">Aucune ligne.</td></tr>`}
     </tbody></table></div>`;
@@ -392,7 +423,7 @@ function bindFrame() {
 /* ---------- figures pour publication (SVG / PNG) ---------- */
 function scopeNote() { const s = scopeSummary(A.scope); return s.length ? 'Portée : ' + s.join(' ; ') + '. ' : ''; }
 function heatSvg({ title, rows, cols, vals, fmt = v => v || '', note = '' }) {
-  const F = "'Times New Roman',Times,serif"; const cw = 62, rh = 24, pad = 20;
+  const F = "'Source Serif 4','Source Serif Pro',Georgia,'Times New Roman',serif"; const cw = 62, rh = 24, pad = 20;
   const lw = Math.min(300, Math.max(120, ...rows.map(r => 7 * r.label.length + 14 * (r.depth || 0)))) + 10;
   const rot = cols.some(c => String(c).length > 9);
   const hh = rot ? Math.min(170, 14 + 4.9 * Math.max(...cols.map(c => String(c).length))) : 28;
@@ -407,9 +438,10 @@ function heatSvg({ title, rows, cols, vals, fmt = v => v || '', note = '' }) {
     const y = top + rh * i;
     s += `<text x="${pad + 4 + 14 * (r.depth || 0)}" y="${y + 16}" font-size="12"${r.depth ? '' : ' font-weight="bold"'}>${xe(r.label)}</text>`;
     vals[i].forEach((v, j) => {
-      const x = pad + lw + cw * j; const a = typeof v === 'number' && v ? .07 + .63 * v / max : 0;
-      if (a) s += `<rect x="${x + 1}" y="${y + 1}" width="${cw - 2}" height="${rh - 2}" fill="rgb(47,72,110)" fill-opacity="${a.toFixed(3)}"/>`;
-      s += `<text x="${x + cw / 2}" y="${y + 16}" font-size="12" text-anchor="middle" fill="${a > .55 ? '#fff' : v ? '#111' : '#bbb'}">${xe(v == null ? '' : fmt(v))}</text>`;
+      // même lavis d'encre que l'écran (--q-ink sur papier blanc, 6 % à 84 %) : lisible en niveaux de gris ; chiffre en blanc sur les cases les plus foncées
+      const x = pad + lw + cw * j; const r = typeof v === 'number' && v ? Math.min(1, v / max) : 0; const a = r ? .06 + .78 * r : 0;
+      if (a) s += `<rect x="${x + 1}" y="${y + 1}" width="${cw - 2}" height="${rh - 2}" rx="2" fill="#483222" fill-opacity="${a.toFixed(3)}"/>`;
+      if (v) s += `<text x="${x + cw / 2}" y="${y + 16}" font-size="12" text-anchor="middle" fill="${r >= .79 ? '#fff' : '#000'}">${xe(fmt(v))}</text>`;
     });
   });
   const yb = top + rh * rows.length;
@@ -421,21 +453,21 @@ function netSvg() {
   const svg = $('#net'); if (!svg) return null;
   const c = svg.cloneNode(true); c.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); const vb = svg.viewBox.baseVal;
   c.setAttribute('width', vb.width); c.setAttribute('height', vb.height + 40); c.setAttribute('viewBox', `0 0 ${vb.width} ${vb.height + 40}`);
-  c.insertAdjacentHTML('afterbegin', `<style>.edge{stroke:#24221f;stroke-opacity:.2}.node circle{stroke:#fff;stroke-width:2}.node text{font:12px 'Times New Roman',serif;text-anchor:middle;fill:#111;paint-order:stroke;stroke:#fff;stroke-width:3px}</style><rect width="100%" height="100%" fill="#fff"/>`);
-  c.insertAdjacentHTML('beforeend', `<text x="20" y="${vb.height + 24}" font-family="Times New Roman" font-size="11" fill="#444">${xe(scopeNote())}Taille des nœuds : passages codés ; épaisseur des liens : co-occurrences (${({ overlap: 'chevauchement', para: 'même paragraphe', turn: 'même tour de parole' })[A.coMode]}). Source : Glose.</text>`);
+  c.insertAdjacentHTML('afterbegin', `<style>.edge{stroke:#24221f;stroke-opacity:.2}.node circle{stroke:#fff;stroke-width:2}.node text{font:12px 'Source Serif 4','Source Serif Pro',Georgia,'Times New Roman',serif;text-anchor:middle;fill:#111;paint-order:stroke;stroke:#fff;stroke-width:3px}</style><rect width="100%" height="100%" fill="#fff"/>`);
+  c.insertAdjacentHTML('beforeend', `<text x="20" y="${vb.height + 24}" font-family="'Source Serif 4',Georgia,'Times New Roman',serif" font-size="11" fill="#444">${xe(scopeNote())}Taille des nœuds : passages codés ; épaisseur des liens : co-occurrences (${({ overlap: 'chevauchement', para: 'même paragraphe', turn: 'même tour de parole' })[A.coMode]}). Source : Glose.</text>`);
   return new XMLSerializer().serializeToString(c);
 }
 async function exportFigure(fmt) {
   let svg, name;
   if (A.tab === 'matrix') {
     const { cols, data } = A._m; name = 'matrice';
-    svg = heatSvg({ title: `Codes × ${colOptions().find(o => o[0] === A.cols)?.[1] || ''}`, rows: data.map(r => ({ label: r.code.name, depth: r.depth })), cols: cols.map(c => A.cols === 'doc' && EX.conf && docById(c.key) ? docDisplayName(docById(c.key), true) : c.label), vals: data.map(r => r.disp), fmt: v => A.pct ? (v ? (v < 10 ? v.toFixed(1) : Math.round(v)) + ' %' : '·') : (v || '·'), note: scopeNote() + ({ refs: 'Nombre de passages codés', docs: 'Nombre de sources', words: 'Nombre de mots codés' })[A.measure] + (A.pct === 'row' ? ', en % de la ligne' : A.pct === 'col' ? ', en % des passages de la colonne' : '') + (A.agg ? ' ; sous-codes agrégés.' : '.') });
+    svg = heatSvg({ title: `Codes × ${colOptions().find(o => o[0] === A.cols)?.[1] || ''}`, rows: data.map(r => ({ label: r.code.name, depth: r.depth })), cols: cols.map(c => A.cols === 'doc' && EX.conf && docById(c.key) ? docDisplayName(docById(c.key), true) : c.label), vals: data.map(r => r.disp), fmt: v => A.pct ? (v ? (v < 10 ? v.toFixed(1).replace('.', ',') : Math.round(v)) + ' %' : '') : (v || ''), note: scopeNote() + ({ refs: 'Nombre de passages codés', docs: 'Nombre de sources', words: 'Nombre de mots codés' })[A.measure] + (A.pct === 'row' ? ', en % de la ligne' : A.pct === 'col' ? ', en % des passages de la colonne' : '') + (A.agg ? ' ; sous-codes agrégés.' : '.') });
   } else if (A.tab === 'cooc') {
     const cs = A._co; name = 'co-occurrences';
-    svg = heatSvg({ title: 'Co-occurrences des codes', rows: cs.map(c => ({ label: c.code.name, depth: c.depth || 0 })), cols: cs.map(c => c.code.name), vals: A._coM.map(r => r.map(v => v == null ? null : v)), fmt: v => v || '·', note: scopeNote() + `Nombre de ${({ overlap: 'passages qui se chevauchent', para: 'paragraphes communs', turn: 'tours de parole communs' })[A.coMode]}.` });
+    svg = heatSvg({ title: 'Co-occurrences des codes', rows: cs.map((c, i) => ({ label: `${i + 1}. ${c.code.name}`, depth: c.depth || 0 })), cols: cs.slice(0, -1).map((c, j) => String(j + 1)), vals: A._coM.map((r, i) => r.slice(0, -1).map((v, j) => j >= i ? null : v)), fmt: v => v || '', note: scopeNote() + `Nombre de ${({ overlap: 'passages qui se chevauchent', para: 'paragraphes communs', turn: 'tours de parole communs' })[A.coMode]}.` });
   } else if (A.tab === 'time') {
     const { bins, cell, rows } = A._tl; name = 'frise';
-    svg = heatSvg({ title: 'Passages codés dans le temps', rows: rows.map(r => ({ label: r.code.name, depth: r.depth })), cols: bins.map(b => b.label), vals: rows.map(r => bins.map((b, i) => (cell.get(r.code.id + '§' + i) || []).length)), fmt: v => v || '·', note: scopeNote() + 'Nombre de passages codés par période ; sous-codes agrégés.' });
+    svg = heatSvg({ title: 'Passages codés dans le temps', rows: rows.map(r => ({ label: r.code.name, depth: r.depth })), cols: bins.map(b => b.label), vals: rows.map(r => bins.map((b, i) => (cell.get(r.code.id + '§' + i) || []).length)), fmt: v => v || '', note: scopeNote() + 'Nombre de passages codés par période ; sous-codes agrégés.' });
   } else if (A.tab === 'net') { svg = netSvg(); name = 'reseau'; }
   if (!svg) { toast('Pas de figure pour cet onglet'); return; }
   const base = `${safeName(P.name)} — ${name}`;
@@ -458,7 +490,7 @@ const ANA_INFO = {
   time: { t: 'Frise', d: 'Les thèmes au fil du temps, par période et avec vos événements repères.', ico: '<path d="M3.5 17h17"/><path d="M6 17v-3M10 17V9M14 17v-6M18 17V7" stroke-width="2.6"/><path d="M10 5.5l1.5-1.5 1.5 1.5" opacity=".5"/>' },
   lex: { t: 'Lexique', d: 'Les mots les plus employés, dans tout le corpus ou dans les passages d’un code.', ico: '<path d="M4 6h12M4 10h9M4 14h14M4 18h6" stroke-width="2.2"/>' },
   cmp: { t: 'Comparer', d: 'Correspondances entre passages, tableau par thème, proximité, convergences et silences.', ico: '<rect x="3.5" y="5" width="7" height="14" rx="1.5"/><rect x="13.5" y="5" width="7" height="14" rx="1.5"/><path d="M8.5 12h7M13.5 10l2 2-2 2" opacity=".6"/>' },
-  frame: { t: 'Synthèse', d: 'Résumer, pour chaque source, ce qui relève de chaque thème (framework matrix).', ico: '<rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M3.5 9h17M9 4v16"/><path d="M11.5 12.5h6M11.5 15.5h4" opacity=".6"/>' },
+  frame: { t: 'Synthèse', d: 'Résumer, pour chaque source, ce qui relève de chaque thème (grille de synthèse).', ico: '<rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M3.5 9h17M9 4v16"/><path d="M11.5 12.5h6M11.5 15.5h4" opacity=".6"/>' },
 };
 const ANA_GROUPS = [['Croiser', 'Faire se rencontrer codes, sources et cas', ['matrix', 'cooc', 'net', 'query']], ['Situer', 'Placer dans le temps, mesurer les mots', ['time', 'lex']], ['Comparer et synthétiser', 'Mettre les entretiens face à face', ['cmp', 'frame']]];
 const anaIco = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ANA_INFO[k].ico}</svg>`;
@@ -469,14 +501,22 @@ if (!A.tab || A.tab === 'matrix') A.tab = localStorage.getItem('glose:anaLast') 
     const C = $('#center');
     if (A.tab === 'home' || !ANA_INFO[A.tab]) { A.tab = 'home'; return renderAnaHome(C); }
     try { localStorage.setItem('glose:anaLast', A.tab); } catch { }
+    // redessiner le même outil (relier, écarter, « Voir 8 de plus », changer un réglage…) garde l'endroit où l'on lisait :
+    // seul un changement d'outil ramène en haut
+    // quand une liste du dessus grandit (une correspondance de plus au-dessus des échos) alors qu'on lit les échos, on les garde sous les yeux
+    const old = $('.pane', C), same = !!old && old._ana === A.tab, oldEcho = same && $('.echosug', old) && $('.echosug', old).getBoundingClientRect().top < old.getBoundingClientRect().bottom && $('.echosug', old);
+    const echoAt = oldEcho ? oldEcho.offsetTop : null, keep = same ? old.scrollTop : null;
     ra.apply(this, arguments);
-    const head = $('.panehead', C); if (!head) return;
+    const pane = $('.pane', C); if (pane) pane._ana = A.tab;   // propriété, pas attribut : le HTML de la page reste le même
+    const back = () => { if (!pane || keep == null) return; const e = echoAt != null && $('.echosug', pane); pane.scrollTop = keep + (e ? e.offsetTop - echoAt : 0); };
+    const head = $('.panehead', C); if (!head) return back();
     head.className = 'panehead anahead';
     head.innerHTML = `<button class="crumb" data-atab="home" title="Toutes les analyses">${SV('<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>')}<span>Analyses</span></button>
       <span class="crsep">›</span><h1>${ANA_INFO[A.tab].t}</h1>
       <div class="toolsw" role="tablist" aria-label="Outils d’analyse">${ANA_GROUPS.map(([, , ks]) => ks.map(k => `<button role="tab" aria-selected="${A.tab === k}" data-atab="${k}" class="${A.tab === k ? 'on' : ''}" title="${esc(ANA_INFO[k].t)} — ${esc(ANA_INFO[k].d)}">${anaIco(k)}<span>${ANA_INFO[k].t}</span></button>`).join('')).join('<i class="tsep"></i>')}</div>`;
     $$('[data-atab]', head).forEach(b => b.onclick = () => { A.tab = b.dataset.atab; A.sel = null; renderAnalyses(); });
     const desc = document.createElement('p'); desc.className = 'anadesc'; desc.textContent = ANA_INFO[A.tab].d; head.after(desc);
+    back();
   };
 }
 function renderAnaHome(C) {

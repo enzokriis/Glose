@@ -80,15 +80,32 @@ let ok = 0, ko = 0; const T = (c, m, x) => { if (c) { ok++; console.log('✓ ' +
     const at = await win.evaluate(() => {
       const mg = [...document.querySelectorAll('.para .margin')].find(m => m.querySelector('.stripes .st.on')); mg.scrollIntoView({ block: 'center' });
       const b = document.createElement('button'); b.className = 'iasug'; b.style.setProperty('--c', '#3579b4'); b.dataset.label = 'Etablissement des faits par le Bureau du Sénat ?';
-      b.onmouseenter = () => iaSugRoom(b); b.onmouseleave = () => iaSugRoom(b, true); mg.querySelector('.stripes').after(b); const r = b.getBoundingClientRect(); return { x: r.left + 2, y: r.top + 6 };
+      b.onmouseenter = b.onmousemove = e => iaSugTip(b, false, e); b.onmouseleave = () => iaSugTip(b, true); mg.querySelector('.stripes').after(b); const r = b.getBoundingClientRect(); return { x: r.left + 2, y: r.top + 6 };
     });
     await win.mouse.move(at.x, at.y); await win.waitForTimeout(300);
-    const m = await win.evaluate(() => { const b = document.querySelector('.iasug'), cs = getComputedStyle(b, '::after'), r = b.getBoundingClientRect(), pane = (b.closest('.pane') || document.querySelector('#center')).getBoundingClientRect();
-      const w = parseFloat(cs.width), left = b.classList.contains('flip') ? r.right - 12 - w : r.left + 12, cv = getComputedStyle(b.closest('.para')).contentVisibility; b.remove(); return { cv, flip: b.classList.contains('flip'), w, left: Math.round(left), right: Math.round(left + w), pl: Math.round(pane.left), pr: Math.round(pane.right) }; });
+    const m = await win.evaluate(() => { const b = document.querySelector('.iasug'), t = document.querySelector('#iaSugTip'), r = t && !t.hidden ? t.getBoundingClientRect() : null, pane = (b.closest('.pane') || document.querySelector('#center')).getBoundingClientRect();
+      const cv = getComputedStyle(b.closest('.para')).contentVisibility; b.remove(); return { cv, txt: t?.textContent, w: r ? Math.round(r.width) : 0, left: r ? Math.round(r.left) : 0, right: r ? Math.round(r.right) : 0, pl: Math.round(pane.left), pr: Math.round(pane.right) }; });
     await win.mouse.move(5, 5);
-    T(m.cv === 'visible' && m.w > 40 && m.right <= m.pr && m.left >= m.pl, `étiquette d’un code proposé entière dans la page (fenêtre de ${W} px)`, m);
+    // le paragraphe n'est pas touché au survol (basculer son content-visibility faisait « sauter » le texte justifié)
+    T(m.cv === 'auto' && m.w > 40 && m.right <= m.pr && m.left >= m.pl && /Sénat \?$/.test(m.txt || ''), `étiquette d’un code proposé entière dans la page, sans toucher au paragraphe (fenêtre de ${W} px)`, m);
   }
   await win.setViewportSize({ width: 1440, height: 900 });
+  // 10. Analyses › Comparer : relier ou redessiner garde l'endroit où l'on lisait ; changer le type d'une correspondance met la pastille à jour
+  const cmp = await win.evaluate(async () => {
+    const rows = []; for (const d of P.documents) paras(d).forEach(q => { if (q.end - q.start > 80) rows.push({ docId: d.id, start: q.start, end: q.end }); });
+    const fresh = []; try {
+    for (let k = 0; k < 8; k++) { const a = rows[k], b = rows.findLast(r => r.docId !== a.docId); if (b) fresh.push(createLink(a, b, 'confirme', '')); }
+    setView('ana'); A.tab = 'cmp'; A.cmp.sub = 'links'; A.cmp.type = ''; renderAnalyses(); await new Promise(r => setTimeout(r, 200));
+    const pane = () => document.querySelector('#center .pane'); pane().scrollTop = 400; const top0 = pane().scrollTop;
+    renderAnalyses(); const top1 = pane().scrollTop;
+    const id = fresh[0]; document.querySelector(`#center [data-xlopen="${id}"]`).click(); await new Promise(r => setTimeout(r, 200));
+    document.querySelector('#right [data-xlset="contredit"]').click(); await new Promise(r => setTimeout(r, 200));
+    const lab = document.querySelector(`#center [data-xlopen="${id}"]`)?.innerText.replace(/\s+/g, ' ').trim();
+    return { top0, top1, lab };
+    } finally { for (const x of fresh) deleteLink(x); setView('code'); }
+  });
+  T(cmp.top0 > 0 && cmp.top1 === cmp.top0, 'Comparer : redessiner la page garde la position de lecture', cmp);
+  T(/contredit/.test(cmp.lab || ''), 'Comparer : changer le type d’une correspondance met sa pastille à jour', cmp);
   T(!errs.length, 'aucune erreur JavaScript', errs);
   await app.close();
 
