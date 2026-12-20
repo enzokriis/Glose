@@ -149,15 +149,23 @@ function showFullAssisted(info, i, head, later, bindLater) {
       const where = r.where === 'reglages' ? `dans un dossier de Glose (« ${esc(folderName)} »), car l’accès à Téléchargements a été refusé` : `dans Téléchargements › « ${esc(folderName)} »`;
       setModalTitle(`Glose ${r.version} est prête à installer`); if (intro) intro.hidden = true;
       // projet ouvert : « Créer un jalon puis quitter » garde l'état du projet avant la mise à jour, jamais effacé
-      const mile = !!P && FS.mode === 'fs';
+      const mile = !!P && FS.mode === 'fs', saves = !!P && FS.mode !== 'demo';
       const quitStep = mile ? '<li>Cliquez <b>Créer un jalon puis quitter</b> : Glose enregistre le projet, en garde une copie qu’elle n’effacera jamais, puis se ferme.</li>'
-        : '<li>Enregistrez votre travail et cliquez <b>Quitter Glose</b> ci-dessous.</li>';
-      const quitBtns = mile ? '<button class="btn primary" id="upMile">Créer un jalon puis quitter</button><button class="btn" id="upQuit">Quitter Glose</button>'
-        : '<button class="btn primary" id="upQuit">Quitter Glose</button>';
+        : `<li>Cliquez <b>${saves ? 'Enregistrer et quitter' : 'Quitter Glose'}</b> ci-dessous${saves ? ' : Glose enregistre votre travail puis se ferme' : ''}.</li>`;
+      const quitBtns = mile ? '<button class="btn primary" id="upMile">Créer un jalon puis quitter</button><button class="btn" id="upQuit">Enregistrer et quitter</button>'
+        : `<button class="btn primary" id="upQuit">${saves ? 'Enregistrer et quitter' : 'Quitter Glose'}</button>`;
+      // enregistrement vérifié avant de fermer : si l'écriture échoue, Glose reste ouverte (closeProject ignore l'échec)
+      const saveOk = async () => {
+        if (!P || FS.mode === 'demo') return true;
+        for (let k = 0; SAVE.saving && k < 50; k++) await new Promise(res => setTimeout(res, 100));
+        if (await save(true)) return true;
+        toast('Enregistrement impossible : Glose reste ouverte. Réessayez, ou téléchargez une sauvegarde avant de quitter.', 'err', 10000); return false;
+      };
       const bindMile = after => { const b = $('#upMile', box); if (b) b.onclick = async () => {
         b.disabled = true;
         try {
-          await save(true); const t0 = SAVE.lastBackup;
+          if (!(await saveOk())) { b.disabled = false; return; }
+          const t0 = SAVE.lastBackup;
           await backup('jalon-Avant-mise-a-jour-' + String(r.version).replace(/\./g, '-'));
           if (SAVE.lastBackup === t0) throw new Error('la sauvegarde n’a pas pu être écrite');
           log(`Jalon créé avant la mise à jour vers Glose ${r.version}.`); await save(true);
@@ -174,7 +182,7 @@ function showFullAssisted(info, i, head, later, bindLater) {
             <li>Ouvrez Glose${macDir ? '' : ' depuis Applications'} : c’est la ${esc(r.version)}. Elle éjecte et efface l’image disque d’elle-même peu après.</li>
           </ol>
           <div class="btnrow">${quitBtns}<button class="btn" id="upShow">Montrer la fenêtre d’installation</button></div>`;
-        const quit = async () => { if (P) await closeProject(true); NATIVE.quitApp(); };
+        const quit = async () => { if (!(await saveOk())) return; if (P) await closeProject(true); NATIVE.quitApp(); };
         $('#upQuit', box).onclick = quit; bindMile(quit);
         $('#upShow', box).onclick = () => NATIVE.fullReveal();
         return;
@@ -192,7 +200,7 @@ function showFullAssisted(info, i, head, later, bindLater) {
         </ol>
         ${r.guide ? `<p class="small muted">Ces étapes sont aussi dans le fichier « ${esc(String(r.guide).split(/[\\/]/).pop())} », à côté de la nouvelle version.</p>` : ''}
         <div class="btnrow">${quitBtns}<button class="btn" id="upShow">Montrer la nouvelle version</button>${win ? '<button class="btn ghost" id="upShowCur">Montrer l’actuelle</button>' : ''}</div>`;
-      const quit = async () => { if (P) await closeProject(true); if (win) await NATIVE.appReveal().catch(() => { }); NATIVE.quitApp(); };   // Windows : les deux dossiers ouverts, prêts pour le glisser
+      const quit = async () => { if (!(await saveOk())) return; if (P) await closeProject(true); if (win) await NATIVE.appReveal().catch(() => { }); NATIVE.quitApp(); };   // Windows : les deux dossiers ouverts, prêts pour le glisser
       $('#upQuit', box).onclick = quit; bindMile(quit);
       $('#upShow', box).onclick = () => NATIVE.fullReveal();
       if (win) $('#upShowCur', box).onclick = () => NATIVE.appReveal();

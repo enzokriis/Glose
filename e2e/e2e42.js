@@ -132,6 +132,8 @@ const msg = e => String(e).replace(/^Error invoking remote method '[^']+': (Erro
   await w.click('#upFullGo');
   await w.waitForSelector('#upQuit', { timeout: 60000 }).catch(() => { });
   const r2 = await w.evaluate(() => document.getElementById('upFull')?.textContent || '');
+  const q2 = await w.evaluate(() => ({ btn: document.getElementById('upQuit')?.textContent, proj: !!P && FS.mode !== 'demo', step: document.querySelector('#upFull ol')?.textContent || '' }));
+  T(q2.btn === (q2.proj ? 'Enregistrer et quitter' : 'Quitter Glose') && !/Enregistrez votre travail/.test(q2.step), 'bouton de fermeture : « Enregistrer et quitter » quand un projet est ouvert, sans consigne d’enregistrer à la main', q2);
   const d2 = dlDirs();
   const exe = PLAT.startsWith('darwin') ? 'Glose.app/Contents/MacOS/Glose' : PLAT.startsWith('win32') ? 'Glose/Glose.exe' : 'Glose/Glose.exe';
   T(/est prête/.test(r2) && d2.includes(`Glose ${V}`) && fs.existsSync(path.join(DL, `Glose ${V}`, exe)), 'la nouvelle version est téléchargée, vérifiée et décompressée dans Téléchargements', { r2, d2 });

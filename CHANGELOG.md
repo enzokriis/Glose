@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 4.2.0
+
+### Détail
+
+- Mise à jour complète : le bouton « Enregistrer et quitter » enregistre le projet, vérifie l’écriture, puis ferme Glose pour qu’on glisse la nouvelle version ; si l’enregistrement échoue, Glose reste ouverte et le dit (avant, elle se fermait quand même)
+
 ## 4.1.95
 
 Sixième et dernière préversion de la 4.2.0 : icône définitive et dernières retouches. Version complète (enveloppe au niveau 8, celle de la 4.2.0).
