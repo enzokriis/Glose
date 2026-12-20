@@ -789,7 +789,7 @@ function iaMarginMarks(d) {
   IAM.key = key2; IAM.marks = marks; return marks;
 }
 function iaMarginPaint() {
-  $$('.iasug').forEach(x => x.remove()); if (!iaReady() || !iaMarges() || UI.view !== 'code') return;
+  $$('.iasug').forEach(x => x.remove()); iaSugTip(null, true); if (!iaReady() || !iaMarges() || UI.view !== 'code') return;
   for (const art of $$('article.docview[data-doc]')) {
     const d = docById(art.dataset.doc); if (!d) continue; const marks = iaMarginMarks(d);
     for (const [p, m] of marks) { const el = $(`.para[data-i="${p}"]`, art); const c = codeById(m.codeId); const mg = el && $('.margin', el); if (!mg || !c) continue;
@@ -798,22 +798,36 @@ function iaMarginPaint() {
       const b = document.createElement('button'); b.className = 'iasug' + (lab ? ' lab' : ''); b.style.setProperty('--c', c.color);
       b.dataset.label = c.name + ' ?'; b.title = `Pourrait relever de « ${c.name} » — cliquer pour coder`; b.setAttribute('aria-label', b.title);
       if (lab) b.innerHTML = `<i style="background:${c.color}"></i>${esc(c.name)} ?`;
-      // l'étiquette du survol ne doit pas déborder de la page : elle se replie sur plusieurs lignes dans la place qui reste
-      // à droite, ou s'ouvre vers la gauche quand il n'en reste pas assez
-      if (!lab) { b.onmouseenter = b.onfocus = () => iaSugRoom(b); b.onmouseleave = b.onblur = () => iaSugRoom(b, true); }
-      b.onclick = e => { e.stopPropagation(); selectOffsets(m.s, m.e, d.id); const sel = getSelection(); const rect = sel.rangeCount ? sel.getRangeAt(0).getBoundingClientRect() : b.getBoundingClientRect(); openCodePopover({ docId: d.id, start: m.s, end: m.e, rect }); };
+      // l'étiquette du survol flotte au-dessus de la page, à hauteur du pointeur (voir iaSugTip)
+      if (!lab) { b.onmouseenter = b.onmousemove = b.onfocus = e => iaSugTip(b, false, e); b.onmouseleave = b.onblur = () => iaSugTip(b, true); }
+      b.onclick = e => { e.stopPropagation(); iaSugTip(b, true); selectOffsets(m.s, m.e, d.id); const sel = getSelection(); const rect = sel.rangeCount ? sel.getRangeAt(0).getBoundingClientRect() : b.getBoundingClientRect(); openCodePopover({ docId: d.id, start: m.s, end: m.e, rect }); };
       if (lab) { const x = $('.mextra', mg) || mg; x.prepend(b); }
       else { const st = $('.stripes', mg); if (st) st.after(b); else mg.prepend(b); }
     }
   }
 }
-// le paragraphe (content-visibility) rogne ce qui dépasse de sa boîte : le temps du survol, il laisse voir l'étiquette
-function iaSugRoom(b, out) {
-  const para = b.closest('.para'); if (para) para.classList.toggle('peek', !out); if (out) return;
+/* L'étiquette d'un code proposé : un seul élément flottant, posé hors du paragraphe. Ne rien changer au paragraphe
+   lui-même au survol : basculer son content-visibility (pour laisser déborder une étiquette en ::after) le faisait
+   redessiner, et le texte justifié « sautait » sous le pointeur. L'étiquette se place à 12 px de la bande, à hauteur
+   du pointeur ; elle se replie sur plusieurs lignes dans la place qui reste à droite, ou s'ouvre vers la gauche. */
+function iaSugTip(b, out, e) {
+  let t = $('#iaSugTip');
+  if (out) { if (t && (!b || t._for === b)) { t.hidden = true; t._for = null; } return; }
+  if (!b.isConnected) return;
+  if (!t) {
+    t = document.createElement('div'); t.id = 'iaSugTip'; t.className = 'iasugtip'; t.setAttribute('aria-hidden', 'true'); t.hidden = true; document.body.appendChild(t);
+    // la page défile ou change sous l'étiquette : elle disparaît
+    addEventListener('scroll', () => { t.hidden = true; t._for = null; }, true);
+  }
+  if (t._for !== b) { t._for = b; t.textContent = b.dataset.label || ''; t.style.setProperty('--c', getComputedStyle(b).getPropertyValue('--c')); }
   const box = (b.closest('.pane') || b.closest('#center') || document.body).getBoundingClientRect(), r = b.getBoundingClientRect();
-  const room = Math.floor(Math.min(box.right, innerWidth) - r.left - 12 - 8);   // l'étiquette part à 12 px de la bande
-  const back = Math.floor(r.right - 12 - Math.max(box.left, 0) - 8), flip = room < 110 && back > room;
-  b.classList.toggle('flip', flip); b.style.setProperty('--lw', Math.max(Math.min(flip ? back : room, 240), 0) + 'px');
+  const room = Math.floor(Math.min(box.right, innerWidth) - r.right - 12 - 8);
+  const back = Math.floor(r.left - 12 - Math.max(box.left, 0) - 8), flip = room < 110 && back > room;
+  t.style.maxWidth = Math.max(Math.min(flip ? back : room, 240), 60) + 'px'; t.hidden = false;
+  const w = t.offsetWidth, h = t.offsetHeight;
+  const y = e && e.type !== 'focus' && e.clientY ? e.clientY - h / 2 : r.top;
+  t.style.left = Math.round(flip ? r.left - 12 - w : r.right + 12) + 'px';
+  t.style.top = Math.round(Math.max(r.top, Math.min(y, r.bottom - h), 4)) + 'px';
 }
 const iaMarginSoon = debounce(iaMarginPaint, 400);
 { const rv = renderViewer; renderViewer = function () { const r = rv.apply(this, arguments); if (iaMarges() && iaReady()) iaMarginSoon(); return r; }; }

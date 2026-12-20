@@ -80,13 +80,14 @@ let ok = 0, ko = 0; const T = (c, m, x) => { if (c) { ok++; console.log('✓ ' +
     const at = await win.evaluate(() => {
       const mg = [...document.querySelectorAll('.para .margin')].find(m => m.querySelector('.stripes .st.on')); mg.scrollIntoView({ block: 'center' });
       const b = document.createElement('button'); b.className = 'iasug'; b.style.setProperty('--c', '#3579b4'); b.dataset.label = 'Etablissement des faits par le Bureau du Sénat ?';
-      b.onmouseenter = () => iaSugRoom(b); b.onmouseleave = () => iaSugRoom(b, true); mg.querySelector('.stripes').after(b); const r = b.getBoundingClientRect(); return { x: r.left + 2, y: r.top + 6 };
+      b.onmouseenter = b.onmousemove = e => iaSugTip(b, false, e); b.onmouseleave = () => iaSugTip(b, true); mg.querySelector('.stripes').after(b); const r = b.getBoundingClientRect(); return { x: r.left + 2, y: r.top + 6 };
     });
     await win.mouse.move(at.x, at.y); await win.waitForTimeout(300);
-    const m = await win.evaluate(() => { const b = document.querySelector('.iasug'), cs = getComputedStyle(b, '::after'), r = b.getBoundingClientRect(), pane = (b.closest('.pane') || document.querySelector('#center')).getBoundingClientRect();
-      const w = parseFloat(cs.width), left = b.classList.contains('flip') ? r.right - 12 - w : r.left + 12, cv = getComputedStyle(b.closest('.para')).contentVisibility; b.remove(); return { cv, flip: b.classList.contains('flip'), w, left: Math.round(left), right: Math.round(left + w), pl: Math.round(pane.left), pr: Math.round(pane.right) }; });
+    const m = await win.evaluate(() => { const b = document.querySelector('.iasug'), t = document.querySelector('#iaSugTip'), r = t && !t.hidden ? t.getBoundingClientRect() : null, pane = (b.closest('.pane') || document.querySelector('#center')).getBoundingClientRect();
+      const cv = getComputedStyle(b.closest('.para')).contentVisibility; b.remove(); return { cv, txt: t?.textContent, w: r ? Math.round(r.width) : 0, left: r ? Math.round(r.left) : 0, right: r ? Math.round(r.right) : 0, pl: Math.round(pane.left), pr: Math.round(pane.right) }; });
     await win.mouse.move(5, 5);
-    T(m.cv === 'visible' && m.w > 40 && m.right <= m.pr && m.left >= m.pl, `étiquette d’un code proposé entière dans la page (fenêtre de ${W} px)`, m);
+    // le paragraphe n'est pas touché au survol (basculer son content-visibility faisait « sauter » le texte justifié)
+    T(m.cv === 'auto' && m.w > 40 && m.right <= m.pr && m.left >= m.pl && /Sénat \?$/.test(m.txt || ''), `étiquette d’un code proposé entière dans la page, sans toucher au paragraphe (fenêtre de ${W} px)`, m);
   }
   await win.setViewportSize({ width: 1440, height: 900 });
   T(!errs.length, 'aucune erreur JavaScript', errs);
