@@ -1,0 +1,30 @@
+<!doctype html>
+<!-- Fond de la fenêtre d'installation Mac (image disque) : 660 × 420, icônes de 128 px en (170, 200) et (490, 200).
+     Régénérer : node design/dmg/fabriquer.mjs (Chromium de Playwright) -->
+<html lang="fr"><meta charset="utf-8">
+<style>
+@font-face{font-family:Marque;src:url(../../app/fonts/fraunces-marque-italic.woff2)}
+@font-face{font-family:Serif;src:url(../../app/fonts/source-serif-4-latin-opsz-normal.woff2)}
+@font-face{font-family:Serif;font-style:italic;src:url(../../app/fonts/source-serif-4-latin-opsz-italic.woff2)}
+html,body{margin:0;width:660px;height:420px;overflow:hidden}
+body{background:#fbf8f2;color:#24221f;font-family:Serif,Georgia,serif;position:relative}
+/* grain de papier très léger, deux filets comme une page */
+body::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 40%,rgba(255,255,255,.7),rgba(251,248,242,0) 70%)}
+.marque{position:absolute;left:34px;top:24px;font-family:Marque;font-style:italic;font-size:30px;letter-spacing:-.01em}
+.marque i{color:#b04a33;font-style:normal}
+.filet{position:absolute;left:34px;right:34px;top:72px;border-top:1px solid rgba(36,32,28,.13)}
+.filet.bas{top:auto;bottom:62px}
+svg{position:absolute;left:0;top:0}
+.consigne{position:absolute;left:0;right:0;bottom:24px;text-align:center;font-size:15px;color:#24221f}
+.consigne em{color:#4f4b46}
+</style>
+<div class="marque">Glose<i>.</i></div>
+<div class="filet"></div>
+<svg width="660" height="420" viewBox="0 0 660 420" aria-hidden="true">
+  <!-- trait d'encre rouge brique, de l'application vers Applications -->
+  <path d="M262 196 C 318 172, 352 172, 398 192" fill="none" stroke="#b04a33" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M384 178 L 400 193 L 380 200" fill="none" stroke="#b04a33" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+<div class="filet bas"></div>
+<div class="consigne">Glissez <b>Glose</b> sur <b>Applications</b> · <em>choisissez « Remplacer » s’il le demande</em></div>
+</html>

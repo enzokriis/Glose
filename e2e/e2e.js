@@ -81,6 +81,20 @@ const dlgOk = async win => { await win.waitForSelector('#dlg [data-dok], #dlg [d
   await win.screenshot({ path: SHOTS + '/11-split.png' });
   assert(await win.evaluate(() => document.querySelectorAll('article.docview').length === 2), 'vue côte à côte');
   await win.evaluate(() => { UI.docId2 = null; renderAll(); });
+  // position de lecture : texte et média retenus par source (vérifiés à la réouverture plus bas)
+  const wav = (() => { const sr = 8000, n = sr * 30, b = Buffer.alloc(44 + n * 2); b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(sr, 24); b.writeUInt32LE(sr * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40); const f = ROOT + '/entretien-30s.wav'; fs.writeFileSync(f, b); return f; })();
+  const lpBig = async on => { await win.setViewportSize({ width: 1440, height: on ? 560 : 900 }).catch(() => { }); await win.evaluate(on => { if (on) { UI._rs = P.settings.readSize; P.settings.readSize = 34; } else if (UI._rs) P.settings.readSize = UI._rs; if (UI.view === 'code') renderViewer(); }, on); await win.waitForTimeout(300); };
+  await lpBig(true);   // corpus de test court : gros caractères et fenêtre basse pour avoir de quoi défiler
+  const lpName = await win.evaluate(() => { const d = P.documents.filter(x => !x.media).sort((a, b) => b.text.length - a.text.length)[0]; openDoc(d.id); return d.name; }); await win.waitForTimeout(400);
+  await win.setInputFiles('#docMedia', wav); await win.waitForSelector('.mbar', { timeout: 5000 }); await win.waitForTimeout(800);
+  const lp = await win.evaluate(async () => { const pause = ms => new Promise(r => setTimeout(r, ms)); const m = await mediaEl(docById(UI.docId)); m.currentTime = 17; await pause(500);
+    const sc = $('#docscroll'); sc.scrollTop = sc.scrollHeight * 0.6; await pause(800); return { doc: UI.docId, i: viewAnchor(sc).i, t: m.currentTime, scrollable: sc.scrollHeight > sc.clientHeight * 1.5 }; });
+  log('position de lecture notée : ' + JSON.stringify(lp));
+  assert(lp.scrollable && lp.i > 3, 'source assez longue pour tester la position de lecture');
+  await win.evaluate(() => { openDoc(P.documents.find(x => x.id !== UI.docId).id); }); await win.waitForTimeout(300);
+  await win.evaluate(id => openDoc(id), lp.doc); await win.waitForTimeout(400);
+  assert(Math.abs(await win.evaluate(() => viewAnchor($('#docscroll')).i) - lp.i) <= 1, 'position du texte retrouvée en revenant à une source dans la même séance');
+  await lpBig(false);
   // cas : import xlsx + resynchro
   fs.copyFileSync(path.join(CORPUS, 'sanctions.xlsx'), ROOT + '/sanctions.xlsx');
   await win.evaluate(() => setView('cases')); await win.setInputFiles('#caseImport', ROOT + '/sanctions.xlsx'); await win.waitForSelector('#ciGo'); await win.click('#ciGo'); await win.waitForTimeout(500);
@@ -143,6 +157,15 @@ const dlgOk = async win => { await win.waitForSelector('#dlg [data-dok], #dlg [d
   // plantage : modification non écrite, processus tué
   ({ app, win, errs } = await launch(UD));
   await win.click('.recent >> nth=0'); await win.waitForTimeout(1500);
+  const home = await win.evaluate(() => ({ empty: !!$('#center .empty-center'), docId: UI.docId, resume: $('.lp-resume')?.textContent || '' }));
+  log('accueil du projet à la réouverture : ' + JSON.stringify(home));
+  assert(home.empty && !home.docId && home.resume.includes(lpName), 'réouverture : page d’accueil, aucune source ouverte d’office, « Reprendre la lecture » proposé');
+  await lpBig(true); await win.click('.lp-resume'); await win.waitForTimeout(800);
+  const back = await win.evaluate(async () => { const m = MEDIA.get(UI.docId) || await mediaEl(docById(UI.docId)); for (let k = 0; k < 30 && m.readyState < 1; k++) await new Promise(r => setTimeout(r, 100)); return { doc: UI.docId, i: viewAnchor($('#docscroll')).i, t: m.currentTime }; });
+  log('position de lecture retrouvée : ' + JSON.stringify(back));
+  assert(back.doc === lp.doc && Math.abs(back.i - lp.i) <= 1, 'réouverture : le texte reprend au paragraphe où l’on s’était arrêté');
+  assert(Math.abs(back.t - (lp.t - 2)) < 0.6, 'réouverture : l’audio reprend là où on l’avait laissé (2 s en arrière)');
+  await lpBig(false);
   await win.evaluate(() => { createCode('Code avant plantage'); });
   await win.waitForTimeout(150); // le miroir est écrit, le fichier pas encore
   await win.evaluate(async () => { const o = JSON.parse(serialize()); await idbSet('mirror:' + P.id, { modified: P.modified, name: P.name, data: JSON.stringify(o) }); });
@@ -179,13 +202,17 @@ const dlgOk = async win => { await win.waitForSelector('#dlg [data-dok], #dlg [d
     if (shot) { await win.evaluate(([v, r]) => { localStorage.setItem('glose:lastVersion', v); if (r) localStorage.setItem('glose:lastRelease', r); else localStorage.removeItem('glose:lastRelease'); whatsNew(); }, [lastV, lastR]); await win.waitForTimeout(700); if (shot === '71-nouveautes-sautees') await win.evaluate(() => { const d = $('.nw-past'); if (d) d.open = true; }); await win.screenshot({ path: SHOTS + '/' + shot + '.png' }); await win.evaluate(() => closeModal()); }
     return r; };
   const nw1 = await news('3.8', null, '70-nouveautes'); log('depuis la 3.8 : ' + JSON.stringify(nw1));
-  assert(nw1.shown && nw1.news && nw1.title.includes('4.1') && nw1.cards === 4 && nw1.past && nw1.again === false, 'nouveautés depuis la 3.8 : la 4.0 en cartes, les 3.9 repliées');
+  assert(nw1.shown && nw1.news && nw1.title.includes('4.2') && nw1.cards === 4 && nw1.past && nw1.again === false, 'nouveautés depuis la 3.8 : la 4.2 en cartes, les versions précédentes repliées');
   const nw2 = await news('3.9', '3.9.1', '72-nouveautes-corrective'); log('depuis la 3.9.1 : ' + JSON.stringify(nw2));
-  assert(nw2.shown && nw2.cards === 4 && nw2.items === 41 && nw2.h5.some(h => h.startsWith('Et dans la 4.0.1')) && !nw2.past, 'nouveautés depuis la 3.9.1 : la 4.0 en cartes et sa liste, la 4.0.1 en dessous');
+  assert(nw2.shown && nw2.cards === 4 && nw2.items === 54 && nw2.h5[0] === 'Aussi dans la 4.2' && nw2.h5.includes('4.0 · Une nouvelle allure') && nw2.past, 'nouveautés depuis la 3.9.1 : la 4.2 en cartes et sa liste, de la 4.1.5 à la 4.0 repliées');
   const nw2b = await news('4.0', '4.0.0', '73-nouveautes-401'); log('depuis la 4.0.0 : ' + JSON.stringify(nw2b));
-  assert(nw2b.shown && nw2b.cards === 0 && nw2b.items === 35 && nw2b.title.includes('4.1') && nw2b.h5.some(h => h.startsWith('4.0.1')), 'nouveautés depuis la 4.0.0 : la 4.1.5 en tête, puis les 4.1.4, 4.1.3, 4.1.2, 4.1.1, 4.1, 4.0.2 et 4.0.1');
+  assert(nw2b.shown && nw2b.cards === 4 && nw2b.items === 44 && nw2b.title.includes('4.2') && nw2b.h5.some(h => h.startsWith('4.0.1')) && !nw2b.h5.some(h => h.startsWith('4.0 ')), 'nouveautés depuis la 4.0.0 : la 4.2 en cartes, puis les 4.1.5 à 4.0.1');
+  const nw2c = await news('4.1', '4.1.5'); log('depuis la 4.1.5 : ' + JSON.stringify(nw2c));
+  assert(nw2c.shown && nw2c.cards === 4 && nw2c.items === 9 && nw2c.h5.length === 1 && !nw2c.past && nw2c.go === 1, 'nouveautés depuis la 4.1.5 (version publiée) : la 4.2 seule, en cartes et sa liste');
+  const nw2d = await news('4.1', '4.1.95'); log('depuis la préversion 4.1.95 : ' + JSON.stringify(nw2d));
+  assert(nw2d.shown && nw2d.cards === 4 && nw2d.title.includes('4.2'), 'nouveautés depuis la préversion 4.1.95 : la 4.2 aussi');
   const nw3 = await news('3.6', null, '71-nouveautes-sautees'); log('depuis la 3.6 : ' + JSON.stringify(nw3));
-  assert(nw3.shown && nw3.cards === 4 && nw3.past, 'nouveautés depuis la 3.6 : la 4.0 en cartes, les versions sautées repliées');
+  assert(nw3.shown && nw3.cards === 4 && nw3.past, 'nouveautés depuis la 3.6 : la 4.2 en cartes, les versions sautées repliées');
   const nw4 = await win.evaluate(() => { localStorage.setItem('glose:lastVersion', APP_VERSION); localStorage.setItem('glose:lastRelease', APP_RELEASE); return whatsNew(); });
   assert(nw4 === false, 'nouveautés : rien quand la version n’a pas changé');
   log('erreurs JS : ' + JSON.stringify(errs));

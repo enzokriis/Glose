@@ -1,6 +1,7 @@
 #!/bin/bash
 # Fabrique l'archive Mac (Apple Silicon ; ARCHS="arm64 x64" pour ajouter Intel) dans release/.
-# Sur un Mac : signature ad hoc (pas de compte développeur Apple). Ailleurs : archives non signées.
+# Sur un Mac : certificat auto-signé de Glose s'il est fourni, sinon signature ad hoc (pas de compte développeur
+# Apple). Ailleurs : archives non signées.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; cd "$ROOT"
 V=$(node -p "require('./desktop/package.json').version")
@@ -17,13 +18,17 @@ for ARCH in ${ARCHS:-arm64}; do
   # Electron est traduit en 220 langues : seules les traductions française et anglaise servent à Glose
   find "build/Glose-darwin-$ARCH/Glose.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Resources" -maxdepth 1 -name '*.lproj' ! -name 'fr.lproj' ! -name 'en.lproj' -exec rm -rf {} +
   APPDIR="build/Glose-darwin-$ARCH/Glose.app"
-  # l'icône de Glose (l'outil d'empaquetage ne l'applique pas toujours sur macOS) : on la pose et on vérifie
-  cp desktop/icons/Glose.icns "$APPDIR/Contents/Resources/electron.icns"
-  cmp -s desktop/icons/Glose.icns "$APPDIR/Contents/Resources/electron.icns" || { echo "icône non appliquée"; exit 1; }
-  if command -v codesign >/dev/null; then codesign --force --deep --sign - "$APPDIR"; fi
+  # l'icône de Glose (l'outil d'empaquetage ne l'applique pas toujours sur macOS) : icône classique, et icône
+  # en calques pour macOS 26 et suivants quand Xcode 26 est là ; posée avant la signature
+  ./scripts/icone-mac.sh "$APPDIR"
+  # GLOSE_MAC_IDENTITY : certificat auto-signé de Glose (même identité d'une version à l'autre, voir
+  # scripts/certificat-mac.sh) ; à défaut, signature ad hoc
+  if command -v codesign >/dev/null; then codesign --force --deep --sign "${GLOSE_MAC_IDENTITY:--}" "$APPDIR"; fi
   NAME=$([ $ARCH = arm64 ] && echo AppleSilicon || echo Intel)
   rm -rf build/stage && mkdir -p build/stage && cp -R "$APPDIR" build/stage/ && cp scripts/LISEZ-MOI.txt build/stage/ && cp LICENCE build/stage/LICENCE.txt
   (cd build/stage && rm -f "$ROOT/release/Glose-$V-Mac-$NAME.zip" && zip -qry -9 "$ROOT/release/Glose-$V-Mac-$NAME.zip" Glose.app LISEZ-MOI.txt LICENCE.txt)
+  # 4.2 : image disque avec la fenêtre « glissez sur Applications » (premier téléchargement et mise à jour facile)
+  if [ -z "${SANS_DMG:-}" ]; then ./scripts/dmg-mac.sh "$APPDIR" "$ROOT/release/Glose-$V-Mac-$NAME.dmg"; fi
 done
 cp desktop/extension/glose-claude.mcpb release/Glose-pour-Claude.mcpb
 ls -la release

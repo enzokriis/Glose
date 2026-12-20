@@ -41,7 +41,7 @@ function journalView() {
   if (cur) html += '</div>';
   const nn = P.journal.filter(j => j.kind === 'note').length;
   return `<p class="anadesc">La trace datée des décisions de codage (créations, fusions, redéfinitions, imports…) et vos notes réflexives : la matière du chapitre méthodologique.</p>
-    <div class="jadd2"><textarea id="jNote" rows="2" placeholder="Une décision, un doute, un changement d’orientation… (⌘↵ pour ajouter)"></textarea><button class="btn primary sm" id="jAdd">Ajouter</button></div>
+    <div class="jadd2"><textarea id="jNote" rows="2" placeholder="Une décision, un doute, un changement d’orientation… (${/Mac/i.test(navigator.platform) ? '⌘' : 'Ctrl+'}↵ pour ajouter)"></textarea><button class="btn primary sm" id="jAdd">Ajouter</button></div>
     <div class="jtool"><div class="seg">${[['all', `Tout <span>${P.journal.length}</span>`], ['note', `Mes notes <span>${nn}</span>`], ['auto', `Événements <span>${P.journal.length - nn}</span>`]].map(([k, l]) => `<button data-jf="${k}" class="${f === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       <div class="cfilter">${SV('<circle cx="10.8" cy="10.8" r="6.3"/><path d="M15.4 15.4l4.6 4.6"/>')}<input id="jq" placeholder="Chercher dans le journal…" value="${esc(UI.method.jq || '')}"></div><span class="grow"></span><button class="btn sm" id="jMd">Exporter (Markdown)</button>
       <select id="jFilter" hidden>${optList([['all', 'tout'], ['note', 'mes notes'], ['auto', 'événements automatiques']], f)}</select></div>
@@ -211,7 +211,7 @@ function compareSnapshots(ai, bi) {
 /* ===== Glose 3.5 — onglet Méthode (ancienne couche v36) ===== */
 /* ---------- 5. Méthode ---------- */
 { const bc = bindCodebook; bindCodebook = function () { bc(); const grow = t => { t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; }; const tas = $$('.cbdoc textarea'); tas.forEach(t => t.style.height = 'auto'); const hs = tas.map(t => t.scrollHeight); tas.forEach((t, i) => t.style.height = (hs[i] + 2) + 'px'); tas.forEach(t => { t.addEventListener('input', () => grow(t)); t.addEventListener('blur', () => t.classList.toggle('warnfield', t.dataset.cb.endsWith('|memo') && !t.value.trim())); });
-  $$('.cbtoc a').forEach(a => a.onclick = e => { e.preventDefault(); $(a.getAttribute('href'))?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }); }; }
+  $$('.cbtoc a').forEach(a => a.onclick = e => { e.preventDefault(); $(a.getAttribute('href'))?.scrollIntoView({ behavior: motionOK() ? 'smooth' : 'auto', block: 'start' }); }); }; }
 { const bj = bindJournal; bindJournal = function () { bj(); $$('[data-jf]').forEach(b => b.onclick = () => { UI.method.jf = b.dataset.jf; renderMethod(); });
   const jq = $('#jq'); if (jq) jq.oninput = debounce(() => { UI.method.jq = jq.value; renderMethod(); const x = $('#jq'); x.focus(); x.setSelectionRange(x.value.length, x.value.length); }, 220);
   const n = $('#jNote'); if (n) n.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); $('#jAdd').click(); } }); }; }
