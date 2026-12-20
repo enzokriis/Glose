@@ -246,7 +246,7 @@ let popState = null;
 function openCodePopover(sel, mode = 'code') {
   popState = { ...sel, hi: 0, mode };
   // le passage reste marqué sur la page tant que la fenêtre est ouverte (la sélection du système, elle, peut disparaître)
-  try { const ws = getSelection(); if (window.Highlight && CSS.highlights && ws.rangeCount && !ws.isCollapsed && ws.anchorNode?.parentElement?.closest('article.docview')) CSS.highlights.set('glose-attente', new Highlight(ws.getRangeAt(0).cloneRange())); } catch { }
+  markPending();
   const pop = $('#pop');
   pop.innerHTML = `
     <div class="pop-prev"><span class="pq"></span><span class="pop-acts"><button class="lnk" data-pop="rx" title="Non citable : exclure ce passage des exports de citations" aria-label="Non citable">⊘</button><button class="lnk" data-pop="memo" title="Écrire un mémo sur ce passage" aria-label="Mémo">✎</button></span></div>
@@ -377,8 +377,8 @@ function renderPopList() {
       if (it.t === 'code') { const c = codeById(it.id); const path = c.parentId ? codePath(c.parentId) : ''; return `<div class="pi${i === popState.hi ? ' hi' : ''}" data-code="${c.id}"><i style="background:${c.color}"></i><span class="pp">${esc(path)}</span><span class="pn2">${esc(c.name)}</span>${it.label ? `<em class="${/^\d$/.test(it.label) ? 'num' : ''}">${it.label}</em>` : ''}</div>`; }
       return `<div class="pi new${i === popState.hi ? ' hi' : ''}" data-new="${esc(it.name)}" data-parent="${it.parent || ''}">＋ Créer « ${esc(it.name)} » <span class="pp">${it.parent ? 'sous ' + esc(codeById(it.parent).name) : 'à la racine'}</span></div>`;
     }).join('') || '<div class="pi muted">Aucun code — tapez un nom pour créer le premier</div>';
-    // les numéros suivent les codes employés récemment (touches 1 à 9), pas l'ordre de l'arbre : on le dit
-    if (!q && qc.length) html = `<div class="pi-h">Récents · touches 1 à ${Math.min(9, qc.length)}</div>` + html;
+    // les numéros suivent les favoris puis les codes employés récemment (touches 1 à 9), pas l'ordre de l'arbre : on le dit
+    if (!q && qc.length) html = `<div class="pi-h">${P.codes.some(c => c.fav) ? 'Favoris et récents' : 'Récents'} · touches 1 à ${Math.min(9, qc.length)}</div>` + html;
   } else {
     let items = []; const pool = P.cases.items;
     if (!q) { const ids = [...new Set([UI.caseId, ...UI.recentCases].filter(id => id && caseById(id)))]; items = ids.map(id => ({ t: 'case', id })); for (const k of [...pool].sort((a, b) => collator.compare(a.name, b.name))) if (!ids.includes(k.id) && items.length < 16) items.push({ t: 'case', id: k.id }); }
@@ -391,6 +391,10 @@ function renderPopList() {
   list.innerHTML = html;
   $('#poplist .pi.hi')?.scrollIntoView({ block: 'nearest' });
 }
+// surlignage « en attente » du passage visé par la fenêtre de codage (suit l'extension paragraphe/phrase/tour)
+function markPending() {
+  try { const ws = getSelection(); if (window.Highlight && CSS.highlights && ws.rangeCount && !ws.isCollapsed && ws.anchorNode?.parentElement?.closest('article.docview')) CSS.highlights.set('glose-attente', new Highlight(ws.getRangeAt(0).cloneRange())); } catch { }
+}
 function closePop() { $('#pop').style.display = 'none'; popState = null; try { CSS.highlights?.delete('glose-attente'); } catch { } }
 function popAction(target) {
   if (!popState) return;
@@ -402,7 +406,7 @@ function popAction(target) {
     if (ext === 'para') { const ps = paras(d); s = ps[paraIndexAt(d, s)].start; e = ps[paraIndexAt(d, e - 1)].end; }
     if (ext === 'sent') [s, e] = sentenceAround(d, s, e);
     if (ext === 'turn') { const a = turnRange(d, s), b = turnRange(d, e - 1); s = a[0]; e = b[1]; }
-    popState.start = s; popState.end = e; selectOffsets(s, e, d.id); updatePopPreview(); $('#popq').focus(); return;
+    popState.start = s; popState.end = e; selectOffsets(s, e, d.id); markPending(); updatePopPreview(); $('#popq').focus(); return;
   }
   const { start, end } = popState;
   if (ext === 'rx') {
