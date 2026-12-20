@@ -18,7 +18,7 @@ ${B} .eg-s{position:absolute;left:0;top:0;display:block;white-space:pre;pointer-
   transition:clip-path .42s cubic-bezier(.2,.8,.2,1),transform .42s cubic-bezier(.2,.8,.2,1),color .42s ease}
 ${B}.eg-on .eg-g{color:transparent}
 ${B}.eg-on .eg-s{opacity:1;color:var(--ink)}
-${B}.eg-on .eg-s1{color:var(--rub)}
+${B}.eg-on .eg-s1{color:var(--marque,var(--rub))}
 ${B}.eg-sorti .eg-s1{transform:translateX(var(--eg-dx))}
 :root.nomotion ${B} .eg-s{transition:none}`;
   document.head.appendChild(st);
