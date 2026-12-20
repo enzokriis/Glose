@@ -112,7 +112,7 @@ function applyFolds(root) {
 document.addEventListener('click', e => {
   const h = e.target.closest('.isec[data-fold] > h4'); if (!h || e.target.closest('button, a, select, input')) return;
   const s = h.parentElement; const f = foldState(); const k = s.dataset.fold;
-  f.has(k) ? f.delete(k) : f.add(k); localStorage.setItem('glose:fold', JSON.stringify([...f])); s.classList.toggle('folded', f.has(k));
+  f.has(k) ? f.delete(k) : f.add(k); localStorage.setItem('glose:fold', JSON.stringify([...f])); plier(s, 'folded', f.has(k));
 }, true);
 
 /* ---------- thème ---------- */

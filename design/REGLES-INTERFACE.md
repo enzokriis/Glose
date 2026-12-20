@@ -69,6 +69,19 @@ s'effacer devant lui, répondre tout de suite et ne jamais distraire pendant le 
     désactive, se remplit et ne peut plus être cliqué deux fois.
 - L'application doit **faire ressentir sa fluidité** : un changement d'état visible (choix, ouverture, apparition)
   passe par un mouvement court plutôt que par un saut, dans les limites ci-dessus (rien sur le texte des sources).
+- **Rien ne saute** (décembre 2026) : quand une liste est redessinée, on n'efface pas pour tout reposer.
+  - Appeler `flipAvant(racine, 'sélecteur des lignes')` juste avant de redessiner (exemples : `renderLeft`,
+    `renderSearch` dans `finition.js`). Les lignes reconnues avant/après (`data-code`, `data-doc`, `data-case`,
+    `data-memo`, `data-folder`, `data-sdoc`, `data-hitrow`, sinon id ou classes) glissent de l'ancienne place à la
+    nouvelle ; les nouvelles se dévoilent sur place ; les retirées se replient en accordéon sous celles qui remontent.
+    160 ms (`PLI_MS`), courbe `--e-out`, **pas de cascade**. Une nouvelle liste se donne un attribut `data-*` stable
+    par ligne et l'ajoute à `FLIP_ATTR` si besoin.
+  - Pas de fondu quand rien n'est commun (changement d'onglet : c'est un autre contenu), ni pendant la frappe
+    dans un filtre (la liste suit le clavier).
+  - Un redessin **garde la position de défilement** de la liste quand on reste au même endroit (replier un code
+    en bas de l'arbre ne ramène plus en haut).
+  - Un bloc repliable sans redessin (sections de l'inspecteur) passe par `plier(élément, classe, état)` au lieu
+    de `classList.toggle` ; les `<details>` se déplient seuls en CSS (`::details-content`), sauf les menus flottants.
 - Une animation se vérifie **à l'image près sur le vrai composant** (images figées ou vidéo ralentie, en clair
   et en sombre) : vérifier qu'elle se lance ne suffit pas (leçon de la 4.2.0, où la pastille s'effaçait au lieu
   de glisser parce qu'un fondu CSS du bouton la masquait).

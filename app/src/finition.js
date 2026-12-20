@@ -1,9 +1,10 @@
 /* Glose — © Enzo Jadot. Logiciel libre sous licence CeCILL v2.1 (voir LICENCE à la racine du dépôt). */
 /* ===================== finition (décembre 2026) : gestes de détail =====================
-   Règles dans design/REGLES-INTERFACE.md. Quatre gestes, tous coupés quand les animations le sont
+   Règles dans design/REGLES-INTERFACE.md. Six gestes, tous coupés quand les animations le sont
    (motionOK) : un menu naît du point cliqué, la pastille d'un sélecteur glisse vers son nouvel onglet,
    un bouton « Copier » dit « Copiée » sur place, un bouton qui lance un travail long devient sa
-   propre barre de progression (et ne peut plus être cliqué deux fois). Le texte des sources ne bouge jamais. */
+   propre barre de progression (et ne peut plus être cliqué deux fois), une liste redessinée fait glisser ses
+   lignes au lieu de sauter, une section repliable se déplie en hauteur. Le texte des sources ne bouge jamais. */
 
 const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -143,4 +144,138 @@ function btnProgress(btn, label) {
     set(frac, t) { btn.style.setProperty('--p', clampN(frac, 0, 1)); if (t) txt(t); },
     done() { if (!btn.isConnected) return; btn.classList.remove('prog'); btn.removeAttribute('aria-busy'); btn.style.removeProperty('--p'); btn.style.minWidth = ''; btn.innerHTML = orig; if ('disabled' in btn) btn.disabled = false; }
   };
+}
+
+/* ---------- 5. rien ne saute : les listes se réarrangent en glissant (FLIP) ----------
+   Règle (design/REGLES-INTERFACE.md, « Rien ne saute ») : quand une liste est redessinée (sous-codes dépliés,
+   dossier replié, filtre de statut qui apparaît, section de résultats repliée…), chaque ligne qui existait
+   avant glisse de son ancienne place à la nouvelle, les lignes nouvelles apparaissent en fondu sur place,
+   les lignes retirées se replient en accordéon sous celles qui remontent. Une seule durée (PLI_MS), pas de
+   cascade. Rien ne bouge si les animations sont coupées, si l'on tape dans un filtre (la liste suit la
+   frappe), si la liste est très longue, ou si rien n'est commun avant/après (changement d'onglet : c'est
+   un autre contenu, pas un réarrangement).
+   Usage : flipAvant(racine, sélecteur des lignes) juste avant de redessiner ; l'animation part à l'image
+   suivante, une fois la mise en page finale connue. La racine doit survivre au redessin. */
+const PLI_MS = 160, PLI_EASE = 'cubic-bezier(.2,.7,.2,1)';
+const FLIP_ATTR = ['data-code', 'data-doc', 'data-case', 'data-memo', 'data-folder', 'data-sdoc', 'data-hitrow', 'data-smore'];
+function flipKey(el) {
+  for (const a of FLIP_ATTR) if (el.hasAttribute(a)) return a + '=' + el.getAttribute(a) + (el.dataset.infolder ? '@' + el.dataset.infolder : '');
+  if (el.id) return '#' + el.id;
+  const c = [...el.classList].filter(x => x !== 'on' && x !== 'folded').join('.');
+  return el.classList.contains('grp') ? c + '=' + (el.firstChild?.textContent || '').trim() : el.tagName + '.' + c;
+}
+// copie inerte d'une ligne retirée : plus aucun identifiant, rien ne peut la trouver ni la cliquer
+function flipMuet(c) { for (const e of [c, ...c.querySelectorAll('*')]) { e.removeAttribute('id'); for (const at of [...e.attributes]) if (at.name.startsWith('data-') || at.name === 'tabindex' || at.name === 'draggable') e.removeAttribute(at.name); } c.inert = true; c.classList.add('flip-ombre'); }
+const flipHot = () => motionOK() && !document.activeElement?.matches?.('input.filter, #sq');
+function flipAvant(root, sel) {
+  if (!root?.isConnected || root._flip || !flipHot()) return;
+  const els = $$(sel, root); if (!els.length || els.length > 700) return;
+  const box = root.getBoundingClientRect(); if (!box.width) return;
+  const m = new Map();
+  for (const el of els) { const k = flipKey(el); if (!m.has(k)) m.set(k, { el, r: el.getBoundingClientRect() }); }
+  root._flip = { sel, m };
+  requestAnimationFrame(() => { const s = root._flip; root._flip = null; if (s && flipHot()) flipJouer(root, s); });
+}
+function flipJouer(root, { sel, m }) {
+  if (!root.isConnected) return;
+  const box = root.getBoundingClientRect(); if (!box.width) return;
+  const vis = r => r.bottom > box.top && r.top < box.bottom;
+  const now = new Map(); for (const el of $$(sel, root)) { const k = flipKey(el); if (!now.has(k)) now.set(k, el); }
+  if (![...now.keys()].some(k => m.has(k))) return;
+  // listes (parents) qui gardent au moins une ligne : seules elles ont un « avant » à raccorder
+  const kept = new Set(); for (const [k, el] of now) if (m.has(k)) kept.add(el.parentElement);
+  const moves = new Map();
+  for (const [k, el] of now) {
+    const o = m.get(k); if (!o) continue;
+    const r = el.getBoundingClientRect(); const dx = o.r.left - r.left, dy = o.r.top - r.top;
+    if (Math.abs(dx) < .5 && Math.abs(dy) < .5) continue;
+    moves.set(el, { dx, dy, r, o: o.r });
+  }
+  // les listes défilantes rogneraient les lignes parties de plus haut ou de plus bas : on les laisse déborder
+  // le temps du trajet (seulement si elles sont en haut : changer overflow perdrait la position de défilement)
+  const open = new Set(); for (const el of moves.keys()) for (let a = el.parentElement; a && a !== root; a = a.parentElement) if (!open.has(a) && !a.scrollTop && /auto|scroll|hidden/.test(getComputedStyle(a).overflowY)) open.add(a);
+  open.forEach(a => a.classList.add('flip-open')); if (open.size) setTimeout(() => open.forEach(a => a.classList.remove('flip-open')), PLI_MS + 30);
+  // une ligne portée par une autre qui glisse (résultat dans sa section) ne refait pas le trajet
+  const lift = el => { for (let a = el.parentElement; a && a !== root; a = a.parentElement) if (moves.has(a)) return moves.get(a); return null; };
+  for (const [el, v] of moves) {
+    const p = lift(el); const dx = v.dx - (p ? p.dx : 0), dy = v.dy - (p ? p.dy : 0);
+    if ((Math.abs(dx) < .5 && Math.abs(dy) < .5) || !(vis(v.r) || vis(v.o))) continue;
+    el.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: PLI_MS, easing: PLI_EASE });
+  }
+  for (const [k, el] of now) {
+    if (m.has(k)) continue;
+    let anc = el.parentElement; while (anc && anc !== root && !FLIP_ATTR.some(x => anc.hasAttribute(x))) anc = anc.parentElement;
+    if (!kept.has(el.parentElement) && !(anc && anc !== root && m.has(flipKey(anc)))) continue; // contenu neuf (autre onglet) : pas de fondu
+    const r = el.getBoundingClientRect(); if (!vis(r)) continue;
+    // ligne qui s'ouvre au-dessus d'une ligne qui descend (sous-codes dépliés) : elle se dévoile derrière
+    // celle-ci, au même rythme, au lieu d'apparaître sous elle
+    let nx = el.nextElementSibling; while (nx && !moves.has(nx) && !m.has(flipKey(nx))) nx = nx.nextElementSibling;
+    const v = nx && moves.get(nx);
+    const kf = v && v.dy < 0 ? [{ opacity: 0, clipPath: `inset(0 0 ${r.bottom - (v.r.top + v.dy)}px 0)` }, { opacity: 1, clipPath: `inset(0 0 ${r.bottom - v.r.top}px 0)` }] : [{ opacity: 0 }, { opacity: 1 }];
+    el.animate(kf, { duration: PLI_MS, easing: PLI_EASE });
+  }
+  // lignes retirées : regroupées par suites contiguës, elles se replient en accordéon (le bas du pli suit
+  // exactement les lignes qui remontent : même durée, même courbe)
+  const gone = [...m].filter(([k, o]) => !now.has(k) && vis(o.r)).map(([, o]) => o).sort((a, b) => a.r.top - b.r.top);
+  if (!gone.length || gone.length > 120) return;
+  const home = o => { // le conteneur équivalent dans le nouveau dessin
+    const path = []; let a = o.el.parentElement;
+    for (; a && a !== root; a = a.parentElement) { const k = FLIP_ATTR.some(x => a.hasAttribute(x)) ? flipKey(a) : null; if (k && now.has(k)) { let h = now.get(k); for (const c of path) h = [...h.children].find(x => x.tagName === c.tagName && x.className === c.className) || h; return h; } path.unshift(a); }
+    let h = root; for (const c of path) { const n = [...h.children].find(x => x.tagName === c.tagName && x.className === c.className); if (!n) break; h = n; }
+    return h;
+  };
+  const runs = []; for (const o of gone) { const h = home(o); const last = runs[runs.length - 1]; if (last && last.h === h && o.r.top - last.bottom < 2) { last.items.push(o); last.bottom = Math.max(last.bottom, o.r.bottom); } else runs.push({ h, items: [o], top: o.r.top, bottom: o.r.bottom }); }
+  for (const run of runs) {
+    const h = run.h; const hr = h.getBoundingClientRect(); const carry = moves.get(h) || lift(h) || { dx: 0, dy: 0 };
+    const cs = getComputedStyle(h); const rel = cs.position === 'static'; if (rel) h.classList.add('flip-rel');
+    const clip = !h.scrollTop && cs.overflowY !== 'visible'; if (clip) h.classList.add('flip-open'); // une section qui rogne cacherait son propre pli
+    const w = document.createElement('div'); w.className = 'flip-pli'; w.setAttribute('aria-hidden', 'true');
+    const x0 = Math.min(...run.items.map(o => o.r.left)), x1 = Math.max(...run.items.map(o => o.r.right));
+    Object.assign(w.style, { top: (run.top - hr.top - carry.dy - h.clientTop + h.scrollTop) + 'px', left: (x0 - hr.left - carry.dx - h.clientLeft + h.scrollLeft) + 'px', width: (x1 - x0) + 'px', height: (run.bottom - run.top) + 'px' });
+    for (const o of run.items) { const c = o.el.cloneNode(true); flipMuet(c); Object.assign(c.style, { position: 'absolute', margin: 0, top: (o.r.top - run.top) + 'px', left: (o.r.left - x0) + 'px', width: o.r.width + 'px', height: o.r.height + 'px', boxSizing: 'border-box' }); w.append(c); }
+    h.prepend(w);
+    const a = w.animate([{ height: (run.bottom - run.top) + 'px', opacity: 1 }, { height: '0px', opacity: 0 }], { duration: PLI_MS, easing: PLI_EASE, fill: 'forwards' });
+    a.onfinish = a.oncancel = () => { w.remove(); if (!h.querySelector(':scope > .flip-pli')) { if (rel) h.classList.remove('flip-rel'); if (clip) h.classList.remove('flip-open'); } };
+  }
+}
+// colonne de gauche (sources, codes, cas, mémos) : glisse, et garde sa position de défilement (le redessin
+// remplaçait tout et ramenait les listes en haut : replier un code en bas de l'arbre faisait tout sauter)
+{ const base = renderLeft; renderLeft = function () {
+  const L = $('#left'); const sc = L && { d: $('.dlist', L)?.scrollTop || 0, c: $('.ctree', L)?.scrollTop || 0, tab: UI.leftTab };
+  if (L) flipAvant(L, '.lhead, #docFilter, .stfilter, .srcmode, .dlist > .grp, .fold, .ditem, .dlist > p, .ltabs, .ctools, .cnode, .kitem, .mitem, .ctree > .grp, .rootdrop');
+  const r = base.apply(this, arguments);
+  if (sc) { const d = $('.dlist', L); if (d && sc.d) d.scrollTop = sc.d; const c = $('.ctree', L); if (c && sc.c && sc.tab === UI.leftTab) c.scrollTop = sc.c; }
+  return r;
+}; }
+// résultats de recherche : replier une source, en afficher plus, tout cocher… ne ramène plus en haut, et glisse
+{ const base = renderSearch; let last = null; renderSearch = function () {
+  const S = UI.search, C = $('#center'), p = $('.pane.search2', C); const same = p && last && last.res === S.results && last.q === S.q;
+  const top = same ? p.scrollTop : 0;
+  if (same) flipAvant(C, '.sdoc2, .hit2, .smore');
+  const r = base.apply(this, arguments);
+  last = { res: S.results, q: S.q };
+  if (top) { const n = $('.pane.search2', C); if (n) n.scrollTop = top; }
+  return r;
+}; }
+
+/* ---------- 6. les sections se déplient en douceur ----------
+   plier(élément, classe, état) remplace classList.toggle pour un bloc repliable : la hauteur passe de
+   l'ancienne à la nouvelle en PLI_MS (contenu rogné), le contenu fait un fondu ; à la fermeture il reste
+   visible le temps du pli. Les <details> font de même en CSS (::details-content, theme.css). */
+function plier(el, cls, on) {
+  on = !!on;
+  const h0 = el.getBoundingClientRect().height;
+  const run = el._pli; if (run) { el._pli = null; run.cancel(); }
+  if (el.classList.contains(cls) === on && !run) return;
+  el.classList.toggle(cls, on);
+  if (!motionOK() || !el.isConnected) { el.classList.remove('pliant'); return; }
+  const h1 = el.getBoundingClientRect().height; if (Math.abs(h1 - h0) < 2) { el.classList.remove('pliant'); return; }
+  const closing = h1 < h0; if (closing) el.classList.toggle(cls, !on); // le contenu reste là pendant le pli
+  el.classList.add('pliant');
+  const kids = [...el.children].slice(1);
+  const a = el.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: PLI_MS, easing: PLI_EASE, fill: 'forwards' });
+  const fades = kids.map(k => k.animate(closing ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 1 }], { duration: PLI_MS, easing: PLI_EASE, fill: 'forwards' }));
+  el._pli = a;
+  a.oncancel = () => fades.forEach(f => f.cancel());
+  a.onfinish = () => { if (el._pli !== a) return; el._pli = null; el.classList.remove('pliant'); el.classList.toggle(cls, on); a.cancel(); };
 }
