@@ -12,9 +12,7 @@ INSTALLATION
    certificat reconnu) : cliquez « Informations complémentaires », puis « Exécuter quand même ».
    Cet avertissement peut revenir à chaque nouvelle version complète.
    Si Windows bloque Glose sans proposer « Exécuter quand même », c'est le « Contrôle intelligent
-   des applications » de Windows 11 : voir le mode d'emploi, chapitre 2. En attendant, la version
-   navigateur (fichier Glose-interface-….html de la page de téléchargement, à ouvrir dans Chrome
-   ou Edge) dépanne.
+   des applications » de Windows 11 : voir le mode d'emploi, chapitre 2.
 5. Pour l'avoir sous la main : clic droit sur Glose dans la barre des tâches › « Épingler à la
    barre des tâches » (ou clic droit sur Glose.exe › « Épingler à l'écran de démarrage »).
 

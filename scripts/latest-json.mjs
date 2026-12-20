@@ -16,6 +16,8 @@ const base = `https://github.com/enzokriis/glose/releases/download/v${v}/`;
 const out = { version: v, date: new Date().toISOString().slice(0, 10), notes, url_arm64: base + `Glose-${v}-Mac-AppleSilicon.zip`, url_win: base + `Glose-${v}-Windows.zip`, page: `https://github.com/enzokriis/glose/releases/tag/v${v}` };
 fs.mkdirSync(path.join(ROOT, 'release'), { recursive: true });
 /* correctif : l'interface seule (un fichier) et le mode d'emploi, pour les applications dont l'enveloppe a le même niveau */
+/* Glose-interface-x.y.z.html n'est plus proposée comme « version navigateur » (Enzo, 20 déc. 2026), mais reste publiée :
+   c'est le fichier que les applications téléchargent pour les correctifs (ui.url). Ne pas la retirer. */
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'desktop/package.json'), 'utf8'));

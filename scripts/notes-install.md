@@ -6,4 +6,6 @@
 
 Le fichier **LISEZ-MOI.txt** de chaque archive détaille l’installation ; le mode d’emploi est joint ci-dessous.
 
+Le fichier **Glose-interface-….html** sert aux mises à jour faites par Glose elle-même : inutile de le télécharger.
+
 [Politique de signature du code (Code signing policy)](https://github.com/enzokriis/glose/blob/main/CODE_SIGNING.md) · [Confidentialité (Privacy)](https://github.com/enzokriis/glose/blob/main/CONFIDENTIALITE.md)
