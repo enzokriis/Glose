@@ -131,8 +131,14 @@ const msg = e => String(e).replace(/^Error invoking remote method '[^']+': (Erro
   T(/vérifie pour vous/.test(m2) && /(^|\D)[12] Mo/.test(m2), 'la fenêtre propose « Télécharger et vérifier », avec la taille de la fiche', m2);
   await w.click('#upFullGo');
   await w.waitForSelector('#upQuit', { timeout: 60000 }).catch(() => { });
+  // fermeture automatique annoncée : « Ne pas fermer » l'arrête (sinon la suite du test perdrait la fenêtre)
+  const auto = await w.evaluate(() => { const p = document.getElementById('upAuto'); const t = p?.textContent || ''; p?.querySelector('#upStay')?.click(); return { t, on: document.getElementById('upFull')?.dataset.auto }; });
   const r2 = await w.evaluate(() => document.getElementById('upFull')?.textContent || '');
   const q2 = await w.evaluate(() => ({ btn: document.getElementById('upQuit')?.textContent, proj: !!P && FS.mode !== 'demo', step: document.querySelector('#upFull ol')?.textContent || '' }));
+  await new Promise(res => setTimeout(res, 6500));
+  const alive = await w.evaluate(() => !document.getElementById('upAuto') && !!document.getElementById('upQuit')).catch(() => false);
+  // automatique seulement quand Glose est à l'emplacement habituel (CI Windows) ; ailleurs (Electron de test hors d'Applications sur Mac), consignes à lire, pas de compte à rebours
+  T(alive && (auto.on === '1' ? /se ferme dans 5 s/.test(auto.t) : auto.on === '0' && !auto.t), auto.on === '1' ? 'version prête : Glose annonce sa fermeture automatique, « Ne pas fermer » la garde ouverte' : 'version prête hors de l’emplacement habituel : pas de fermeture automatique', { auto, alive });
   T(q2.btn === (q2.proj ? 'Enregistrer et quitter' : 'Quitter Glose') && !/Enregistrez votre travail/.test(q2.step), 'bouton de fermeture : « Enregistrer et quitter » quand un projet est ouvert, sans consigne d’enregistrer à la main', q2);
   const d2 = dlDirs();
   const exe = PLAT.startsWith('darwin') ? 'Glose.app/Contents/MacOS/Glose' : PLAT.startsWith('win32') ? 'Glose/Glose.exe' : 'Glose/Glose.exe';

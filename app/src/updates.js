@@ -150,8 +150,30 @@ function showFullAssisted(info, i, head, later, bindLater) {
       setModalTitle(`Glose ${r.version} est prête à installer`); if (intro) intro.hidden = true;
       // projet ouvert : « Créer un jalon puis quitter » garde l'état du projet avant la mise à jour, jamais effacé
       const mile = !!P && FS.mode === 'fs', saves = !!P && FS.mode !== 'demo';
-      const quitStep = mile ? '<li>Cliquez <b>Créer un jalon puis quitter</b> : Glose enregistre le projet, en garde une copie qu’elle n’effacera jamais, puis se ferme.</li>'
+      // fermeture automatique : la fenêtre d'installation passe devant, inutile de revenir dans Glose pour la quitter.
+      // Pas quand Glose tourne hors de l'emplacement habituel : il faut d'abord lire les consignes particulières.
+      const auto = !warnPlace && !macDir;
+      const quitStep = auto ? `<li>Glose ${mile ? 'enregistre le projet, en garde une copie qu’elle n’effacera jamais (jalon)' : saves ? 'enregistre votre travail' : 'se ferme'}${saves ? ', puis se ferme' : ''} d’elle-même dans quelques secondes.</li>`
+        : mile ? '<li>Cliquez <b>Créer un jalon puis quitter</b> : Glose enregistre le projet, en garde une copie qu’elle n’effacera jamais, puis se ferme.</li>'
         : `<li>Cliquez <b>${saves ? 'Enregistrer et quitter' : 'Quitter Glose'}</b> ci-dessous${saves ? ' : Glose enregistre votre travail puis se ferme' : ''}.</li>`;
+      const AUTO_S = 5;
+      const startAuto = quit => {
+        box.dataset.auto = auto ? '1' : '0';
+        if (!auto) return;
+        const p = document.createElement('p'); p.className = 'small warnbox'; p.id = 'upAuto'; p.setAttribute('role', 'status');
+        p.innerHTML = `${saves ? (mile ? 'Glose crée un jalon, enregistre' : 'Glose enregistre') + ' et se ferme' : 'Glose se ferme'} dans <b>${AUTO_S}</b> s, pour que vous glissiez la nouvelle version. <button class="btn ghost" id="upStay">Ne pas fermer</button>`;
+        box.prepend(p);
+        let n = AUTO_S; const b = p.querySelector('b');
+        const stop = () => { clearInterval(t); p.remove(); };
+        const t = setInterval(async () => {
+          if (!document.body.contains(p)) return clearInterval(t);
+          if (--n > 0) { b.textContent = n; return; }
+          stop();
+          const m = $('#upMile', box); if (m) m.click(); else await quit();
+        }, 1000);
+        p.querySelector('#upStay').onclick = stop;
+        box.querySelectorAll('#upMile, #upQuit').forEach(x => x.addEventListener('click', stop));
+      };
       const quitBtns = mile ? '<button class="btn primary" id="upMile">Créer un jalon puis quitter</button><button class="btn" id="upQuit">Enregistrer et quitter</button>'
         : `<button class="btn primary" id="upQuit">${saves ? 'Enregistrer et quitter' : 'Quitter Glose'}</button>`;
       // enregistrement vérifié avant de fermer : si l'écriture échoue, Glose reste ouverte (closeProject ignore l'échec)
@@ -185,6 +207,7 @@ function showFullAssisted(info, i, head, later, bindLater) {
         const quit = async () => { if (!(await saveOk())) return; if (P) await closeProject(true); NATIVE.quitApp(); };
         $('#upQuit', box).onclick = quit; bindMile(quit);
         $('#upShow', box).onclick = () => NATIVE.fullReveal();
+        startAuto(quit);
         return;
       }
       box.innerHTML = `<p class="small" role="status"><b>Glose ${esc(r.version)} est prête</b>, vérifiée, ${where}. ${win ? 'L’Explorateur' : 'Le Finder'} vient de l’afficher.</p>
@@ -204,6 +227,7 @@ function showFullAssisted(info, i, head, later, bindLater) {
       $('#upQuit', box).onclick = quit; bindMile(quit);
       $('#upShow', box).onclick = () => NATIVE.fullReveal();
       if (win) $('#upShowCur', box).onclick = () => NATIVE.appReveal();
+      startAuto(quit);
     };
     async function go() {
       setModalTitle(`Téléchargement de Glose ${info.version}`); if (intro) intro.hidden = true;

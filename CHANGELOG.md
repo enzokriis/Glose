@@ -4,7 +4,7 @@
 
 ### Détail
 
-- Mise à jour complète : le bouton « Enregistrer et quitter » enregistre le projet, vérifie l’écriture, puis ferme Glose pour qu’on glisse la nouvelle version ; si l’enregistrement échoue, Glose reste ouverte et le dit (avant, elle se fermait quand même)
+- Mise à jour complète : une fois la nouvelle version prête, Glose crée un jalon, enregistre et se ferme d’elle-même au bout de 5 secondes (bouton « Ne pas fermer »), pour qu’on n’ait plus qu’à glisser la nouvelle version ; pas de fermeture automatique quand Glose tourne hors de l’emplacement habituel. L’enregistrement est vérifié : s’il échoue, Glose reste ouverte et le dit (avant, elle se fermait quand même). Le bouton « Quitter Glose » devient « Enregistrer et quitter »
 
 ## 4.1.95
 
