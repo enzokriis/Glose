@@ -29,7 +29,8 @@ function stPane(k) {
     case 'general': return stGroup('Apparence', 'pc',
       stRow('Thème', 'Automatique : suit le réglage de ' + (NATIVE?.platform === 'win32' ? 'Windows' : 'macOS') + '.', stSeg('stTheme', [['auto', 'Automatique'], ['light', 'Clair'], ['dark', 'Sombre']], th)) +
       stRow('Contraste', 'Textes plus foncés, contours nets, aucune transparence. «\u00a0Comme le système\u00a0» suit ' + (NATIVE?.platform === 'win32' ? 'les thèmes de contraste de Windows.' : '«\u00a0Augmenter le contraste\u00a0» de macOS.'), stSeg('stContrast', [['normal', 'Standard'], ['high', 'Augmenté'], ['auto', 'Comme le système']], pr.contrast || 'normal')) +
-      stRow('Animations', 'Les transitions et le reflet d’un passage qui vient d’être codé.', stSeg('stAnim', [['auto', 'Comme le système'], ['on', 'Oui'], ['off', 'Non']], pr.anim || 'auto'))) +
+      stRow('Animations', 'Les transitions et le reflet d’un passage qui vient d’être codé.', stSeg('stAnim', [['auto', 'Comme le système'], ['on', 'Oui'], ['off', 'Non']], pr.anim || 'auto')) +
+      stRow('Petites attentions', 'De rares clins d’œil cachés dans l’interface. Ils ne touchent jamais à vos données.', stSwitch('stEgg', pr.attentions !== false))) +
       (NATIVE ? stGroup('Mises à jour', 'pc',
         stRow('Vérifier chaque jour', 'Glose demande seulement à GitHub le numéro de la dernière version ; rien d’autre n’est envoyé.', stSwitch('stUpd', pr.updates !== false)) +
         (NATIVE.setChannel ? stRow('Recevoir les préversions', 'Essayez les prochaines versions avant leur sortie et signalez ce qui ne va pas. Elles peuvent contenir des défauts : travaillez sur une copie de votre projet, pas sur votre corpus de thèse. Quand la version publiée les rattrape, Glose y revient d’elle-même.', stSwitch('stBeta', false)) : '') +
@@ -84,6 +85,7 @@ function stBind(m, k) {
   seg('stTheme', v => { localStorage.setItem('glose:theme', v); applyTheme(); });
   seg('stAnim', v => { savePref('anim', v); applyMotion(); });
   seg('stContrast', v => { savePref('contrast', v); applyContrast(); });
+  chk('stEgg', v => savePref('attentions', v));
   seg('stMargin', v => set('margin', v, true));
   chk('stUpd', v => savePref('updates', v));
   // canal des mises à jour (4.2) : gardé par l'application, hors des préférences de l'interface
