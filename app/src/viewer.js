@@ -19,14 +19,14 @@ function paneCtx(doc) {
     links: P.caseLinks.filter(l => l.docId === doc.id && !l.orphan), rx: P.restricted.filter(x => x.docId === doc.id && !x.orphan), xe: (P.xends || []).filter(x => x.docId === doc.id && !x.orphan),
     pr: relVisibles(doc), dt: relDoutes(doc),
     marks: [...(doc.marks || [])].sort((a, b) => a.s - b.s), turns: speakerTurns(doc), ps: paras(doc),
-    pages: new Map((doc.pageStarts || []).map((s, i) => [s, i + 1])), media: !!doc.media, mm: posMemos(doc.id),
+    pages: new Map((doc.pageStarts || []).map((s, i) => [s, i + 1])), media: !!doc.media, mm: posMemos(doc.id), parts: partiesMarques(doc),
     cols: marginMode() === 'labels' ? null : stripeCols(doc),
     lanes: marginMode() === 'labels' ? null : stripeLanes(doc, show),
   };
 }
 function paraHtml(ctx, i) {
   const { doc, show, ps, turns } = ctx; const p = ps[i];
-  let html = ctx.pages.has(p.start) ? `<div class="pagemark">page ${ctx.pages.get(p.start)}</div>` : '';
+  let html = ctx.pages.has(p.start) ? `<div class="pagemark">page ${ctx.pages.get(p.start)}</div>` : ''; html += ctx.parts.get(i) || '';
   const inP = ctx.refs.filter(r => r.start < p.end && r.end > p.start && show(r.codeId));
   const lP = ctx.links.filter(l => l.start < p.end && l.end > p.start);
   const xP = ctx.rx.filter(x => x.start < p.end && x.end > p.start);

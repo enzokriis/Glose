@@ -413,7 +413,7 @@ function log(text, kind = 'auto') { if (!P) return; P.journal.push({ t: Date.now
 
 /* ---------- annulation ---------- */
 const UNDO_KEYS = ['codes', 'refs', 'caseLinks', 'restricted', 'cases', 'memos', 'folders', 'xlinks', 'xends'];
-const UNDO_DOC_KEYS = ['text', 'marks', 'ptypes', 'speakers', 'edited', 'pageStarts', 'noSpeakers', 'caseIds', 'spkIgnore', 'transcript', 'temps', 'douteux', 'props'];
+const UNDO_DOC_KEYS = ['text', 'marks', 'ptypes', 'speakers', 'edited', 'pageStarts', 'noSpeakers', 'caseIds', 'spkIgnore', 'transcript', 'temps', 'douteux', 'props', 'media', 'parties', 'attrs', 'memo', 'privacy', 'pseudonym', 'aiExclude'];
 const UNDO_BUDGET = 25e6;   // ~25 millions de caractères au total pour l'historique d'annulation
 /* un instantané = l'état des collections + le texte des sources modifiées (édition du texte) ; « liste » : aussi la liste des
    sources, pour une action qui en retire (les sources retirées restent en mémoire telles quelles) */
@@ -841,17 +841,19 @@ async function fileHandleAt(path) {
   } catch { return null; }
 }
 async function scanFolder(dir = FS.dir, prefix = '', out = []) {
-  for await (const [name, h] of dir.entries()) {
+  // un .json n'est proposé que s'il accompagne un enregistrement ou une transcription de même nom : c'est alors une sortie de Whisper
+  const L = [], noms = new Set(); for await (const x of dir.entries()) { L.push(x); const m = /^(.+)\.([^.]+)$/.exec(x[0]); if (m && (AUDIO_EXT.includes(m[2].toLowerCase()) || /^(srt|vtt)$/i.test(m[2]))) noms.add(norm(m[1])); }
+  for (const [name, h] of L) {
     if (name.startsWith('.') || name.startsWith('~$') || name === BACKUP_DIR || name === MEDIA_DIR || name === 'node_modules') continue;
     if (h.kind === 'directory') { if (prefix.split('/').length < 6) await scanFolder(h, prefix + name + '/', out); }
-    else { const ext = name.split('.').pop().toLowerCase(); if (SUPPORTED.includes(ext) && !['json', 'tsv'].includes(ext) && name !== PROJECT_FILE) out.push({ path: prefix + name, handle: h }); }
+    else { const ext = name.split('.').pop().toLowerCase(); if (SUPPORTED.includes(ext) && ext !== 'tsv' && (ext !== 'json' || noms.has(norm(name.slice(0, -5)))) && name !== PROJECT_FILE) out.push({ path: prefix + name, handle: h }); }
   }
   return out.sort((a, b) => collator.compare(a.path, b.path));
 }
 async function checkSourceChanges() {
   changedDocs.clear(); if (FS.mode !== 'fs') return;
   for (const d of P.documents) {
-    if (!d.path) continue;
+    if (!d.path || multi(d)) continue;   // source réunie : son texte vient de plusieurs fichiers
     const fh = await fileHandleAt(d.path); if (!fh) continue;
     try { const f = await fh.getFile(); if (d.sourceModified && f.lastModified > d.sourceModified + 1000) changedDocs.add(d.id); } catch { }
   }
@@ -871,7 +873,7 @@ async function attachMedia(doc, file) {
     doc.media = { path: MEDIA_DIR + '/' + name, name: file.name, type: file.type };
   } else {
     await idbSet('media:' + doc.id, file, 'blobs');
-    doc.media = { idb: true, name: file.name, type: file.type };
+    doc.media = { idb: true, cle: doc.id, name: file.name, type: file.type };
   }
   mediaURLs.delete(doc.id); log(`Média associé à « ${doc.name} » : ${file.name}`); touch();
 }
@@ -882,7 +884,7 @@ async function mediaURL(doc) {
   let blob = null;
   try {
     if (doc.media.path) { const fh = await fileHandleAt(doc.media.path); blob = fh ? await fh.getFile() : null; }
-    else if (doc.media.idb) blob = await idbGet('media:' + doc.id, 'blobs');
+    else if (doc.media.idb) blob = await idbGet('media:' + (doc.media.cle || doc.id), 'blobs');
   } catch { }
   if (!blob) return null;
   const u = URL.createObjectURL(blob); mediaURLs.set(doc.id, u); return u;
@@ -993,7 +995,7 @@ function transcriptExtract(src, ext) {
   if (!segs.length) throw new Error('aucun segment de transcription trouvé');
   const ancres = { temps: [], douteux: [] };
   const text = cleanLines(groupSegments(segs, { ancres }));
-  return { kind: 'txt', text, marks: [], ptypes: {}, ...ancres, transcript: { format: ext, segments: segs.length, timed: segs.some(s => s.start != null) } };
+  return { kind: 'txt', text, marks: [], ptypes: {}, ...ancres, transcript: { format: ext, segments: segs.length, timed: segs.some(s => s.start != null), fin: Math.max(0, ...segs.slice(-20).map(s => s.end || 0)) } };
 }
 function txtExtract(src) {
   const raw = src.replace(/\r\n?/g, '\n');
@@ -1046,6 +1048,7 @@ function applyTextEdit(doc, s, e, ins, label) {
   }
   doc.marks = (doc.marks || []).map(m => ({ ...m, ...markMap(m, s, e, ins.length, map) })).filter(m => m.e > m.s);
   if (doc.pageStarts) doc.pageStarts = doc.pageStarts.map(p => map(p, 'start'));
+  if (doc.parties) doc.parties = doc.parties.map(p => ({ ...p, pos: p.pos <= s ? p.pos : map(p.pos, 'start') }));
   // transcription : repères de temps, passages à réécouter et propositions en attente. Ce qui touche au passage modifié tombe : la main du chercheur l'emporte.
   if (doc.temps) doc.temps = doc.temps.filter(x => x[0] <= s || x[0] >= e).map(x => [map(x[0], 'start'), x[1]]);
   for (const k of ['douteux', 'props']) if (doc[k]) doc[k] = doc[k].filter(x => x.k === 't' ? x.s <= s || x.s >= e : x.e <= s || x.s >= e).map(x => ({ ...x, s: x.s >= e ? x.s + delta : x.s, e: x.s >= e ? x.e + delta : x.e }));

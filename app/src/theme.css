@@ -875,3 +875,20 @@
 }
 @container volet (max-width:480px){:root .relbar{flex-wrap:wrap}}
 @media print{:root .relbar,:root .relst{display:none}}
+
+/* ───────── un entretien en plusieurs enregistrements (parties.js) ───────── */
+:root .partmark{display:flex;align-items:baseline;gap:10px;margin:28px 160px 14px 56px;padding-top:12px;border-top:.5px solid var(--line2);font:400 var(--t-meta) var(--sans);color:var(--mute)}
+@media (max-width:1150px){:root .partmark{margin-left:46px;margin-right:120px}} :root .panes.split .partmark{margin-left:44px;margin-right:102px}
+:root .partmark b{font-weight:600;color:var(--ink2)}
+:root .mb-cut{position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;background:var(--paper)}
+:root .partl{list-style:none;margin:0 0 8px;padding:0}
+:root .partl li{display:flex;align-items:center;gap:8px;min-height:28px;font:400 var(--t-meta) var(--sans);color:var(--ink)}
+:root .partl .pk{width:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+:root .partl .pf{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:root .partl .pd{color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+:root .ilist [data-row]{cursor:grab;border-radius:4px} :root .ilist .on{background:var(--rub2)}
+:root .igrp{margin:4px 0;padding:4px 0 6px;border-top:.5px solid var(--line);border-bottom:.5px solid var(--line)}
+:root .igrp:first-child{margin-top:0;border-top:0} :root .igrp:last-child{margin-bottom:0;border-bottom:0}
+:root .igh{display:flex;align-items:center;gap:8px;min-height:30px;font:400 var(--t-ui) var(--sans)} :root .igh b{font-weight:600} :root .igh .btn{margin-left:auto}
+:root .partb{display:flex;flex-wrap:wrap;gap:6px}
+:root #reuOk:disabled{opacity:.4;pointer-events:none}

@@ -14,7 +14,7 @@ const VSIZES = [240, 340, 480];
 const mpSave = () => { try { localStorage.setItem('glose:mpMin', MP.min ? '1' : '0'); localStorage.setItem('glose:mpFollow', MP.follow ? '1' : '0'); localStorage.setItem('glose:mpVid', MP.vid ? '1' : '0'); localStorage.setItem('glose:mpVsize', String(MP.vsize)); localStorage.setItem('glose:mpVpos', JSON.stringify(MP.vpos)); } catch { } };
 const fmtT = s => { if (!isFinite(s)) return '–:––'; s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
 const fmtRate = r => String(r).replace('.', ',') + '×';
-const isVideo = d => (d.media?.type || '').startsWith('video') || /\.(mp4|m4v|mov|webm|mkv)$/i.test(d.media?.name || '');
+const isVideo = d => !multi(d) && ((d.media?.type || '').startsWith('video') || /\.(mp4|m4v|mov|webm|mkv)$/i.test(d.media?.name || ''));
 
 function mbarHtml(d, slot) {
   const v = isVideo(d), hasTs = tsIndex(d).length > 0;
@@ -24,7 +24,7 @@ function mbarHtml(d, slot) {
       <button class="mb-btn" data-mb="back" title="Reculer de 5 s (${ALT_KEY}←)" aria-label="Reculer de 5 secondes">${ICO.back}</button>
       <button class="mb-btn" data-mb="fwd" title="Avancer de 5 s (${ALT_KEY}→)" aria-label="Avancer de 5 secondes">${ICO.fwd}</button>
       <span class="mb-time mb-cur">0:00</span>
-      <div class="mb-track" role="slider" tabindex="0" aria-label="Position de lecture" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="mb-rail"><div class="mb-buf"></div><div class="mb-fill"></div></div><div class="mb-knob"></div><div class="mb-tip"></div></div>
+      <div class="mb-track" role="slider" tabindex="0" aria-label="Position de lecture" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="mb-rail"><div class="mb-buf"></div><div class="mb-fill"></div>${partiesRail(d)}</div><div class="mb-knob"></div><div class="mb-tip"></div></div>
       <span class="mb-time mb-dur">–:––</span>
       <button class="mb-rate" data-mb="rate" title="Vitesse de lecture (cliquer pour changer)">${fmtRate(UI.rate || 1)}</button>
       ${hasTs ? `<button class="mb-btn${MP.follow ? ' on' : ''}" data-mb="follow" aria-pressed="${MP.follow}" title="Suivre la lecture dans le texte">${ICO.follow}</button>` : ''}
@@ -52,13 +52,19 @@ function tsIndex(d) {
 }
 function paraAtTime(d, t) { const L = tsIndex(d); let best = -1; for (const x of L) { if (x.sec <= t + 0.2) best = x.i; else if (best >= 0) break; } return best; }
 
+function mediaOublier(d) {
+  if (!d) return; const m = MEDIA.get(d.id); if (m) { MEDIA.delete(d.id); try { m.pause(); m.removeAttribute('src'); m.load(); } catch { } }
+  for (const k of [...mediaURLs.keys()]) if (k === d.id || k.startsWith(d.id + '~')) mediaURLs.delete(k);
+}
 async function mediaEl(d) {
-  if (!d?.media) return null;
+  if (!d?.media) { mediaOublier(d); return null; }
+  if (MEDIA.get(d.id) && MEDIA.get(d.id)._cle !== mediaCle(d)) mediaOublier(d);   // enregistrement remplacé, ajouté ou retiré
   if (MEDIA.has(d.id)) return MEDIA.get(d.id);
-  const u = await mediaURL(d); if (!u) return null;
+  const cle = mediaCle(d), us = multi(d) ? await Promise.all(d.parties.map((p, k) => p.media ? mediaURL(partieDoc(d, k)) : null)) : [await mediaURL(d)]; if (!us.some(Boolean)) return null;
   if (MEDIA.has(d.id)) return MEDIA.get(d.id);
-  const m = document.createElement(isVideo(d) ? 'video' : 'audio');
-  m.className = 'media'; m.preload = 'metadata'; m.src = u; m.playbackRate = UI.rate || 1; m.playsInline = true;
+  const m = multi(d) ? new PartAudio(d, us) : document.createElement(isVideo(d) ? 'video' : 'audio');
+  if (!multi(d)) { m.preload = 'metadata'; m.src = us[0]; }
+  m._cle = cle; m.className = 'media'; m.playbackRate = UI.rate || 1; m.playsInline = true;
   m._doc = d.id; MEDIA.set(d.id, m);
   for (const ev of ['timeupdate', 'play', 'pause', 'loadedmetadata', 'durationchange', 'progress', 'ratechange', 'ended']) m.addEventListener(ev, () => updateBars(d.id));
   m.addEventListener('error', () => { for (const b of $$(`.mbar[data-doc="${d.id}"]`)) { $('.mb-name', b).textContent = 'fichier média introuvable'; b.classList.add('err'); } });
@@ -80,6 +86,7 @@ function updateBars(docId) {
     $('.mb-buf', b).style.width = (buf * 100) + '%';
     const tr = $('.mb-track', b); tr.setAttribute('aria-valuenow', Math.round(f * 100)); tr.setAttribute('aria-valuetext', fmtT(cur));
     $('.mb-rate', b).textContent = fmtRate(m.playbackRate);
+    const d = docById(docId); if (multi(d)) { const n = `Partie ${partieA(d, cur) + 1} sur ${d.parties.length}`, x = $('.mb-name', b); if (x.textContent !== n) { x.textContent = n; x.title = partieNom(d.parties[partieA(d, cur)]); } }
   }
   markPlaying(docId, cur, !m.paused);
 }
@@ -108,7 +115,7 @@ function mountPlayers() {
     if (isVideo(d)) pane.insertAdjacentHTML('beforeend', mvidHtml(slot));
     const place = m => { if (!m) { const b = $(`.mbar[data-slot="${slot}"]`, pane); if (b) { $('.mb-name', b).textContent = 'fichier média introuvable'; b.classList.add('err'); } return; }
       m.dataset.slot = slot; const host = $('.mvid .mv-host', pane); if (host && m.tagName === 'VIDEO') host.appendChild(m); updateBars(d.id); };
-    if (MEDIA.has(d.id)) place(MEDIA.get(d.id)); else mediaEl(d).then(place);   // synchrone si déjà chargée : la lecture continue
+    if (MEDIA.has(d.id) && MEDIA.get(d.id)._cle === mediaCle(d)) place(MEDIA.get(d.id)); else mediaEl(d).then(place);   // synchrone si déjà chargée : la lecture continue
     const sc = $('.docscroll', pane); if (sc) for (const ev of ['wheel', 'touchmove']) sc.addEventListener(ev, () => { MP.scrolledAt = Date.now(); }, { passive: true });
   }
   // une source qui n'est plus affichée cesse de jouer

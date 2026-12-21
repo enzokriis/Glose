@@ -198,34 +198,68 @@ async function importDialog() {
   if (FS.mode === 'demo') { toast('Le projet d’exemple ne permet pas d’importer : créez votre propre projet'); return; }
   let found = [];
   if (FS.mode === 'fs') { try { found = await scanFolder(); } catch (e) { console.warn(e); } }
-  const have = new Set(P.documents.map(d => d.path).filter(Boolean));
-  const fresh = found.filter(f => !have.has(f.path));
+  const have = new Set(P.documents.flatMap(d => [d.path, ...(d.parties || []).map(p => p.path)]).filter(Boolean));
+  const deja = new Set([...have].map(p => p.replace(/\.[^.]+$/, '')));
+  const fresh = found.filter(f => !have.has(f.path) && !(/\.json$/i.test(f.path) && deja.has(f.path.slice(0, -5))));
+  // entretiens en plusieurs fichiers : groupes proposés d'après les noms, que l'on peut défaire ou compléter
+  let G = groupesSuite(fresh.map(f => dupOf(f, fresh) || /\.pdf$/i.test(f.path) ? '' : f.path));
   openModal('Importer des sources', `
     ${FS.mode === 'fs' ? `<h4>Dans le dossier du projet</h4>
       ${fresh.length ? `<p class="muted"><button class="lnk txt" id="iall">tout cocher</button> / <button class="lnk txt" id="inone">rien</button></p>
-      <div class="ilist">${fresh.map((f, i) => `<label class="chk"><input type="checkbox" data-fi="${i}"${dupOf(f, fresh) ? '' : ' checked'}><span class="kind ${f.path.split('.').pop()}">${f.path.split('.').pop()}</span>${esc(f.path)}</label>`).join('')}</div>
-      <button class="btn primary" id="idoit">Importer la sélection</button>` : `<p class="muted">Toutes les sources du dossier sont déjà importées${found.length ? '' : ' (aucun fichier .docx, .pdf, .md, .txt, .srt ou .vtt trouvé)'}.</p>`}
+      <div class="ilist" id="ifl"></div><p class="muted small" id="ifg" hidden>Les fichiers dont le nom se suit forment un seul entretien. Glissez un fichier sur un autre pour les réunir.</p>
+      <button class="btn primary" id="idoit">Importer la sélection</button>` : `<p class="muted">Toutes les sources du dossier sont déjà importées${found.length ? '' : ' (aucun fichier .docx, .pdf, .md, .txt, .srt, .vtt ou .json de Whisper trouvé)'}.</p>`}
       <h4>D’ailleurs</h4>` : ''}
     <p class="muted">Fichiers situés hors du dossier du projet (par exemple des notes d’un coffre Obsidian) : ils sont copiés dans le projet${FS.mode === 'fs' ? ' et ne seront pas suivis s’ils changent' : ''}.</p>
     <label class="btn">Choisir des fichiers…<input type="file" id="ifiles" multiple accept=".docx,.pdf,.md,.txt,.srt,.vtt,.json,.tsv" hidden></label>
-    <p class="muted small">Word (.docx, mise en forme et notes conservées), PDF (.pdf${NATIVE ? ', les PDF scannés sont lus par reconnaissance de caractères' : ''}), Markdown (.md), texte (.txt). Transcriptions Whisper (Huma-Num ShareDocs ou autre) : .txt, .srt, .vtt, .json, .tsv — l’enregistrement de même nom placé à côté est associé automatiquement. Projet NVivo/ATLAS.ti/MAXQDA : <button class="lnk txt" data-act="importQdpx">importer un fichier REFI-QDA (.qdpx)</button>.</p>
+    <p class="muted small">Word (.docx, mise en forme et notes conservées), PDF (.pdf${NATIVE ? ', les PDF scannés sont lus par reconnaissance de caractères' : ''}), Markdown (.md), texte (.txt). Un entretien en plusieurs fichiers (07a, 07b) devient une seule source. Transcriptions Whisper (Huma-Num ShareDocs ou autre) : .txt, .srt, .vtt, .json, .tsv — l’enregistrement de même nom placé à côté est associé automatiquement. Projet NVivo/ATLAS.ti/MAXQDA : <button class="lnk txt" data-act="importQdpx">importer un fichier REFI-QDA (.qdpx)</button>.</p>
     <div id="iprog" class="muted"></div>`, m => {
-    const run = async (items, btn) => {
+    const run = async (items, btn, groupes) => {
       if (m._importing) return; if (!items.length) { toast('Cochez au moins une source à importer'); return; } m._importing = true;
       const pr = $('#iprog', m); let n = 0, ok = 0, last = null;
       // le bouton qui a lancé l'import devient sa barre de progression ; l'autre ne peut plus relancer
       $$('#idoit, label.btn:has(#ifiles)', m).forEach(b => b !== btn && b.classList.add('wait'));
       const bp = btnProgress(btn, `Import… 0/${items.length}`);
+      const faits = new Map();
       for (const it of items) {
         pr.textContent = `Lecture de ${it.name}… (${++n}/${items.length})`; bp.set((n - 1) / items.length, `Import… ${n}/${items.length}`);
-        try { last = await importFile(await it.get(), it.path, msg => pr.textContent = `${it.name} — ${msg}`); ok++; } catch (e) { toast(`${it.name} : ${e.message}`, 'err', 6000); }
+        try { last = await importFile(await it.get(), it.path, msg => pr.textContent = `${it.name} — ${msg}`); ok++; faits.set(it, last); } catch (e) { toast(`${it.name} : ${e.message}`, 'err', 6000); }
+      }
+      for (const g of groupes || []) {
+        const L = g.map(k => faits.get(items[k])).filter(Boolean); if (L.length < 2 || !L.every(joignable)) continue; pr.textContent = 'Mise bout à bout…';
+        const nom = nomEntretien(L[0].name); try { for (const b of L.slice(1)) { await joindre(L[0], b, { muet: true }); ok--; } L[0].name = nom; last = L[0]; } catch (e) { console.error(e); toast(`${nom} : les parties n’ont pas pu être réunies (${e.message})`, 'err', 6000); }
       }
       bp.set(1); touch(); closeModal(); if (last) { UI.docId = last.id; UI.insp = { type: 'doc', id: last.id }; UI.view = 'code'; }
       renderAll(); toast(`${pl(ok, 'source(s) importée(s)')}`);
     };
-    if ($('#iall', m)) { $('#iall', m).onclick = () => $$('[data-fi]', m).forEach(c => c.checked = true); $('#inone', m).onclick = () => $$('[data-fi]', m).forEach(c => c.checked = false); }
-    if ($('#idoit', m)) $('#idoit', m).onclick = () => run($$('[data-fi]:checked', m).map(c => { const f = fresh[+c.dataset.fi]; return { name: f.path, path: f.path, get: () => f.handle.getFile() }; }), $('#idoit', m));
-    $('#ifiles', m).onchange = e => run([...e.target.files].map(f => ({ name: f.name, path: null, get: async () => f })), e.target.closest('label'));
+    if ($('#iall', m)) { $('#iall', m).onclick = () => $$('[data-fi]', m).forEach(c => { c.checked = true; coche.add(+c.dataset.fi); }); $('#inone', m).onclick = () => $$('[data-fi]', m).forEach(c => { c.checked = false; coche.delete(+c.dataset.fi); }); }
+    const coche = new Set(fresh.map((f, i) => dupOf(f, fresh) ? -1 : i));
+    const dessine = () => {
+      const box = $('#ifl', m); if (!box) return; const vu = new Set();
+      const ligne = i => `<label class="chk" draggable="true" data-row="${i}"><input type="checkbox" data-fi="${i}"${coche.has(i) ? ' checked' : ''}><span class="kind ${fresh[i].path.split('.').pop()}">${fresh[i].path.split('.').pop()}</span>${esc(fresh[i].path)}</label>`;
+      box.innerHTML = fresh.map((f, i) => { if (vu.has(i)) return ''; const g = G.find(x => x.includes(i)); if (!g) return ligne(i); g.forEach(k => vu.add(k)); return `<div class="igrp"><div class="igh"><b>${esc(nomEntretien(fresh[g[0]].path.split('/').pop().replace(/\.[^.]+$/, '')))}</b><span class="muted">${g.length} parties, mises bout à bout</span><button class="btn sm" data-sep="${g[0]}">Séparer</button></div>${g.map(ligne).join('')}</div>`; }).join('');
+      $('#ifg', m).hidden = fresh.length < 2;
+    };
+    dessine();
+    { const box = $('#ifl', m); let pris = null;
+      if (box) {
+        box.onchange = e => { const c = e.target.closest('[data-fi]'); if (c) c.checked ? coche.add(+c.dataset.fi) : coche.delete(+c.dataset.fi); };
+        box.onclick = e => { const b = e.target.closest('[data-sep]'); if (b) { G = G.filter(g => g[0] !== +b.dataset.sep); dessine(); } };
+        const but = e => e.target.closest('[data-row], .igrp'), sur = x => $$('.on', box).forEach(y => y !== x && y.classList.remove('on'));
+        box.ondragstart = e => { const r = e.target.closest('[data-row]'); if (r) { pris = +r.dataset.row; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', fresh[pris].path); } };
+        box.ondragover = e => { const t = but(e); if (pris == null || !t || +t.dataset.row === pris) return; e.preventDefault(); sur(t); t.classList.add('on'); };
+        box.ondragend = () => { pris = null; sur(); };
+        box.ondrop = e => {
+          const t = but(e); if (pris == null || !t) return; e.preventDefault(); const k = +(t.dataset.row ?? $('[data-row]', t).dataset.row), p = pris; pris = null; if (k === p) return dessine();
+          if ([k, p].some(i => /\.pdf$/i.test(fresh[i].path))) { toast('Un PDF ne peut pas être réuni avec un autre fichier'); return dessine(); }
+          G = G.map(g => g.filter(i => i !== p)); let g = G.find(x => x.includes(k)); if (!g) G.push(g = [k]); g.push(p); g.sort((a, b) => collator.compare(fresh[a].path, fresh[b].path)); G = G.filter(x => x.length > 1); coche.add(p).add(k); dessine();
+        };
+      } }
+    if ($('#idoit', m)) $('#idoit', m).onclick = () => { const L = $$('[data-fi]:checked', m).map(c => +c.dataset.fi).sort((a, b) => a - b); run(L.map(i => { const f = fresh[i]; return { name: f.path, path: f.path, get: () => f.handle.getFile() }; }), $('#idoit', m), G.map(g => g.map(i => L.indexOf(i)).filter(k => k >= 0))); };
+    $('#ifiles', m).onchange = async e => {
+      const fs = [...e.target.files], btn = e.target.closest('label'); let g = groupesSuite(fs.map(f => /\.pdf$/i.test(f.name) ? '' : f.name));
+      if (g.length) { const r = await askChoice('Un seul entretien ?', g.map(x => x.map(i => `« ${fs[i].name} »`).join(' puis ')).join(' ; ') + ' : ces fichiers se suivent.', ['Mettre bout à bout', 'Garder séparés']); if (r == null) return; if (r !== 0) g = []; }
+      run(fs.map(f => ({ name: f.name, path: null, get: async () => f })), btn, g);
+    };
   });
 }
 
@@ -307,7 +341,7 @@ function doAct(act, arg) {
     opensrc: () => d?.path && FS.dir?.native && NATIVE.openPath(pjoin(FS.dir.path, d.path)),
     deldoc: async () => { if (!d) return; const n = P.refs.filter(r => r.docId === d.id).length; if (!(await askConfirm(`Retirer « ${d.name} » du projet ?`, `Ses ${pl(n, 'codage(s)')} seront supprimés. Le fichier source n’est pas touché. Une sauvegarde est faite avant.`, { ok: 'Retirer', danger: true }))) return; backup('avant-retrait-source'); pushUndo(null, true); log(`Source retirée du projet : « ${d.name} » (${pl(n, 'codage(s)')})`); P.documents = P.documents.filter(x => x !== d); for (const k of ['refs', 'caseLinks', 'restricted']) P[k] = P[k].filter(r => r.docId !== d.id); if (UI.docId2 === d.id) UI.docId2 = null; UI.docId = null; UI.insp = null; touch(); renderAll(); toastUndo(`« ${d.name} » retiré du projet`); },
     redetect: () => { if (!d) return; d.noSpeakers = false; d.speakers = detectSpeakers(d, d.speakers || {}); touch(); renderAll(); toast(`${pl(Object.keys(d.speakers).length, 'locuteur(s) détecté(s)')}`); },
-    unmedia: () => { if (!d) return; delete d.media; mediaURLs.delete(d.id); touch(); renderAll(); },
+    unmedia: () => { if (!d) return; pushUndo([d.id]); delete d.media; if (d.parties) d.parties = d.parties.map(({ media, ...p }) => p); mediaOublier(d); touch(); renderAll(); },
     newcase: async () => { const n = await askText('Nouveau cas', '', 'Une personne, une institution, une affaire, un événement…', 'Nom du cas'); if (!n) return; const k = createCase(n, UI.caseType || null); UI.caseId = k.id; UI.leftTab = 'cases'; UI.insp = { type: 'case', id: k.id }; renderAll(); },
     newcaserow: async () => { const n = await askText('Nouveau cas', '', '', 'Nom du cas'); if (!n) return; const k = createCase(n, UI.caseType); UI.caseId = k.id; UI.insp = { type: 'case', id: k.id }; renderAll(); },
     newcasetype: async () => { const n = await askText('Nouveau type de cas', '', 'Par exemple : Personne, Sanction, Institution, Séance.'); if (!n) return; UI.caseType = ensureCaseType(n.trim()).id; renderAll(); },
