@@ -66,6 +66,7 @@ function paraHtml(ctx, i) {
     if (actIn && a === act.start) inner += '<span class="hdl hs" data-hdl="s" title="Glisser pour déplacer le début"></span>';
     if (actIn && act.start < e && act.end > a) cls.push('act');
     const pa = relSpan(pP, dP, a, e, p, spkEnd, cls);
+    inner += relTourSeul(pP, a, p);
     inner += `<span data-s="${a}" class="${cls.join(' ')}"${pa}${ts && ts.sec != null ? ` data-t="${ts.sec}"` : ''}${style}>${esc(doc.text.slice(a, e))}</span>`;
     if (actIn && e === act.end) inner += '<span class="hdl he" data-hdl="e" title="Glisser pour déplacer la fin"></span>';
   }

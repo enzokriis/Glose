@@ -2,6 +2,7 @@
 /* ---------- relecture d'une transcription : corrections et tours de parole proposés par Claude, passages à réécouter ----------
    Une proposition vit dans la source (d.props), à sa place dans le texte ; core.js la recale à chaque modification :
    - { id, k: 'c', s, e, neu, raison }  remplacer d.text[s, e[ par neu (vide : supprimer) ;
+     f: 1 quand les mots ne changent pas (hésitation, répétition, ponctuation) : « retouche », acceptée en bloc, sautée dans la relecture pas à pas ;
    - { id, k: 't', s, e: s + 1, lab, role }  une autre personne parle à partir de s.
    d.douteux = [{ s, e }] : mots que Whisper a entendus sans certitude, ou que Claude demande de réécouter.
    d.temps = [[position, secondes]] : début de chaque segment de Whisper.
@@ -13,7 +14,18 @@ const relDocs = () => P ? P.documents.filter(d => d.props?.length) : [];
 const relNouvelle = d => d.transcript?.relue === false;      // les transcriptions importées avant cette version n'ont pas d'état
 const relEtat = d => ({ relue: d.transcript.relue !== false, ...(d.props?.length ? { propositions: d.props.length } : {}), ...(d.transcript.nettoyee ? { nettoyee: true } : {}) });
 const relTri = L => [...L].sort((a, b) => a.s - b.s || (a.k === 't' ? -1 : 1));
-const relNb = d => { const t = relVisibles(d).filter(x => x.k === 't').length, c = relVisibles(d).length - t; return [c ? pl(c, 'correction(s)') : '', t ? `${t} ${t > 1 ? 'tours' : 'tour'} de parole` : ''].filter(Boolean).join(' et '); };
+const relNbL = L => {
+  const t = L.filter(x => x.k === 't').length, f = L.filter(x => x.f).length, c = L.length - t - f;
+  const m = [c ? pl(c, 'correction(s)') : '', f ? pl(f, 'retouche(s)') : '', t ? `${t} ${t > 1 ? 'tours' : 'tour'} de parole` : ''].filter(Boolean); return m.length > 1 ? m.slice(0, -1).join(', ') + ' et ' + m[m.length - 1] : m[0] || '';
+};
+const relNb = d => relNbL(relVisibles(d));
+/* les mots d'un passage, sans hésitations ni mots répétés aussitôt : deux textes qui donnent la même suite disent la même chose */
+function relMots(t) {
+  const w = (norm(t).replace(/[’']/g, "' ").match(/[\p{L}\p{N}]+'?/gu) || []).filter(x => !/^(e+u+h*|h+e+u+h*|h+u+m+|h*m{2,}h*|e+h+)$/.test(x)), out = [];
+  for (const x of w) { out.push(x); for (let n = 1; n <= 4 && 2 * n <= out.length; n++) if (out.slice(-n).join() === out.slice(-2 * n, -n).join()) { out.length -= n; break; } }
+  return out.join(' ');
+}
+function relForme(d, s, e, neu) { const p = paras(d)[paraIndexAt(d, s)], a = d.text.slice(p.start, s), z = d.text.slice(e, p.end); return relMots(a + d.text.slice(s, e) + z) === relMots(a + neu + z); }
 
 /* ---------- réception : des positions vues par Claude (texte masqué et pseudonymisé) au texte de Glose ---------- */
 /* vue transmise d'un passage, avec de quoi revenir au texte : raw(a, b) → [début, fin] dans d.text, ou null si un passage confidentiel est touché */
@@ -78,7 +90,7 @@ function relPoser(d, type, it) {
       const r = vues[j].raw(x.at + c.a, x.at + c.b), neu = x.a_verifier ? '' : relDepseudo(d, c.neu);
       if (!r || neu == null || r[0] >= r[1]) { perdu++; continue; }
       if (x.a_verifier) doutes.push({ s: r[0], e: r[1], ...(x.raison ? { note: x.raison } : {}) });
-      else if (d.text.slice(...r) !== neu) neuf.push({ k: 'c', s: r[0], e: r[1], neu, ...(x.raison ? { raison: x.raison } : {}) });
+      else if (d.text.slice(...r) !== neu) neuf.push({ k: 'c', s: r[0], e: r[1], neu, ...(relForme(d, r[0], r[1], neu) ? { f: 1 } : {}), ...(x.raison ? { raison: x.raison } : {}) });
     }
   }
   // la proposition la plus récente remplace celles qu'elle recouvre ; une correction ne chevauche jamais un début de tour
@@ -148,10 +160,10 @@ function relAccepter(d, L) {
   const mots = L.length === 1 && L[0].k === 'c' ? d.text.slice(L[0].s, L[0].e) : ''; let parti = Infinity;
   for (const x of [...L].sort((a, b) => b.s - a.s || (a.k === 'c' ? -1 : 1))) { if (x.s >= parti) continue; parti = relAppliquer(d, x) ?? Infinity; }
   d.edited = { n: (d.edited?.n || 0) + 1, last: Date.now() };
-  const c = L.filter(x => x.k === 'c').length, t = L.length - c;
-  if (d.transcript) { const N = d.transcript.claude || { c: 0, t: 0, non: 0 }; d.transcript = { ...d.transcript, claude: { ...N, c: N.c + c, t: N.t + t } }; }
+  const c = L.filter(x => x.k === 'c' && !x.f).length, f = L.filter(x => x.f).length, t = L.length - c - f;
+  if (d.transcript) { const N = d.transcript.claude || { c: 0, t: 0, non: 0 }; d.transcript = { ...d.transcript, claude: { ...N, c: N.c + c, f: (N.f || 0) + f, t: N.t + t } }; }
   log(L.length === 1 ? (t ? `Tour de parole proposé par Claude accepté dans « ${d.name} » : ${L[0].lab}` : `Correction proposée par Claude acceptée dans « ${d.name} » : « ${mots} » → « ${L[0].neu} »`)
-    : `Propositions de Claude acceptées dans « ${d.name} » : ${[c ? pl(c, 'correction(s)') : '', t ? `${t} tours de parole` : ''].filter(Boolean).join(', ')}`, 'claude');
+    : `Propositions de Claude acceptées dans « ${d.name} » : ${relNbL(L)}`, 'claude');
   afterTextEdit(d); aiRender();
 }
 function relRefuser(d, L) {
@@ -172,12 +184,16 @@ function relMarquer(d) {
 
 /* ---------- affichage ---------- */
 /* appelé pour chaque morceau d'un paragraphe (viewer.js) : classes et attributs */
+/* un tour qui commence sur des mots corrigés a son propre repère : dans le même élément, le nom serait barré avec eux */
+const relTourSur = (pP, a) => pP.find(x => x.k === 't' && x.s === a && pP.some(y => y.k === 'c' && y.s === a));
+const relTourCls = (t, p) => ['pr-t', t.role === 'enqueteur' ? 'pr-q' : 'pr-r', ...(t.s > p.start ? ['pr-mid'] : []), ...(t.id === REL.cur ? ['pr-ton'] : [])];
+function relTourSeul(pP, a, p) { const t = relTourSur(pP, a); return t ? `<span class="${relTourCls(t, p).join(' ')}" data-pr="${t.id}" data-lab="${esc(t.lab)}"></span>` : ''; }
 function relSpan(pP, dP, a, e, p, spkEnd, cls) {
   let at = '';
-  const c = pP.find(x => x.k === 'c' && x.s <= a && x.e >= e), t = pP.find(x => x.k === 't' && x.s === a);
+  const c = pP.find(x => x.k === 'c' && x.s <= a && x.e >= e), t = relTourSur(pP, a) ? null : pP.find(x => x.k === 't' && x.s === a);
   if (pP.some(x => x.k === 't' && x.s === p.start) && a < spkEnd) cls.push('pr-old');
-  if (c) { cls.push('pr-c'); if (c.id === REL.cur) cls.push('pr-on'); at += ` data-pr="${c.id}"`; if (c.e === e && c.neu) { cls.push('pr-fin'); at += ` data-neu="${esc(c.neu)}"`; } }
-  if (t) { cls.push('pr-t', t.role === 'enqueteur' ? 'pr-q' : 'pr-r'); if (t.s > p.start) cls.push('pr-mid'); if (t.id === REL.cur) cls.push('pr-ton'); if (!c) at += ` data-pr="${t.id}"`; at += ` data-lab="${esc(t.lab)}"`; }
+  if (c) { cls.push('pr-c'); if (c.f) cls.push('pr-f'); if (c.id === REL.cur) cls.push('pr-on'); at += ` data-pr="${c.id}"`; if (c.e === e && c.neu) { cls.push('pr-fin'); at += ` data-neu="${esc(c.neu)}"`; } }
+  if (t) { cls.push(...relTourCls(t, p)); if (!c) at += ` data-pr="${t.id}"`; at += ` data-lab="${esc(t.lab)}"`; }
   const w = dP.find(x => x.s <= a && x.e >= e); if (w && !c) { cls.push('pr-w'); if (w.s === REL.cur) cls.push('pr-on'); at += ` data-dt="${w.s}"`; }
   return at;
 }
@@ -185,18 +201,19 @@ function relStatutHtml(d) {
   const n = d.props?.length, w = relDoutes(d).length; if (!n && !relNouvelle(d)) return '';
   return `<button class="relst" data-rel="statut" title="Relecture de la transcription"><i></i>${relNouvelle(d) ? 'Non relue' : 'Propositions de Claude'}<span>${n ? ` · ${relNb(d)}` : w ? ` · ${w} ${w > 1 ? 'passages' : 'passage'} à réécouter` : ''}</span></button>`;
 }
-const relListe = d => REL.mode === 'doutes' && !d.props?.length ? relDoutes(d) : relTri(relVisibles(d));
+const relListe = d => REL.mode === 'doutes' && !d.props?.length ? relDoutes(d) : relTri(relVisibles(d).some(x => !x.f) ? relVisibles(d).filter(x => !x.f) : relVisibles(d));
+const relCourante = d => relListe(d).find(x => relCle(x) === REL.cur) || (REL.mode === 'doutes' ? null : d.props?.find(x => x.id === REL.cur));      // une retouche choisie à la souris n'est pas dans la liste
 const relCle = x => x.id ?? x.s;
 function relBarHtml(d) {
   const L = relListe(d); if (!L.length || REL.ferme.has(d.id) || (REL.mode !== 'doutes' && !d.props?.length)) return '';
-  const k = L.findIndex(x => relCle(x) === REL.cur), x = L[k], doute = !d.props?.length, son = d.media && d.temps?.length;
-  const nav = `<span class="relnav"><button class="icon" data-rel="prec" title="Précédent" aria-label="Précédent">${ICO.gauche}</button><span class="reln">${k < 0 ? L.length : `${k + 1} sur ${L.length}`}</span><button class="icon" data-rel="suiv" title="Suivant" aria-label="Suivant">${ICO.droite}</button></span>`;
+  const k = L.findIndex(x => relCle(x) === REL.cur), x = relCourante(d), doute = !d.props?.length, son = d.media && d.temps?.length;
+  const nav = `<span class="relnav"><button class="icon" data-rel="prec" title="Précédent" aria-label="Précédent">${ICO.gauche}</button><span class="reln">${k < 0 ? (x ? 'Retouche' : L.length) : `${k + 1} sur ${L.length}`}</span><button class="icon" data-rel="suiv" title="Suivant" aria-label="Suivant">${ICO.droite}</button></span>`;
   const ecoute = x && son ? `<button class="icon" data-rel="ecoute" title="Réécouter ce passage" aria-label="Réécouter ce passage">${ICO.ecoute}</button>` : '';
   if (doute) return `<div class="relbar" data-doc="${d.id}" role="region" aria-label="Passages à réécouter"><b>À réécouter</b>${nav}${ecoute}
     ${x ? `<input class="relin" value="${esc(d.text.slice(x.s, x.e))}" aria-label="Texte du passage" spellcheck="true" lang="fr"><button class="btn" data-rel="juste">C’est juste</button><span class="relw">${esc(x.note || '')}</span>` : '<span class="relw">Whisper hésitait sur ces mots.</span>'}
     <button class="btn primary" data-rel="relue">Marquer comme relue</button><button class="icon" data-rel="fermer" title="Fermer" aria-label="Fermer">${ICO.close}</button></div>`;
   return `<div class="relbar" data-doc="${d.id}" role="region" aria-label="Propositions de Claude"><b>Claude</b>${nav}${ecoute}
-    ${x ? `<button class="btn" data-rel="non">Refuser</button><button class="btn" data-rel="oui" title="Accepter (Entrée)">Accepter</button>` : ''}<span class="relw">${x ? esc(x.k === 't' ? `${x.lab} prend la parole` : x.raison || (x.neu ? '' : 'Passage supprimé')) : esc(relNb(d))}</span>
+    ${x ? `<button class="btn" data-rel="non">Refuser</button><button class="btn" data-rel="oui" title="Accepter (Entrée)">Accepter</button>` : ''}<span class="relw">${x ? esc(x.k === 't' ? `${x.lab} prend la parole` : x.raison || (x.f ? 'Mêmes mots, plus lisible' : x.neu ? '' : 'Passage supprimé')) : esc(relNb(d))}</span>
     <button class="btn ghost" data-rel="nontout">Tout refuser</button><button class="btn primary" data-rel="ouitout">Tout accepter</button></div>`;
 }
 /* la barre se pose au-dessus du lecteur ; redessinée seule quand on passe d'une proposition à l'autre */
@@ -212,7 +229,7 @@ function relAller(d, x, focus) {
   const old = REL.cur; REL.cur = x ? relCle(x) : null; if (!x) { relMonter(); return; }
   const art = $(`article.docview[data-doc="${d.id}"]`); if (!art) return;
   $$('.pr-on, .pr-ton', art).forEach(e => e.classList.remove('pr-on', 'pr-ton'));
-  const L = x.k === 't' ? $$(`[data-s="${x.s}"].pr-t`, art) : $$(x.id ? `[data-pr="${x.id}"].pr-c` : `[data-dt="${x.s}"]`, art);
+  const L = x.k === 't' ? $$(`[data-s="${x.s}"].pr-t, [data-pr="${x.id}"].pr-t`, art) : $$(x.id ? `[data-pr="${x.id}"].pr-c` : `[data-dt="${x.s}"]`, art);
   L.forEach(e => e.classList.add(x.k === 't' ? 'pr-ton' : 'pr-on'));
   const sc = art.closest('.docscroll'), r = L[0]?.getBoundingClientRect(), b = sc?.getBoundingClientRect();
   if (r && (r.top < b.top + 60 || r.bottom > b.bottom - 90)) L[0].scrollIntoView({ block: 'center', behavior: motionOK() && old != null ? 'smooth' : 'auto' });
@@ -221,7 +238,7 @@ function relAller(d, x, focus) {
 function relPas(d, n) {
   const L = relListe(d); if (!L.length) { relAller(d, null); return; }
   let k = L.findIndex(x => relCle(x) === REL.cur);
-  if (k < 0) { const sc = $('#docscroll'), anc = sc && viewAnchor(sc), s = anc ? paras(d)[anc.i]?.start || 0 : 0; k = L.findIndex(x => x.s >= s); if (k < 0) k = 0; } else k = (k + n + L.length) % L.length;
+  if (k < 0) { const ici = relCourante(d); if (ici) { k = n < 0 ? L.findLastIndex(x => x.s < ici.s) : L.findIndex(x => x.s > ici.s); relAller(d, L[k < 0 ? (n < 0 ? L.length - 1 : 0) : k]); return; } const sc = $('#docscroll'), anc = sc && viewAnchor(sc), s = anc ? paras(d)[anc.i]?.start || 0 : 0; k = L.findIndex(x => x.s >= s); if (k < 0) k = 0; } else k = (k + n + L.length) % L.length;
   relAller(d, L[k], REL.mode === 'doutes' && !d.props?.length);
 }
 /* après une réponse : la proposition suivante dans le texte, à partir de la même position */
@@ -284,7 +301,7 @@ document.addEventListener('click', e => {
   }
   const pane = b.closest('.pane-doc'), d = docById(+pane.dataset.slot === 2 ? UI.docId2 : UI.docId), a = b.dataset.rel; if (!d) return;
   if (e.detail) b.blur();                                         // à la souris : Entrée doit accepter, pas rejouer le bouton
-  const x = relListe(d).find(y => relCle(y) === REL.cur);
+  const x = relCourante(d);
   if (a === 'statut') relMenu(d, b);
   else if (a === 'prec') relPas(d, -1); else if (a === 'suiv') relPas(d, 1);
   else if (a === 'ecoute' && x) relEcouter(d, x);

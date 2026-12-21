@@ -848,6 +848,7 @@
 :root .ptext .pr-c{color:var(--mute);text-decoration:line-through;text-decoration-color:var(--warn);text-decoration-thickness:1px;cursor:pointer}
 :root .ptext .pr-fin::after{content:"\202F" attr(data-neu);display:inline;color:var(--warn);text-decoration:none}
 :root .ptext .pr-c.pr-fin::after{display:inline-block;white-space:pre-wrap;text-indent:0;border-bottom:1px solid var(--warn);line-height:1.25;margin-left:.2em}
+:root .ptext .pr-f{text-decoration-color:var(--mute)} :root .ptext .pr-c.pr-f.pr-fin::after{color:var(--ink2);border-bottom-color:var(--mute)}
 :root .ptext .pr-on,:root .ptext .pr-ton::before{background:var(--warnbg)!important;border-radius:4px;box-shadow:0 0 0 2px var(--warnbg)}
 :root .ptext .pr-t::before{content:attr(data-lab) "\2002";white-space:pre;font:650 11.5px/1 var(--sans);text-transform:uppercase;letter-spacing:.075em;color:var(--warn);vertical-align:1px;text-decoration:none;cursor:pointer}
 :root .ptext .pr-t.pr-mid::before{content:"\A" attr(data-lab) "\2002"}
