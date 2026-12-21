@@ -177,8 +177,8 @@ function renderInspector0() {
 function attrInput(a, v, data = 'attr') {
   if (a.type === 'choice') { const opts = [...a.options]; if (v && !opts.includes(v)) opts.push(v); return `<select data-${data}="${a.id}"><option value=""></option>${opts.map(o => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}<option value="__new">＋ autre valeur…</option></select>`; }
   if (a.type === 'date') return `<input type="date" data-${data}="${a.id}" value="${esc(v || '')}">`;
-  if (a.type === 'number') return `<input type="number" data-${data}="${a.id}" value="${esc(v || '')}">`;
-  return `<input data-${data}="${a.id}" value="${esc(v || '')}">`;
+  if (a.type === 'number') return `<input type="number" data-${data}="${a.id}" value="${esc(v || '')}" placeholder="Ajouter…">`;
+  return `<input data-${data}="${a.id}" value="${esc(v || '')}" placeholder="Ajouter…">`;
 }
 function bindAttrInputs(R, list, target, data = 'attr', after) {
   $$(`[data-${data}]`, R).forEach(el => el.onchange = () => {
@@ -206,19 +206,19 @@ function renderDocInspector(R, d) {
   const allCases = P.cases.items.map(k => [k.id, k.name]).sort((a, b) => collator.compare(a[1], b[1]));
   const memos = memosLinkedTo('doc', d.id);
   R.innerHTML = `
-    <div class="ihead"><span class="eyebrow">Source</span><input class="title-in" id="docName" value="${esc(d.name)}">
+    <div class="ihead"><input class="title-in" id="docName" aria-label="Nom de la source" value="${esc(d.name)}">
       <div class="dstrow">${[['', 'À traiter'], ['wip', WIPI + ' En cours'], ['done', '✓ Traitée']].map(([k, l]) => `<button class="${(d.status || '') === k ? 'on' : ''}${k === 'done' ? ' okb' : ''}" data-dstset="${k}">${l}</button>`).join('')}</div>${folderLineHtml(d)}</div>
     <div class="isec"><h4>Attributs <button class="lnk" data-act="attrs">Gérer…</button></h4>
       <div class="attrs">${P.attributes.map(a => `<label><span>${esc(a.name)}</span>${attrInput(a, d.attrs?.[a.id])}</label>`).join('')}
-        <label><span>Zotero</span><span class="zrow"><input id="docKey" placeholder="clé de citation (citekey)" value="${esc(d.citekey || '')}">${d.citekey ? `<a class="lnk" href="zotero://select/items/@${encodeURIComponent(d.citekey)}" title="Ouvrir dans Zotero (Better BibTeX)">↗</a>` : ''}</span></label></div></div>
+        <label><span>Zotero</span><span class="zrow"><input id="docKey" placeholder="Ajouter…" title="Clé de citation Zotero (citekey Better BibTeX)" value="${esc(d.citekey || '')}">${d.citekey ? `<a class="lnk" href="zotero://select/items/@${encodeURIComponent(d.citekey)}" title="Ouvrir dans Zotero (Better BibTeX)">↗</a>` : ''}</span></label></div></div>
     <div class="isec"><h4>Cas rattachés à toute la source</h4>
       <div class="chips">${d.caseIds.map(id => caseById(id) ? `<span class="kpill" data-case="${id}">◆ ${esc(caseById(id).name)} <button class="x" data-unlinkdoc="${id}">×</button></span>` : '').join('') || '<span class="muted small">aucun</span>'}</div>
       ${P.cases.items.length ? `<select id="docAddCase">${optList(caseOpts, '', '＋ Rattacher un cas…')}</select>` : '<p class="muted small">Créez des cas dans l’onglet Cas.</p>'}</div>
-    ${spk.length ? `<div class="isec"><h4>Locuteurs <span class="muted">${spk.length}</span> <button class="lnk" data-act="speakers">Attribuer…</button> <button class="lnk" data-act="redetect">Redétecter</button></h4>
+    ${spk.length ? `<div class="isec"><h4>Locuteurs <span class="muted">${spk.length}</span> <button class="lnk" data-act="speakers">Attribuer…</button> <button class="lnk spk-redetect" data-act="redetect" title="Relire les « Nom : » en début de paragraphe">Redétecter</button></h4>
       <div class="spk-list">${spk.map(([lab, s]) => `<div class="spk-b"><div class="spk-n" title="${esc(lab)}">${esc(lab)}<button class="x spk-x" data-spkdel="${esc(lab)}" title="Retirer ce locuteur : ses paragraphes ne sont plus traités comme des tours de parole (le texte n’est pas modifié)" aria-label="Retirer ${esc(lab)}">×</button></div>
         <div class="spk-g"><label>Rôle<select data-spkrole="${esc(lab)}">${optList(Object.entries(ROLES).filter(([k]) => k), s.role)}</select></label>
         <label>Cas<select data-spkcase="${esc(lab)}">${optList(allCases, s.caseId, '—')}</select></label>
-        <label>Pseudonyme<input data-spkpseudo="${esc(lab)}" value="${esc(s.pseudonym || '')}" placeholder="—"></label></div></div>`).join('')}</div>
+        <label>Pseudonyme<input data-spkpseudo="${esc(lab)}" value="${esc(s.pseudonym || '')}" placeholder="Ajouter…"></label></div></div>`).join('')}</div>
       <p class="muted small">Le rôle permet de limiter recherches, analyses et exports à la parole des enquêtés.${d.spkIgnore?.length ? ` ${d.spkIgnore.length} retiré${d.spkIgnore.length > 1 ? 's' : ''} (${d.spkIgnore.map(esc).join(', ')}) · <button class="lnk" data-spkrestore="1">rétablir</button>` : ''}</p></div>`
       : `<div class="isec"><h4>Locuteurs</h4><p class="muted small">Aucun tour de parole détecté (format attendu : « Nom : … » en début de paragraphe, ou « M. X. — … » pour des débats). <button class="lnk" data-act="redetect">relancer</button></p>${d.transcript || d.kind === 'txt' ? '<button class="btn sm" data-act="speakers">Attribuer les tours de parole…</button><p class="muted small">Pour une transcription automatique (Whisper) : indiquez qui parle, paragraphe par paragraphe, au clavier.</p>' : ''}</div>`}
     ${ficheHtml(d)}

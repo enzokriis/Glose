@@ -770,7 +770,7 @@
 
 /* F6 · à 1280 px la page passe avant les colonnes : colonnes plus étroites, et plus de justification
    quand la ligne devient trop courte (lézardes). */
-@media (max-width:1360px){ :root main{--lcw:250px;--rcw:316px} }
+@media (max-width:1360px){ :root main{--lcw:280px;--rcw:280px} }
 :root #center{container-type:inline-size;container-name:page}
 @container page (max-width:760px){
   :root .docview.just .ptext{text-align:left!important;hyphens:manual;-webkit-hyphens:manual}
@@ -839,3 +839,27 @@
 :root.dark{--mute:#a8a29a;--danger:#ea9580;--warn:#d9a441} /* --warn hérité du clair (#a86a1c) : 2,9:1 sur le papier sombre */
 :root.dark .ditem.on .cnt,:root.dark :is(.dstf,.ltabs,.tabs2,.seg3) button span{color:var(--ink2)!important}
 :root.dark .mpill{color:var(--warn)}
+
+/* Inspecteur de la source : une fiche qui se lit (correctif de janvier 2027).
+   Les champs d'attributs et de locuteurs s'affichent comme du texte ; le cadre n'apparaît qu'au survol
+   ou au clavier. Un champ vide dit « Ajouter… ». Le contraste augmenté garde les champs visibles. */
+:root:not(.hc) #right :is(.attrs,.spk-g) :is(input:not([type=checkbox]):not([type=radio]),select){background-color:transparent!important;box-shadow:none!important;border-color:transparent!important;transition:background-color var(--d-1) var(--e-out)}
+:root:not(.hc) #right :is(.attrs,.spk-g) :is(input:not([type=checkbox]):not([type=radio]),select):hover{background-color:var(--fill)!important}
+:root:not(.hc) #right :is(.attrs,.spk-g) :is(input:not([type=checkbox]):not([type=radio]),select):focus{background-color:var(--fill2)!important}
+:root:not(.hc) #right :is(.attrs,.spk-g) select:not(:hover):not(:focus){background-image:none!important}
+:root:not(.hc) #right .attrs input[type=date]:not(:hover):not(:focus)::-webkit-calendar-picker-indicator{opacity:0}
+:root #right :is(.attrs,.spk-g) input::placeholder{color:var(--faint);opacity:1}
+:root #right .attrs label > span{color:var(--mute)}
+/* locuteurs : le nom comme dans le texte (petites capitales), les étiquettes en minuscules */
+:root #right .spk-n{font:600 var(--t-ui) var(--serif);font-variant-caps:all-small-caps;letter-spacing:.04em}
+:root #right .spk-g label{text-transform:none;letter-spacing:0;font-size:var(--t-meta)}
+/* « Redétecter » : outil de réglage, visible au survol de la section ou au clavier */
+:root #right .spk-redetect{opacity:0;transition:opacity var(--d-1) var(--e-out)}
+:root #right .isec:hover .spk-redetect,:root #right .spk-redetect:focus-visible{opacity:1}
+:root:not(.hc) #right :is(.attrs,.spk-g) select:not(:hover):not(:focus){padding-right:8px!important}
+:root #right .attrs label{grid-template-columns:84px minmax(0,1fr)}
+:root #right .spk-g{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr)}
+:root #right .spk-g label{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:root #right .spk-g :is(select,input){text-overflow:ellipsis}
+:root:not(.hc) #right .attrs :is(input:not([type=checkbox]):not([type=radio]),select){padding-left:8px!important}
+:root.hc #right .spk-g{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) minmax(0,1fr)}
