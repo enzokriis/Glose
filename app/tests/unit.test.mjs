@@ -70,6 +70,13 @@ test('édition du texte : recalage des codages', () => {
   assert.equal(P.refs[2].orphan, true);
   assert.equal(d.edited.n, 2);
 });
+test('annuler le retrait d’une source rend la source et ses codages ; rétablir la retire de nouveau', () => {
+  const { P, d } = project('Alpha beta.'); P.refs.push({ id: 'a', docId: 'd1', codeId: 'c', start: 0, end: 5 });
+  G.pushUndo(null, true); P.documents = []; P.refs = [];
+  G.undo(); assert.equal(P.documents[0], d); assert.equal(P.refs.length, 1);
+  // une action ordinaire ne touche pas à la liste des sources : une source importée entre-temps reste
+  G.pushUndo(); P.documents.push({ id: 'd2', text: '' }); G.undo(); assert.equal(P.documents.length, 2);
+});
 test('édition : insertion au bord d’un codage', () => {
   const { P, d } = project('abc def');
   P.refs.push({ id: 'a', docId: 'd1', codeId: 'c', start: 4, end: 7 });
