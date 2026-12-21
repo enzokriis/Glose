@@ -51,6 +51,18 @@ test('Whisper avec mots : instants des segments et mots peu sûrs, à leur place
   assert.equal(d.text.slice(d.temps[1][0], d.temps[1][0] + 6), 'Mme Du'); assert.equal(d.text.slice(d.props[0].s, d.props[0].s + 3), 'Mme');
   assert.deepEqual(d.douteux.map(x => d.text.slice(x.s, x.e)), ['Du Pont']);
 });
+test('Whisper qui décroche : boucle repliée, durée perdue annoncée, texte sans ponctuation découpé', () => {
+  const seg = (start, end, text, o = {}) => ({ start, end, text: ' ' + text, avg_logprob: -.1, ...o });
+  const L = [seg(0, 2, 'Il est parti ?'), seg(2, 3, 'Non.'), ...Array.from({ length: 9 }, (_, i) => seg(3 + i * 30, 33 + i * 30, 'Non.')), seg(273, 280, 'Le bureau délibère.'), seg(280, 300, 'Son apôtre devient distribué.', { avg_logprob: -2.2 }),
+    ...Array.from({ length: 6 }, (_, i) => seg(300 + i * .05, 300.05 + i * .05, 'D’accord.')), seg(301, 303, 'Oui.'), seg(303, 304, 'Oui.'), seg(304, 305, 'Oui.')];
+  const r = G.transcriptExtract(JSON.stringify({ segments: L }), 'json'), T = r.text.split('\n');
+  assert.equal(T[0], '[00:00:00] Il est parti ? Non.'); assert.equal(T[1], '[00:00:03] [passage non transcrit par Whisper : 4 min 30]');
+  assert.match(T[2], /^\[00:04:33\] Le bureau délibère\. Son apôtre devient distribué\. D’accord\. Oui\. Oui\. Oui\.$/);
+  assert.deepEqual(r.douteux.map(x => r.text.slice(x.s, x.e)), ['[passage non transcrit par Whisper : 4 min 30]', 'Son apôtre devient distribué.']);
+  assert.equal(r.transcript.perdu, 290); assert.match(r.warn, /4 min 50/);
+  const long = G.transcriptExtract(JSON.stringify({ segments: Array.from({ length: 200 }, (_, i) => seg(i, i + 1, 'des mots sans ponctuation ' + i)) }), 'json');
+  assert.ok(long.text.split('\n').every(p => p.length < 1100) && !long.warn);
+});
 test('TXT Whisper horodaté et TXT brut', () => {
   const lines = Array.from({ length: 6 }, (_, i) => `[00:0${i}.000 --> 00:0${i}.900] phrase ${i}.`).join('\n');
   assert.match(G.txtExtract(lines).text, /^\[00:00:00\] phrase 0\. phrase 1\./);

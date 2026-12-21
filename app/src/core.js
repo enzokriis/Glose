@@ -951,15 +951,34 @@ function segDoutes(text, words) {
   }
   return out;
 }
+/* Whisper décroche parfois : il répète la même phrase en boucle, ou écrit n'importe quoi, pendant que les gens parlent encore.
+   La boucle est repliée : la première occurrence reste, le temps perdu devient un repère à réécouter, et rien ne laisse croire que le passage est complet.
+   Un tour écrit sans aucune certitude (seuil de Whisper lui-même : -1) est gardé, et marqué en entier. */
+const BOUCLE_N = 4, PERTE_S = 5, CONF_MIN = -1;
+const dureeMots = s => { s = Math.round(s); const m = Math.floor(s / 60); return m ? `${m} min${s % 60 ? ' ' + String(s % 60).padStart(2, '0') : ''}` : `${s} s`; };
+function segPertes(segs) {
+  const out = [], cle = s => norm(s.text).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  for (let i = 0; i < segs.length;) {
+    const c = cle(segs[i]); let j = i + 1; while (c && j < segs.length && cle(segs[j]) === c && segs[j].speaker === segs[i].speaker) j++;
+    if (j - i < BOUCLE_N) { out.push(segs[i++]); continue; }
+    const a = segs[i].end, b = segs[j - 1].end; out.push(segs[i]);
+    if (a != null && b - a >= PERTE_S) out.push({ start: a, end: b, speaker: null, perte: b - a, text: `[passage non transcrit par Whisper : ${dureeMots(b - a)}]` });
+    i = j;
+  }
+  return out;
+}
+/* secondes d'enregistrement sans transcription fiable */
+const segPerdu = segs => Math.round(segPertes(segs).reduce((n, s) => n + (s.perte || (s.conf < CONF_MIN && s.end > s.start ? s.end - s.start : 0)), 0));
 /* segments → paragraphes. o.ancres reçoit { temps: [[position, secondes]…], douteux: [{ s, e }…] } dans le texte rendu */
 function groupSegments(segs, o = {}) {
-  const pause = o.pause ?? 2.0, minLen = 140, maxLen = 700; const paras = []; let cur = null;
+  const pause = o.pause ?? 2.0, minLen = 140, maxLen = 700, sansPoint = 1000; const paras = []; let cur = null;   // sansPoint : Whisper perd parfois la ponctuation, un paragraphe ne doit pas durer vingt minutes
+  segs = segPertes(segs);
   const flush = () => { if (cur && cur.text.trim()) paras.push(cur); cur = null; };
   for (const s of segs) {
     const t = String(s.text || '').replace(/\s+/g, ' ').trim(); if (!t) continue;
     const gap = cur && s.start != null && cur.end != null ? s.start - cur.end : 0;
-    const brk = !cur || (s.speaker && s.speaker !== cur.speaker) || (gap > pause && cur.text.length > minLen) || (cur.text.length > maxLen && /[.!?…]["»]?$/.test(cur.text));
-    if (brk) { flush(); cur = { speaker: s.speaker || cur?.speaker || null, start: s.start, end: s.end, text: '', seg: [] }; }
+    const brk = !cur || (s.speaker && s.speaker !== cur.speaker) || (gap > pause && cur.text.length > minLen) || (cur.text.length > maxLen && /[.!?…]["»]?$/.test(cur.text)) || cur.text.length > sansPoint || s.perte || cur.perte;
+    if (brk) { flush(); cur = { speaker: s.speaker || cur?.speaker || null, start: s.start, end: s.end, text: '', seg: [], perte: !!s.perte }; }
     else cur.end = s.end;
     if (cur.text && !/^[,.;:!?)]/.test(t)) cur.text += ' ';
     cur.seg.push([cur.text.length, s, t]); cur.text += t;
@@ -971,7 +990,8 @@ function groupSegments(segs, o = {}) {
     if (o.ancres) for (const [at, s, t] of p.seg) {
       const q = off + tete.length + at;
       if (s.start != null) o.ancres.temps.push([q, Math.round(s.start * 100) / 100]);
-      for (const [a, b] of segDoutes(t, s.words)) o.ancres.douteux.push({ s: q + a, e: q + b });
+      if (s.perte || s.conf < CONF_MIN) o.ancres.douteux.push({ s: q, e: q + t.length, note: s.perte ? 'Whisper a répété la même phrase en boucle' : 'Whisper n’était sûr de rien ici' });
+      else for (const [a, b] of segDoutes(t, s.words)) o.ancres.douteux.push({ s: q + a, e: q + b });
     }
     off += tete.length + p.text.length + 1; return tete + p.text;
   }).join('\n');
@@ -983,7 +1003,7 @@ function transcriptExtract(src, ext) {
     let o; try { o = JSON.parse(src); } catch { throw new Error('fichier JSON illisible'); }
     const arr = Array.isArray(o) ? o : o.segments || o.transcription || o.results;
     if (!Array.isArray(arr) || !arr.length || typeof (arr[0].text ?? arr[0].transcript) !== 'string') throw new Error('ce fichier JSON n’est pas une transcription Whisper reconnue');
-    segs = arr.map(s => { const [spk, t] = splitSpeaker(String(s.text ?? s.transcript)); return { start: s.start ?? (s.offsets ? s.offsets.from / 1000 : null), end: s.end ?? (s.offsets ? s.offsets.to / 1000 : null), text: t.trim(), speaker: s.speaker ? speakerName(String(s.speaker)) : spk, words: segWords(s) }; });
+    segs = arr.map(s => { const [spk, t] = splitSpeaker(String(s.text ?? s.transcript)); return { start: s.start ?? (s.offsets ? s.offsets.from / 1000 : null), end: s.end ?? (s.offsets ? s.offsets.to / 1000 : null), text: t.trim(), speaker: s.speaker ? speakerName(String(s.speaker)) : spk, words: segWords(s), conf: s.avg_logprob }; });
   } else if (ext === 'tsv') {
     const rows = src.replace(/\r/g, '').split('\n').filter(Boolean); const head = rows[0].split('\t').map(h => h.trim().toLowerCase());
     const iS = head.indexOf('start'), iE = head.indexOf('end'), iT = head.indexOf('text'); if (iT < 0) throw new Error('fichier TSV non reconnu (colonne « text » absente)');
@@ -991,8 +1011,8 @@ function transcriptExtract(src, ext) {
   }
   if (!segs.length) throw new Error('aucun segment de transcription trouvé');
   const ancres = { temps: [], douteux: [] };
-  const text = cleanLines(groupSegments(segs, { ancres }));
-  return { kind: 'txt', text, marks: [], ptypes: {}, ...ancres, transcript: { format: ext, segments: segs.length, timed: segs.some(s => s.start != null) } };
+  const text = cleanLines(groupSegments(segs, { ancres })), perdu = segPerdu(segs);
+  return { kind: 'txt', text, marks: [], ptypes: {}, ...ancres, ...(perdu ? { warn: `Whisper n’a pas transcrit ${dureeMots(perdu)} de cet enregistrement, le texte est incomplet. Les passages sont signalés « à réécouter ».` } : {}), transcript: { ...(perdu ? { perdu } : {}), format: ext, segments: segs.length, timed: segs.some(s => s.start != null) } };
 }
 function txtExtract(src) {
   const raw = src.replace(/\r\n?/g, '\n');
