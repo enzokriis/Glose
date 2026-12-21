@@ -106,7 +106,7 @@ async function joindre(a, b, o = {}) {
   a.media = a.parties.find(p => p.media)?.media; if (!a.media) delete a.media;
   for (const x of P.attributes) if (!a.attrs[x.id] && b.attrs?.[x.id]) a.attrs[x.id] = b.attrs[x.id];
   a.caseIds = [...new Set([...(a.caseIds || []), ...(b.caseIds || [])])]; if (b.memo) a.memo = [a.memo, b.memo].filter(Boolean).join('\n\n');
-  if (b.transcript) a.transcript = a.transcript ? { ...a.transcript, segments: (a.transcript.segments || 0) + (b.transcript.segments || 0), timed: a.transcript.timed || b.transcript.timed, ...(a.transcript.relue && b.transcript.relue ? {} : a.transcript.relue !== undefined || b.transcript.relue !== undefined ? { relue: false } : {}) } : { ...b.transcript };
+  if (b.transcript) a.transcript = a.transcript ? { ...a.transcript, segments: (a.transcript.segments || 0) + (b.transcript.segments || 0), ...(a.transcript.perdu || b.transcript.perdu ? { perdu: (a.transcript.perdu || 0) + (b.transcript.perdu || 0) } : {}), timed: a.transcript.timed || b.transcript.timed, ...(a.transcript.relue && b.transcript.relue ? {} : a.transcript.relue !== undefined || b.transcript.relue !== undefined ? { relue: false } : {}) } : { ...b.transcript };
   // la confidentialité la plus stricte des deux l'emporte
   const rang = ['normal', 'pseudo', 'nocite']; if (rang.indexOf(b.privacy) > rang.indexOf(a.privacy)) { a.privacy = b.privacy; a.pseudonym = a.pseudonym || b.pseudonym; } if (b.aiExclude) a.aiExclude = true;
   a.speakers = detectSpeakers(a, { ...(b.speakers || {}), ...(a.speakers || {}) });
