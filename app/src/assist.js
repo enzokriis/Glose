@@ -889,7 +889,8 @@ if (iaAvail()) {
 /* la seule question : au premier projet ouvert */
 function iaAsk() {
   if (iaPref() != null || !P) return;
-  if ($('#modal').style.display === 'flex') { setTimeout(iaAsk, 1500); return; }
+  // projet en cours de création : la fenêtre d'import va s'ouvrir, et remplacerait la question avant qu'on y ait répondu
+  if (FS.creation || $('#modal').style.display === 'flex') { setTimeout(iaAsk, 1500); return; }
   openModal('Une assistance qui reste sur votre ordinateur', `
     <div class="iaask">${SPARK.replace('class="spark"', 'class="spark big"')}
       <p>Glose peut <b>mettre en avant</b> le code qui correspond à un passage, retrouver les <b>passages semblables</b> et les <b>échos</b> d’un entretien à l’autre, et chercher <b>par le sens</b>, pas seulement par les mots.</p>

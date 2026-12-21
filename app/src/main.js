@@ -89,7 +89,7 @@ async function showStart() {
   if ($('#resume')) $('#resume').onclick = async () => { const o = migrate(JSON.parse(local)); if (!(await lockOrWarn(o))) return; P = o; FS.mode = 'idb'; afterOpen(); go(); };
   if ($('#newLocal')) $('#newLocal').onclick = async () => {
     if (local && !(await askConfirm('Remplacer le projet du navigateur ?', `Le projet « ${localName} » est déjà stocké dans ce navigateur. Téléchargez-en d’abord une sauvegarde si besoin.`, { ok: 'Remplacer', danger: true }))) return;
-    newProjectDialog('Mon projet', async p => { P = p; FS.mode = 'idb'; await lockOrWarn(P); afterOpen(); await save(true); go(); importDialog(); });
+    newProjectDialog('Mon projet', async p => { P = p; FS.mode = 'idb'; await lockOrWarn(P); FS.creation = true; try { afterOpen(); await save(true); go(); await importDialog(); } finally { FS.creation = false; } });
   };
   $('#demo').onclick = () => { FS.mode = 'demo'; FS.dir = null; P = buildDemo(); afterOpen(); UI.docId = P.documents[0].id; UI.insp = { type: 'doc', id: UI.docId }; go(); toast('Projet d’exemple : explorez librement, rien n’est enregistré', '', 5000); };
   $('#openJson').onchange = async e => {
@@ -146,7 +146,7 @@ async function loadDir(dir) {
   catch (e) {
     if (e.name === 'NotFoundError') {
       FS.dir = dir; FS.mode = 'fs';
-      return new Promise(res => newProjectDialog(dir.name, async p => { P = p; P.lastApp = APP_VERSION; if (!(await lockOrWarn(P))) return res(false); afterOpen(); SAVE.fileMod = 0; await save(true); await backup('creation'); res(true); importDialog(); }, () => res(false)));
+      return new Promise(res => newProjectDialog(dir.name, async p => { P = p; P.lastApp = APP_VERSION; if (!(await lockOrWarn(P))) return res(false); FS.creation = true; try { afterOpen(); SAVE.fileMod = 0; await save(true); await backup('creation'); res(true); await importDialog(); } finally { FS.creation = false; } }, () => res(false)));
     }
     if (e instanceof SyntaxError) {
       toast('Le fichier du projet est illisible (endommagé). Restaurez une sauvegarde : Glose en garde dans « ' + BACKUP_DIR + ' ».', 'err', 12000);
