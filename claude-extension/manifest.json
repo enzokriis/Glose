@@ -107,6 +107,18 @@
       "description": "Propose de relier deux passages qui se répondent (confirme, contredit, précise, même événement, même formule). Le chercheur valide dans Glose."
     },
     {
+      "name": "glose_a_nettoyer",
+      "description": "Transcriptions automatiques pas encore relues, avec les règles de nettoyage à suivre."
+    },
+    {
+      "name": "glose_proposer_corrections",
+      "description": "Propose des corrections d'erreurs de transcription, que le chercheur accepte ou refuse dans le texte."
+    },
+    {
+      "name": "glose_proposer_locuteurs",
+      "description": "Propose les tours de parole d'une transcription, que le chercheur accepte ou refuse."
+    },
+    {
       "name": "glose_proposer_memo",
       "description": "Propose un mémo analytique (synthèse, hypothèse, comparaison). Le chercheur le valide dans Glose avant qu'il ne soit ajouté."
     },
@@ -116,6 +128,12 @@
     }
   ],
   "prompts": [
+    {
+      "name": "nettoyer-entretiens",
+      "description": "Nettoyer les transcriptions Whisper qui n’ont pas encore été relues",
+      "arguments": [],
+      "text": "Nettoie les nouveaux entretiens dans Glose. Commence par glose_a_nettoyer : il donne la liste et les règles. Pour chacun, lis tout le texte, propose les tours de parole s'ils manquent, puis les corrections. Finis par un bilan court."
+    },
     {
       "name": "analyser-selection",
       "description": "Analyser le passage sélectionné dans Glose et proposer des codes",
@@ -133,7 +151,10 @@
     {
       "name": "comparer-entretiens",
       "description": "Comparer deux entretiens et proposer des correspondances",
-      "arguments": ["a", "b"],
+      "arguments": [
+        "a",
+        "b"
+      ],
       "text": "Lis les entretiens « ${arguments.a} » et « ${arguments.b} » dans Glose (et glose_correspondances pour ce qui est déjà relié). Repère les passages qui se répondent : l'un confirme, contredit ou précise l'autre, ils racontent le même événement, ou reprennent la même formule. Propose-les avec glose_proposer_correspondances, en citant exactement chaque passage avec son §. Ne propose que des rapprochements solides, et explique chacun en une phrase."
     }
   ],

@@ -17,6 +17,7 @@ function paneCtx(doc) {
   return {
     doc, show, refs: P.refs.filter(r => r.docId === doc.id && !r.orphan).sort((a, b) => a.start - b.start),
     links: P.caseLinks.filter(l => l.docId === doc.id && !l.orphan), rx: P.restricted.filter(x => x.docId === doc.id && !x.orphan), xe: (P.xends || []).filter(x => x.docId === doc.id && !x.orphan),
+    pr: relVisibles(doc), dt: relDoutes(doc),
     marks: [...(doc.marks || [])].sort((a, b) => a.s - b.s), turns: speakerTurns(doc), ps: paras(doc),
     pages: new Map((doc.pageStarts || []).map((s, i) => [s, i + 1])), media: !!doc.media, mm: posMemos(doc.id),
     cols: marginMode() === 'labels' ? null : stripeCols(doc),
@@ -34,6 +35,8 @@ function paraHtml(ctx, i) {
   const addB = (s, e) => { bounds.add(Math.max(s, p.start)); bounds.add(Math.min(e, p.end)); };
   const eP = (ctx.xe || []).filter(x => x.start < p.end && x.end > p.start); eP.forEach(x => addB(x.start, x.end));
   inP.forEach(r => addB(r.start, r.end)); lP.forEach(l => addB(l.start, l.end)); xP.forEach(x => addB(x.start, x.end)); mP.forEach(m => addB(m.s, m.e));
+  const pP = ctx.pr.filter(x => x.s < p.end && x.e > p.start || x.s === p.start), dP = ctx.dt.filter(x => x.s < p.end && x.e > p.start);
+  pP.forEach(x => addB(x.s, x.k === 't' ? x.s : x.e)); dP.forEach(x => addB(x.s, x.e));
   const act = UI.activeRef ? ctx.refs.find(r => r.id === UI.activeRef) : null; const actIn = act && act.start < p.end && act.end > p.start;
   if (actIn) addB(act.start, act.end);
   const turn = turns[i]; const spkEnd = turn && turn.labelEnd > 0 ? turn.labelEnd : -1;
@@ -62,7 +65,8 @@ function paraHtml(ctx, i) {
     }
     if (actIn && a === act.start) inner += '<span class="hdl hs" data-hdl="s" title="Glisser pour déplacer le début"></span>';
     if (actIn && act.start < e && act.end > a) cls.push('act');
-    inner += `<span data-s="${a}" class="${cls.join(' ')}"${ts && ts.sec != null ? ` data-t="${ts.sec}"` : ''}${style}>${esc(doc.text.slice(a, e))}</span>`;
+    const pa = relSpan(pP, dP, a, e, p, spkEnd, cls);
+    inner += `<span data-s="${a}" class="${cls.join(' ')}"${pa}${ts && ts.sec != null ? ` data-t="${ts.sec}"` : ''}${style}>${esc(doc.text.slice(a, e))}</span>`;
     if (actIn && e === act.end) inner += '<span class="hdl he" data-hdl="e" title="Glisser pour déplacer la fin"></span>';
   }
   let margin = '';
@@ -94,7 +98,7 @@ function paneHtml(doc, slot) {
   const legend = legendHtml(ctx, slot);
   return `<div class="pane-doc" data-slot="${slot}">
     <div class="docbar">
-      <div class="docttl"><span class="kind ${doc.kind}">${doc.kind}</span><h1 title="${esc(doc.name)}">${esc(doc.name)}</h1>${privacyBadge}</div>
+      <div class="docttl"><span class="kind ${doc.kind}">${doc.kind}</span><h1 title="${esc(doc.name)}">${esc(doc.name)}</h1>${privacyBadge}${relStatutHtml(doc)}</div>
       <div class="docbar-r">
         ${changed && slot === 1 ? '<button class="btn warn sm" data-act="reimport">Source modifiée — mettre à jour</button>' : ''}
         ${legend}

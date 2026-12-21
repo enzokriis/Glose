@@ -67,9 +67,36 @@ const TOOLS = [
   { name: 'glose_proposer_codages', description: "Propose au chercheur de coder des passages. Rien n'est modifié : les propositions apparaissent dans Glose, où il les accepte ou les refuse. Citez le passage EXACTEMENT tel qu'il figure dans la source (copie littérale, sans reformulation), avec le numéro de paragraphe. Préférez les codes existants ; un code inexistant sera proposé comme nouveau code.", inputSchema: { type: 'object', properties: { propositions: { type: 'array', minItems: 1, maxItems: 50, items: { type: 'object', properties: { source: { type: 'string', description: 'Identifiant ou nom de la source' }, paragraphe: { type: 'integer', description: 'Numéro du paragraphe (§)' }, citation: { type: 'string', description: 'Passage exact à coder (une phrase à quelques phrases)' }, code: { type: 'string', description: 'Identifiant, nom ou chemin du code' }, parent: { type: 'string', description: 'Pour un nouveau code : code parent (facultatif)' }, justification: { type: 'string', description: 'Pourquoi ce code (une phrase)' } }, required: ['source', 'citation', 'code'] } } }, required: ['propositions'] } },
   { name: 'glose_correspondances', description: "Correspondances déjà établies par le chercheur entre passages de sources différentes (confirme, contredit, précise, même événement, même formule…), et classement des sources en dossiers.", inputSchema: { type: 'object', properties: {} }, ro: true },
   { name: 'glose_proposer_correspondances', description: "Propose de relier deux passages de sources différentes (ou de la même source) qui se répondent : l'un confirme, contredit ou précise l'autre, ils racontent le même événement, ou ils emploient la même formule. Rien n'est modifié : le chercheur accepte ou refuse dans Glose. Citez chaque passage EXACTEMENT (copie littérale), avec son numéro de paragraphe.", inputSchema: { type: 'object', properties: { propositions: { type: 'array', minItems: 1, maxItems: 30, items: { type: 'object', properties: { source_a: { type: 'string', description: 'Identifiant ou nom de la première source' }, paragraphe_a: { type: 'integer' }, citation_a: { type: 'string', description: 'Passage exact de la première source' }, source_b: { type: 'string' }, paragraphe_b: { type: 'integer' }, citation_b: { type: 'string' }, type: { type: 'string', enum: ['confirme', 'contredit', 'precise', 'evenement', 'formule', 'autre'], description: 'confirme · contredit · precise (apporte une précision) · evenement (même événement raconté) · formule (même expression employée) · autre' }, justification: { type: 'string', description: 'En quoi ces passages se répondent (une phrase)' } }, required: ['source_a', 'citation_a', 'source_b', 'citation_b', 'type'] } } }, required: ['propositions'] } },
+  { name: 'glose_a_nettoyer', description: "À appeler en premier quand le chercheur demande de nettoyer, corriger ou relire une transcription (« nettoie les nouveaux entretiens »). Liste les entretiens transcrits automatiquement (Whisper) qui n'ont pas encore été relus, avec les règles de nettoyage à suivre et les noms propres connus du projet.", inputSchema: { type: 'object', properties: {} }, ro: true },
+  { name: 'glose_proposer_corrections', description: "Propose de corriger des erreurs de transcription automatique (mots mal entendus, homophones, noms propres, ponctuation qui change le sens, phrases inventées par Whisper). Rien n'est modifié : le chercheur voit chaque correction dans le texte et l'accepte ou la refuse. Suivez les règles données par glose_a_nettoyer. « avant » est la copie EXACTE des quelques mots à remplacer, présente une seule fois dans le paragraphe (ajoutez un mot voisin s'il le faut) ; « apres » est ce qui les remplace (vide pour supprimer). Un appel par tranche de lecture ; les corrections refusées par l'outil sont signalées pour que vous les renvoyiez.", inputSchema: { type: 'object', properties: { source: { type: 'string', description: 'Identifiant ou nom de la source' }, corrections: { type: 'array', minItems: 1, maxItems: 300, items: { type: 'object', properties: { paragraphe: { type: 'integer', description: 'Numéro du paragraphe (§)' }, avant: { type: 'string', description: 'Mots exacts à remplacer' }, apres: { type: 'string', description: 'Texte de remplacement (vide pour supprimer)' }, raison: { type: 'string', description: 'Pourquoi, en quelques mots, si ce n’est pas évident' }, a_verifier: { type: 'boolean', description: 'Vrai si le passage est douteux et que seul l’enregistrement peut trancher : laissez alors « apres » identique à « avant »' } }, required: ['paragraphe', 'avant', 'apres'] } } }, required: ['source', 'corrections'] } },
+  { name: 'glose_proposer_locuteurs', description: "Propose les tours de parole d'une transcription qui n'en a pas (ou en a de faux). Donnez un tour à CHAQUE changement de personne, du début à la fin : le paragraphe et, si la personne se met à parler au milieu du paragraphe, « debut » = les premiers mots exacts de son intervention (Glose coupera le paragraphe à cet endroit). Rien n'est modifié : le chercheur accepte ou refuse.", inputSchema: { type: 'object', properties: { source: { type: 'string', description: 'Identifiant ou nom de la source' }, locuteurs: { type: 'array', minItems: 1, maxItems: 9, items: { type: 'object', properties: { nom: { type: 'string', description: 'Libellé court, avec une majuscule (« Enquêtrice », « Enquêté »…). Reprenez les libellés déjà présents dans la source.' }, role: { type: 'string', enum: ['enqueteur', 'enquete', 'autre'] } }, required: ['nom', 'role'] } }, tours: { type: 'array', minItems: 1, maxItems: 600, items: { type: 'object', properties: { paragraphe: { type: 'integer', description: 'Numéro du paragraphe (§)' }, locuteur: { type: 'string', description: 'Un des noms de « locuteurs »' }, debut: { type: 'string', description: 'Premiers mots exacts du tour (4 à 8 mots), seulement s’il commence au milieu du paragraphe' } }, required: ['paragraphe', 'locuteur'] } } }, required: ['source', 'locuteurs', 'tours'] } },
   { name: 'glose_proposer_memo', description: "Propose un mémo analytique (synthèse, hypothèse, comparaison). Le chercheur le valide dans Glose avant qu'il ne soit ajouté.", inputSchema: { type: 'object', properties: { titre: { type: 'string' }, texte: { type: 'string' }, liens: { type: 'array', items: { type: 'string' }, description: 'Codes ou sources concernés (facultatif)' } }, required: ['titre', 'texte'] } },
   { name: 'glose_proposer_definition', description: "Propose une définition opératoire pour un code, avec critères d'inclusion et d'exclusion. Le chercheur la valide dans Glose.", inputSchema: { type: 'object', properties: { code: { type: 'string' }, definition: { type: 'string' }, inclusion: { type: 'string' }, exclusion: { type: 'string' } }, required: ['code', 'definition'] } },
 ];
+
+const REGLES_NETTOYAGE = [
+  "C'est un matériau de recherche : la parole est conservée telle quelle. Ne reformulez pas, ne résumez pas, n'améliorez pas la langue. Gardez les hésitations (« euh », « ben »), les répétitions, les phrases inachevées, les négations sans « ne » et les fautes d'accord de l'oral.",
+  "Corrigez seulement ce que Whisper a mal entendu ou mal écrit : mots incohérents dans la phrase, homophones, noms propres et sigles, mots collés ou coupés, ponctuation manquante qui rend la phrase illisible.",
+  "Supprimez les phrases que Whisper invente dans les silences (« Sous-titres réalisés par… », « Merci d'avoir regardé cette vidéo », une même phrase répétée en boucle).",
+  "Dans le doute, ne devinez pas : signalez le passage avec a_verifier, le chercheur le réécoutera.",
+  "Une correction = le plus petit morceau de texte possible. Ne touchez ni aux horodatages [00:12:34] ni aux passages « [passage non communiqué] ».",
+  "Tours de parole : Whisper ne sépare pas les voix. Déduisez-les du dialogue (questions, relances et acquiescements de l'enquêteur, récit de l'enquêté) et placez un tour à chaque changement, même au milieu d'un paragraphe. Si la source a déjà ses tours, ne les refaites pas.",
+];
+/* transcription non relue : l'état affiché par glose_sources */
+const etatTr = s => !s.transcription ? '' : s.transcription.relue ? 'transcription relue' : s.transcription.propositions ? `transcription non relue, ${s.transcription.propositions} proposition(s) déjà en attente` : s.transcription.nettoyee ? 'transcription non relue, déjà nettoyée' : 'transcription brute, à nettoyer';
+function nettoyable(ctx, ref) {
+  if (!ctx.nettoyage) throw new Error("Cette version de Glose ne sait pas recevoir de corrections. Demandez au chercheur de mettre Glose à jour.");
+  const s = findSource(ctx, ref); if (!s) throw new Error(`Source introuvable : « ${ref} ». Utilisez glose_a_nettoyer ou glose_sources pour la liste.`);
+  return s;
+}
+/* position d'un extrait dans un paragraphe : exact, une seule fois. Les apostrophes et les espaces insécables sont confondues (même longueur). */
+const plat = t => String(t || '').replace(/[’‘ʼ]/g, "'").replace(/[\u00a0\u202f]/g, ' ');
+function situer(par, extrait) {
+  const h = plat(par), q = plat(extrait); if (!q.trim()) return { err: 'extrait vide' };
+  const at = h.indexOf(q); if (at < 0) return { err: 'mots introuvables dans ce paragraphe' };
+  return h.indexOf(q, at + 1) >= 0 ? { err: 'mots présents plusieurs fois : ajoutez un mot voisin' } : { at };
+}
+const bilan = refus => refus.length ? `\n${refus.length} refusée(s) par l'outil, à renvoyer corrigée(s) :\n${refus.slice(0, 40).map(r => '- ' + r).join('\n')}${refus.length > 40 ? '\n- …' : ''}` : '';
 
 function suggest(ctx, type, items) {
   const dir = path.join(DIR, 'suggestions'); fs.mkdirSync(dir, { recursive: true });
@@ -92,7 +119,7 @@ function call(name, a = {}) {
     case 'glose_sources': {
       journal(ctx, name, 'a consulté la liste des sources', {});
       if (!ctx.sources.length) return 'Aucune source lisible.';
-      return ctx.sources.map((s, i) => { const w = s.paragraphes.join(' ').split(/\s+/).length; return `${i + 1}. ${s.nom} [id ${s.id}] — ${s.statut} — ${s.paragraphes.length} § · ${w} mots${attrs(s.attributs) ? '\n   ' + attrs(s.attributs) : ''}${s.locuteurs.length ? '\n   Locuteurs : ' + s.locuteurs.map(l => l.nom + (l.role ? ' (' + l.role + ')' : '')).join(', ') : ''}`; }).join('\n');
+      return ctx.sources.map((s, i) => { const w = s.paragraphes.join(' ').split(/\s+/).length; return `${i + 1}. ${s.nom} [id ${s.id}] — ${s.statut}${s.transcription ? ' — ' + etatTr(s) : ''} — ${s.paragraphes.length} § · ${w} mots${attrs(s.attributs) ? '\n   ' + attrs(s.attributs) : ''}${s.locuteurs.length ? '\n   Locuteurs : ' + s.locuteurs.map(l => l.nom + (l.role ? ' (' + l.role + ')' : '')).join(', ') : ''}`; }).join('\n');
     }
     case 'glose_lire_source': {
       const s = findSource(ctx, a.source); if (!s) throw new Error(`Source introuvable : « ${a.source} ». Utilisez glose_sources pour la liste.`);
@@ -158,6 +185,43 @@ function call(name, a = {}) {
       journal(ctx, name, `a proposé ${items.length} correspondance(s)`, {});
       return `${items.length} correspondance(s) transmise(s) à Glose. Le chercheur va les examiner (bouton « Claude ») et les accepter ou les refuser.`;
     }
+    case 'glose_a_nettoyer': {
+      if (!ctx.nettoyage) return nettoyable(ctx);
+      const L = ctx.sources.filter(s => s.transcription && !s.transcription.relue);
+      journal(ctx, name, `a consulté les transcriptions à nettoyer (${L.length})`, {});
+      const faire = L.filter(s => !s.transcription.nettoyee && !s.transcription.propositions);
+      const noms = (ctx.noms_propres || []).slice(0, 200);
+      return `${faire.length ? `À nettoyer (${faire.length}) :` : 'Aucune transcription brute à nettoyer.'}\n${faire.map(s => `- ${s.nom} [id ${s.id}] — ${s.paragraphes.length} § · ${s.paragraphes.join(' ').split(/\s+/).length} mots · ${s.locuteurs.length ? 'tours de parole déjà présents (' + s.locuteurs.map(l => l.nom).join(', ') + ')' : 'aucun tour de parole'}`).join('\n')}`
+        + (L.length > faire.length ? `\n\nDéjà nettoyées, en attente de relecture (ne pas refaire sauf demande) :\n${L.filter(s => !faire.includes(s)).map(s => `- ${s.nom} [id ${s.id}] — ${etatTr(s)}`).join('\n')}` : '')
+        + `\n\nRègles :\n- ${REGLES_NETTOYAGE.join('\n- ')}`
+        + (noms.length ? `\n\nNoms propres et termes du projet (pour l'orthographe) : ${noms.join(', ')}` : '')
+        + "\n\nMarche à suivre pour chaque entretien : lisez-le en entier avec glose_lire_source, envoyez les tours de parole avec glose_proposer_locuteurs, puis les corrections avec glose_proposer_corrections (les numéros de § restent ceux de votre lecture). Terminez par un bilan court : nombre de corrections, tours, passages à réécouter.";
+    }
+    case 'glose_proposer_corrections': {
+      const s = nettoyable(ctx, a.source), refus = [], par = new Map(); let n = 0, v = 0;
+      for (const c of a.corrections || []) {
+        const i = +c.paragraphe, t = s.paragraphes[i - 1], avant = String(c.avant ?? ''), apres = String(c.apres ?? '').replace(/\s*\n\s*/g, ' ');
+        const l = t == null ? { err: 'paragraphe inexistant' } : !c.a_verifier && avant === apres ? { err: 'aucun changement' } : situer(t, avant);
+        if (l.err) { refus.push(`§ ${i} « ${avant.slice(0, 60)} » : ${l.err}`); continue; }
+        if (!par.has(i)) par.set(i, { paragraphe: i, texte: t, corrections: [] });
+        par.get(i).corrections.push({ at: l.at, len: avant.length, apres, ...(c.raison ? { raison: String(c.raison).slice(0, 200) } : {}), ...(c.a_verifier ? { a_verifier: true } : {}) }); c.a_verifier ? v++ : n++;
+      }
+      if (par.size) { suggest(ctx, 'corrections', [{ source: s.id, paragraphes: [...par.values()] }]); journal(ctx, name, `a proposé ${n} correction(s)${v ? ` et signalé ${v} passage(s) à réécouter` : ''} dans « ${s.nom} »`, { source: s.id }); }
+      return `${n} correction(s)${v ? ` et ${v} passage(s) à réécouter` : ''} transmis à Glose, dans le texte de « ${s.nom} » : le chercheur décidera.${bilan(refus)}`;
+    }
+    case 'glose_proposer_locuteurs': {
+      const s = nettoyable(ctx, a.source), refus = [], par = new Map(); let n = 0;
+      const locs = (a.locuteurs || []).map(l => ({ nom: String(l.nom || '').replace(/[:,;\n]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 38), role: l.role }));
+      for (const x of a.tours || []) {
+        const i = +x.paragraphe, t = s.paragraphes[i - 1], l = locs.find(k => fold(k.nom) === fold(String(x.locuteur).replace(/[:,;\n]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 38)));
+        const p = t == null ? { err: 'paragraphe inexistant' } : !l || !l.nom ? { err: `locuteur « ${x.locuteur} » absent de la liste « locuteurs »` } : x.debut ? situer(t, x.debut) : { at: 0 };
+        if (p.err) { refus.push(`§ ${i}${x.debut ? ` « ${String(x.debut).slice(0, 60)} »` : ''} : ${p.err}`); continue; }
+        if (!par.has(i)) par.set(i, { paragraphe: i, texte: t, tours: [] });
+        par.get(i).tours.push({ at: p.at, nom: l.nom }); n++;
+      }
+      if (n) { suggest(ctx, 'locuteurs', [{ source: s.id, locuteurs: locs, paragraphes: [...par.values()] }]); journal(ctx, name, `a proposé ${n} tour(s) de parole dans « ${s.nom} »`, { source: s.id }); }
+      return `${n} tour(s) de parole transmis à Glose pour « ${s.nom} » : le chercheur décidera.${bilan(refus)}`;
+    }
     case 'glose_proposer_memo': {
       suggest(ctx, 'memo', [{ titre: a.titre, texte: a.texte, liens: a.liens || [] }]);
       journal(ctx, name, `a proposé un mémo : « ${a.titre} »`, {});
@@ -199,6 +263,7 @@ async function sens(a) {
 /* ---------- protocole MCP (JSON-RPC 2.0 sur stdio, messages séparés par des retours à la ligne) ---------- */
 const send = o => process.stdout.write(JSON.stringify(o) + '\n');
 const PROMPTS = [
+  { name: 'nettoyer-entretiens', description: 'Nettoyer les transcriptions Whisper qui n’ont pas encore été relues', text: "Nettoie les nouveaux entretiens dans Glose. Commence par glose_a_nettoyer : il donne la liste et les règles. Pour chacun, lis tout le texte, propose les tours de parole s'ils manquent, puis les corrections. Finis par un bilan court." },
   { name: 'analyser-selection', description: 'Analyser le passage sélectionné dans Glose et proposer des codes', text: "Regarde le passage que j'ai sélectionné dans Glose (outil glose_selection). Situe-le dans l'entretien, puis propose 1 à 4 codages en t'appuyant sur les définitions de mes codes existants (glose_codes). Envoie tes propositions avec glose_proposer_codages, en citant exactement le texte." },
   { name: 'comparer-entretiens', description: 'Comparer deux entretiens et proposer des correspondances', arguments: [{ name: 'a', description: 'Premier entretien', required: true }, { name: 'b', description: 'Second entretien', required: true }], text: "Lis les entretiens « {a} » et « {b} » dans Glose (et glose_correspondances pour ce qui est déjà relié). Repère les passages qui se répondent : l'un confirme, contredit ou précise l'autre, ils racontent le même événement, ou reprennent la même formule. Propose-les avec glose_proposer_correspondances, en citant exactement chaque passage avec son §. Ne propose que des rapprochements solides, et explique chacun en une phrase." },
   { name: 'resumer-source', description: 'Résumer une source du projet', arguments: [{ name: 'source', description: 'Nom ou numéro de la source', required: true }], text: "Lis la source « {source} » dans Glose et fais-en un résumé analytique structuré (thèmes, positions de l'enquêté, passages saillants avec § ). N'invente rien et signale les passages non communiqués." },
@@ -209,7 +274,7 @@ function handle(msg) {
   const fail = (code, message) => id !== undefined && send({ jsonrpc: '2.0', id, error: { code, message } });
   try {
     switch (method) {
-      case 'initialize': marquerVersion(); return reply({ protocolVersion: params?.protocolVersion || '2025-06-18', capabilities: { tools: { listChanged: false }, prompts: { listChanged: false } }, serverInfo: { name: 'glose', title: 'Glose', version: VERSION }, instructions: "Glose est un logiciel de codage qualitatif. Ces outils donnent accès, en lecture, au projet ouvert dans Glose, déjà filtré par le chercheur (confidentialité). Commencez par glose_etat. Vous ne pouvez rien modifier : utilisez les outils glose_proposer_* pour soumettre des propositions, que le chercheur valide dans Glose. Citez toujours la source et le paragraphe (§)." });
+      case 'initialize': marquerVersion(); return reply({ protocolVersion: params?.protocolVersion || '2025-06-18', capabilities: { tools: { listChanged: false }, prompts: { listChanged: false } }, serverInfo: { name: 'glose', title: 'Glose', version: VERSION }, instructions: "Glose est un logiciel de codage qualitatif. Ces outils donnent accès, en lecture, au projet ouvert dans Glose, déjà filtré par le chercheur (confidentialité). Commencez par glose_etat. Pour nettoyer ou corriger une transcription, commencez par glose_a_nettoyer. Vous ne pouvez rien modifier : utilisez les outils glose_proposer_* pour soumettre des propositions, que le chercheur valide dans Glose. Citez toujours la source et le paragraphe (§)." });
       case 'notifications/initialized': case 'notifications/cancelled': return;
       case 'ping': return reply({});
       case 'tools/list': return reply({ tools: TOOLS.map(t => ({ name: t.name, description: t.description, inputSchema: t.inputSchema, annotations: { readOnlyHint: !!t.ro, openWorldHint: false, destructiveHint: false } })) });

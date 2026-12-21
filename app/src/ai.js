@@ -36,7 +36,7 @@ function aiContext() {
   const cnt = new Map(); for (const r of P.refs) if (!r.orphan && ok.has(r.docId)) cnt.set(r.codeId, (cnt.get(r.codeId) || 0) + 1);
   const ctx = {
     format: 'glose-claude/1', genere: new Date().toISOString(), glose: APP_VERSION,
-    projet: { id: P.id, nom: P.name },
+    projet: { id: P.id, nom: P.name }, nettoyage: 1,
     regles: [
       'Ces données viennent d’un projet de recherche qualitative ouvert dans Glose. Elles ont été filtrées par le chercheur.',
       `Les passages remplacés par « ${AI_REDACT} » sont confidentiels : ne cherchez pas à les reconstituer.`,
@@ -48,7 +48,7 @@ function aiContext() {
       const ps = paras(d);
       return {
         id: d.id, nom: aiDocName(d), type: d.kind, attributs: aiAttrs(d), statut: d.status === 'done' ? 'traitée' : d.status === 'wip' ? 'en cours' : 'à traiter',
-        pseudonymisee: d.privacy === 'pseudo',
+        pseudonymisee: d.privacy === 'pseudo', ...(d.transcript ? { transcription: relEtat(d) } : {}),
         locuteurs: Object.entries(d.speakers || {}).map(([l, s]) => ({ nom: aiPseudo(l, d), role: ROLES[s.role] || '' })),
         paragraphes: ps.map(p => aiSlice(d, p.start, p.end)),
       };
@@ -58,6 +58,7 @@ function aiContext() {
     codages: P.refs.filter(r => !r.orphan && ok.has(r.docId)).map(r => { const d = docById(r.docId); const t = aiSlice(d, r.start, r.end); return { id: r.id, code: r.codeId, source: r.docId, debut: paraIndexAt(d, r.start) + 1, fin: paraIndexAt(d, Math.max(r.start, r.end - 1)) + 1, citation: t.length > 800 ? t.slice(0, 800) + '…' : t, ...(r.comment ? { annotation: aiPseudo(r.comment, d) } : {}) }; }),
   };
   if (P.settings.aiMemos) ctx.memos = P.memos.map(m => ({ id: m.id, titre: aiPseudo(m.title, null), texte: aiPseudo(m.text || '', null) }));
+  if (P.settings.aiCases) ctx.noms_propres = P.cases.items.map(k => aiPseudo(k.name, null));
   if (P.settings.aiCases) ctx.cas = P.cases.items.map(k => ({ id: k.id, nom: aiPseudo(k.name, null), type: caseTypeById(k.typeId)?.name || '' }));
   return ctx;
 }
@@ -104,10 +105,11 @@ async function aiPoll() {
       for (const line of fresh) { try { const o = JSON.parse(line); if (o.projet === P.id && o.resume) { log('Claude (Claude Desktop) — ' + o.resume, 'claude'); n++; } } catch { } }
       localStorage.setItem(key, String(txt.length)); if (n) touch();
     }
-    const items = []; const sd = pjoin(dir, 'suggestions');
+    const items = [], relu = []; const sd = pjoin(dir, 'suggestions');
     for (const e of (await NATIVE.list(sd).catch(() => [])).filter(e => !e.dir && e.name.endsWith('.json'))) {
-      try { const r = await NATIVE.readFile(pjoin(sd, e.name)); const o = JSON.parse(new TextDecoder().decode(r.data)); if (o.projet && o.projet !== P.id) continue; (o.items || []).forEach((it, i) => { if (!it._fait) items.push({ file: e.name, i, type: o.type, date: o.date, it }); }); } catch { }
+      try { const r = await NATIVE.readFile(pjoin(sd, e.name)); const o = JSON.parse(new TextDecoder().decode(r.data)); if (o.projet && o.projet !== P.id) continue; if (o.type === 'corrections' || o.type === 'locuteurs') { relu.push({ file: e.name, type: o.type, date: o.date, it: o.items?.[0] }); continue; } (o.items || []).forEach((it, i) => { if (!it._fait) items.push({ file: e.name, i, type: o.type, date: o.date, it }); }); } catch { }
     }
+    if (relu.length) await relRecevoir(relu);   // corrections et tours de parole : posés dans le texte (relecture.js)
     const changed = items.length !== AI.sugs.length;
     AI.sugs = items; if (changed) { aiRender(); if (items.length && $('#aiSugBox')) aiShowSuggestions(); }
   } catch (e) { console.warn('claude', e); }
@@ -138,7 +140,8 @@ function aiRender() {
   if (!P || FS.mode === 'demo') { b.style.display = 'none'; return; }
   b.style.display = '';
   const on = aiOn(); b.classList.toggle('on', on);
-  b.innerHTML = `<span class="aidot"></span>Claude${AI.sugs.length ? ` <b>${AI.sugs.length}</b>` : ''}`;
+  const n = AI.sugs.length + relDocs().length;
+  b.innerHTML = `<span class="aidot"></span>Claude${n ? ` <b>${n}</b>` : ''}`;
   b.title = !NATIVE ? 'Claude : disponible dans l’application Glose (Mac ou Windows)' : on ? `Claude peut lire ce projet (filtré)${AI.sugs.length ? ' — ' + pl(AI.sugs.length, 'suggestion(s)') + ' en attente' : ''}` : 'Claude est désactivé pour ce projet';
 }
 function aiMenu(e) {
@@ -147,6 +150,8 @@ function aiMenu(e) {
   ctxMenu(r.left, r.bottom + 4, [
     { head: on ? 'Claude peut lire ce projet' : 'Claude est désactivé' },
     on ? { label: `Suggestions de Claude${AI.sugs.length ? ' (' + AI.sugs.length + ')' : ''}…`, icon: '✳', run: aiShowSuggestions } : null,
+    ...relDocs().slice(0, 6).map(d => ({ label: `Relire « ${d.name.length > 28 ? d.name.slice(0, 27) + '…' : d.name} » (${d.props.length})`, icon: '✎', run: () => relOuvrir(d) })),
+    on ? { label: 'Nettoyer les transcriptions…', icon: '✳', run: relAide } : null,
     on ? { label: 'Ce que Claude peut voir…', icon: '◎', run: aiPreview } : null,
     { label: 'Réglages et confidentialité…', icon: '⚙', run: aiSettings },
     '-',
@@ -169,16 +174,27 @@ function setAiExclude(d, v) {
   if (UI.insp?.type === 'doc' && UI.insp.id === d.id) renderInspector();
   if (aiOn()) aiWriteContext(true);
 }
+/* extension fournie avec l'interface : un correctif peut ainsi apporter une extension plus récente que celle de l'application.
+   L'application n'ouvre pas elle-même un fichier .mcpb écrit par l'interface : on le montre dans son dossier, un double-clic l'installe. */
 async function aiInstall() {
   if (!NATIVE) return;
-  try { const r = await NATIVE.installExtension(); const i = await NATIVE.info().catch(() => ({})); localStorage.setItem('glose:aiInstalled', i.shellVersion || '1'); AI.extOld = false; if (r?.err) toast('Fichier enregistré dans Téléchargements : ' + r.path + ' — ouvrez-le avec Claude Desktop', '', 9000); else toast('Claude Desktop va proposer d’installer l’extension « Glose » : acceptez', '', 7000); }
+  try {
+    const i = await NATIVE.info().catch(() => ({})), E = window.__GLOSE_EXT;
+    if (E && aiExtOutdated(i.shellVersion, E.v)) {
+      const p = pjoin(await aiBridge(), 'Glose pour Claude.mcpb');
+      await NATIVE.writeAtomic(p, Uint8Array.from(atob(E.b64), c => c.charCodeAt(0))); await NATIVE.showItem(p);
+      localStorage.setItem('glose:aiInstalled', E.v); AI.extOld = false;
+      toast('Double-cliquez sur « Glose pour Claude.mcpb » : Claude Desktop l’installe', '', 9000); return;
+    }
+    const r = await NATIVE.installExtension(); localStorage.setItem('glose:aiInstalled', i.shellVersion || '1'); AI.extOld = false; if (r?.err) toast('Fichier enregistré dans Téléchargements : ' + r.path + ' — ouvrez-le avec Claude Desktop', '', 9000); else toast('Claude Desktop va proposer d’installer l’extension « Glose » : acceptez', '', 7000);
+  }
   catch (e) { toast('Impossible de préparer l’extension : ' + e.message, 'err'); }
 }
 /* extension dans Claude Desktop : c'est Claude qui l'installe, Glose ne peut pas la remplacer lui-même ; sans rappel, chacun
    garderait l'extension (serveur compris) de sa première installation. Version installée : celle que l'extension note en
    démarrant (extension.json, depuis 4.2.0), sinon celle notée par Glose à l'installation (« 1 » avant 4.2.0 : inconnue, donc
-   ancienne). L'extension fournie vient de l'application elle-même (un correctif d'interface ne la change pas) : on compare à
-   shellVersion, et on ne le propose qu'une fois par version de l'application, seulement si l'extension a déjà été installée. */
+   ancienne). L'extension fournie est la plus récente de celle de l'application (shellVersion) et de celle de l'interface
+   (__GLOSE_EXT, qui suit les correctifs) ; on ne le propose qu'une fois par version de l'application, seulement si l'extension a déjà été installée. */
 function aiExtOutdated(installed, bundled) {
   if (!installed || !bundled) return false;
   const v = x => String(x).split('.').map(n => parseInt(n, 10) || 0), a = v(installed === '1' ? '0' : installed), b = v(bundled);
@@ -192,9 +208,10 @@ async function aiExtInstalled() {
 async function aiExtCheck() {
   if (!NATIVE) return false;
   const [inst, info] = await Promise.all([aiExtInstalled(), NATIVE.info().catch(() => ({}))]);
-  AI.extOld = aiExtOutdated(inst, info.shellVersion);
-  if (!AI.extOld || localStorage.getItem('glose:aiExtAsked') === info.shellVersion) return false;
-  localStorage.setItem('glose:aiExtAsked', info.shellVersion);
+  const ev = window.__GLOSE_EXT?.v, fournie = ev && aiExtOutdated(info.shellVersion, ev) ? ev : info.shellVersion;
+  AI.extOld = aiExtOutdated(inst, fournie);
+  if (!AI.extOld || localStorage.getItem('glose:aiExtAsked') === fournie) return false;
+  localStorage.setItem('glose:aiExtAsked', fournie);
   toast('Claude Desktop utilise une ancienne version de l’extension Glose', '', 12000, { label: 'Mettre à jour', run: aiInstall });
   return true;
 }
@@ -206,7 +223,7 @@ function aiSettings() {
     <div class="aiswitch"><label class="switch"><input type="checkbox" id="aiOn"${s.ai ? ' checked' : ''}${NATIVE ? '' : ' disabled'}><span></span></label><div><b>Claude peut lire ce projet</b><br><span class="muted small">Désactivé : Claude n’a accès à rien (les fichiers d’échange sont effacés).</span></div></div>
     <h4>Comment ça marche</h4>
     <ol class="small steps"><li>Installez une fois l’extension « Glose » dans <b>Claude Desktop</b> (l’application Claude pour Mac ou Windows, incluse dans l’abonnement Pro) : <button class="btn sm" id="aiInst">${AI.extOld ? 'Mettre à jour l’extension…' : 'Installer l’extension…'}</button>${AI.extOld ? ' <span class="muted">(Claude utilise une version précédente)</span>' : ''}</li>
-      <li>Dans Claude Desktop, demandez par exemple : « Regarde ma sélection dans Glose et propose des codes », « Résume l’entretien 3 », « Quels passages illustrent le code Sanction ? ».</li>
+      <li>Dans Claude Desktop, demandez par exemple : « Regarde ma sélection dans Glose et propose des codes », « Nettoie les nouveaux entretiens », « Résume l’entretien 3 », « Quels passages illustrent le code Sanction ? ».</li>
       <li>Claude Desktop vous demande d’autoriser chaque outil de Glose. Ses propositions arrivent dans Glose (bouton <b>Claude</b> en haut) : vous les acceptez ou les refusez.</li></ol>
     <h4>Ce qui n’est jamais transmis</h4>
     <ul class="small"><li>les sources marquées « Ne jamais citer » ;</li><li>les sources que vous excluez ci-dessous ;</li><li>les passages marqués non citables (remplacés par « ${AI_REDACT} ») ;</li><li>le journal, les sauvegardes, les chemins de vos fichiers${s.aiMemos ? '' : ', les mémos'}${s.aiCases ? '' : ', les cas'}.</li></ul>

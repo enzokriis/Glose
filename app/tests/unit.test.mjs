@@ -36,6 +36,21 @@ test('JSON Whisper', () => {
   assert.equal(r.text, '[00:00:00] Un deux.');
   assert.throws(() => G.transcriptExtract('{"a":1}', 'json'));
 });
+test('Whisper avec mots : instants des segments et mots peu sûrs, à leur place dans le texte', () => {
+  const w = (t, p) => ({ word: ' ' + t, probability: p });
+  const segs = [{ start: 1, end: 2, text: ' Le  cinzeur, oui.', words: [w('Le', .9), w('cinzeur,', .2), w('oui.', .9)] }, { start: 2.5, end: 4, text: ' Mme Du Pont.', words: [w('Mme', .9), w('Du', .1), w('Pont.', .3)] }];
+  const r = G.transcriptExtract(JSON.stringify({ segments: segs }), 'json');
+  assert.deepEqual(r.temps.map(([o, s]) => [r.text.slice(o, o + 6), s]), [['Le cin', 1], ['Mme Du', 2.5]]);
+  assert.deepEqual(r.douteux.map(x => r.text.slice(x.s, x.e)), ['cinzeur', 'Du Pont']);
+  // whisper.cpp : morceaux de mots
+  const c = G.transcriptExtract(JSON.stringify({ transcription: [{ offsets: { from: 0, to: 900 }, text: ' Le censeur.', tokens: [{ text: '[_BEG_]', p: .1 }, { text: ' Le', p: .9 }, { text: ' cen', p: .8 }, { text: 'seur', p: .1 }, { text: '.', p: .9 }] }] }), 'json');
+  assert.deepEqual(c.douteux.map(x => c.text.slice(x.s, x.e)), ['censeur']);
+  // une correction recale ce qui suit et retire ce qu'elle touche
+  const { d } = project(r.text); Object.assign(d, { temps: r.temps, douteux: r.douteux, props: [{ id: 'p', k: 't', s: r.temps[1][0], e: r.temps[1][0] + 1 }] });
+  G.replaceRangeMinimal(d, r.douteux[0].s, r.douteux[0].e, 'grand censeur');
+  assert.equal(d.text.slice(d.temps[1][0], d.temps[1][0] + 6), 'Mme Du'); assert.equal(d.text.slice(d.props[0].s, d.props[0].s + 3), 'Mme');
+  assert.deepEqual(d.douteux.map(x => d.text.slice(x.s, x.e)), ['Du Pont']);
+});
 test('TXT Whisper horodaté et TXT brut', () => {
   const lines = Array.from({ length: 6 }, (_, i) => `[00:0${i}.000 --> 00:0${i}.900] phrase ${i}.`).join('\n');
   assert.match(G.txtExtract(lines).text, /^\[00:00:00\] phrase 0\. phrase 1\./);
