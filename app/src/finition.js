@@ -159,7 +159,7 @@ function btnProgress(btn, label) {
    - 100 % seulement quand le travail est réellement fini (plafond à 99 % avant) ;
    - la barre ne recule jamais (mémoire par tâche : progAff garde le maximum affiché) ;
    - seule la longueur dessinée change : les chiffres (fichiers, Mo, %, paragraphes) et aria-valuenow restent vrais.
-   Mouvement réduit : même courbe (elle n'ajoute aucun mouvement), sans glissé entre deux valeurs (CSS :root.nomotion).
+   Mouvement réduit : la barre glisse quand même (choix d'Enzo : toujours fluide ; mouvement petit, linéaire, sur place).
    Ne s'applique pas à ce qui n'est pas une attente : position de lecture audio, avancée d'un test d'accord. */
 const PERCU_W = .6;
 const progPercu = f => { f = clampN(+f || 0, 0, 1); return f >= 1 ? 1 : Math.min(.99, (1 - PERCU_W) * f + PERCU_W * f * f); };
@@ -173,7 +173,7 @@ const progOubli = cle => PROG_VU.delete(cle);   // nouvelle tâche sous la même
 const progPc = (cle, f) => (100 * progAff(cle, f)).toFixed(1) + '%';
 function progBar(fill, f, cle) { if (fill) fill.style.width = progPc(cle, f); }
 // laisser voir la barre finir (le moment qu'on retient) avant de fermer sa fenêtre
-const progFin = () => new Promise(r => setTimeout(r, motionOK() ? 260 : 0));
+const progFin = () => new Promise(r => setTimeout(r, 260));
 
 /* ---------- 5. rien ne saute : les listes se réarrangent en glissant (FLIP) ----------
    Règle (design/REGLES-INTERFACE.md, « Rien ne saute ») : quand une liste est redessinée (sous-codes dépliés,
