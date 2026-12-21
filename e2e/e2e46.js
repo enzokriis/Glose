@@ -38,19 +38,19 @@ const json = JSON.stringify({ language: 'fr', segments: SEG.map(([t, x], i) => (
   // 2. Claude : liste, règles, propositions, refus signalés
   await w.evaluate(async () => { P.settings.ai = true; await aiSync(); }); await w.waitForTimeout(500);
   const [an, lu] = mcp(['glose_a_nettoyer'], ['glose_lire_source', { source: 'Entretien 07' }]);
-  T(/À nettoyer \(1\)/.test(an.t) && /aucun tour de parole/.test(an.t) && /la parole est conservée telle quelle/.test(an.t), 'extension : transcription à nettoyer et règles', an.t);
+  T(/À nettoyer \(1\)/.test(an.t) && /aucun tour de parole/.test(an.t) && /lisible et citable, avec les mots exacts/.test(an.t), 'extension : transcription à nettoyer et règles', an.t);
   const par = lu.t.split('\n').filter(l => /^§/.test(l)).map(l => l.replace(/^§ \d+ — /, '')); T(/Mme Lefort/.test(lu.t) && !/Marchand/.test(lu.t), 'extension : texte pseudonymisé');
   const n = x => par.findIndex(p => p.includes(x)) + 1;
   const [tr, co] = mcp(
     ['glose_proposer_locuteurs', { source: 'Entretien 07', locuteurs: [{ nom: 'Enquêtrice', role: 'enqueteur' }, { nom: 'Enquêtée', role: 'enquete' }], tours: [{ paragraphe: 1, locuteur: 'Enquêtrice' }, { paragraphe: 1, locuteur: 'Enquêtée', debut: 'Je vous en prie' }, { paragraphe: 1, locuteur: 'Enquêtrice', debut: 'Alors, comment' }, { paragraphe: 1, locuteur: 'Enquêtée', debut: 'Euh, je suis' }, { paragraphe: n('huissiers ?'), locuteur: 'Enquêtrice', debut: 'Et les huissiers' }, { paragraphe: n('huissiers ?'), locuteur: 'Enquêtée', debut: 'Les huissiers étaient' }, { paragraphe: 1, locuteur: 'Enquêtée', debut: 'phrase inventée' }] }],
-    ['glose_proposer_corrections', { source: 'Entretien 07', corrections: [{ paragraphe: 1, avant: "le cinzeur de l'époque, Mme Lefort", apres: 'le censeur de l’époque, Mme Lefort', raison: 'mot mal entendu' }, { paragraphe: n('Amara'), avant: 'Sous-titres réalisés par la communauté d’Amara.org', apres: '', raison: 'phrase inventée par Whisper' }, { paragraphe: n('en fait'), avant: 'et en fait non, pas du tout', apres: 'et en fait, non, pas du tout' }, { paragraphe: n('autre maison'), avant: 'était', apres: 'est' }, { paragraphe: n('comme je le pense'), avant: 'comme je le pense', apres: 'comme je le pense', a_verifier: true, raison: 'voix couverte' }] }]);
+    ['glose_proposer_corrections', { source: 'Entretien 07', corrections: [{ paragraphe: 1, avant: "le cinzeur de l'époque, Mme Lefort", apres: 'le censeur de l’époque, Mme Lefort', raison: 'mot mal entendu' }, { paragraphe: n('Amara'), avant: 'Sous-titres réalisés par la communauté d’Amara.org', apres: '', raison: 'phrase inventée par Whisper' }, { paragraphe: n('en fait'), avant: 'et en fait non, pas du tout', apres: 'et en fait, non, pas du tout' }, { paragraphe: n('autre maison'), avant: 'était', apres: 'est' }, { paragraphe: 1, avant: 'Euh, je suis', apres: 'Je suis' }, { paragraphe: n('autre maison'), avant: 'C’était, c’était une', apres: 'C’était une' }, { paragraphe: n('comme je le pense'), avant: 'comme je le pense', apres: 'comme je le pense', a_verifier: true, raison: 'voix couverte' }] }]);
   T(/^6 tour/.test(tr.t) && /1 refusée/.test(tr.t) && /introuvables/.test(tr.t), 'tours : ce qui n’est pas dans le texte est refusé et signalé à Claude', tr.t);
-  T(/^3 correction\(s\) et 1 passage/.test(co.t) && /plusieurs fois/.test(co.t), 'corrections : extrait ambigu refusé et signalé', co.t);
-  await w.waitForFunction(() => P.documents[0].props?.length === 9, null, { timeout: 12000 }).catch(() => { }); await w.waitForTimeout(400);
+  T(/^5 correction\(s\) et 1 passage/.test(co.t) && /plusieurs fois/.test(co.t), 'corrections : extrait ambigu refusé et signalé', co.t);
+  await w.waitForFunction(() => P.documents[0].props?.length === 11, null, { timeout: 12000 }).catch(() => { }); await w.waitForTimeout(400);
   const pr = await w.evaluate(() => { const d = P.documents[0]; return { L: d.props.map(x => x.k === 't' ? [x.lab, d.text.slice(x.s, x.s + 12)] : [d.text.slice(x.s, x.e), x.neu]), dt: d.douteux.length, st: document.querySelector('.relst').textContent, n: document.querySelectorAll('.pr-t').length, txt: d.text }; });
-  T(pr.L.length === 9 && pr.L.some(x => x[0] === 'cinzeur' && x[1] === 'censeur'), 'propositions posées dans le texte, réduites aux mots qui changent', pr.L);
-  T(pr.txt === imp.t && pr.dt === 3 && pr.n === 6 && pr.st === 'Non relue · 3 corrections et 6 tours de parole', 'le texte n’a pas bougé ; statut à jour', pr.st);
-  T(fs.readdirSync(BR + '/suggestions').length === 0 && JSON.parse(fs.readFileSync(PROJ + '/projet-glose.json', 'utf8')).documents[0].props.length === 9, 'propositions enregistrées dans le projet avant de vider le dossier d’échange');
+  T(pr.L.length === 11 && pr.L.some(x => x[0] === 'cinzeur' && x[1] === 'censeur'), 'propositions posées dans le texte, réduites aux mots qui changent', pr.L);
+  T(pr.txt === imp.t && pr.dt === 3 && pr.n === 6 && pr.st === 'Non relue · 2 corrections, 3 retouches et 6 tours de parole', 'le texte n’a pas bougé ; statut à jour', pr.st);
+  T(fs.readdirSync(BR + '/suggestions').length === 0 && JSON.parse(fs.readFileSync(PROJ + '/projet-glose.json', 'utf8')).documents[0].props.length === 11, 'propositions enregistrées dans le projet avant de vider le dossier d’échange');
   if (process.env.GLOSE_SHOTS) for (const [nom, cl, l] of [['sombre', 'dark', 1440], ['contraste', 'hc', 1280], ['etroit', '', 1100]]) {
     await w.setViewportSize({ width: l, height: 900 }); await w.evaluate(c => { relPas(P.documents[0], 0); if (c) document.documentElement.classList.add(c); }, cl); await w.waitForTimeout(350); await w.screenshot({ path: `${SHOTS}/2-${nom}.png` }); await w.evaluate(c => { if (c) document.documentElement.classList.remove(c); REL.cur = null; }, cl); await w.setViewportSize({ width: 1440, height: 900 });
   }
@@ -62,19 +62,19 @@ const json = JSON.stringify({ language: 'fr', segments: SEG.map(([t, x], i) => (
   T(await w.evaluate(() => document.querySelector('.relbar .relw').textContent) === 'mot mal entendu', 'la barre donne la raison de Claude');
   await w.keyboard.press('Enter'); await w.waitForTimeout(300);
   let s = await w.evaluate(() => { const d = P.documents[0]; return { t: d.text, n: d.props.length, ref: P.refs.map(r => [r.orphan, d.text.slice(r.start, r.end)]), cur: REL.cur != null }; });
-  T(/le censeur de l’époque, Mme Marchand/.test(s.t) && s.n === 8 && s.cur, 'Entrée accepte et passe à la suivante ; le vrai nom reste en place', s);
+  T(/le censeur de l’époque, Mme Marchand/.test(s.t) && s.n === 10 && s.cur, 'Entrée accepte et passe à la suivante ; le vrai nom reste en place', s);
   T(s.ref.every(r => !r[0]) && s.ref[1][1] === 'censeur', 'un codage posé sur le mot corrigé le suit', s.ref);
   await w.evaluate(() => { const d = P.documents[0]; relAller(d, d.props.find(x => /fait/.test(x.neu || ''))); }); await w.click('[data-rel="non"]'); await w.waitForTimeout(200);
-  T(await w.evaluate(() => P.documents[0].props.length) === 7, 'refuser une proposition');
-  await w.evaluate(() => undo()); await w.waitForTimeout(200); T(await w.evaluate(() => P.documents[0].props.length) === 8, 'annuler rend la proposition');
+  T(await w.evaluate(() => P.documents[0].props.length) === 9, 'refuser une proposition');
+  await w.evaluate(() => undo()); await w.waitForTimeout(200); T(await w.evaluate(() => P.documents[0].props.length) === 10, 'annuler rend la proposition');
   // 4. tout accepter
   await w.click('[data-rel="ouitout"]'); await w.waitForTimeout(500);
   s = await w.evaluate(() => { const d = P.documents[0]; return { L: d.text.split('\n'), n: d.props.length, spk: Object.entries(d.speakers).map(([k, v]) => k + ':' + v.role), ref: P.refs.map(r => [r.orphan, d.text.slice(r.start, r.end)]), dt: d.douteux.map(x => d.text.slice(x.s, x.e)), temps: d.temps.map(([o]) => d.text.slice(o, o + 7)), bar: document.querySelector('.relbar b')?.textContent, claude: d.transcript.claude }; });
-  T(s.L[0] === 'Enquêtrice : [00:00:00] Bonjour, merci de me recevoir.' && s.L[1] === 'Enquêtée : [00:00:03] Je vous en prie.' && s.L[2].startsWith('Enquêtrice : [00:00:05] Alors') && s.L[3].startsWith('Enquêtée : [00:00:09] Euh, je suis'), 'tout accepter : paragraphes coupés aux tours de parole, chacun horodaté', s.L);
+  T(s.L[0] === 'Enquêtrice : [00:00:00] Bonjour, merci de me recevoir.' && s.L[1] === 'Enquêtée : [00:00:03] Je vous en prie.' && s.L[2].startsWith('Enquêtrice : [00:00:05] Alors') && s.L[3].startsWith('Enquêtée : [00:00:09] Je suis arrivée') && s.L.some(l => /C’était une autre maison/.test(l) && !/, c’était/.test(l)), 'tout accepter : paragraphes coupés aux tours de parole, chacun horodaté', s.L);
   T(!s.L.some(l => /Amara/.test(l)) && !s.L.some(l => /^\[[\d:]+\]$/.test(l.trim())), 'phrase inventée par Whisper : le paragraphe entier est retiré', s.L);
   T(s.spk.join() === 'Enquêtrice:enqueteur,Enquêtée:enquete' && s.ref.every(r => !r[0]) && s.ref[0][1] === 'quatorze' && s.dt.join() === 'quatorze,Perrineau,comme je le pense', 'locuteurs, codages et passages à réécouter recalés', s);
-  T(s.temps.length === SEG.length - 1 && s.temps.every((a, i) => SEG[i][1].startsWith(a)), 'repères de temps recalés', s.temps);
-  T(s.n === 0 && s.bar === 'À réécouter' && s.claude.c === 3 && s.claude.t === 6, 'les passages à réécouter s’ouvrent ; décompte gardé pour la méthode', s);
+  T(s.temps.length === SEG.length - 1 && s.temps.every((a, i) => SEG[i][1].replace('Euh, je', 'Je').startsWith(a)), 'repères de temps recalés', s.temps);
+  T(s.n === 0 && s.bar === 'À réécouter' && s.claude.c === 2 && s.claude.f === 3 && s.claude.t === 6, 'les passages à réécouter s’ouvrent ; décompte gardé pour la méthode', s);
   await w.screenshot({ path: SHOTS + '/4-reecouter.png' });
   // 5. réécoute : juste, corriger, marquer comme relue
   await w.keyboard.press('Enter'); await w.waitForTimeout(250); T(await w.evaluate(() => P.documents[0].douteux.length) === 2, 'Entrée : « c’est juste »');
