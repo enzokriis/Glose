@@ -244,7 +244,7 @@ function showFullAssisted(info, i, head, later, bindLater) {
         if (p.step === 'download') {
           const pc = p.total ? Math.floor(100 * p.got / p.total) : 0, txt = `${Math.round(p.got / 1e6)} Mo sur ${Math.round(p.total / 1e6)}`;
           // texte annoncé par les lecteurs d'écran : tous les 10 % seulement
-          if (Math.floor(pc / 10) !== Number(st.dataset.dix ?? -1)) { st.dataset.dix = Math.floor(pc / 10); st.textContent = `Téléchargement… ${pc} %`; }
+          if (Math.floor(pc / 10) !== Number(st.dataset.dix ?? -1)) { st.dataset.dix = Math.floor(pc / 10); st.textContent = `Téléchargement… ${txt}`; }   // des Mo plutôt qu'un % : rien à comparer à la barre, qui suit la courbe commune
           if (bar) { progBar(bar.firstElementChild, p.total ? p.got / p.total : 0, 'maj'); bar.setAttribute('aria-valuenow', pc); bar.setAttribute('aria-valuetext', txt); bar.title = txt; }
         }
         else if (p.step === 'extract') { st.textContent = info.full?.dmg ? 'Fichier vérifié. Ouverture de la fenêtre d’installation…' : 'Fichier vérifié. Décompression…'; if (bar) { progBar(bar.firstElementChild, 1, 'maj'); bar.setAttribute('aria-valuenow', 100); } const c = document.getElementById('upCancel'); if (c) c.disabled = true; }

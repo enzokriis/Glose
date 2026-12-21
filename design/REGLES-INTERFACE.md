@@ -73,8 +73,8 @@ s'effacer devant lui, répondre tout de suite et ne jamais distraire pendant le 
     elle-même, elle passe par `progBar(remplissage, fraction réelle, clé de la tâche)` (ou `progPc` dans un
     gabarit, `btnProgress` pour un bouton). Garanties : la barre **ne recule jamais** (`progOubli(clé)` au début
     d'une nouvelle tâche), **jamais 100 % avant la vraie fin** (plafond à 99 %), courbe qui ne paraît jamais figée
-    au départ ; **seule la longueur dessinée change** : chiffres, Mo, pourcentages écrits, temps restant et
-    `aria-valuenow` restent vrais. Le glissé entre deux mesures est linéaire et court (240 ms), seule exception
+    au départ ; **seule la longueur dessinée change** : chiffres, Mo, temps restant et
+    `aria-valuenow` restent vrais. À côté d'une barre, on écrit plutôt des quantités (« 120 Mo sur 240 », « 3 sur 8 ») qu'un pourcentage, qui se comparerait à la longueur. Le glissé entre deux mesures est linéaire et court (240 ms), seule exception
     à la courbe `--e-out` (une courbe qui freine ferait avancer par à-coups) ; coupé en mouvement réduit.
     Quand une fenêtre se ferme à la fin d'un travail, `await progFin()` laisse voir la barre finir. Ne s'applique
     pas à ce qui n'est pas une attente (position de lecture audio, avancée d'un test d'accord inter-codeurs).
