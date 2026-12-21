@@ -92,6 +92,7 @@ async function copyPickDest() {
 
 /* fenêtre de progression */
 function copyProgressOpen() {
+  progOubli('copie');
   openModal('Copie du projet', `<p id="cpMsg">Préparation…</p><div class="stbar cpbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Progression de la copie"><i id="cpBar" style="width:0%"></i></div>
     <p class="muted small" id="cpSub" aria-live="polite"></p><div class="btnrow"><button class="btn sm" id="cpStop">Arrêter</button></div>`, m => {
     $('#cpStop', m).onclick = () => { COPY.cancel = true; $('#cpStop', m).disabled = true; $('#cpMsg', m).textContent = 'Arrêt après le fichier en cours…'; };
@@ -99,7 +100,7 @@ function copyProgressOpen() {
 }
 function copyProgress(msg, frac, sub) {
   const b = $('#cpBar'); if (!b) return; $('#cpMsg').textContent = msg;
-  const pc = Math.round(100 * Math.max(0, Math.min(1, frac))); b.style.width = pc + '%'; b.parentNode.setAttribute('aria-valuenow', pc);
+  const pc = Math.round(100 * Math.max(0, Math.min(1, frac))); progBar(b, frac, 'copie'); b.parentNode.setAttribute('aria-valuenow', pc);
   if (sub != null) $('#cpSub').textContent = sub;
 }
 
@@ -152,7 +153,7 @@ async function copyOut(o = {}) {
     }
     done = plan.length; bytes = total;
     // le projet en dernier, juste après un enregistrement, puis relu pour vérifier qu'il s'ouvrira
-    copyProgress('Copie du projet et vérification…', 1, PROJECT_FILE);
+    copyProgress('Copie du projet et vérification…', .97, PROJECT_FILE);   // pas 100 % : le projet reste à copier et relire
     await save(true);
     const src = await NATIVE.readFile(pjoin(FS.dir.path, PROJECT_FILE));
     await NATIVE.writeAtomic(pjoin(target, PROJECT_FILE), src.data);
@@ -169,6 +170,7 @@ async function copyOut(o = {}) {
     const label = target.replace(/\\/g, '/').split('/').slice(-2, -1)[0] || target;
     st = copySetState({ folder: target, label, last: Date.now(), files: done, bytes, asked: 0 });
     log(`Copie de sauvegarde hors du projet : ${target} (${done} fichiers, ${copyMo(bytes)})`);
+    copyProgress('Copie terminée', 1); await progFin();
     COPY.busy = false; closeModal();
     const secs = Math.round((Date.now() - t0) / 1000);
     toast(`Copie à jour dans « ${label} » : ${done} fichiers, ${copyMo(bytes)}${copied ? `, dont ${copied} recopié${copied > 1 ? 's' : ''}` : ''}${secs > 5 ? ` en ${secs} s` : ''}.${missing.length ? ` ${missing.length} source${missing.length > 1 ? 's' : ''} introuvable${missing.length > 1 ? 's' : ''} dans le dossier du projet.` : ''}`, missing.length ? 'err' : '', 8000,
