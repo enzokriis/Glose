@@ -157,11 +157,16 @@ async function loadDir(dir) {
     throw e;
   }
   try { migrate(o); } catch (e) { if (e.name === 'VersionError') { askConfirm('Version de Glose trop ancienne', 'Impossible d’ouvrir « ' + (o.name || dir.name) + ' » : ' + e.message, { ok: 'Compris', cancel: null }); return false; } throw e; }
-  const mir = await idbGet('mirror:' + o.id);
-  if (mir && mir.modified > (o.modified || 0) + 1000) {
-    if (await askConfirm('Reprendre la version la plus récente ?', `Une version plus récente de « ${o.name} » (${fmtDate(mir.modified)}) a été gardée par Glose : la dernière session s’est probablement fermée avant l’enregistrement dans le dossier. La version du dossier sera conservée dans les sauvegardes.`, { ok: 'Reprendre la version récente' })) {
-      FS.dir = dir; FS.mode = 'fs'; await backup('avant-reprise', text); o = migrate(JSON.parse(mir.data));
+  SAVE.repris = null; const sec = await mirChercher(o, dir);
+  if (sec) {
+    const quand = `« ${o.name} » (${fmtDate(sec.mir.modified)})`, fin = ' La version du dossier sera conservée dans les sauvegardes.';
+    const dit = sec.origine === 'ici' ? `Une version plus récente de ${quand} a été gardée par Glose : la dernière session s’est probablement fermée avant l’enregistrement dans le dossier.`
+      : sec.origine === 'deplace' ? `Glose a gardé une version plus récente de ${quand}, qui n’avait pas pu être enregistrée dans « ${pbase(sec.mir.dossier)} ». Ce dossier n’est plus à sa place : reprenez-la si vous l’avez déplacé ou renommé.`
+        : `Glose a gardé une version plus récente de ${quand}, sans savoir dans quel dossier. Reprenez-la si la dernière session s’est fermée avant l’enregistrement. Si vous avez travaillé dans une copie de ce projet, elle vient sans doute de là : gardez alors la version du dossier.`;
+    if (await dialog({ title: 'Reprendre la version la plus récente ?', message: dit + fin, ok: 'Reprendre la version récente', cancel: 'Garder celle du dossier' })) {
+      FS.dir = dir; FS.mode = 'fs'; await backup('avant-reprise', text); o = migrate(JSON.parse(sec.mir.data));
       o.journal.push({ t: Date.now(), kind: 'auto', text: 'Reprise automatique de la version la plus récente gardée par Glose.' });
+      if (sec.origine !== 'ici') SAVE.repris = sec.cle;   // effacée une fois le projet enregistré ici
     }
   }
   if (!(await lockOrWarn(o))) return false;
@@ -177,7 +182,8 @@ async function loadDir(dir) {
   if (o._recolored) toast(o._recolored === 'glose-4' ? 'Couleurs des codes harmonisées pour Glose 4 ; l’original est gardé dans les sauvegardes.' : 'Palette élargie à 50 teintes : les codes qui partageaient une couleur en ont reçu une propre ; l’original est gardé dans les sauvegardes.', 'ok', 8000);
   await checkSourceChanges();
   if (changedDocs.size) toast(`${pl(changedDocs.size, 'source(s) modifiée(s)')} depuis leur import — point orange dans la liste`, 'err', 6000);
-  await save(true);
+  if (await save(true) && SAVE.repris) { await idbDel(SAVE.repris); await idbDel(mirEcrit(SAVE.repris)); }
+  SAVE.repris = null;
   return true;
 }
 function afterOpen() {
@@ -308,7 +314,8 @@ async function showBackups(fromBroken) {
       const it = list[+b.dataset.bk];
       if (!(await askConfirm('Restaurer cette sauvegarde ?', `« ${it.name} » remplacera le projet actuel, qui sera lui-même sauvegardé avant.`, { ok: 'Restaurer' }))) return;
       try {
-        const o = migrate(JSON.parse(await it.get()));
+        const lent = setTimeout(() => toast('Lecture de la sauvegarde… Si elle est restée en ligne (iCloud, par exemple), son téléchargement peut prendre un moment.', '', 60000), 1200);
+        const o = migrate(JSON.parse(await it.get().finally(() => clearTimeout(lent))));
         if (P) await backup('avant-restauration');
         P = o; log(`Restauration de la sauvegarde « ${it.name} »`); afterOpen(); await save(true);
         if (fromBroken) { await acquireLock(P.id); await holdFolderLock(FS.dir); rememberDir(FS.dir); $('#start').style.display = 'none'; }

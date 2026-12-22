@@ -2,8 +2,8 @@
 /* ===================== Glose — noyau (v2) ===================== */
 'use strict';
 
-const APP_VERSION = '4.2';
-const APP_RELEASE = '4.2.95';   // numéro complet (les nouveautés d'une version corrective s'affichent aussi)
+const APP_VERSION = '4.3';
+const APP_RELEASE = '4.3.0';   // numéro complet (les nouveautés d'une version corrective s'affichent aussi)
 const SCHEMA = 4;
 const PROJECT_FILE = 'projet-glose.json';
 const BACKUP_DIR = 'sauvegardes-glose';
@@ -546,6 +546,37 @@ async function writeFile(dir, name, data) {
   const w = await fh.createWritable(); await w.write(data); await w.close();   // écriture atomique (fichier temporaire puis remplacement)
   return fh;
 }
+/* Copie de secours (IndexedDB), gardée au cas où le disque n'a pas suivi. Elle est rangée par projet ET par dossier : dupliquer
+   un dossier duplique aussi l'identifiant du projet, et la copie de secours de l'un ne doit pas être prise pour celle de l'autre.
+   « ecrit: » retient ce qui est bien arrivé sur le disque. Jusqu'à la 4.2.5, la clé était « mirror:<projet> », sans dossier. */
+const mirLieu = dir => typeof dir === 'string' ? dir : dir?.path || dir?.name || '';
+const mirNorm = p => { let s = String(p || '').normalize('NFC').replace(/\\/g, '/').replace(/\/+$/, ''); return NATIVE && NATIVE.platform !== 'linux' ? s.toLowerCase() : s; };
+const mirCle = (id, dir) => 'mirror:' + id + (dir ? ':' + mirNorm(mirLieu(dir)) : '');
+const mirEcrit = cle => cle.replace(/^mirror:/, 'ecrit:');
+async function mirOublier(id, dir) { for (const c of new Set([mirCle(id), mirCle(id, dir)])) { await idbDel(c); await idbDel(mirEcrit(c)); } }
+/* le même projet existe-t-il encore dans un autre dossier (dossier dupliqué) ? Ce qui est rangé par projet sert alors toujours */
+async function mirAilleurs(id, dir) {
+  if (!NATIVE) return false; const ici = mirCle(id, dir);
+  for (const k of await idbKeys()) if (typeof k === 'string' && k !== ici && k.startsWith(mirCle(id) + ':')) { const x = await idbGet(k); if (x?.dossier && await NATIVE.stat(pjoin(x.dossier, PROJECT_FILE)).catch(() => null)) return true; }
+  return false;
+}
+/* copie de secours plus récente que le projet qu'on ouvre : { mir, cle, origine }, ou null.
+   origine : 'ici' (ce dossier), 'deplace' (un dossier qui n'existe plus, dont le dernier travail n'avait pas pu être enregistré),
+   'inconnue' (version 4.2.5 ou antérieure). Celle d'un autre dossier toujours en place n'est jamais proposée. */
+async function mirChercher(o, dir) {
+  const neuf = m => m && m.modified > (o.modified || 0) + 1000, ici = mirCle(o.id, dir), m = await idbGet(ici);
+  if (neuf(m)) return { mir: m, cle: ici, origine: 'ici' };
+  const vus = [];
+  for (const k of await idbKeys()) {
+    if (typeof k !== 'string' || k === ici || !(k === mirCle(o.id) || k.startsWith(mirCle(o.id) + ':'))) continue;
+    const x = await idbGet(k); if (!x) continue;
+    if (k === mirCle(o.id)) { if (neuf(x)) vus.push({ mir: x, cle: k, origine: 'inconnue' }); else await idbDel(k); continue; }
+    if (NATIVE && await NATIVE.stat(pjoin(x.dossier, PROJECT_FILE)).catch(() => null)) continue;
+    if ((await idbGet(mirEcrit(k)) || 0) >= x.modified) continue;   // tout était sur le disque : le dossier déplacé le contient déjà
+    if (neuf(x)) vus.push({ mir: x, cle: k, origine: 'deplace' });
+  }
+  return vus.sort((a, b) => b.mir.modified - a.mir.modified)[0] || null;
+}
 async function save(force) {
   if (!P || FS.mode === 'demo') return true;
   if (SAVE.saving) {
@@ -555,13 +586,13 @@ async function save(force) {
     if (P !== Pj) return true;
   }
   if (!SAVE.dirty && !force) return true;
-  SAVE.saving = true; SAVE.dirty = false; const Pj = P;
-  const bytes = serializeBytes(), size = bytes.length; let chaine = null; const data = () => chaine ??= new TextDecoder().decode(bytes);   // la chaîne ne sert qu'au miroir et au stockage du navigateur
+  SAVE.saving = true; SAVE.dirty = false; const Pj = P, lieu = FS.mode === 'fs' ? FS.dir : null, mk = mirCle(Pj.id, lieu); let mir = false;
+  const modif = Pj.modified, bytes = serializeBytes(), size = bytes.length; let chaine = null; const data = () => chaine ??= new TextDecoder().decode(bytes);   // la chaîne ne sert qu'au miroir et au stockage du navigateur
   try {
     // 1. miroir de secours dans le navigateur (avant toute écriture disque)
     // dans l'application, l'écriture disque est atomique et vérifiée : le miroir n'est rafraîchi que toutes les 2 minutes (et en cas d'échec)
     const native = typeof NATIVE !== 'undefined' && NATIVE && FS.mode === 'fs';
-    if (!native || Date.now() - SAVE.lastMirror > 120000) { await idbSet('mirror:' + Pj.id, { modified: Pj.modified, name: Pj.name, data: data() }).catch(e => console.warn('miroir', e)); SAVE.lastMirror = Date.now(); }
+    if (!native || Date.now() - SAVE.lastMirror > 120000) { mir = true; await idbSet(mk, { modified: modif, name: Pj.name, dossier: mirLieu(lieu), data: data() }).catch(e => console.warn('miroir', e)); SAVE.lastMirror = Date.now(); }
     if (FS.mode === 'fs' && FS.dir) {
       const fh = await FS.dir.getFileHandle(PROJECT_FILE, { create: true });
       // 2. modification externe ? (synchronisation cloud, autre ordinateur…)
@@ -575,7 +606,7 @@ async function save(force) {
       const w = await fh.createWritable(); await w.write(bytes); await w.close();
       const back = fh.stat ? await fh.stat() : await fh.getFile();
       if (!back || back.size !== size) throw new Error(`vérification échouée (${back.size} octets écrits au lieu de ${size})`);
-      SAVE.fileMod = back.lastModified;
+      SAVE.fileMod = back.lastModified; if (mir) await idbSet(mirEcrit(mk), modif).catch(() => { });
       if (Date.now() - SAVE.lastBackup > (Pj.settings.backupMin || 15) * 60000) await backup('auto', bytes);
     } else {
       await idbSet('project', data());
@@ -587,7 +618,7 @@ async function save(force) {
     return true;
   } catch (e) {
     console.error(e); SAVE.dirty = true; SAVE.failures++;
-    idbSet('mirror:' + Pj.id, { modified: Pj.modified, name: Pj.name, data: data() }).catch(() => { }); SAVE.lastMirror = Date.now();
+    idbSet(mk, { modified: modif, name: Pj.name, dossier: mirLieu(lieu), data: data() }).catch(() => { }); SAVE.lastMirror = Date.now();
     setStatus('Non enregistré — cliquer ici', 'err');
     toast('Enregistrement impossible : ' + e.message + '. Une copie de secours est gardée dans le navigateur ; téléchargez une sauvegarde par précaution.', 'err', 10000);
     if (SAVE.failures < 4) setTimeout(() => save(), 4000 * SAVE.failures);
@@ -646,7 +677,10 @@ async function backup(label, data) {
 async function listBackups() {
   const out = [];
   if (FS.mode === 'fs' && FS.dir) {
-    try { const bd = await FS.dir.getDirectoryHandle(BACKUP_DIR); for await (const [n, h] of bd.entries()) if (h.kind === 'file' && n.endsWith('.json')) { const f = await h.getFile(); out.push({ name: n, size: f.size, date: f.lastModified, get: () => f.text() }); } } catch { }
+    try { const bd = await FS.dir.getDirectoryHandle(BACKUP_DIR); for await (const [n, h] of bd.entries()) if (h.kind === 'file' && n.endsWith('.json')) {
+      // taille et date seulement : lire chaque fichier retéléchargerait toutes les sauvegardes laissées en ligne par iCloud. Le contenu n'est lu que pour restaurer
+      const f = await (h.stat ? h.stat() : h.getFile()).catch(() => null); out.push({ name: n, size: f?.size || 0, date: f?.lastModified || 0, get: async () => (await h.getFile()).text() });
+    } } catch { }
   } else if (P) {
     for (const k of await idbKeys()) if (String(k).startsWith('bk:' + P.id + ':')) { const n = String(k).split(':').slice(2).join(':'); out.push({ name: n, size: 0, date: 0, get: () => idbGet(k) }); }
   }

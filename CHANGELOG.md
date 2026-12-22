@@ -1,8 +1,8 @@
 # Journal des versions
 
-## 4.2.95
+## 4.3.0 · Verbatim
 
-Préversion d’essai de la version de mars, avec la transcription. Version complète (enveloppe au niveau 9). À essayer sur un projet créé pour l’occasion, pas sur votre thèse.
+Glose transcrit vos enregistrements sur votre ordinateur. Version complète, à télécharger (enveloppe au niveau 10).
 
 ### Pour vous
 
@@ -18,12 +18,17 @@ Préversion d’essai de la version de mars, avec la transcription. Version comp
 - Un passage tiré d’une transcription que vous n’avez pas encore relue le dit dans les exports, et l’annexe de méthode propose un paragraphe sur la transcription, à adapter
 - Corriger un nom partout (clic droit sur le nom) : Glose montre chaque occurrence, propose les écritures voisines, corrige tous les entretiens d’un coup et retient l’orthographe pour les prochaines transcriptions ; tout s’annule en une fois
 
+- Nouvelle interface, plus nette autour du texte, accordée à macOS ; nouvelle icône
+- Projets plus sûrs : un dossier de projet dupliqué n’est plus confondu avec l’original, et la liste des sauvegardes d’un projet dans iCloud s’ouvre sans tout retélécharger
+
 ### Détail
 
 - Temps restant d’une transcription calculé sur la vitesse réelle, sans remonter à chaque à-coup ; pour un long enregistrement, la barre montre l’avancement réel
 - Modèle précis conseillé sur les Mac à puce Apple dès 8 Go de mémoire, sauf le M1 de 8 Go
 - Moins de mémoire : le modèle de l’assistance locale est rendu après une minute sans calcul, et l’analyse du projet attend la fin d’une transcription
 - Gros projets : enregistrer ne fige presque plus la fenêtre, la fiche d’un code très employé s’ouvre plus vite et garde sa place ; le moteur de lecture des scans est rendu lui aussi au repos
+- Dossier de projet dupliqué : la copie de secours et la sauvegarde hors du projet de l’un ne sont plus prises pour celles de l’autre
+- Projet dans iCloud ou un autre dossier synchronisé : ouvrir la liste des sauvegardes ne les retélécharge plus toutes ; un enregistrement resté en ligne est signalé comme tel et se relit une fois arrivé
 - Dépôt de fichiers n’importe où dans la fenêtre ; panneau de droite plus calme, colonnes égales ; étiquettes de marge décollées du bord ; barres de progression
 - Enregistrement : rien ne s’affiche quand tout va bien ; un G rouge apparaît si un enregistrement échoue ou tarde. Les sauvegardes s’ouvrent par le menu du projet
 - Lecteur : il se déplie et se replie d’un seul geste, et quitte la barre des menus du Mac trente secondes après la fin de l’écoute

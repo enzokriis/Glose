@@ -1,79 +1,65 @@
-// Discret quand tout va bien : l'état de l'enregistrement ne se montre qu'en cas de problème ; le lecteur se déplie en un seul geste et
-// garde sa position ; il est rendu au système quand plus rien ne joue ; « Arrêter » a l'air d'un bouton.
+// Un dossier de projet dupliqué garde le même identifiant : la copie de secours de l'un ne doit jamais être proposée pour l'autre,
+// ni sa sauvegarde hors du projet écrasée. Un projet déplacé, un plantage et les copies de secours des versions 4.2.5 et antérieures restent couverts.
 const { _electron: electron } = require('playwright'); const fs = require('fs'), path = require('path'), os = require('os');
 const APP = process.env.GLOSE_APP || '/home/claude/glose-app', ELECTRON = require(require.resolve('electron', { paths: [APP] }));
-const TMP = (process.platform === 'win32' ? os.tmpdir().replace(/\\/g, '/') : '/tmp') + '/g65', UD = TMP + '/ud', PJ = TMP + '/projet', SHOTS = process.env.GLOSE_SHOTS ? process.env.GLOSE_SHOTS + '/65' : TMP + '/shots';
+const TMP = (process.platform === 'win32' ? os.tmpdir().replace(/\\/g, '/') : '/tmp') + '/g65', UD = TMP + '/ud', PJ = TMP + '/projets', A = PJ + '/these', B = PJ + '/these copie', C = PJ + '/these rangee', EXT = PJ + '/cle';
 let ko = 0; const T = (c, m, x) => { if (!c) ko++; console.log((c ? '✓ ' : '✗ ') + m + (c || x === undefined ? '' : ' ' + JSON.stringify(x))); };
-function wav(sec) { const n = 8000 * sec, b = Buffer.alloc(44 + n * 2); b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(8000, 24); b.writeUInt32LE(16000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40); for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(2000 * Math.sin(i / 6)), 44 + i * 2); return b; }
-/* le lecteur tel que le système le voit (MPRIS, sous Linux, quand un bus de session existe) : « Playing », « Paused », « Stopped » */
-const { exec } = require('child_process'), sh = c => new Promise(r => exec(c, { timeout: 4000 }, (e, o) => r(e ? '' : o)));
-async function systeme() {
-  if (process.platform !== 'linux' || !process.env.DBUS_SESSION_BUS_ADDRESS) return null;
-  const n = ((await sh('dbus-send --session --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus.ListNames')).match(/org\.mpris[^"]*/) || [])[0]; if (!n) return 'absent';
-  return ((await sh(`gdbus call --session --dest ${n} --object-path /org/mpris/MediaPlayer2 --method org.freedesktop.DBus.Properties.Get org.mpris.MediaPlayer2.Player PlaybackStatus`)).match(/'(\w+)'/) || [])[1];
+const lire = d => JSON.parse(fs.readFileSync(d + '/projet-glose.json', 'utf8')), codes = d => lire(d).codes.map(c => c.name).sort().join();
+let a, w;
+async function lancer() {
+  a = await electron.launch({ timeout: 90000, executablePath: ELECTRON, args: [APP, '--no-sandbox', `--user-data-dir=${UD}`], env: { ...process.env } });
+  w = await a.firstWindow(); w.setDefaultTimeout(30000); await w.waitForLoadState('domcontentloaded');
+  await w.evaluate(() => { localStorage.setItem('glose:toured', '1'); localStorage.setItem('glose:ia', 'off'); localStorage.setItem('glose:prefs', JSON.stringify({ updates: false, ia: 'off' })); localStorage.setItem('glose:aiInstalled', '99'); localStorage.setItem('glose:lastVersion', '9.9'); localStorage.setItem('glose:lastRelease', '99.0.0'); });
+  await w.reload(); await w.waitForTimeout(700);
 }
-(async () => {
-  fs.rmSync(TMP, { recursive: true, force: true }); for (const d of [PJ, UD, SHOTS]) fs.mkdirSync(d, { recursive: true });
-  fs.writeFileSync(PJ + '/son.wav', wav(120)); fs.writeFileSync(UD + '/acces-autorises.json', JSON.stringify([path.resolve(PJ)]));
-  const a = await electron.launch({ timeout: 90000, executablePath: ELECTRON, args: [APP, '--no-sandbox', '--lang=fr-FR', '--autoplay-policy=no-user-gesture-required', `--user-data-dir=${UD}`], env: { ...process.env, ELECTRON_DISABLE_SECURITY_WARNINGS: '1' } });
-  const w = await a.firstWindow(), W = ms => w.waitForTimeout(ms), errs = []; w.on('pageerror', e => errs.push(String(e.stack || e))); await w.waitForLoadState('domcontentloaded');
-  await w.setViewportSize({ width: 1440, height: 900 }).catch(() => { });
-  await w.evaluate(() => { localStorage.setItem('glose:toured', '1'); localStorage.setItem('glose:prefs', JSON.stringify({ updates: false, ia: 'off', motion: 'on' })); localStorage.setItem('glose:ia', 'off'); localStorage.setItem('glose:lastVersion', '9.9'); localStorage.setItem('glose:lastRelease', '99.0.0'); }); await w.reload(); await W(1200);
-  await w.evaluate(async pj => {
-    P = newProject('Essai 65', 'entretiens'); FS.dir = new NDir(pj); FS.mode = 'fs'; afterOpen(); document.getElementById('start').style.display = 'none';
-    P.documents.push({ id: 'd0', name: 'Entretien 1', kind: 'txt', text: Array.from({ length: 40 }, (_, i) => `Paragraphe ${i + 1} : le service a changé, et personne ne nous a demandé notre avis.`).join('\n'), media: { name: 'son.wav', path: 'son.wav', type: 'audio/wav' }, marks: [], ptypes: {}, attrs: {}, caseIds: [], speakers: {}, privacy: 'normal' });
-    openDoc('d0'); touch(); await save(true);
-  }, PJ); await W(900);
-
-  // 1. enregistrement
-  const vu = () => w.evaluate(() => { const s = $('#status'); return { la: !!s.offsetWidth, c: s.className, t: s.title, mots: $('.st-w', s).textContent, rouge: s.offsetWidth ? getComputedStyle($('.gmarque', s)).color : '' }; });
-  let s = await vu(); T(!s.la && s.c === 'ok', 'tout est enregistré : rien ne s’affiche', s);
-  const bords = () => w.evaluate(() => $$('header .hright .icon, #palBtn').map(x => Math.round(x.getBoundingClientRect().left))); const b0 = await bords();
-  await w.evaluate(() => touch()); s = await vu(); T(!s.la && s.c === 'pending', 'une modification ordinaire ne fait rien clignoter', s); await W(1600);
-  await w.evaluate(() => { TARD.delai = 600; window._w = FS.dir.getFileHandle; FS.dir.getFileHandle = () => new Promise(r => window._lache = () => { FS.dir.getFileHandle = _w; r(_w.call(FS.dir, PROJECT_FILE, { create: true })); }); touch(); }); await W(300);
-  s = await vu(); T(!s.la, 'rien avant le délai', s); await W(900); s = await vu(); T(s.la && /pas encore enregistrées/.test(s.t + s.mots), 'enregistrement qui tarde : le G apparaît, avec ses mots', s);
-  T(JSON.stringify(await bords()) === JSON.stringify(b0), 'les autres commandes ne bougent pas'); await w.screenshot({ path: SHOTS + '/1-tarde.png' });
-  await w.waitForFunction(() => window._lache); await w.evaluate(() => _lache()); await W(1500); s = await vu(); T(!s.la && s.c === 'ok', 'il disparaît dès que c’est fait', s);
-  await w.evaluate(() => { FS.dir.getFileHandle = async () => { throw new Error('disque débranché'); }; touch(); }); await W(1400);
-  s = await vu(); T(s.la && s.c === 'err' && /Non enregistré/.test(s.mots), 'enregistrement impossible : G rouge', s); await w.evaluate(() => touch()); s = await vu(); T(s.la, 'il reste rouge tant que rien n’est enregistré', s);
-  await w.click('#status'); await W(400); T(await w.evaluate(() => /auvegarde/.test($('#modal').textContent)), 'un clic ouvre les sauvegardes'); await w.keyboard.press('Escape');
-  await w.evaluate(async () => { FS.dir.getFileHandle = _w; await save(true); $('#toast').className = ''; }); await W(400); s = await vu(); T(!s.la, 'réparé : il s’efface', s);
-
-  // 2. lecteur : dépliage
-  await w.evaluate(() => { MP.min = true; mpSave(); $$('.mbar').forEach(x => x.classList.add('min')); }); await W(200);
-  const suivre = clic => w.evaluate(async clic => {
-    const R = x => { const r = x.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }, B = $('.mbar'), bt = () => R($(B.classList.contains('min') && !B.classList.contains('anim') ? '.mb-pill .mb-play' : '.mb-full .mb-play', B)), txt = $('#doc .para'), pas = [{ b: R(B), p: bt(), t: R(txt)[1], r: parseFloat(getComputedStyle(B).borderTopLeftRadius) }];
-    $(clic, B).click(); const A = B._pli; if (!A) return { pas: null };
-    for (const x of A) x.pause(); for (let t = 0; t <= 320; t += 20) { for (const x of A) x.currentTime = Math.min(t, 319.9); pas.push({ b: R(B), p: bt(), t: R(txt)[1], r: parseFloat(getComputedStyle(B).borderTopLeftRadius) }); }
-    for (const x of A) x.play(); await new Promise(r => setTimeout(r, 200)); pas.push({ b: R(B), p: bt(), t: R(txt)[1], r: parseFloat(getComputedStyle(B).borderTopLeftRadius), fin: !B.classList.contains('anim') }); return { pas };
-  }, clic);
-  for (const [clic, nom] of [['[data-mb=max]', 'ouverture'], ['[data-mb=min]', 'fermeture']]) {
-    const { pas } = await suivre(clic); if (!pas) { T(false, nom + ' : pas d’animation'); continue; }
-    const n = pas.length, ec = (x, y, k) => Math.max(...x[k].map((v, i) => Math.abs(v - y[k][i])));
-    T(ec(pas[0], pas[1], 'b') < 2 && ec(pas[0], pas[1], 'p') < 2, nom + ' : part exactement de l’état visible', [pas[0], pas[1]]);
-    T(ec(pas[n - 1], pas[n - 2], 'b') < 2 && ec(pas[n - 1], pas[n - 2], 'p') < 2 && pas[n - 1].fin, nom + ' : arrive sans saut', [pas[n - 2], pas[n - 1]]);
-    const L = pas.slice(1, -1).map(x => x.b[2]), sens = nom === 'ouverture' ? 1 : -1; T(L.every((v, i) => !i || (v - L[i - 1]) * sens >= -.5) && Math.abs(L[0] - L[L.length - 1]) > 300, nom + ' : la largeur avance dans un seul sens', L);
-    T(pas.every(x => Math.abs(x.t - pas[0].t) < 1), nom + ' : le texte ne bouge pas');
-    T(nom === 'ouverture' ? pas[1].r > 15 && pas[n - 2].r < 2 : pas[1].r < 2 && pas[n - 2].r > 15, nom + ' : les coins suivent', pas.map(x => x.r));
+const quitter = () => a.evaluate(({ app }) => app.exit(0)).catch(() => { });
+/* ouvrir un dossier ; rep : réponse à la fenêtre de reprise si elle se présente. Renvoie le texte de cette fenêtre, ou '' */
+async function ouvrir(dir, rep = true) {
+  await w.evaluate(d => { window.__fini = false; openProject(new NDir(d)).then(() => { window.__fini = true; }, e => { window.__fini = String(e); }); }, dir);
+  let vu = '';
+  for (let i = 0; i < 100; i++) {
+    const e = await w.evaluate(() => ({ fini: window.__fini, d: $('#dlg').style.display === 'flex' ? $('#dlg').textContent : '' }));
+    if (e.d && !vu) { vu = e.d; await w.click(rep ? '#dlg [data-dok]' : '#dlg [data-dx]'); } else if (e.fini) { if (e.fini !== true) throw new Error(e.fini); return vu; }
+    await w.waitForTimeout(100);
   }
-  await w.click('.mbar [data-mb=max]'); await W(110); await w.screenshot({ path: SHOTS + '/2-ouverture.png' }); await w.evaluate(() => $('.mbar [data-mb=min]').click()); await W(500);
-  T(await w.evaluate(() => $('.mbar').className === 'mbar min' && !$('.mbar').getAnimations({ subtree: true }).length), 'refermé en plein geste : la pastille revient, rien ne tourne');
-  await w.evaluate(() => document.documentElement.classList.add('nomotion')); await w.click('.mbar [data-mb=max]'); T(await w.evaluate(() => !$('.mbar').classList.contains('min') && !$('.mbar')._pli), 'animations coupées : ouverture immédiate'); await w.evaluate(() => document.documentElement.classList.remove('nomotion'));
-
-  // 2 bis. passages cochés : toutes les commandes tiennent dans le panneau
-  const pl = await w.evaluate(() => { const c = createCode('Avis', null, true), d = docById('d0'), I = paras(d).slice(0, 3).map(p => addRef(d.id, c.id, p.start, p.end)).filter(Boolean); UI.insp = { type: 'list', title: 'Avis', items: I }; document.body.classList.remove('noinsp'); renderInspector(); PL.sel.add(0); PL.sel.add(1); renderInspector();
-    const r = $('.plbar').getBoundingClientRect(); return { r: [r.left, r.right, r.top, r.bottom], b: $$('.plbar [data-plb]').map(x => { const q = x.getBoundingClientRect(); return [q.left, q.right, q.top, q.bottom, x.scrollWidth - x.clientWidth]; }) }; });
-  T(pl.b.length === 3 && pl.b.every(q => q[0] >= pl.r[0] && q[1] <= pl.r[1] && q[2] >= pl.r[2] && q[3] <= pl.r[3] && q[4] < 2), 'passages cochés : déplacer, coder et retirer entiers dans le panneau', pl); await w.screenshot({ path: SHOTS + '/3-coches.png' });
-
-  // 3. le système
-  await a.evaluate(({ BrowserWindow }) => { const c = BrowserWindow.getAllWindows()[0].webContents, f = c.setAudioMuted; global._rendu = 0; c.setAudioMuted = function (v) { if (v) global._rendu++; return f.call(this, v); }; });
-  const rendu = () => a.evaluate(() => global._rendu); await w.evaluate(() => { SON.delai = 900; });
-  await w.click('.mb-full .mb-play'); await W(1500); const s1 = await systeme(); T(s1 === null || s1 === 'Playing', 'lecture : le système voit le lecteur', s1);
-  await w.click('.mb-full .mb-play'); await W(400); const s2 = await systeme(), t0 = await w.evaluate(() => MEDIA.get('d0').currentTime); T((s2 === null || s2 === 'Paused') && await rendu() === 0, 'courte pause : la touche lecture du clavier peut reprendre', s2);
-  await W(1200); const s3 = await systeme(); T(await rendu() === 1 && (s3 === null || s3 === 'Stopped' || s3 === 'absent'), 'plus rien ne joue : le lecteur est rendu au système', s3);
-  T(await w.evaluate(t => MEDIA.get('d0').currentTime === t && t > 0, t0) && !await a.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.isAudioMuted()), 'la position ne bouge pas et le son n’est pas coupé');
-  await w.click('.mb-full .mb-play'); await W(1300); const s4 = await systeme(); T((s4 === null || s4 === 'Playing') && await rendu() === 1 && await w.evaluate(t => MEDIA.get('d0').currentTime > t, t0), 'la lecture reprend là où elle était, et le système la revoit', s4);
-  await w.click('.mb-full .mb-play'); if (s1 === null) console.log('  (pas de bus de session : l’affichage du système n’est pas lu)');
-
-  T(!errs.length, 'aucune erreur', errs); await a.evaluate(({ app }) => app.exit(0)).catch(() => { }); console.log(ko ? `${ko} ÉCHEC(s)` : 'tout est bon'); process.exit(ko ? 1 : 0);
-})().catch(e => { console.error(e); process.exit(1); });
+  throw new Error('ouverture sans fin');
+}
+const coder = nom => w.evaluate(async n => { SAVE.lastMirror = 0; createCode(n, null, true); touch(); return save(true); }, nom);
+const fermer = () => w.evaluate(() => closeProject(true)), pause = () => new Promise(r => setTimeout(r, 1300));
+(async () => {
+  fs.rmSync(TMP, { recursive: true, force: true }); for (const d of [UD, A, EXT]) fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(UD + '/acces-autorises.json', JSON.stringify([path.resolve(PJ)]));
+  await lancer();
+  await w.evaluate(async d => { P = newProject('Thèse', 'entretiens'); FS.dir = new NDir(d); FS.mode = 'fs'; afterOpen(); createCode('Original', null, true); touch(); await save(true); }, A); await fermer();
+  // 1. dupliquer, travailler dans la copie, quitter, rouvrir l'original
+  fs.cpSync(A, B, { recursive: true }); await pause();
+  await ouvrir(B); await coder('Dans la copie'); await fermer(); await quitter(); await lancer();
+  let q = await ouvrir(A);
+  T(!q, 'original rouvert après un travail dans la copie : aucune reprise proposée', q);
+  T(codes(A) === 'Original', 'l’original garde son contenu', codes(A)); T(codes(B) === 'Dans la copie,Original', 'la copie garde le sien', codes(B));
+  if (process.env.SEULEMENT_1) { await quitter(); process.exit(ko ? 1 : 0); }
+  // 2. plantage dans la copie : la reprise n'est proposée que là
+  await fermer(); await pause(); await ouvrir(B);
+  await w.evaluate(async () => { const g = FS.dir.getFileHandle.bind(FS.dir); FS.dir.getFileHandle = async () => { throw new Error('disque débranché (essai)'); }; createCode('Non enregistré', null, true); touch(); await save(true); });
+  await quitter(); await lancer(); q = await ouvrir(A); T(!q && codes(A) === 'Original', 'plantage dans la copie : rien n’est proposé à l’original', q);
+  await fermer(); q = await ouvrir(B); T(/Reprendre la version la plus récente/.test(q) && codes(B).includes('Non enregistré'), 'et la copie retrouve ce qui n’avait pas été enregistré', [q, codes(B)]);
+  // 3. plantage, puis dossier déplacé : la reprise suit, en disant d'où elle vient
+  await pause(); await w.evaluate(async () => { FS.dir.getFileHandle = async () => { throw new Error('disque débranché (essai)'); }; createCode('Avant déplacement', null, true); touch(); await save(true); });
+  await quitter(); fs.renameSync(B, C); await lancer(); q = await ouvrir(C);
+  T(q.includes('these copie') && codes(C).includes('Avant déplacement'), 'dossier renommé après un plantage : la reprise est proposée et nomme l’ancien dossier', [q, codes(C)]);
+  // 4. copie déplacée ou débranchée, mais bien enregistrée : rien à proposer à l'original
+  await pause(); await coder('Enregistré ailleurs'); await fermer(); fs.renameSync(C, PJ + '/debranche'); q = await ouvrir(A);
+  T(!q && codes(A) === 'Original', 'copie débranchée après un enregistrement réussi : rien n’est proposé à l’original', q);
+  // 5. copie de secours d'une version publiée, sans dossier connu : proposée avec l'avertissement ; un refus ne touche à rien
+  const vieux = () => w.evaluate(async () => { const o = JSON.parse(serialize()); o.modified = Date.now() + 5000; o.codes.push({ ...o.codes[0], id: uid(), name: 'Version publiée' }); await idbSet('mirror:' + P.id, { modified: o.modified, name: P.name, data: JSON.stringify(o) }); });
+  await vieux(); await fermer(); q = await ouvrir(A, false); T(/copie de ce projet/.test(q) && codes(A) === 'Original', 'copie de secours d’une version publiée : le doute est dit, et refuser garde le dossier tel quel', [q, codes(A)]);
+  await fermer(); q = await ouvrir(A, true); T(codes(A).includes('Version publiée') && fs.readdirSync(A + '/sauvegardes-glose').some(f => /avant-reprise/.test(f)), 'accepter la reprend, l’état d’avant va dans les sauvegardes', [q, codes(A)]);
+  await fermer(); q = await ouvrir(A); T(!q, 'elle n’est pas proposée deux fois', q);
+  // 6. sauvegarde hors du projet : la copie d'un autre dossier n'est pas remplacée sans le dire
+  const copier = () => w.evaluate(async () => { window.__c = null; copyOut().then(r => { window.__c = r; }, e => { window.__c = String(e); }); });
+  const choix = async n => { await w.waitForSelector('#dlg [data-dc], #dlg [data-dok]'); const t = await w.$eval('#dlg', e => e.textContent); await w.click(n == null ? '#dlg [data-dx]' : `#dlg [data-dc="${n}"]`); return t; };
+  const cible = EXT + '/these (copie Glose)'; await w.evaluate(c => copySetState({ folder: c, label: 'clé' }), cible); await copier(); await w.waitForFunction(() => window.__c !== null); T(codes(cible) === codes(A), 'sauvegarde de l’original sur la clé', codes(cible));
+  await w.evaluate(() => closeModal()); await fermer(); fs.cpSync(A, B, { recursive: true }); await ouvrir(B); await coder('Encore la copie'); await copier(); const t = await choix(null); await w.waitForFunction(() => window.__c !== null);
+  T(/these/.test(t) && !codes(cible).includes('Encore la copie'), 'depuis le dossier dupliqué : Glose le dit, et ne remplace rien sans accord', t);
+  await copier(); await choix(1); await w.waitForFunction(() => window.__c !== null); T(codes(cible).includes('Encore la copie'), 'avec l’accord, elle est mise à jour');
+  await quitter(); console.log(ko ? `${ko} échec(s)` : 'tout est bon'); process.exit(ko ? 1 : 0);
+})().catch(async e => { console.error(e); await quitter(); process.exit(1); });
