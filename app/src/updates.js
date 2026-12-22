@@ -266,10 +266,9 @@ function askUpdateConsent() {
    À la première ouverture après une mise à jour : la version, une phrase, les nouveautés principales en cartes (avec un
    bouton qui y mène), les améliorations plus petites, et — si l'on a sauté des versions — ce qu'elles apportaient. */
 const NEWS = {
-  // image : fichier de app/img (voir annonce.css) ; phare : le grand ajout, présenté avant les autres. Invisible tant que APP_RELEASE < 4.3
+  // image : fichier de app/img (voir annonce.css). Invisible tant que APP_RELEASE < 4.3
   '4.3': { nom: 'Verbatim', image: 'verbatim', credit: ['Gerard ter Borch', 'Officier dictant une lettre', 'vers 1655-1658. National Gallery, Londres'],
     title: 'Écouter, et noter mot pour mot', lead: 'Un entretien vaut par les mots de la personne. Glose écrit ce qu’il entend, signale ce dont il doute, et ne remplace jamais un mot sans vous.',
-    phare: { t: 'La transcription, sur votre ordinateur', d: 'Déposez un enregistrement : le texte s’écrit sous vos yeux, ponctué et horodaté, et vous codez sans attendre la fin. Le son n’est envoyé nulle part.' },
     cards: [
       { ic: 'voix', t: 'Les voix séparées', d: 'Donnez un nom à chacune. À vérifier quand on se coupe la parole ou à quatre et plus.' },
       { ic: 'suivi', t: 'Le texte suit l’écoute', d: 'La phrase entendue se souligne, et la page avance avec elle.' },
@@ -357,7 +356,6 @@ function showNews(vs) {
   const html = `<div class="nw">
     <div class="nw-hero${H.image ? ' nw-image nw-img-' + H.image : ''}"><div class="nw-title"><span class="nw-brand">Glose<span>.</span></span> <b>${esc(shown)}</b></div>${H.nom ? `<div class="nw-nom">${esc(H.nom)}</div>` : ''}</div>
     ${H.title || H.lead ? `<div class="nw-intro">${H.title ? `<div class="nw-sub">${esc(H.title)}</div>` : ''}${H.lead ? `<p class="nw-lead">${esc(H.lead)}</p>` : ''}</div>` : ''}
-    ${H.phare ? `<section class="nw-phare"><h3>${esc(H.phare.t)}</h3><p>${esc(H.phare.d)}</p></section>` : ''}
     ${cards ? `<div class="nw-cards">${cards}</div>` : ''}
     ${!H.cards && H.items ? `<div class="nw-sec">${list(H.items)}</div>` : ''}
     ${H.cards && H.items ? `<div class="nw-sec"><h5>Aussi dans la ${esc(hero)}</h5>${list(H.items)}</div>` : ''}
