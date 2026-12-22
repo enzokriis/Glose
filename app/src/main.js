@@ -391,8 +391,9 @@ NATIVE?.onMenu(async (cmd, arg) => {
 });
 NATIVE?.onCloseRequest(async () => {
   let ok = true;
-  // un enregistrement automatique peut être en cours : save() répondrait « non » tout de suite, et Glose annoncerait un échec qui n'en est pas un
-  try { for (let n = 0; n < 60 && SAVE.saving; n++) await new Promise(r => setTimeout(r, 100)); if (P && FS.mode !== 'demo') ok = await save(true); await releaseFolderLock(); await aiShutdown(); } catch { ok = false; }
+  // un enregistrement automatique peut être en cours : save() répondrait « non » tout de suite, et Glose annoncerait un échec qui n'en est pas un.
+  // On attend sa fin ; s'il dure plus de 8 s, la coquille le dit (« L'enregistrement ne répond pas ») et laisse le choix.
+  try { while (SAVE.saving) await new Promise(r => setTimeout(r, 50)); if (P && FS.mode !== 'demo') ok = await save(true); await releaseFolderLock(); await aiShutdown(); } catch { ok = false; }
   NATIVE.closeReply(ok);
 });
 
