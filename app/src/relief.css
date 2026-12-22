@@ -21,7 +21,7 @@
 :root.hc{--pan:var(--paper);--pan-haut:var(--solid);--choix:var(--fill2);--choix-ink:var(--rub);--h1:0 0 0 1px var(--ctl);--h2:0 0 0 1px var(--line2);--h3:0 0 0 1px var(--ctl)}
 
 /* ───────── la fenêtre ───────── */
-:root #app,:root #start,:root.vibrant #app,:root.vibrant #start,:root.opaque #app,:root.opaque #start{background:var(--paper)}
+:root #app,:root.vibrant #app,:root.opaque #app{background:var(--paper)}
 :root #app{grid-template-rows:54px minmax(0,1fr)}
 :root :is(main,header){--lcw:300px;--rcw:300px}
 /* la colonne de gauche monte jusqu'en haut : les trois boutons de la fenêtre et le nom « Glose. » s'y posent */
@@ -48,6 +48,9 @@
 :root #nav button.on{background:var(--choix);box-shadow:none;font-weight:600}
 :root .aipill,:root .hright{margin-left:auto} :root .aipill:not([style*=none])+.hright{margin-left:0}
 :root .hright{flex:none;box-sizing:border-box;width:calc(var(--rcw) - 14px);padding:0 8px 0 10px;justify-content:flex-end;gap:2px}
+/* panneau déplié : le G en tête, dans l'axe du contenu (comme « Glose. » à gauche), les commandes au même pas jusqu'au bord droit */
+:root body:not(.noinsp) .hright{gap:0;padding:0 11px 0 9px} :root body:not(.noinsp) .hright #status{margin-right:auto}
+:root body:not(.noinsp) .hright .tgroup{padding:0;gap:0} :root body:not(.noinsp) .hright :is(.tgroup .icon,.pal){width:32px;height:32px;min-width:0;padding:0;display:grid;place-items:center}
 :root body:not(.noinsp) .hright :is(.tgroup,.pal){background:none!important;box-shadow:none} :root body.noinsp .hright{width:auto;padding:0;gap:8px}
 :root header .aipill{height:34px;padding:0 12px;border:0;border-radius:99px;background:var(--pan);box-shadow:var(--h1);font:500 var(--t-meta) var(--sans)}
 
@@ -109,13 +112,13 @@
 :root .fcoul{padding:6px 0 4px} :root .fcoul[hidden],:root .frange[hidden]{display:none}
 :root .fautre{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12px;color:var(--ink2)} :root .fautre input{width:20px;height:20px;border:0;padding:0;background:none}
 :root .fdef{border:0!important;padding-top:4px!important} :root .fdef>h4:first-child{display:none}
-:root #right .fdef textarea{background:none;box-shadow:none;padding:2px 0;min-height:0;resize:none;overflow:hidden;font:400 14.5px/1.5 var(--serif);color:var(--ink2);border-radius:4px}
+:root #right .fdef textarea{background:none;box-shadow:none;padding:2px 0;min-height:0;resize:none;overflow:hidden;font:400 15px/1.5 var(--serif);color:var(--ink2);border-radius:4px}
 :root #right .fdef textarea:focus{color:var(--ink)}
 :root #right button.fcrit:not(.txt){height:auto;padding:4px 0;background:none;box-shadow:none;font:500 12px var(--sans);color:var(--mute)} :root #right button.fcrit:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 :root .fpass .inline-opts{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px} :root .fpass .inline-opts label{display:flex;align-items:center;gap:7px;width:auto;margin:0;white-space:nowrap;font-size:12px;color:var(--ink2)} :root .fpass .inline-opts select{width:auto}
 :root .pi em:not(.num){order:3;margin-left:auto}
 :root .parsrc{gap:0}
-:root .rsrc{display:flex;justify-content:space-between;gap:12px;padding:16px 0 7px;font:600 13px/1.35 var(--sans);color:var(--ink)} :root .rsrc b{font-weight:500;color:var(--mute);font-variant-numeric:tabular-nums}
+:root .rsrc{display:flex;justify-content:space-between;gap:12px;padding:16px 0 7px;font:600 12px/1.4 var(--sans);color:var(--ink)} :root .rsrc b{font-weight:500;color:var(--mute);font-variant-numeric:tabular-nums}
 :root .parsrc .ref{position:relative;display:flex;flex-direction:column;margin:0;padding:11px 0 12px;border:0;border-top:1px solid var(--rule);border-radius:0;background:none;box-shadow:none}
 :root .parsrc .rsrc+.ref{border-top-color:var(--rule-strong)}
 :root .parsrc .ref blockquote{order:1;margin:0;padding:0;border:0;font:400 15px/1.5 var(--serif);color:var(--ink)}
@@ -140,7 +143,6 @@
 :root .inspx{top:52px} /* sous les outils posés en haut du panneau */
 :root .pi.sug:not(.piste){background:var(--acc2)}
 :root .sbanner{background:var(--fill);border:0;box-shadow:none}
-:root #start{background-image:none}
 :root .mbar{background:var(--paper);-webkit-backdrop-filter:none;backdrop-filter:none}
 
 /* ---------- importer ---------- */
@@ -189,7 +191,7 @@
 :root.hc body:not(.noinsp) .hright :is(.tgroup,.pal){box-shadow:none!important}
 @media (max-width:1120px) and (min-width:1041px){:root .projet #pname{max-width:84px} :root header{gap:4px} :root #nav button{padding:0 6px} :root header .aipill{padding:0 8px;font-size:var(--t-meta)}}
 :root #center .trtete h2{font-family:var(--serif)!important}
-:root #start .srow{padding:0} /* les commandes s'alignent sur le texte */
+:root #start .srow{padding:0} :root #start .srow .btn.big{max-width:100%;overflow:hidden;text-overflow:ellipsis} /* les commandes s'alignent sur le texte, un nom long ne sort pas de la carte */
 :root .docscroll>.hint{margin:22px 160px 40px 56px;max-width:var(--trw,760px);padding:0;text-align:left;font:400 var(--t-ui)/1.5 var(--sans);text-wrap:pretty} @media (max-width:1150px){:root .docscroll>.hint{margin-left:46px;margin-right:40px}}
 :root.dark .mbox{--seg-on:#5a554f} /* plus haut, donc plus clair */
 
@@ -209,13 +211,6 @@
 :root .stpane>h2{font-size:21px!important} :root .mhead h2{font-size:17px!important}
 
 /* ---------- accueil : la phrase de présentation est elle-même glosée ---------- */
-:root #start .sbox{border-radius:18px;background:var(--pan-haut);box-shadow:var(--h3)}
-:root #start .tagline.glosee{display:grid;grid-template-columns:minmax(0,17.5em) auto;gap:6px 18px;align-items:start;justify-content:start;max-width:none;font:400 17px/1.6 var(--serif);color:var(--ink)}
-:root .glosee mark{color:inherit;padding-bottom:1px;background:color-mix(in srgb,var(--g) 14%,transparent);box-shadow:inset 0 -2px 0 var(--g);-webkit-box-decoration-break:clone;box-decoration-break:clone}
-:root .glosee :is(span,i){--g:#c99a35} :root .glosee i~:is(span,i){--g:var(--rub)}
-:root .glosee i{margin-top:3px;padding-left:9px;border-left:2.5px solid var(--g);font:italic 400 15px/1.45 var(--serif);color:var(--ink2);white-space:nowrap}
-:root #start .recents{background:var(--fill)}
-@media (max-width:620px){:root .glosee i{display:none}}
 
 /* ---------- mêmes objets, même allure sur tous les écrans ---------- */
 :root .lpill.lcode{border:0!important;box-shadow:none;padding-left:9px} :root .lpill.lcode::before{content:"";display:inline-block;flex:none;width:8px;height:8px;margin-right:6px;border-radius:50%;background:var(--c)} :root.hc .lpill.lcode{box-shadow:inset 0 0 0 1px var(--line2)}
@@ -232,3 +227,19 @@
 :root #dlg{background:rgba(36,32,28,.28)} :root.dark #dlg{background:rgba(0,0,0,.4)}
 :root.dark .spkc.c0{color:#9db9e8} :root.dark .spkc.c1{color:#f0a08a} :root.dark .spkc.c2{color:#93c9a3} :root.dark .spkc.c3{color:#d3a5d6} :root.dark .spkc.c4{color:#e3c07a} :root.dark .spkc.c5{color:#8fcad0}
 :root .asgrid select{padding:0 22px 0 9px!important;background-position:right 7px center!important}
+
+/* ---------- accord des tailles ----------
+   Source Serif 4 a l'œil plus petit qu'Inter : 15 px en Source Serif se lit comme 13 px en Inter, 13 px comme 11,5 px.
+   Volet : titre 17, section 13 gras, contenu 13 (Inter) ou 15 (texte cité), repères et liens 12. Marge du texte : 13. */
+:root #right .isec h4{font-size:var(--t-ui);color:var(--ink)} :root #right .isec h4 .muted{font-size:var(--t-meta);color:var(--mute)}
+:root #right .isec h4>button.lnk:not(.txt),:root #right :is(.mpill,.lpill,.ctxb,.seg button){font-size:var(--t-meta)}
+:root #right .isec :is(select,input:not([type=checkbox]):not([type=radio]):not([type=color]),textarea:not(.fdef textarea)){font-size:var(--t-ui);font-weight:400}
+:root #right .spk-n{font-size:var(--t-head)}
+:root .ptext .ts{font-size:calc(var(--rs) * .788)} :root .docview .pn{font-size:13px}
+:root .mextra.glose>.chip[data-ref],:root .mextra.glose>.iasug.lab{font-size:13px}
+:root .pop-prev{font-size:15px!important} :root .btn.big{font-size:var(--t-ui)}
+:root #right .dstrow button,:root #right .isec :is(.dstrow,.barrow) button{font-size:var(--t-meta)}
+/* les titres du volet partent du même axe que leur contenu */
+:root #right .title-in{margin-left:0} :root #right .cpast{margin-left:-6px}
+:root #right .cbar{font-size:var(--t-ui)}
+@media (max-width:1360px){:root #right .dstrow{gap:4px} :root #right .dstrow button{padding-left:8px;padding-right:8px}}

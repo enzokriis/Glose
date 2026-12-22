@@ -55,6 +55,10 @@ Glose se fond dans macOS : la page occupe la fenêtre, les colonnes flottent des
 
 - Tailles : 11,5 / 12 / 13 / 15 / 17 / 21 px, 26 px pour un titre de page. Icônes : 14 px dans une ligne, 17 px pour une commande, 20 px pour un outil. Titres en Source Serif 4 ;
   Fraunces seulement pour le nom « Glose. ». Chiffres alignés (`tabular-nums`) dans les tableaux.
+- Accord des tailles : Source Serif 4 a l'œil plus petit qu'Inter, 15 px en Source Serif vont avec 13 px en Inter. Volet : titre 17, section 13 gras,
+  contenu 13 ou 15 (texte cité), repères et liens 12. Un titre de section n'est jamais plus petit que ce qu'il contient.
+- Accueil : la carte sobre (marque, une phrase, commandes). Pas de décor de glose autour (essayé, refusé par Enzo).
+- Barre du haut, volet déplié : le G en tête, puis Réglages, Aide, Aller à et le volet au même pas. Réglages reste toujours visible.
 - **Graisse des icônes accordée au texte** : le trait d'une icône linéaire vaut environ la graisse du
   texte voisin (≈ 0,092 em, entre 1,15 et 1,6 px), quelle que soit la taille du dessin. `theme.css`
   l'applique à tout `svg[viewBox="0 0 24 24"][stroke="currentColor"]` ; une nouvelle icône doit suivre ce

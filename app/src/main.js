@@ -46,17 +46,17 @@ async function showStart() {
   if (NATIVE) NATIVE.setRecentMenu(recents);
   S.innerHTML = `<div class="sbox">
     <div class="brand-big">Glose<span>.</span></div>
-    <p class="tagline glosee"><span><mark>Lisez, codez et comparez</mark> vos entretiens, archives et notes.</span><i aria-hidden="true">Analyse</i> <span><mark>Tout reste sur votre ordinateur.</mark></span><i aria-hidden="true">Confidentialité</i></p>
+    <p class="tagline">Lisez, codez et comparez vos entretiens, archives et notes. Tout reste sur votre ordinateur.</p>
     ${NATIVE ? `
       ${recents.length ? `<div class="recents"><h4>Récents</h4>${recents.slice(0, 6).map((r, i) => `<button class="recent" data-recent="${i}" title="${esc(r.path)}">${recentThumb(r)}<b>${esc(r.name)}</b><span>${esc(fmtRel(r.t))} · ${esc(String(r.path).replace(/^(\/Users\/|\/home\/)[^/]+/, '~'))}</span><em>${fmtDate(r.t)}</em></button>`).join('')}</div>` : ''}
       <div class="srow"><button class="btn primary big" id="newNative" title="Un projet est un dossier : celui de vos sources, par exemple. Glose y enregistre en continu ${PROJECT_FILE} et des sauvegardes horodatées.">Nouveau projet…</button><button class="btn big" id="openNative">Ouvrir un projet…</button></div>`
     : HAS_FS ? `
-      ${last ? `<button class="btn primary big" id="reopen">Rouvrir « ${esc(last.name)} »</button>` : ''}
-      <button class="btn ${last ? '' : 'primary'} big" id="openDir">Ouvrir ou créer un projet (choisir un dossier)…</button>
+      <div class="srow">${last ? `<button class="btn primary big" id="reopen" title="${esc(last.name)}">Rouvrir « ${esc(last.name)} »</button>` : ''}
+      <button class="btn ${last ? '' : 'primary'} big" id="openDir">${last ? 'Ouvrir un autre dossier…' : 'Ouvrir ou créer un projet (choisir un dossier)…'}</button></div>
       <p class="muted small" title="${PROJECT_FILE} et ${BACKUP_DIR}/">Choisissez le dossier qui contient (ou contiendra) vos sources. Glose y enregistre tout au fur et à mesure, avec des copies de sécurité datées.</p>`
     : `<div class="warnbox"><b>Mode navigateur.</b> Ce navigateur ne permet pas de travailler dans un dossier (Safari, Firefox). Le projet est conservé dans le navigateur ; téléchargez régulièrement une sauvegarde. L’application Glose (Mac ou Windows) ou Chrome/Edge/Brave/Arc permettent de travailler dans un dossier.</div>
-      ${local ? `<button class="btn primary big" id="resume">Reprendre « ${esc(localName || 'le projet')} »</button>` : ''}
-      <button class="btn big" id="newLocal">Nouveau projet</button>`}
+      <div class="srow">${local ? `<button class="btn primary big" id="resume">Reprendre « ${esc(localName || 'le projet')} »</button>` : ''}
+      <button class="btn big" id="newLocal">Nouveau projet</button></div>`}
     <div id="trAcc"></div>
     <div class="srow sec"><button class="btn ghost" id="demo">${lu('book-open')}Projet d’exemple</button>
     <label class="btn ghost">${lu('history')}Ouvrir une sauvegarde…<input type="file" id="openJson" accept=".json" hidden></label></div>
