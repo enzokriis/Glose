@@ -10,15 +10,7 @@
 const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /* ---------- 1. les menus naissent du point cliqué ---------- */
-{
-  const base = ctxMenu;
-  ctxMenu = function (x, y, items) {
-    base.apply(this, arguments);
-    const m = $('#ctxmenu'); if (!m) return;
-    const r = m.getBoundingClientRect();
-    m.style.transformOrigin = `${Math.round(clampN(x - r.left, 0, r.width))}px ${Math.round(clampN(y - r.top, 0, r.height))}px`;
-  };
-}
+// menu du clic droit : placeCtx (menus.js) pose l'origine en même temps que la place
 {
   // la fenêtre de codage grandit depuis la sélection : milieu de la sélection, bord tourné vers elle
   const base = placePop;

@@ -67,6 +67,14 @@ const dlgOk = async win => { await win.waitForSelector('#dlg [data-dok], #dlg [d
   await sel('Le rappel à l’ordre est plus courant.'); await win.evaluate(() => document.querySelector('#doc').dispatchEvent(new MouseEvent('mouseup', { bubbles: true })));
   await win.waitForSelector('#pop', { state: 'visible' }); await win.keyboard.type('Sanctions courantes'); await win.keyboard.press('Enter'); await win.waitForTimeout(300);
   assert(await win.evaluate(() => P.codes.some(c => c.name === 'Sanctions courantes')), 'création de code depuis la fenêtre de codage');
+  // clic droit dans le coin : le menu reste entier dans la fenêtre, mesuré une fois son animation d'ouverture finie ; trop haut, il défile
+  const coin = await win.evaluate(async () => {
+    docMenu(P.documents[0], innerWidth - 4, innerHeight - 4); const m = $('#ctxmenu'), pause = () => new Promise(r => setTimeout(r, 250)); await pause();
+    const r = m.getBoundingClientRect(), o = { bas: innerHeight - r.bottom, droite: innerWidth - r.right };
+    for (let i = 0; i < 60; i++) m.appendChild($('.ci', m).cloneNode(true)); placeCtx(m); await pause();
+    const l = m.getBoundingClientRect(); o.haut2 = l.top; o.bas2 = innerHeight - l.bottom; o.defile = m.scrollHeight > m.clientHeight; closeCtx(); return o; });
+  assert(coin.bas >= 5 && coin.droite >= 5, 'menu du clic droit entier dans la fenêtre ' + JSON.stringify(coin));
+  assert(coin.haut2 >= 5 && coin.bas2 >= 5 && coin.defile, 'menu plus haut que la fenêtre : il défile ' + JSON.stringify(coin));
   // près du bas de l'écran, la fenêtre de codage s'ouvre au-dessus de la sélection, et y reste en tapant
   const low = await win.evaluate(async () => { const d = docById(UI.docId); const vh = innerHeight, vw = innerWidth; const rect = { left: vw - 160, right: vw - 40, top: vh - 34, bottom: vh - 16, width: 120, height: 18 };
     openCodePopover({ docId: d.id, start: 0, end: 10, rect }); await new Promise(r => setTimeout(r, 200)); const a = $('#pop').getBoundingClientRect();

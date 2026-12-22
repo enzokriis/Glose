@@ -4,6 +4,14 @@
 /* ---------- menu contextuel générique ---------- */
 function closeCtx() { const m = $('#ctxmenu'); if (m) m.remove(); document.removeEventListener('mousedown', ctxOutside, true); }
 function ctxOutside(e) { if (!e.target.closest('#ctxmenu')) closeCtx(); }
+/* place le menu au point cliqué, entier dans la fenêtre avec 6 px de marge. offsetWidth et offsetHeight donnent sa vraie
+   taille ; getBoundingClientRect la donnerait réduite par l'animation d'ouverture (échelle .96), et le menu dépasserait
+   en bas et à droite. À rappeler quand une ligne s'ajoute à un menu déjà ouvert. Plus haut que la fenêtre, il défile (CSS). */
+function placeCtx(m) {
+  const w = m.offsetWidth, h = m.offsetHeight, x = Math.max(6, Math.min(m._x, innerWidth - w - 6)), y = Math.max(6, Math.min(m._y, innerHeight - h - 6));
+  m.style.left = x + 'px'; m.style.top = y + 'px';
+  m.style.transformOrigin = `${Math.round(Math.max(0, Math.min(m._x - x, w)))}px ${Math.round(Math.max(0, Math.min(m._y - y, h)))}px`;   // il naît du point cliqué
+}
 function ctxMenu(x, y, items) {
   closeCtx();
   const list = items.filter(Boolean);
@@ -12,9 +20,7 @@ function ctxMenu(x, y, items) {
   m.innerHTML = list.map((it, i) => it === '-' ? '<div class="csep"></div>' : it.head ? `<div class="chead">${esc(it.head)}</div>` :
     `<button class="ci${it.danger ? ' danger' : ''}${it.on ? ' on' : ''}" data-ci="${i}"${it.disabled ? ' disabled' : ''} role="menuitem"><span class="cic">${it.icon || ''}</span><span class="cil">${esc(it.label)}</span>${it.key ? `<kbd>${esc(it.key)}</kbd>` : ''}</button>`).join('');
   document.body.appendChild(m); m._t = Date.now();
-  const r = m.getBoundingClientRect();
-  m.style.left = Math.max(6, Math.min(x, innerWidth - r.width - 6)) + 'px';
-  m.style.top = Math.max(6, Math.min(y, innerHeight - r.height - 6)) + 'px';
+  m._x = x; m._y = y; placeCtx(m);
   m.onclick = e => { const b = e.target.closest('[data-ci]'); if (!b || b.disabled) return; const it = list[+b.dataset.ci]; closeCtx(); it.run && it.run(); };
   m.onkeydown = e => {
     const bs = $$('.ci:not([disabled])', m); let i = bs.indexOf(document.activeElement);
