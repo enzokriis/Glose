@@ -98,11 +98,14 @@ function iaNeeded(limit) {
   return want;
 }
 function iaCounts() { let n = 0, t = 0; for (const d of P.documents) for (const c of iaChunks(d)) { t++; if (VS.slot.has(c.h)) n++; } IA.done = n; IA.todo = t; return { n, t }; }
+/* pendant une transcription, l'analyse de fond attend : deux modèles en mémoire à la fois, c'est trop pour un ordinateur de 8 Go.
+   Une recherche par le sens demandée par le chercheur, elle, passe toujours. */
+const iaAttend = () => [...TR.taches.values()].some(t => TR_ACTIF.has(t.phase));
 async function iaPump() {
-  if (IA.busy || !iaReady()) return; IA.busy = true; const pid = P.id, gen = IA.gen;
+  if (IA.busy || !iaReady() || iaAttend()) return; IA.busy = true; const pid = P.id, gen = IA.gen;
   try {
     for (;;) {
-      if (!iaReady() || !P || P.id !== pid || gen !== IA.gen) break;
+      if (!iaReady() || iaAttend() || !P || P.id !== pid || gen !== IA.gen) break;
       const batch = iaNeeded(12); if (!batch.length) break;
       let r; try { r = await iaEmbedTexts(batch.map(b => b.t)); } catch (e) { IA.err++; if (IA.err > 3) { console.warn('assistance locale', e); break; } await new Promise(z => setTimeout(z, 1500)); continue; }
       if (!P || P.id !== pid || gen !== IA.gen) break;
@@ -850,7 +853,7 @@ function iaStatusText() {
   if (e.phase === 'indisponible') return e.message || 'Cet ordinateur n’est pas pris en charge.';
   if (e.phase !== 'pret') return 'Préparation…';
   if (!P) return 'Prête.';
-  iaCounts(); return IA.done >= IA.todo ? `Prête : les ${IA.todo} paragraphes du projet sont analysés.` : `Analyse du projet : ${IA.done} paragraphes sur ${IA.todo}. Les propositions s’affinent au fil de l’analyse.`;
+  iaCounts(); return IA.done >= IA.todo ? `Prête : les ${IA.todo} paragraphes du projet sont analysés.` : iaAttend() ? `Analyse du projet : ${IA.done} paragraphes sur ${IA.todo}. Elle reprendra après la transcription.` : `Analyse du projet : ${IA.done} paragraphes sur ${IA.todo}. Les propositions s’affinent au fil de l’analyse.`;
 }
 /* ce que vaut la mise en avant sur ce projet, mesuré en relisant les passages déjà codés */
 function iaReliabilityText() {

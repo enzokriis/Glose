@@ -100,11 +100,11 @@ async function preparer(t, e, signal) {
 }
 function separer(t, e, signal) {
   return new Promise((ok, non) => {
-    const p = utilityProcess.fork(path.join(__dirname, 'voix-processus.js'), [], { serviceName: 'Glose : séparation des voix', stdio: 'ignore' }); let rendu = false, der = 0;
+    const p = utilityProcess.fork(path.join(__dirname, 'voix-processus.js'), [], { serviceName: 'Glose : séparation des voix', stdio: 'ignore' }); let rendu = false, der = 0; const t0 = Date.now();
     const arret = () => { try { p.postMessage({ t: 'arret' }); } catch { } setTimeout(() => p.kill(), 500); }; signal.addEventListener('abort', arret, { once: true });
     const clore = (f, x) => { if (rendu) return; rendu = true; signal.removeEventListener('abort', arret); p.kill(); f(x); };
     p.on('message', m => {
-      if (m.t === 'avance' && Date.now() - der > 300) { der = Date.now(); t.fait = Math.min(1, Math.max(0, m.x)) * e.son; emettre(t); }
+      if (m.t === 'avance' && Date.now() - der > 300) { der = Date.now(); const x = Math.min(1, Math.max(0, m.x)), s = (der - t0) / 1000; t.fait = x * e.son; t.reste = s > 10 && x > .02 ? Math.round(s * (1 - x) / x) : null; emettre(t); }
       if (m.t === 'fini') clore(ok, m.tours); if (m.t === 'erreur') clore(non, new Error(m.message));
     });
     p.on('exit', () => clore(non, new Error('voix arrêtées')));
@@ -133,7 +133,7 @@ async function transcrire(t, e, signal) {
   await planifier(t, e);
   const D = rep(t.id), R = path.join(D, 'blocs'), W = path.join(D, 'mots'); await fsp.rm(R, { recursive: true, force: true }); await fsp.mkdir(R, { recursive: true }); await fsp.mkdir(W, { recursive: true });
   const faits = new Set((await fsp.readdir(W)).filter(f => f.endsWith('.json')).map(f => +f.slice(0, -5))), total = e.blocs.reduce((s, b) => s + b.b - b.a, 0);
-  let fait = e.blocs.filter(b => faits.has(b.n)).reduce((s, b) => s + b.b - b.a, 0), vite = null;
+  let fait = e.blocs.filter(b => faits.has(b.n)).reduce((s, b) => s + b.b - b.a, 0), vite = null, son = 0, temps = 0;
   await changer(t, { phase: 'transcription', fait, total, reste: null, demarre: t.demarre || Date.now() });
   const w = await SON.ouvrirWav(path.join(D, 'son.wav')); let gpu = !e.sansGpu, pannes = 0;
   const M = path.join(MODELES.dir(), 'moteur', 'whisper-cli' + (process.platform === 'win32' ? '.exe' : '')), modele = path.join(MODELES.dir(), t.modele, 'modele.bin'), dtw = t.modele === 'large' ? 'large.v3' : 'large.v3.turbo';
@@ -145,7 +145,9 @@ async function transcrire(t, e, signal) {
       const lot = reste.slice(0, LOT), par = new Map(); for (const x of lot) { const n = nomBloc(x.cle); par.set(n, x); await SON.extraire(w, x.a, x.b, path.join(R, n)); }
       let der = Date.now(), vus = 0;
       const r = await WHISPER.lancer({ ...base, fils: filsLibres(!gpu || process.platform !== 'darwin'), sansGpu: !gpu, noms: [...par.keys()], surBloc: async (n, json) => {
-        const x = par.get(n), s = (Date.now() - der) / 1000; der = Date.now(); if (vus++ && x.b - x.a > 5 && s < 1200) { const v = (x.b - x.a) / Math.max(.05, s); vite = vite ? vite * .8 + v * .2 : v; }     // le premier bloc d'un lot compte la lecture du modèle : il ne dit rien de la vitesse
+        const x = par.get(n), s = (Date.now() - der) / 1000; der = Date.now(); if (vus++ && s < 1200) { son = son * .97 + x.b - x.a; temps = temps * .97 + s; }     // le premier bloc d'un lot compte la lecture du modèle : il ne dit rien de la vitesse
+        // vitesse = son total sur temps total (deux blocs ramassés ensemble ne font pas un bloc instantané) ; rien n'est annoncé avant 45 s de son
+        if (son >= 45 && temps > 0) vite = son / temps;
         reste = reste.filter(y => y !== x); await surMots(x, TEXTE.motsDuBloc(json, x.a, x.b)); await fsp.rm(path.join(R, n), { force: true });
       } });
       if (signal.aborted) throw new Error('arrêt');

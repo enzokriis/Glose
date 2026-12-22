@@ -124,6 +124,11 @@ function threads() {
   const onBattery = (() => { try { return powerMonitor.isOnBatteryPower(); } catch { return false; } })();
   return Math.max(1, Math.min(onBattery ? 2 : 4, Math.floor(n / 2)));
 }
+/* le modèle occupe près d'un gigaoctet : il est rendu dès qu'il ne sert plus, et rechargé en quelques secondes à la demande suivante.
+   Les arrêts attendent toujours la fin des calculs en cours. */
+const REPOS = 60e3;
+let repos = null;
+function reposer(ms = REPOS) { clearTimeout(repos); repos = setTimeout(() => { if (!pending.size) stop(); }, ms); }
 function start() {
   if (engineReady) return engineReady;
   engineReady = new Promise((resolve, reject) => {
@@ -133,14 +138,15 @@ function start() {
       if (m.t === 'ready') { ok = true; crashes = 0; resolve(p); return; }
       const w = pending.get(m.id);
       if (m.t === 'error' && !w && !ok) { reject(new Error(m.msg)); return; }
-      if (!w) return; pending.delete(m.id);
+      if (!w) return; pending.delete(m.id); if (!pending.size) reposer();
       m.t === 'error' ? w.reject(new Error(m.msg)) : w.resolve({ q: m.q, s: m.s, dim: m.dim });
     });
     p.on('exit', code => {
-      engine = null; engineReady = null;
+      if (engine && engine !== p) return;                       // un moteur rendu au repos, déjà remplacé
+      const voulu = !engine; engine = null; engineReady = null;
       for (const w of pending.values()) w.reject(new Error('moteur arrêté')); pending.clear();
       if (!ok) reject(new Error('le moteur n’a pas démarré (' + code + ')'));
-      else if (code !== 0) crashes++;
+      else if (code !== 0 && !voulu) crashes++;
     });
     engine = p;
     const inst = (() => { try { return JSON.parse(fs.readFileSync(path.join(dir(), 'installe.json'), 'utf8')); } catch { return {}; } })();
@@ -149,10 +155,10 @@ function start() {
   engineReady.catch(() => { crashes++; engineReady = null; });
   return engineReady;
 }
-function stop() { if (engine) { try { engine.kill(); } catch { } } engine = null; engineReady = null; }
+function stop() { clearTimeout(repos); if (engine) { try { engine.kill(); } catch { } } engine = null; engineReady = null; }
 async function embed(texts) {
   if (crashes >= 3) throw new Error('moteur indisponible');
-  const p = await start(); const id = ++seq;
+  clearTimeout(repos); const p = await start(); const id = ++seq;
   return new Promise((resolve, reject) => { pending.set(id, { resolve, reject }); p.postMessage({ t: 'embed', id, texts: texts.map(t => String(t).slice(0, 4000)) }); });
 }
 

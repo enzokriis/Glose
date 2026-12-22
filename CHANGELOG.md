@@ -6,9 +6,10 @@ Préversion d’essai de la version de mars, avec la transcription. Version comp
 
 ### Pour vous
 
-- Transcrire un enregistrement sur votre ordinateur : déposez le son dans Glose, choisissez le modèle conseillé, lisez et codez le texte pendant qu’il s’écrit. Aucun son n’est envoyé
+- Transcrire un enregistrement sur votre ordinateur : déposez le son dans Glose, choisissez le modèle conseillé, lisez et codez le texte pendant qu’il s’écrit. Aucun son n’est envoyé. Le temps restant s’affiche dès le repérage des voix ; sur batterie, Glose conseille de brancher l’ordinateur pour un long entretien
 - Les voix sont séparées : vous écoutez un extrait de chacune et vous lui donnez un nom
 - Pendant l’écoute, la phrase entendue se souligne et la page suit (transcriptions faites par Glose)
+- Le texte transcrit par Glose arrive ponctué, débarrassé des hésitations et des reprises, en paragraphes qui suivent la parole ; ⌘Z rend le texte brut, et un mot mal entendu reste signalé, jamais corrigé en silence
 - Plusieurs enregistrements pour un même entretien, avec un minutage continu
 - Transcriptions importées (.json de ShareDocs, .srt…) : hésitations et reprises retirées dès l’import, ponctuation et paragraphes rétablis sur votre ordinateur, sans changer les mots ; le texte brut reste à un clic
 - Relecture : passages à réécouter signalés, corrections proposées par Claude à accepter une par une ou en lot
@@ -16,6 +17,7 @@ Préversion d’essai de la version de mars, avec la transcription. Version comp
 
 ### Détail
 
+- Moins de mémoire : le modèle de l’assistance locale est rendu après une minute sans calcul, et l’analyse du projet attend la fin d’une transcription
 - Dépôt de fichiers n’importe où dans la fenêtre ; panneau de droite plus calme, colonnes égales ; étiquettes de marge décollées du bord ; barres de progression
 - Un nom corrigé reste pseudonymisé sous toutes ses orthographes ; les mémos de la marge suivent leur passage quand le texte est modifié
 - Quitter pendant un enregistrement automatique : la dernière modification est toujours écrite, sans fausse alerte

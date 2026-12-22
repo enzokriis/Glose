@@ -44,3 +44,7 @@ test('assembler : une personne dont la voix varie n’est pas coupée en deux, u
   a.fen[20].push({ act: new Float32Array(589).fill(.95, 100, 200), dur: 1.7, emp: x });      // une porte, une toux : entendue une fois
   assert.equal(new Set(assembler(a, null).map(r => r.voix)).size, 2); assert.equal(new Set(assembler(a, 2).map(r => r.voix)).size, 2);
 });
+test('attribuer : le premier mot d’une phrase, sans point avant lui, part avec la phrase', () => {
+  const M = phrase('sur la procédure Il est venu ensuite', .3);
+  assert.equal(attribuer(M, [{ start: 0, end: 1.2, voix: 0 }, { start: 1.2, end: 9, voix: 1 }]).join(''), '0001111');
+});

@@ -1010,7 +1010,8 @@ function groupSegments(segs, o = {}) {
   for (const s of segs) {
     const t = String(s.text || '').replace(/\s+/g, ' ').trim(); if (!t) continue;
     const gap = cur && s.start != null && cur.end != null ? s.start - cur.end : 0;
-    const brk = !cur || (s.speaker && s.speaker !== cur.speaker) || (gap > pause && cur.text.length > minLen) || (cur.text.length > maxLen && /[.!?…]["»]?$/.test(cur.text)) || cur.text.length > sansPoint || s.perte || cur.perte || s.coupe;
+    const finie = cur && /[.!?…]["»)]?$/.test(cur.text);         // une pause au milieu d'une phrase (on cherche ses mots) ne coupe pas le paragraphe
+    const brk = !cur || (s.speaker && s.speaker !== cur.speaker) || (gap > pause && cur.text.length > minLen && (finie || cur.text.length > maxLen)) || (cur.text.length > maxLen && finie) || cur.text.length > sansPoint || s.perte || cur.perte || s.coupe;
     if (brk) { flush(); cur = { speaker: s.speaker || cur?.speaker || null, start: s.start, end: s.end, text: '', seg: [], perte: !!s.perte }; }
     else cur.end = s.end;
     if (cur.text && !/^[,.;:!?)]/.test(t)) cur.text += ' ';

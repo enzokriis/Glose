@@ -24,6 +24,9 @@ function attribuer(mots, tours) {
     if (!i) { C = Float64Array.from(cout); choix.push(null); continue; }
     const av = mots[i - 1], fin = String(av.word || '').trim();
     let saut = /[.?!…]["»”)]*$/.test(fin) ? .05 : /[,;:]$/.test(fin) ? .2 : .35; if (a - av.end >= .5) saut = Math.min(saut, .1);
+    // Whisper oublie parfois le point entre deux blocs, pas la majuscule : la phrase commence avec « Il », pas juste après lui
+    const gros = m => /^\p{Lu}/u.test(String(m.word || '').trim());
+    if (saut > .1 && !/[.?!…,;:]["»”)]*$/.test(fin)) { if (gros(mots[i])) saut -= .15; else if (gros(av)) saut += .25; }
     if ((signe(mots[i]) && !ouvre(mots[i])) || (signe(av) && ouvre(av))) saut = Infinity;
     let m = 0; for (let k = 1; k < K; k++) if (C[k] < C[m]) m = k;
     const N = new Float64Array(K), d = new Uint8Array(K);
