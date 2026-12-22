@@ -3,7 +3,7 @@
 module.exports = () => {
   const lire = () => JSON.parse(localStorage.getItem('sim:tr') || '{"taches":{},"installe":[],"appels":[]}'), S = lire(), garder = () => localStorage.setItem('sim:tr', JSON.stringify(S));
   let cbE = () => { }, cbT = () => { }, dl = null; const O = { large: 1080e6, turbo: 574e6 };
-  const etat = () => ({ phase: S.erreur ? 'erreur' : dl ? 'telechargement' : S.installe.length ? 'pret' : 'absent', modele: S.installe[0] || null, modeles: Object.fromEntries(Object.keys(O).map(k => [k, { octets: O[k], installe: S.installe.includes(k) }])), voix: true, conseil: S.conseil, recu: dl?.recu || 0, total: dl?.total || 0, message: S.erreur || '' });
+  const etat = () => ({ phase: S.erreur ? 'erreur' : dl ? 'telechargement' : S.installe.length ? 'pret' : 'absent', modele: S.installe[0] || null, modeles: Object.fromEntries(Object.keys(O).map(k => [k, { octets: O[k], installe: S.installe.includes(k) }])), voix: !!S.installe.length, voixPrevue: true, conseil: S.conseil, recu: dl?.recu || 0, total: dl?.total || 0, message: S.erreur || '' });
   const pub = ({ segs, ...t }) => ({ ...t }), dire = t => { garder(); cbT(pub(t)); };
   const M = {
     etat: async () => etat(), onEtat: f => { cbE = f; }, onTache: f => { cbT = f; }, file: async () => Object.values(S.taches).map(pub),

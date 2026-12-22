@@ -312,7 +312,7 @@ function trDialogue(items) {
   if (!items.length) return;
   const vues = groupesSuite(items.map(x => x.path || x.nom)), dans = new Set(vues.flat());
   const pret = m => trInstalle(m), M = TR.etat.modeles || {}, choix = ['large', 'turbo'].filter(m => M[m]);
-  const S = { G: items.map((x, i) => dans.has(i) ? vues.find(g => g[0] === i) : [i]).filter(Boolean).map(g => [...g]), langue: 'fr', voix: TR.etat.voix ? 'auto' : null, modele: TR.etat.modele || (!pret('large') && !pret('turbo') && trConseil()?.modele) || (pret('large') || !pret('turbo') ? 'large' : 'turbo') };
+  const S = { G: items.map((x, i) => dans.has(i) ? vues.find(g => g[0] === i) : [i]).filter(Boolean).map(g => [...g]), langue: 'fr', voix: TR.etat.voix || TR.etat.voixPrevue ? 'auto' : null, modele: TR.etat.modele || (!pret('large') && !pret('turbo') && trConseil()?.modele) || (pret('large') || !pret('turbo') ? 'large' : 'turbo') };
   if (!choix.includes(S.modele)) S.modele = choix[0] || 'large';
   const nom = g => g.length > 1 ? nomEntretien(trSansExt(items[g[0]].nom)) : trSansExt(items[g[0]].nom), tot = g => g.every(i => items[i].duree) ? g.reduce((s, i) => s + items[i].duree, 0) : null;
   const seg = (id, L, v) => `<div class="seg trseg" id="${id}" role="radiogroup">${L.map(([k, l]) => `<button type="button" role="radio" data-v="${k}" aria-checked="${k === String(v)}" class="${k === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
@@ -320,7 +320,7 @@ function trDialogue(items) {
     <p class="muted trintro">Rien n’est envoyé : la transcription se fait ici. Vous pouvez continuer à travailler pendant ce temps.</p>
     <div class="trl" id="trl"></div><p class="muted small" id="trg" hidden>Les fichiers dont le nom se suit forment un seul entretien. Glissez un fichier sur un autre pour corriger.</p>
     <div class="trf"><span>Langue parlée</span><div class="trlg">${seg('trLg', [['fr', 'Français'], ['autre', 'Autre…']], 'fr')}<select id="trLs" aria-label="Autre langue" hidden>${optList(TR_LANGUES, 'en')}</select></div></div>
-    ${TR.etat.voix ? `<div class="trf"><span>Personnes qui parlent</span>${seg('trVx', [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5'], ['auto', 'Je ne sais pas']], 'auto')}<small class="muted trnb">Si vous connaissez le nombre, indiquez-le : les voix seront mieux séparées.</small></div>` : ''}
+    ${TR.etat.voix || TR.etat.voixPrevue ? `<div class="trf"><span>Personnes qui parlent</span>${seg('trVx', [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5'], ['auto', 'Je ne sais pas']], 'auto')}<small class="muted trnb">Si vous connaissez le nombre, indiquez-le : les voix seront mieux séparées.</small></div>` : ''}
     <label class="trf"><span>Noms propres <em class="muted">facultatif</em></span><input id="trVo" maxlength="400" value="${esc(P.settings.trNoms || '')}" placeholder="Noms de lieux, de personnes, sigles…" spellcheck="false"></label>
     ${choix.length > 1 && !choix.some(pret) ? `<div class="trf"><span>Modèle</span>${seg('trMd', [['large', `Précis · ${trMo(M.large.octets)}`], ['turbo', `Rapide · ${trMo(M.turbo.octets)}`]], S.modele)}${trConseil() ? `<small class="muted trnb" id="trCs">Conseillé pour ${THIS_PC} : ${trConseil().modele === 'turbo' ? 'rapide' : 'précis'}. ${esc(trConseil().raison || '')}</small>` : ''}</div>` : ''}
     <p class="muted small" id="trd"></p>
