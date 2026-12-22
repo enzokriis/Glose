@@ -260,7 +260,7 @@ jobs:
         timeout-minutes: 6
         run: node e2e65.js
         env: { GLOSE_APP: '${{ github.workspace }}/desktop' }
-      - name: Bout-en-bout (fichiers restés en ligne : sauvegardes, enregistrement)
+      - name: Bout-en-bout (sauvegardes et enregistrement restés en ligne)
         if: always()
         working-directory: e2e
         timeout-minutes: 6
