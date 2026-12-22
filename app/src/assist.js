@@ -555,7 +555,7 @@ document.addEventListener('contextmenu', () => {
     const b = document.createElement('button'); b.className = 'ci'; b.dataset.iasim = '1'; b.setAttribute('role', 'menuitem');
     b.innerHTML = `<span class="cic">${SPARK}</span><span class="cil">Passages semblables</span>`;
     b.onclick = () => { closeCtx(); iaSimilarFrom(tgt.docId, tgt.start, tgt.end).catch(e => toast('Assistance locale : ' + e.message, 'err')); };
-    const first = m.querySelector('.csep'); first ? m.insertBefore(b, first) : m.appendChild(b);
+    const first = m.querySelector('.csep'); first ? m.insertBefore(b, first) : m.appendChild(b); placeCtx(m);
   }, 0);
 }, true);
 
