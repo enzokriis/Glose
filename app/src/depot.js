@@ -79,7 +79,7 @@ async function depotSons(sons, non) {
     if (d) await associer(d, f); else if (!L.length) reste.push(f);
     if (P !== projet) return;
   }
-  if (reste.length && typeof trDialogue === 'function') {
+  if (reste.length && typeof trDialogue === 'function' && trDispo()) {
     trDialogue(reste.map(f => { const path = cheminProjet(f); return path ? { nom: f.name, path } : { nom: f.name, file: f }; }));
   } else if (reste.length) {
     const d = UI.view === 'code' && docById(UI.docId);
