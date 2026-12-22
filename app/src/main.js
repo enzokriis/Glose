@@ -351,6 +351,7 @@ function doAct(act, arg) {
     close: () => closeProject(), toggleinsp: toggleInspector, toggleleft: () => toggleLeft(), split: pickSplit, unsplit: () => { UI.docId2 = null; renderViewer(); },
     margin: () => { P.settings.margin = marginMode() === 'labels' ? 'stripes' : 'labels'; touch(); rerenderViewerKeep(); },
     projmenu: () => menuSous('projmenu', [{ label: 'Renommer le projet…', icon: '✎', run: () => $('#pname').click() }, { label: 'Sauvegardes…', icon: '⟳', run: showBackups }, '-', { label: 'Fermer le projet', icon: '✕', run: closeProject }]),
+    codemenu: () => menuSous('codemenu', (x, y) => codeMenu(codeById(UI.insp?.id), x, y)),
     srcmenu: () => menuSous('srcmenu', srcMenu),
     treemenu: () => menuSous('treemenu', [{ label: 'Tout replier', icon: '⊟', run: () => doAct('foldall') }, { label: 'Tout déplier', icon: '⊞', run: () => doAct('unfoldall') }]),
     foldall: () => { for (const c of P.codes) if (childrenOf(c.id).length) UI.collapsed.add(c.id); renderLeft(); },

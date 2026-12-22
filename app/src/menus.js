@@ -139,6 +139,7 @@ function codeMenu(c, x, y) {
     { label: c.fav ? 'Retirer des favoris' : 'Ajouter aux favoris', icon: c.fav ? '★' : '☆', run: () => { c.fav = !c.fav; if (c.fav) c.favOrder = Math.max(0, ...P.codes.filter(x => x.fav && x !== c).map(x => x.favOrder ?? 0)) + 1; touch(); renderLeft(); } },
     { label: 'Surligner seulement ce code', icon: '◎', run: () => { UI.codeId = c.id; UI.hlMode = 'focus'; renderLeft(); if (UI.view === 'code') rerenderViewerKeep(); } },
     { label: 'Mémo sur ce code', icon: '✎', run: () => { UI.insp = { type: 'code', id: c.id }; doAct('memocode'); } },
+    { label: 'Changer de parent ou fusionner…', icon: '⇄', run: () => { UI.codeId = c.id; UI.insp = { type: 'code', id: c.id }; UI.fiche = { ...(UI.fiche?.id === c.id ? UI.fiche : {}), id: c.id, range: true }; showInspector(); renderLeft(); renderInspector(); $('#codeParent')?.focus(); } },
     '-',
     { label: 'Supprimer…', icon: '✕', danger: true, run: () => deleteCode(c.id) },
   ]);

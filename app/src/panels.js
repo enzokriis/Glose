@@ -140,13 +140,19 @@ function memosLinkedTo(t, id) { return P.memos.filter(m => m.links.some(l => (l.
 function refCard(r, opts = {}) {
   const d = docById(r.docId), c = codeById(r.codeId); if (!d || !c) return '';
   const t = refText(r); const lab = speakerAt(d, r.start);
+  const pin = opts.pin ? `<button class="lnk pin" data-pin="${r.id}" title="Choisir comme exemple type du code">${opts.pinned ? '★ exemple type' : '☆'}</button>` : '';
   return `<div class="ref" data-open="${r.id}">
     <div class="rmeta">${opts.showCode !== false ? `<span class="tag" style="--c:${c.color}" title="${esc(codePath(c.id))}">${esc(c.name)}</span>` : ''}
-      <span class="src">${esc(d.name)} · § ${paraIndexAt(d, r.start) + 1}${d.pageStarts ? ' · p. ' + pageAt(d, r.start) : ''}${lab ? ' · ' + esc(lab) : ''}</span>
+      <span class="src">${opts.sansSource ? '' : esc(d.name) + ' · '}§ ${paraIndexAt(d, r.start) + 1}${opts.sansSource && minuteAt(d, r.start) ? ' · ' + minuteAt(d, r.start) : ''}${d.pageStarts ? ' · p. ' + pageAt(d, r.start) : ''}${lab ? ' · ' + esc(lab) : ''}</span>
       ${isRestricted(r.docId, r.start, r.end) ? '<span class="badge red" title="Exclu des exports de citations">non citable</span>' : ''}
-      ${opts.pin ? `<button class="lnk pin" data-pin="${r.id}" title="Choisir comme exemple type du code">${opts.pinned ? '★ exemple type' : '☆'}</button>` : ''}</div>
+      ${opts.sansSource && !opts.pinned ? '' : pin}</div>
     <blockquote>${esc(t.length > 900 && !opts.full ? t.slice(0, 900) + '…' : t)}</blockquote>
-    ${r.comment ? `<div class="rcom">✎ ${esc(r.comment)}</div>` : ''}<button class="ctxb" data-ctx="${r.docId}|${r.start}|${r.end}" title="Afficher le paragraphe précédent et suivant">± contexte</button><button class="ctxb" data-cite="${r.id}" title="Copier la citation et sa note de bas de page">❝ citer</button></div>`;
+    ${r.comment ? `<div class="rcom">✎ ${esc(r.comment)}</div>` : ''}${opts.sansSource ? `<div class="ract">${opts.pinned ? '' : pin}` : ''}<button class="ctxb" data-ctx="${r.docId}|${r.start}|${r.end}" title="Afficher le paragraphe précédent et suivant">± contexte</button><button class="ctxb" data-cite="${r.id}" title="Copier la citation et sa note de bas de page">❝ citer</button>${opts.sansSource ? '</div>' : ''}</div>`;
+}
+/* la minute écrite au début du paragraphe, sans les zéros inutiles (« 4:12 ») ; rien si la transcription n'est pas minutée */
+function minuteAt(d, pos) {
+  const p = paras(d)[paraIndexAt(d, pos)], m = p && new RegExp(TS_RE.source).exec(d.text.slice(p.start, Math.min(p.end, p.start + 80)));
+  return m ? m[1].replace(/^0+:(?=\d+:)/, '').replace(/^0(?=\d)/, '') : '';
 }
 function contextHtml(docId, start, end) {
   const d = docById(docId); const ps = paras(d); const a = paraIndexAt(d, start), b = paraIndexAt(d, Math.max(start, end - 1));
@@ -274,30 +280,38 @@ function renderCodeInspector(R, c) {
   const opts = codesInTreeOrder().filter(x => !descendants(c.id).includes(x.code.id)).map(x => [x.code.id, ' '.repeat(x.depth) + x.code.name]);
   const ex = c.exampleRefId && P.refs.find(r => r.id === c.exampleRefId);
   const memos = memosLinkedTo('code', c.id);
+  // la fiche montre la définition et les passages ; couleurs, critères vides et rangement s'ouvrent à la demande
+  const F = UI.fiche?.id === c.id ? UI.fiche : (UI.fiche = { id: c.id });
+  const crit = (id, titre, aide, v) => v || F.crit ? `<h4 class="sub">${titre}</h4><textarea id="${id}" rows="1" placeholder="${aide}">${esc(v || '')}</textarea>` : '';
+  const parSource = new Map(); for (const r of rs) parSource.set(r.docId, (parSource.get(r.docId) || 0) + 1);
+  let src = null;
+  const cartes = rs.map(r => { const tete = r.docId !== src ? `<div class="rsrc"><span>${esc(docById(r.docId)?.name || '')}</span><b>${parSource.get(r.docId)}</b></div>` : ''; src = r.docId; return tete + refCard(r, { showCode: r.codeId !== c.id, sansSource: true, pin: true, pinned: r.id === c.exampleRefId }); }).join('');
   R.innerHTML = `
-    <div class="ihead"><span class="eyebrow">Code</span>
-      <div class="crow"><input type="color" id="codeColor" value="${c.color}" title="Autre couleur…"><input class="title-in" id="codeName" value="${esc(c.name)}"></div>
-      <div class="swatches${c.parentId ? '' : ' many'}" role="radiogroup" aria-label="Couleur du code">${(() => {
+    <div class="ihead fcode">
+      <div class="crow"><button class="cpast" id="codePast" style="--c:${c.color}" title="Changer la couleur" aria-label="Changer la couleur du code" aria-expanded="${!!F.sw}"></button><input class="title-in" id="codeName" value="${esc(c.name)}" aria-label="Nom du code"><button class="icon" data-act="codemenu" title="Actions sur ce code" aria-label="Actions sur ce code">⋯</button></div>
+      ${c.parentId ? `<p class="muted path">${esc(codePath(c.parentId))} ›</p>` : ''}
+      <div class="fcoul"${F.sw ? '' : ' hidden'}><div class="swatches${c.parentId ? '' : ' many'}" role="radiogroup" aria-label="Couleur du code">${(() => {
         // teintes déjà prises par un autre code de premier niveau : estompées, avec son nom au survol
         const taken = new Map(c.parentId ? [] : P.codes.filter(x => !x.parentId && x.id !== c.id).map(x => [String(x.color).toLowerCase(), x.name]));
         return (c.parentId ? NUANCES.map((_, k) => nuance(codeById(c.parentId)?.color || c.color, k)).slice(0, 6) : PALETTE).map((h, i) => { const nm = c.parentId ? 'Nuance ' + (i + 1) : PALETTE_NAMES[i], by = taken.get(h.toLowerCase()); return `<button class="sw${h.toLowerCase() === String(c.color).toLowerCase() ? ' on' : ''}${by ? ' taken' : ''}" data-sw="${h}" style="--c:${h}" title="${esc(nm + (by ? ' — déjà prise par « ' + by + ' »' : ''))}" aria-label="${esc(nm + (by ? ', déjà prise' : ''))}"></button>`; }).join('');
-      })()}</div>
-      ${c.parentId ? `<p class="muted path">${esc(codePath(c.parentId))} ›</p>` : ''}</div>
-    <div class="isec"><h4>Définition</h4><textarea id="codeMemo" rows="3" placeholder="Ce que recouvre le code, définition opératoire…">${esc(c.memo || '')}</textarea>
-      <h4 class="sub">Critères d’inclusion</h4><textarea id="codeIncl" rows="2" placeholder="Coder quand…">${esc(c.incl || '')}</textarea>
-      <h4 class="sub">Critères d’exclusion</h4><textarea id="codeExcl" rows="2" placeholder="Ne pas coder quand… (voir plutôt tel code)">${esc(c.excl || '')}</textarea>
-      <h4 class="sub">Exemple type</h4>${ex ? refCard(ex, { showCode: false, pin: true, pinned: true }) : '<p class="muted small">Cliquez ☆ sur un passage ci-dessous pour en faire l’exemple type.</p>'}
-      ${memos.length ? `<div class="chips">${memos.map(m => `<span class="mpill" data-memo="${m.id}">✎ ${esc(m.title)}</span>`).join('')}</div>` : ''}</div>
-    <div class="isec tools">
+      })()}</div><label class="fautre"><input type="color" id="codeColor" value="${c.color}"> Autre couleur…</label></div></div>
+    <div class="isec tools frange"${F.range ? '' : ' hidden'}>
       <label>Parent <select id="codeParent">${optList(opts, c.parentId, '— racine —')}</select></label>
       <label>Fusionner dans <select id="codeMerge">${optList(opts, '', '…')}</select></label>
-      <div class="btnrow"><button class="btn sm" data-act="subcode">＋ Sous-code</button><button class="btn sm" data-act="memocode">✎ Mémo</button><button class="btn sm danger" data-act="delcode">Supprimer</button></div>
     </div>
-    <div class="isec"><h4>Passages <span class="muted">${rs.length} dans ${pl(nd, 'source(s)')}</span></h4>
-      <div class="inline-opts">${childrenOf(c.id).length ? `<label class="chk"><input type="checkbox" id="inclSub"${agg ? ' checked' : ''}> sous-codes</label>` : ''}
-      <label>Parole <select id="codeRole">${optList([['', 'toutes'], ['enquete', 'enquêtés'], ['enqueteur', 'enquêteur'], ['autre', 'autres']], role)}</select></label></div>
-      <div class="reflist">${rs.map(r => refCard(r, { showCode: ids.length > 1, pin: true, pinned: r.id === c.exampleRefId })).join('') || '<p class="muted">Aucun passage codé.</p>'}</div></div>`;
-  const tx = (id, key, label) => { $(id).oninput = debounce(e => { c[key] = e.target.value; touch(); }, 400); $(id).onchange = () => log(`${label} modifiée : « ${c.name} »`); };
+    <div class="isec fdef"><h4>Définition</h4><textarea id="codeMemo" rows="1" placeholder="Ce que recouvre le code, définition opératoire…">${esc(c.memo || '')}</textarea>
+      ${crit('codeIncl', 'Critères d’inclusion', 'Coder quand…', c.incl)}${crit('codeExcl', 'Critères d’exclusion', 'Ne pas coder quand… (voir plutôt tel code)', c.excl)}
+      ${ex ? `<h4 class="sub">Exemple type</h4>${refCard(ex, { showCode: false, pin: true, pinned: true })}` : F.crit ? '<h4 class="sub">Exemple type</h4><p class="muted small">Cliquez ☆ sur un passage ci-dessous pour en faire l’exemple type.</p>' : ''}
+      ${!F.crit && !(c.incl && c.excl && ex) ? `<button class="lnk fcrit" id="codeCrit">${c.incl || c.excl || ex ? 'Compléter les critères ou l’exemple type' : 'Ajouter des critères ou un exemple type'}</button>` : ''}
+      ${memos.length ? `<div class="chips">${memos.map(m => `<span class="mpill" data-memo="${m.id}">✎ ${esc(m.title)}</span>`).join('')}</div>` : ''}</div>
+    <div class="isec fpass"><h4>Passages <span class="muted">${rs.length} dans ${pl(nd, 'source(s)')}</span></h4>
+      <div class="inline-opts">${childrenOf(c.id).length ? `<label class="chk"><input type="checkbox" id="inclSub"${agg ? ' checked' : ''}> Avec les sous-codes</label>` : ''}
+      <label class="fparole">Parole <select id="codeRole">${optList([['', 'toutes'], ['enquete', 'enquêtés'], ['enqueteur', 'enquêteur'], ['autre', 'autres']], role)}</select></label></div>
+      <div class="reflist parsrc">${cartes || '<p class="muted">Aucun passage codé.</p>'}</div></div>`;
+  $$('.fdef textarea', R).forEach(t => { const h = () => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }; h(); t.addEventListener('input', h); });
+  $('#codePast').onclick = () => { F.sw = !F.sw; $('.fcoul', R).hidden = !F.sw; $('#codePast').setAttribute('aria-expanded', F.sw); };
+  if ($('#codeCrit')) $('#codeCrit').onclick = () => { F.crit = true; renderInspector(); $('#codeIncl')?.focus(); };
+  const tx = (id, key, label) => { if (!$(id)) return; $(id).oninput = debounce(e => { c[key] = e.target.value; touch(); }, 400); $(id).onchange = () => log(`${label} modifiée : « ${c.name} »`); };
   $('#codeName').onchange = e => { const v = e.target.value.trim(); if (v && v !== c.name) { pushUndo(); log(`Code renommé : « ${c.name} » → « ${v} »`); c.name = v; touch(); renderLeft(); rerenderIfCode(); } };
   // couleur : une teinte de la palette (ou une nuance du parent) ; les sous-codes suivent en nuances
   const setColor = h => { pushUndo(); c.color = h; const down = p => childrenOf(p.id).forEach((k, i) => { k.color = nuance(p.color, i); down(k); }); down(c); touch(); renderLeft(); renderInspector(); rerenderIfCode(); };
