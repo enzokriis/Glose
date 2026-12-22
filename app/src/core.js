@@ -820,7 +820,7 @@ async function reimportDoc(doc, opts = {}) {
   const file = await fh.getFile(); const r = opts.ocr ? await ocrPdf(file, m => toast(m, '', 60000)) : await extractText(file);
   if (r.ocr) doc.ocr = { date: Date.now(), confidence: r.confidence };
   await backup('avant-relecture');
-  pushUndo();
+  pushUndo([doc.id]);
   const old = doc.text;
   const a = reanchor(P.refs, doc.id, old, r.text); const b = reanchor(P.caseLinks, doc.id, old, r.text); reanchor(P.restricted, doc.id, old, r.text); reanchor(P.xends || [], doc.id, old, r.text);
   reanchorMemos(doc.id, old, r.text);
