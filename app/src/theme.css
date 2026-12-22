@@ -910,7 +910,7 @@ html.nomotion .btn.prog::before{transition:transform .24s linear!important}
 :root .vxq{margin:6px 0 8px;font:400 13px/1.45 var(--serif);color:var(--ink2);overflow-wrap:anywhere}
 :root .vxf{display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:6px} :root .vxf :is(input,select){width:100%;min-width:0}
 :root .vxa{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-:root .vxn{margin:6px 0 10px} :root .vxn button{flex:1 1 0} :root .vxn button:first-child{flex:0 0 auto;padding:0 14px}
+:root .vxqn{margin:14px 0 0;font:500 var(--t-meta)/1.4 var(--sans);color:var(--ink)} :root .vxn{margin:6px 0 10px} :root .vxn button{flex:1 1 0} :root .vxn button:first-child{flex:0 0 auto;padding:0 14px}
 :root .vxh{display:flex;justify-content:space-between;gap:8px;font:400 var(--t-meta) var(--sans);color:var(--ink)} :root .vxr{color:var(--mute);font-variant-numeric:tabular-nums}
 :root .vxbar{height:4px;margin:8px 0 10px;border-radius:99px;background:var(--fill);overflow:hidden} :root .vxbar i{display:block;height:100%;border-radius:99px;background:var(--rub);transition:width 240ms linear}
 :root.hc .vxbar{box-shadow:inset 0 0 0 1px var(--line)}

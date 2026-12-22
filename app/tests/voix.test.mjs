@@ -38,3 +38,9 @@ test('assembler : nombre imposé, silence, son vide', () => {
   assert.equal(new Set(assembler(fenetres(PLAN, 118), 2).map(r => r.voix)).size, 2);
   assert.deepEqual(assembler({ fen: [[], []], duree: 12 }, null), []); assert.deepEqual(assembler({ fen: [[]], duree: 0 }, 2), []);
 });
+test('assembler : une personne dont la voix varie n’est pas coupée en deux, un bruit isolé n’est pas une personne', () => {
+  assert.equal(new Set(assembler(fenetres([[0, 200, 1]], 200, 1.1), null).map(r => r.voix)).size, 1);
+  const a = fenetres([[0, 90, 0], [90, 200, 1]], 200), x = Float32Array.from({ length: 32 }, (_, i) => i % 4 === 3 ? 1 / Math.sqrt(8) : 0);
+  a.fen[20].push({ act: new Float32Array(589).fill(.95, 100, 200), dur: 1.7, emp: x });      // une porte, une toux : entendue une fois
+  assert.equal(new Set(assembler(a, null).map(r => r.voix)).size, 2); assert.equal(new Set(assembler(a, 2).map(r => r.voix)).size, 2);
+});
