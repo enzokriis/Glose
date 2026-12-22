@@ -23,6 +23,8 @@ const stSwitch = (id, on, dis) => `<label class="switch acc"><input type="checkb
 const stSeg = (id, opts, v) => `<div class="seg stseg" id="${id}" role="radiogroup">${opts.map(([k, l]) => `<button type="button" role="radio" data-v="${k}" aria-checked="${k === String(v)}" class="${k === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
 const stGroup = (title, scope, rows) => `<section class="sgroup"><div class="sgh"><h3>${title}</h3>${scope ? stScope(scope) : ''}</div><div class="scard">${rows}</div></section>`;
 
+// la présentation de la dernière grande version (celle qui porte un nom) reste à portée, même après des correctifs
+function stPresentation() { const v = newsNommee(); return v ? stRow(`Présentation de ${esc(NEWS[v].nom)}`, `Ce que la version ${esc(v)} a apporté.`, '<button class="btn sm" id="stNews">Revoir…</button>') : ''; }
 function stPane(k) {
   const s = P ? P.settings : prefs(); const pr = prefs(); const th = localStorage.getItem('glose:theme') || 'auto';
   const val = (key, def) => (P ? P.settings[key] : pr[key]) ?? def;
@@ -35,7 +37,7 @@ function stPane(k) {
       (NATIVE ? stGroup('Mises à jour', 'pc',
         stRow('Vérifier chaque jour', 'Glose demande seulement à GitHub le numéro de la dernière version ; rien d’autre n’est envoyé.', stSwitch('stUpd', pr.updates !== false)) +
         (NATIVE.setChannel ? stRow('Recevoir les préversions', 'Essayez les prochaines versions avant leur sortie et signalez ce qui ne va pas. Elles peuvent contenir des défauts : travaillez sur une copie de votre projet, pas sur votre corpus de thèse. Quand la version publiée les rattrape, Glose y revient d’elle-même.', stSwitch('stBeta', false)) : '') +
-        stRow('Version installée', `Glose ${esc(NINFO?.version || APP_RELEASE)}${NINFO?.patched ? ` <span class="muted">· correctif installé (application ${esc(NINFO.shellVersion)})</span>` : ''}`, `${NINFO?.patched ? '<button class="btn sm ghost" id="stUpdRevert" title="Retirer le correctif et revenir à la version de l’application">Revenir à l’origine</button>' : ''}<button class="btn sm" id="stUpdNow">Rechercher maintenant</button>`)) : '');
+        stRow('Version installée', `Glose ${esc(NINFO?.version || APP_RELEASE)}${NINFO?.patched ? ` <span class="muted">· correctif installé (application ${esc(NINFO.shellVersion)})</span>` : ''}`, `${NINFO?.patched ? '<button class="btn sm ghost" id="stUpdRevert" title="Retirer le correctif et revenir à la version de l’application">Revenir à l’origine</button>' : ''}<button class="btn sm" id="stUpdNow">Rechercher maintenant</button>`) + stPresentation()) : stPresentation() && stGroup('Mises à jour', 'pc', stPresentation()));
     case 'lecture': return stGroup('Texte des sources', 'pc',
       stRow('Taille du texte', '', `<div class="srange"><input type="range" id="stSize" min="13" max="22" step="0.5" value="${val('readSize', 16.5)}"><output id="stSizeV">${String(val('readSize', 16.5)).replace('.', ',')}</output></div>`) +
       stRow('Largeur de lecture', 'Une ligne de 60 à 80 signes se lit le plus confortablement.', `<div class="srange"><input type="range" id="stWidth" min="560" max="1200" step="20" value="${val('readWidth', 860)}"><output id="stWidthV">${val('readWidth', 860)}</output></div>`) +
@@ -91,6 +93,7 @@ function stBind(m, k) {
   chk('stUpd', v => savePref('updates', v));
   // canal des mises à jour (4.2) : gardé par l'application, hors des préférences de l'interface
   if ($('#stBeta', pane)) { NATIVE.getChannel().then(c => { const x = $('#stBeta', pane); if (x) x.checked = c === 'test'; }).catch(() => { }); chk('stBeta', async v => { await NATIVE.setChannel(v ? 'test' : 'stable'); toast(v ? 'Préversions activées : Glose les proposera à la prochaine vérification (Aide › Rechercher des mises à jour)' : 'Préversions coupées : vous gardez la version installée, et recevrez la prochaine version publiée', '', 7000); }); }
+  const nw = $('#stNews', pane); if (nw) nw.onclick = () => { const v = newsNommee(); closeModal(); showNews([v]); };
   const un = $('#stUpdNow', pane); if (un) un.onclick = () => checkUpdates(true);
   const ur = $('#stUpdRevert', pane); if (ur) ur.onclick = async () => { if (!(await askConfirm('Revenir à la version d’origine ?', `Le correctif ${NINFO.version} sera retiré ; Glose redémarre avec la version ${NINFO.shellVersion} de l’application. Votre projet est enregistré et fermé avant.`, { ok: 'Revenir à l’origine' }))) return; closeModal(); if (P) await closeProject(true); await NATIVE.revertPatch(); };
   const sz = $('#stSize', pane); if (sz) sz.oninput = () => { $('#stSizeV', pane).textContent = String(sz.value).replace('.', ','); prev(); set('readSize', +sz.value, true); };

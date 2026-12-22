@@ -345,6 +345,8 @@ function whatsNew() {
   showNews(vs);
   return true;
 }
+// dernière version installée qui porte un nom (4.3 « Verbatim »…), ou undefined
+const newsNommee = () => Object.keys(NEWS).filter(v => NEWS[v].nom && verCmp(v, APP_RELEASE) <= 0).sort((a, b) => -verCmp(a, b))[0];
 function showNews(vs) {
   // la version qui porte la présentation : la plus récente qui a des cartes, sinon la plus récente
   const hero = vs.find(v => NEWS[v].cards) || vs[0]; const H = NEWS[hero];
