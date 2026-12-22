@@ -26,6 +26,10 @@ const C = [{ start: 40, end: 58, perte: 18, text: '[passage non transcrit : 18 s
   await w.evaluate(() => { trPont = null; }); await w.evaluate(() => importDialog()); await W(500);
   T(await w.evaluate(() => !$('#itr') && !/wav/.test($('#ifiles').accept)), 'sans moteur, l’import ne parle pas de transcription'); await w.evaluate(() => closeModal());
   await w.evaluate(simule); await W(200);
+  // 0 bis. modèle conseillé selon l'ordinateur : présélectionné, expliqué, jamais imposé ; sans conseil, le précis
+  await w.evaluate(async () => { SIM.S.conseil = { modele: 'turbo', raison: 'Avec 8 Go de mémoire, le modèle précis ralentirait vos autres logiciels.' }; await trLire(); trDialogue([{ nom: 'essai.wav', path: 'entretien-08.wav' }]); }); await w.waitForSelector('#trMd'); await W(500); await shot('15-conseil');
+  T(await w.evaluate(() => $('#trMd .on').dataset.v) === 'turbo' && /^Conseillé pour .+ : rapide\. Avec 8 Go/.test(await w.textContent('#trCs')) && /574\sMo/.test(await w.textContent('#trd')), 'le modèle conseillé est choisi d’office, avec sa raison', await w.textContent('#trCs')); await w.click('#trMd [data-v=large]'); T(/1,1\sGo/.test(await w.textContent('#trd')), 'et le choix reste libre');
+  await w.evaluate(async () => { closeModal(); showSettings('transcription'); }); await shot('16-conseil-reglages'); await w.evaluate(async () => { closeModal(); delete SIM.S.conseil; await trLire(); });
   // 1. choisir
   await w.evaluate(() => importDialog()); await w.waitForSelector('#itr'); T(/^3 enregistrements sans/.test(await w.textContent('.trimp span')), 'import : les enregistrements sans transcription du dossier sont proposés', await w.textContent('.trimp')); await shot('1-import');
   await w.click('#itr'); await w.waitForSelector('#trl'); await W(700); await shot('2-dialogue');
@@ -35,7 +39,7 @@ const C = [{ start: 40, end: 58, perte: 18, text: '[passage non transcrit : 18 s
   await w.focus('[data-g="1"] [data-tg=reunir]'); await w.keyboard.press('Enter'); T((await g()).startsWith('entretien-07:07a+07b'), 'réunir au clavier', await g());
   await w.click('[data-f="1"] [data-tg=monter]', { force: true }); T((await g()).includes('07b+07a'), 'changer l’ordre', await g()); await w.click('[data-f="0"] [data-tg=monter]', { force: true });
   await w.dragAndDrop('[data-f="2"]', '[data-f="0"]'); T((await g()).split(' ').length === 1, 'glisser un fichier sur un entretien l’y ajoute', await g()); await w.click('[data-tg=separer]'); await w.focus('[data-g="1"] [data-tg=reunir]'); await w.keyboard.press('Enter');
-  T(await w.textContent('#trGo') === 'Télécharger et transcrire 2 entretiens' && /1,1\sGo/.test(await w.textContent('#trd')), 'le téléchargement du modèle est annoncé avec sa taille', await w.textContent('#trd'));
+  T(await w.textContent('#trGo') === 'Télécharger et transcrire 2 entretiens' && /1,1\sGo/.test(await w.textContent('#trd')), 'le téléchargement du modèle est annoncé avec sa taille ; sans conseil du moteur, le précis', await w.textContent('#trd'));
   T(await w.evaluate(() => $('#trVx .on').dataset.v) === 'auto', 'nombre de personnes : Glose n’en suppose aucun'); await w.click('#trVx [data-v="2"]'); await w.fill('#trVo', 'Varène, Questure'); await w.click('#trGo'); await w.waitForFunction(() => P.documents.length === 2 && $('.trpied[data-phase="modele"]'));
   // 2. modèle
   const pas = await w.evaluate(async () => { const L = [], b = $('.trbar i'); SIM.telecharge(.5); const t = performance.now(); while (performance.now() - t < 420) { L.push(b.getBoundingClientRect().width); await new Promise(requestAnimationFrame); } return L; });
@@ -88,8 +92,8 @@ const C = [{ start: 40, end: 58, perte: 18, text: '[passage non transcrit : 18 s
   const p = await w.evaluate(() => JSON.parse(SIM.S.appels.at(-1))); T(p.plage.debut === 14 && p.plage.fin === 30 && p.voix === null, 'seul le passage manquant est redemandé', p);
   await w.evaluate(i => SIM.va(i, { phase: 'transcription', total: 16, fait: 8, reste: 20 }), p.id); await W(350); T(await w.evaluate(() => $('.retb.prog').getAttribute('style')).then(s => parseFloat(s.slice(4)) > .3), 'le bouton montre l’avancement'); await shot('9-retranscrire-encours');
   await w.evaluate(([i, s]) => SIM.va(i, { phase: 'fini', fait: 16 }, s), [p.id, [seg(15, 22, 'On a retrouvé la fin de la phrase.'), seg(22, 29, 'Et voilà pour la séance.')]]); await W(900);
-  v = await w.evaluate(() => { const d = docById(UI.docId), r = { t: d.text, p: d.transcript.perdu, k: d.temps.map(([o, t]) => [d.text.slice(o, o + 6), t]).slice(-2), reste: Object.keys(SIM.S.taches).length, dom: $$('.docview .ptext').map(x => x.textContent).join('\n') === d.text }; undo(); r.u = /non transcrit/.test(docById(UI.docId).text); return r; });
-  T(/\[00:00:15\] On a retrouvé la fin de la phrase\. Et voilà/.test(v.t) && !/non transcrit/.test(v.t) && v.p === undefined && v.k[0][1] === 15 && v.k[0][0] === 'On a r' && v.reste === 0 && v.u && v.dom, 'le passage est remplacé, minuté, et on peut annuler', v);
+  v = await w.evaluate(() => { const d = docById(UI.docId), r = { mots: typeof motsDe !== 'function' || motsDe(d).some(m => m.t0 >= 15 && m.t0 < 16 && d.text.slice(m.s, m.e).startsWith('On')), t: d.text, p: d.transcript.perdu, k: d.temps.map(([o, t]) => [d.text.slice(o, o + 6), t]).slice(-2), reste: Object.keys(SIM.S.taches).length, dom: $$('.docview .ptext').map(x => x.textContent).join('\n') === d.text }; undo(); r.u = /non transcrit/.test(docById(UI.docId).text); return r; });
+  T(/\[00:00:15\] On a retrouvé la fin de la phrase\. Et voilà/.test(v.t) && !/non transcrit/.test(v.t) && v.p === undefined && v.k[0][1] === 15 && v.k[0][0] === 'On a r' && v.reste === 0 && v.u && v.dom && v.mots, 'le passage est remplacé, minuté, et on peut annuler', v);
   // 8. réglages, petite fenêtre
   await w.evaluate(() => showSettings('transcription')); await shot('10-reglages'); T(await w.evaluate(() => $$('[data-trm]').map(x => x.dataset.trm).join()) === 'sup:large,ins:turbo', 'réglages : modèles installés ou non'); await w.evaluate(() => closeModal());
   // 9. glisser des fichiers dans la fenêtre ; fenêtre étroite ; une longue liste

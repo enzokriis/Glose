@@ -43,11 +43,12 @@ async function retFinir(d, x, id) {
     if (!segs.length) { delete x.tr; x.note = 'Aucune parole reconnue ici'; touch(); if (cur) relMonter(); toast(`« ${d.name} » : aucune parole reconnue dans ce passage`); }
     else {
       const p = paras(d)[paraIndexAt(d, x.s)], tete = d.text.slice(p.start, x.s), lab = speakerLabelOf(tete), seul = x.e === p.end && !tete.slice(lab && d.speakers?.[lab.label] ? lab.len : 0).replace(TS_RE, '').trim();
-      pushUndo([d.id]); d.douteux = d.douteux.filter(y => y !== x); const r = transcriptExtract(JSON.stringify({ segments: segs }), 'json'); let s = x.s, neu, tps, dts;
-      if (seul) { s = p.start + (lab && d.speakers?.[lab.label] ? lab.len : 0); neu = r.text; tps = r.temps; dts = r.douteux || []; }        // le trou occupait son paragraphe : le texte refait garde ses propres paragraphes et horodatages
-      else { neu = ''; tps = []; dts = []; for (const g of segs) { if (neu) neu += ' '; tps.push([neu.length, Math.round(g.start * 100) / 100]); neu += String(g.text).replace(/\s+/g, ' ').trim(); } }
+      pushUndo([d.id]); d.douteux = d.douteux.filter(y => y !== x); const r = transcriptExtract(JSON.stringify({ segments: segs }), 'json'); const heures = typeof motsPlacer === 'function'; let s = x.s, neu, tps, dts, mts = [];      // heures des mots : le soulignement pendant l'écoute (suivi.js), s'il est là
+      if (seul) { s = p.start + (lab && d.speakers?.[lab.label] ? lab.len : 0); neu = r.text; tps = r.temps; dts = r.douteux || []; if (heures) mts = motsDe(r); }        // le trou occupait son paragraphe : le texte refait garde ses propres paragraphes et horodatages
+      else { neu = ''; tps = []; dts = []; for (const g of segs) { if (neu) neu += ' '; tps.push([neu.length, Math.round(g.start * 100) / 100]); const o = neu.length, t = String(g.text).replace(/\s+/g, ' ').trim(); neu += t; if (heures) mts.push(...segHeures(t, segWords(g)).map(w => ({ ...w, s: w.s + o, e: w.e + o }))); } }
       const e = x.e; applyTextEdit(d, s, e, neu, false);
       d.temps = [...(d.temps || []).filter(t => t[0] < s || t[0] >= s + neu.length), ...tps.map(([o, t]) => [o + s, t])].sort((a, b) => a[0] - b[0]);
+      if (heures) motsPlacer(d, s, s + neu.length, mts.map(w => ({ ...w, s: w.s + s, e: w.e + s })));
       d.douteux = [...d.douteux, ...dts.map(y => ({ ...y, s: y.s + s, e: y.e + s }))].sort((a, b) => a.s - b.s);
       if (d.transcript?.perdu) { const n = Math.max(0, d.transcript.perdu - Math.round((plage?.fin || 0) - (plage?.debut || 0))); d.transcript = { ...d.transcript }; if (n) d.transcript.perdu = n; else delete d.transcript.perdu; }
       d.edited = { n: (d.edited?.n || 0) + 1, last: Date.now() }; log(`Passage retranscrit sur cet ordinateur : « ${d.name} »${plage ? `, à ${fmtTs(plage.debut)}` : ''}`); afterTextEdit(d); if (cur) { REL.cur = null; relApres(d, s); } toastUndo(`Passage retranscrit dans « ${d.name} »`);
