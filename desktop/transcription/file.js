@@ -145,7 +145,7 @@ async function transcrire(t, e, signal) {
       const lot = reste.slice(0, LOT), par = new Map(); for (const x of lot) { const n = nomBloc(x.cle); par.set(n, x); await SON.extraire(w, x.a, x.b, path.join(R, n)); }
       let der = Date.now(), vus = 0;
       const r = await WHISPER.lancer({ ...base, fils: filsLibres(!gpu || process.platform !== 'darwin'), sansGpu: !gpu, noms: [...par.keys()], surBloc: async (n, json) => {
-        const x = par.get(n), s = (Date.now() - der) / 1000; der = Date.now(); if (vus++ && x.b - x.a > 5) { const v = (x.b - x.a) / Math.max(.05, s); vite = vite ? vite * .8 + v * .2 : v; }     // le premier bloc d'un lot compte la lecture du modèle : il ne dit rien de la vitesse
+        const x = par.get(n), s = (Date.now() - der) / 1000; der = Date.now(); if (vus++ && x.b - x.a > 5 && s < 1200) { const v = (x.b - x.a) / Math.max(.05, s); vite = vite ? vite * .8 + v * .2 : v; }     // le premier bloc d'un lot compte la lecture du modèle : il ne dit rien de la vitesse
         reste = reste.filter(y => y !== x); await surMots(x, TEXTE.motsDuBloc(json, x.a, x.b)); await fsp.rm(path.join(R, n), { force: true });
       } });
       if (signal.aborted) throw new Error('arrêt');
