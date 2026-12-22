@@ -43,7 +43,11 @@ const whisper = (...t) => JSON.stringify({ language: 'fr', segments: t.map((text
   const vues = await w.evaluate(() => [...document.querySelectorAll('[data-view]')].map(b => b.dataset.view).filter((v, i, L) => v && L.indexOf(v) === i));
   const sans = []; for (const v of vues) { await w.evaluate(v => setView(v), v); await survoler([F.json]); if (!/Déposez pour importer/.test(await voile())) sans.push(v); await ev('dragCancel', [F.json]); await w.waitForTimeout(450); }
   T(vues.length >= 4 && !sans.length, `le voile paraît sur chaque onglet (${vues.join(', ')})`, sans);
-  T(!(await voile()), 'le voile s’en va quand on ressort sans déposer');
+  // l'annulation CDP n'émet pas « dragleave » : c'est le filet (400 ms sans survol) qui referme ; une machine chargée peut prendre plus
+  await survoler([F.json]); await ev('dragCancel', [F.json]);
+  T(await w.waitForFunction(() => !document.getElementById('depot').classList.contains('on'), null, { timeout: 5000 }).then(() => true, () => false), 'le voile s’en va quand le survol s’arrête');
+  const sortie = await w.evaluate(() => { const dt = new DataTransfer(); dt.items.add(new File(['x'], 'x.txt')); const tirer = n => document.body.dispatchEvent(new DragEvent(n, { bubbles: true, cancelable: true, dataTransfer: dt })), on = () => document.getElementById('depot').classList.contains('on'); tirer('dragover'); const avant = on(); tirer('dragleave'); return { avant, apres: on() }; });
+  T(sortie.avant && !sortie.apres, 'le voile s’en va aussitôt quand on ressort de la fenêtre', sortie);
 
   // 3. transcription et enregistrement ensemble, depuis Analyses, sur le bord de la fenêtre
   await deposer([F.json, F.son1], ...bord); let e = await etat();
