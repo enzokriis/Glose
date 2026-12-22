@@ -527,6 +527,18 @@
 :root .mextra.glose>.chip[data-ref]{height:auto;min-height:0;padding:0 0 0 10px;border:0;background:none;box-shadow:none;font:italic 400 13.5px/1.3 var(--serif);font-variation-settings:"opsz" 14;color:var(--ink2);text-align:left;white-space:normal;cursor:pointer}
 :root .mextra.glose>.chip[data-ref] i{position:absolute;left:0;top:3px;bottom:3px;width:2.5px!important;height:auto!important;border-radius:2px!important;margin:0}
 :root .mextra.glose>.chip[data-ref]:hover{background:none;color:var(--ink)}
+/* la marge ne colle plus au bord de la page : sans cela, la colonne des gloses finissait contre le bord du panneau
+   (et sous la barre de défilement), une étiquette longue touchait le filet du volet voisin */
+:root .docscroll{padding-right:24px}
+/* code proposé en mode « étiquettes » : une glose comme les autres, mais à filet pointillé et d'encre plus pâle
+   (plein = codé, pointillé = proposé, comme en mode « bandes »). Un nom long passe à la ligne au lieu d'être
+   coupé avec son « ? » ; l'ancienne pastille encadrée débordait de la colonne et collait au bord. */
+:root .mextra.glose>.iasug.lab{display:block;width:auto;height:auto;min-height:0;padding:0 0 0 10px;border:0;border-radius:0;background:none;box-shadow:none;
+  font:italic 400 13.5px/1.3 var(--serif);font-variation-settings:"opsz" 14;color:var(--mute);opacity:1;white-space:normal;overflow:visible;text-align:left}
+:root .mextra.glose>.iasug.lab i{position:absolute;left:0;top:3px;bottom:3px;width:2.5px;height:auto;border-radius:0;
+  background:repeating-linear-gradient(to bottom,var(--c) 0 3px,transparent 3px 5.5px)!important}
+:root .mextra.glose>.iasug.lab:hover,:root .mextra.glose>.iasug.lab:focus-visible{background:none;color:var(--ink);outline:none}
+:root .mextra.glose>.iasug.lab:focus-visible{text-decoration:underline;text-underline-offset:3px}
 
 /* ───────── mouvement (lot 6) : le texte ne bouge pas, l'encre bouge ─────────
    Une courbe, trois durées. La source reste immobile ; seules les annotations
