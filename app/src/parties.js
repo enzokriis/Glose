@@ -73,7 +73,8 @@ async function partiesDe(d) { return multi(d) ? d.parties.map(p => ({ ...p })) :
 /* horodatages d'une source décalés de n secondes. Seuls ceux entre crochets ou parenthèses : « à 14:30 » dans la parole n'en est pas un. */
 function decalerTemps(d, n) {
   const L = [...d.text.matchAll(/([\[(])((?:\d{1,2}:)?\d{1,2}:\d{2})([\])])/g)].reverse();
-  for (const m of L) { const s = tsToSec(m[2]) + n, v = m[2].split(':').length === 3 || s >= 3600 ? fmtTs(s) : fmtT(s).padStart(5, '0'); if (v !== m[2]) applyTextEdit(d, m.index + 1, m.index + 1 + m[2].length, v, false); }
+  motsEnLot(d, () => { for (const m of L) { const s = tsToSec(m[2]) + n, v = m[2].split(':').length === 3 || s >= 3600 ? fmtTs(s) : fmtT(s).padStart(5, '0'); if (v !== m[2]) applyTextEdit(d, m.index + 1, m.index + 1 + m[2].length, v, false); } });
+  const W = motsDe(d); if (W.length) motsPoser(d, W.map(w => ({ ...w, t0: w.t0 + n, t1: w.t1 + n })));
   if (d.temps) d.temps = d.temps.map(([o, t]) => [o, Math.round((t + n) * 100) / 100]);
 }
 const joignable = d => d.kind !== 'pdf' && !d.pageStarts && !d.tr;
@@ -89,7 +90,7 @@ async function joindre(a, b, o = {}) {
     const connu = b.speakers || {}; b.speakers = Object.fromEntries(Object.entries(connu).map(([l, s]) => [gen.has(l) ? neuf(l) : l, s]));
     for (const l of gen) b.speakers[neuf(l)] ||= { role: 'enquete', caseId: '', pseudonym: '' };
     a.speakers ||= {}; for (const l of gen) a.speakers[l] ||= { role: 'enquete', caseId: '', pseudonym: '' };      // une seule intervention dans une partie : le libellé compte quand même
-    for (const p of [...paras(b)].reverse()) { const l = speakerLabelOf(b.text.slice(p.start, p.end)); if (l && gen.has(l.label)) applyTextEdit(b, p.start, p.start + l.label.length, neuf(l.label), false); }
+    motsEnLot(b, () => { for (const p of [...paras(b)].reverse()) { const l = speakerLabelOf(b.text.slice(p.start, p.end)); if (l && gen.has(l.label)) applyTextEdit(b, p.start, p.start + l.label.length, neuf(l.label), false); } });
   }
   if (base) decalerTemps(b, base);
   const off = a.text.length + 1, np = paras(a).length;
@@ -99,7 +100,8 @@ async function joindre(a, b, o = {}) {
   const cells = P.framework?.cells || {}; for (const [k, v] of Object.entries(cells)) if (v && k.startsWith(b.id + '|')) { const c = a.id + k.slice(b.id.length); if (!(cells[c] || '').includes(v)) cells[c] = cells[c] ? cells[c] + '\n' + v : v; }
   a.marks = [...(a.marks || []), ...(b.marks || []).map(m => ({ ...m, s: m.s + off, e: m.e + off }))];
   a.ptypes = { ...(a.ptypes || {}), ...Object.fromEntries(Object.entries(b.ptypes || {}).map(([i, t]) => [+i + np, t])) };
-  a.text += '\n' + b.text; resetDocCaches(a);
+  const heures = [...motsDe(a), ...motsDe(b).map(w => ({ ...w, s: w.s + off, e: w.e + off }))];
+  a.text += '\n' + b.text; resetDocCaches(a); motsPoser(a, heures);
   if (a.temps || b.temps) a.temps = [...(a.temps || []), ...(b.temps || []).map(([o2, t]) => [o2 + off, t])];
   for (const k of ['douteux', 'props']) if (a[k] || b[k]) a[k] = [...(a[k] || []), ...(b[k] || []).map(x => ({ ...x, s: x.s + off, e: x.e + off }))];
   a.parties = [...A, ...B.map(p => ({ ...p, debut: p.debut + base, pos: p.pos + off }))];

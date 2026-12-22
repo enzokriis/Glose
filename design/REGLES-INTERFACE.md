@@ -86,6 +86,10 @@ s'effacer devant lui, répondre tout de suite et ne jamais distraire pendant le 
     pas à ce qui n'est pas une attente (position de lecture audio, avancée d'un test d'accord inter-codeurs).
 - L'application doit **faire ressentir sa fluidité** : un changement d'état visible (choix, ouverture, apparition)
   passe par un mouvement court plutôt que par un saut, dans les limites ci-dessus (rien sur le texte des sources).
+- **Suivi de lecture** (`suivi.js`) : pendant l'écoute, seule l'encre avance (un trait brique sous la phrase entendue) et la
+  page garde la ligne lue à hauteur constante. Ni fond coloré, ni repère en marge, ni numéro coloré (choix d'Enzo, 21 décembre
+  2026). Sans l'heure de chaque mot, rien ne s'affiche. La page ne bouge jamais quand l'utilisateur a la main : molette,
+  sélection, fenêtre de codage.
 - **Rien ne saute** (décembre 2026) : quand une liste est redessinée, on n'efface pas pour tout reposer.
   - Appeler `flipAvant(racine, 'sélecteur des lignes')` juste avant de redessiner (exemples : `renderLeft`,
     `renderSearch` dans `finition.js`). Les lignes reconnues avant/après (`data-code`, `data-doc`, `data-case`,
