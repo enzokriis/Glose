@@ -6,6 +6,7 @@
 const VX_NOM = /^(?:Voix|Locuteur) \d+(?: \(partie \d+\))?$/;
 const VX = { saisie: new Map(), extrait: new Map(), joue: null, taches: new Map(), etat: null };      // saisie : noms tapés et pas encore validés, « source|voix » → { nom, role }
 const vxANommer = d => Object.keys(d?.speakers || {}).filter(l => VX_NOM.test(l)).sort(collator.compare);
+const vxOccupe = d => !!d?.tr;                                     // transcription en cours : le texte est réécrit à mesure, rien n'est à corriger encore
 const vxCle = (d, l) => d.id + '|' + l;
 /* une voix entendue une seule fois compte quand même : un « Nom : » isolé peut être une simple phrase, pas « Voix 3 : » */
 { const ds = detectSpeakers; detectSpeakers = function (doc, prev) {
@@ -78,7 +79,7 @@ function vxNoms(d) {
   return Object.fromEntries(L.map(x => [x.l, { nom: x.nom, role: x.role }]));
 }
 function vxValider(d) {
-  const N = vxNoms(d); pushUndo([d.id]); backup('avant-noms-des-voix'); vxRenommer(d, N);
+  const N = vxNoms(d); pushUndo([d.id]); backup('avant-noms-des-voix'); vxRenommer(d, N); delete d.rolesDevines;      // posé par transcrire.js : les rôles ne sont plus une supposition
   for (const l of Object.keys(N)) VX.saisie.delete(vxCle(d, l)); vxStop();
   vxFin(d, `Voix nommées (${Object.entries(N).map(([l, v]) => `${l} : ${v.nom}`).join(', ')})`, `Voix nommées : ${[...new Set(Object.values(N).map(v => v.nom))].join(', ')}`);
 }
@@ -111,7 +112,7 @@ function vxAPartirDIci(d, i, w, lab) {                             // la suite d
 }
 /* lignes du menu contextuel du texte (menus.js) */
 function vxMenu(d, off, i) {
-  const c = off != null && i != null ? vxCouper(d, off, i) : null; if (!c) return [];
+  const c = !vxOccupe(d) && off != null && i != null ? vxCouper(d, off, i) : null; if (!c) return [];
   return [
     c.av ? { label: `${c.av} parle jusqu’ici`, icon: '⇤', run: () => vxJusquIci(d, i, c.w) } : null,
     ...[c.ap, ...c.autres].filter(Boolean).slice(0, 4).map(l => ({ label: `${l} parle à partir d’ici`, icon: '⇥', run: () => vxAPartirDIci(d, i, c.w, l) })),
@@ -119,7 +120,7 @@ function vxMenu(d, off, i) {
 }
 /* clic sur un nom dans le texte : changer la voix de ce tour */
 function vxMenuTour(d, i, x, y) {
-  const t = vxTete(d, paras(d)[i]); if (!t.lab) return; const L = Object.keys(d.speakers).filter(l => l !== t.lab), s = d.media ? vxSec(d, t.corps) : null;
+  const t = vxTete(d, paras(d)[i]); if (!t.lab || vxOccupe(d)) return; const L = Object.keys(d.speakers).filter(l => l !== t.lab), s = d.media ? vxSec(d, t.corps) : null;
   const ps = paras(d); let f = i; while (f + 1 < ps.length && !vxTete(d, ps[f + 1]).lab) f++;
   ctxMenu(x, y, [{ head: t.lab },
     s != null ? { label: 'Écouter ce tour', icon: '♪', run: () => vxJouer(d, s, Math.max(s + 1, vxSec(d, ps[f].end) ?? s + 8)) } : null,
@@ -177,7 +178,7 @@ async function vxSuivre(t) {
 /* tours entendus → texte. Les noms déjà donnés restent à la voix qui dit la plupart de leurs mots. */
 function vxPoser(d, tours) {
   const M = vxMots(d), L = M.flat(), A = attribuer(L, tours), V = [...new Set(A)].filter(v => v != null);
-  if (V.length < 2) { toast(V.length ? `Une seule voix entendue dans « ${d.name} » : rien n’a été changé` : `Aucune voix entendue dans « ${d.name} »`); return 0; }
+  if (V.length < 2) { toast(V.length ? `Une seule voix entendue dans « ${d.name} » : rien n’a été changé. S’il y a plusieurs personnes, recommencez en indiquant leur nombre.` : `Aucune voix entendue dans « ${d.name} »`); return 0; }
   const T = speakerTurns(d), n = new Map(); let k = 0;
   M.forEach((W, i) => { const l = T[i]?.label; for (const _ of W) { const v = A[k++]; if (l && !VX_NOM.test(l)) { const c = v + '|' + l; n.set(c, (n.get(c) || 0) + 1); } } });
   const nom = new Map(), pris = new Set(), dit = v => A.filter(x => x === v).length;
@@ -198,8 +199,8 @@ function vxDialogue(d) {
   const nommes = Object.keys(d.speakers || {}).filter(l => !VX_NOM.test(l)), deja = Object.keys(d.speakers || {}).length; let n = 0;
   openModal('Séparer les voix', `
     <p>Glose écoute l’enregistrement et reconnaît qui parle au timbre de la voix. Le calcul se fait sur cet ordinateur, le son n’est envoyé nulle part.</p>
-    <h4 id="vxQ">Combien de personnes parlent ?</h4>
-    <div class="seg3 vxn" role="radiogroup" aria-labelledby="vxQ">${[[0, 'Je ne sais pas'], [2, '2'], [3, '3'], [4, '4'], [5, '5'], [6, '6']].map(([k, l]) => `<button role="radio" aria-checked="${!k}" class="${k ? '' : 'on'}" data-vxn="${k}">${l}</button>`).join('')}</div>
+    <p class="vxqn" id="vxQ">Combien de personnes parlent ?</p>
+    <div class="seg3 vxn" role="radiogroup" aria-labelledby="vxQ">${[[0, 'Je ne sais pas'], [2, '2'], [3, '3'], [4, '4'], [5, '5']].map(([k, l]) => `<button role="radio" aria-checked="${!k}" class="${k ? '' : 'on'}" data-vxn="${k}">${l}</button>`).join('')}</div>
     <p class="muted small">Si vous connaissez le nombre, indiquez-le : le résultat est plus sûr.${deja ? ` Les tours de parole actuels seront remplacés${nommes.length ? `, les noms déjà donnés (${nommes.map(esc).join(', ')}) seront repris` : ''}. Vous pourrez annuler.` : ''}</p>
     <div class="btnrow"><button class="btn primary" id="vxGo">Séparer les voix</button><button class="btn ghost" data-mclose>Annuler</button></div>`, m => {
     $('.vxn', m).onclick = e => { const b = e.target.closest('[data-vxn]'); if (!b) return; n = +b.dataset.vxn; $$('[data-vxn]', m).forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); }); };
@@ -222,6 +223,7 @@ function vxLigne(d, l) {
 }
 /* remplace le contenu de la section « Locuteurs » tant qu'il reste des voix à nommer, et y ajoute la séparation */
 function vxSection(R, d) {
+  if (vxOccupe(d)) return;
   const sec = $$(':scope > .isec', R).find(s => /^Locuteurs/.test($('h4', s)?.textContent || '')); if (!sec) return;
   const L = vxANommer(d), t = VX.taches.get(vxTacheId(d));
   if (L.length && !t) {

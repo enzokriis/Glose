@@ -1,0 +1,51 @@
+name: Séparation des voix
+# Essaie les vrais modèles (pyannote segmentation 3.0, WeSpeaker ResNet34) sur Mac et Windows, avec un entretien inventé dit par deux voix de
+# synthèse : aucun son réel dans le dépôt. Sert à vérifier que le module natif se charge et à connaître la vitesse. Ne publie rien.
+on:
+  pull_request:
+    paths: ['desktop/transcription/voix.js', 'desktop/transcription/ort.js', 'e2e/voix-vraies.js', '.github/workflows/voix.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: voix-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run: { shell: bash }
+jobs:
+  son:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node e2e/voix-vraies.js fabriquer son && ls -l son
+      - uses: actions/upload-artifact@v4
+        with: { name: dialogue, path: son }
+  essai:
+    name: Voix séparées sur ${{ matrix.plat }}
+    needs: son
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, plat: darwin/arm64 }
+          - { os: windows-latest, plat: win32/x64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: dialogue, path: son }
+      - name: Modèles
+        run: |
+          R=https://github.com/k2-fsa/sherpa-onnx/releases/download; mkdir -p modeles ort
+          curl -fsSL --retry 5 "$R/speaker-segmentation-models/sherpa-onnx-pyannote-segmentation-3-0.tar.bz2" | tar xj -C modeles --strip-components 1
+          mv modeles/model.onnx modeles/segmentation.onnx
+          curl -fsSL --retry 5 -o modeles/empreinte.onnx "$R/speaker-recongition-models/wespeaker_en_voxceleb_resnet34_LM.onnx"
+          node -e "const h=f=>require('crypto').createHash('sha256').update(require('fs').readFileSync('modeles/'+f)).digest('hex');if(h('segmentation.onnx')!=='220ad67ca923bef2fa91f2390c786097bf305bceb5e261d4af67b38e938e1079'||h('empreinte.onnx')!=='ce2c5db3fb2c438f1d58de35577c951bc27ea0d41ef74968de4a480a1a59e39b')throw new Error('modèle inattendu')"
+          npm install --prefix ort --no-save --ignore-scripts onnxruntime-node@1.31.1
+      - run: node e2e/voix-vraies.js essayer son modeles "$PWD/ort/node_modules/onnxruntime-node/bin/napi-v6/${{ matrix.plat }}"
