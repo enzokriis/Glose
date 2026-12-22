@@ -798,7 +798,7 @@ function iaMarginPaint() {
       const lab = marginMode() === 'labels';
       const b = document.createElement('button'); b.className = 'iasug' + (lab ? ' lab' : ''); b.style.setProperty('--c', c.color);
       b.dataset.label = c.name + ' ?'; b.title = `Pourrait relever de « ${c.name} » — cliquer pour coder`; b.setAttribute('aria-label', b.title);
-      if (lab) b.innerHTML = `<i style="background:${c.color}"></i>${esc(c.name)} ?`;
+      if (lab) b.innerHTML = `<i style="background:${c.color}"></i>${esc(c.name)}\u202F?`; // espace fine insécable : le « ? » ne part pas seul à la ligne
       // l'étiquette du survol flotte au-dessus de la page, à hauteur du pointeur (voir iaSugTip)
       // après un clic, la fenêtre de codage est ouverte : plus d'étiquette tant que le pointeur n'a pas quitté la bande
       if (!lab) { b.onmouseenter = b.onmousemove = b.onfocus = e => { if (!b._quiet) iaSugTip(b, false, e); }; b.onmouseleave = () => { b._quiet = false; iaSugTip(b, true); }; b.onblur = () => iaSugTip(b, true); }
