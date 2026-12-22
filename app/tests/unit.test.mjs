@@ -11,7 +11,7 @@ g.window = g; g.localStorage = { getItem: () => null, setItem() { }, removeItem(
 const el = () => ({ style: {}, setAttribute() { }, appendChild() { }, classList: { add() { }, remove() { }, toggle() { } }, set textContent(v) { }, set className(v) { }, appendChild() { }, remove() { } });
 g.document = { addEventListener() { }, getElementById: () => el(), querySelector: () => el(), querySelectorAll: () => [], createElement: () => ({ style: {} }), body: { classList: { toggle() { } } } };
 const code = ['core', 'search'].map(n => fs.readFileSync(path.join(SRC, n + '.js'), 'utf8')).join('\n');
-(0, eval)(code + `\n;globalThis.G = { txtExtract, transcriptExtract, applyTextEdit, replaceRangeMinimal, paras, citeRef, migrate, newProject, foldedText, foldStr, pushUndo, undo, setP: v => { P = v; }, getP: () => P, SCHEMA, FS, undoLen: () => undoStack.length, nuance, PALETTE, PALETTE_ORDER, bkKeep, trimTimestamps, pseudonymize, attrConf, confText, docDisplayName, speakerOut, motsDe, motsPoser, motA, motsEnLot, redo };`);
+(0, eval)(code + `\n;globalThis.G = { txtExtract, transcriptExtract, applyTextEdit, replaceRangeMinimal, paras, citeRef, migrate, newProject, foldedText, foldStr, pushUndo, undo, setP: v => { P = v; }, getP: () => P, SCHEMA, FS, undoLen: () => undoStack.length, nuance, PALETTE, PALETTE_ORDER, bkKeep, trimTimestamps, pseudonymize, attrConf, confText, docDisplayName, speakerOut, motsDe, motsPoser, motA, motsEnLot, motsPlacer, redo };`);
 
 const G = g.G; function G0() { }
 G.FS.mode = 'demo';
@@ -82,6 +82,12 @@ test('heure de chaque mot : une correction garde les heures justes', () => {
   assert.equal(change(neuf(), 'euh le le cinzeur a dit que non voilà', ''), 'Merci@20 beaucoup.@21');
   assert.equal(change(neuf(), 'Locuteur 1', 'Mme de La Tour'), 'euh@1 le@2 le@3 cinzeur@4' + suite);
   const d = neuf(); G.pushUndo(['d1']); const av = heures(d); change(d, 'cinzeur', 'censeur'); G.undo(); assert.equal(heures(G.getP().documents[0]), av);
+});
+test('heure de chaque mot : passage retranscrit', () => {
+  const { d } = importe(parle([1, 'un deux trois quatre'], [20, 'cinq six'])), s = d.text.indexOf('deux'), n = importe(parle([2.5, 'vingt et un'])), neu = n.r.text.replace(/^\S+ /, '');
+  const { d: e } = importe(parle([1, 'un deux trois quatre'], [20, 'cinq six'])); G.applyTextEdit(e, s, s + 10, neu, false);
+  const off = s - (n.r.text.length - neu.length); G.motsPlacer(e, s, s + neu.length, G.motsDe(n.r).map(w => ({ ...w, s: w.s + off, e: w.e + off })));
+  assert.equal(heures(e), 'un@1 vingt@2.5 et@3.5 un@4.5 cinq@20 six@21');       // « quatre » (4 s) recule derrière 4,5 s : écarté
 });
 test('heure de chaque mot : en lot comme une par une, et rien si le texte a changé sans elles', () => {
   const L = Array.from({ length: 300 }, (_, i) => [i * 10, `phrase numero ${i} avec euh des mots`, i % 2 ? 'SPEAKER_00' : 'SPEAKER_01']);

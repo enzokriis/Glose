@@ -48,20 +48,20 @@ function suiviMesure(d, para, W, a, b) {
   return { L, U };
 }
 function suiviOter(S, tout) {
-  if (!S.el) return; const el = S.el; S.el = S.geo = null; S.ph = -1;
+  if (!S.el) return; const el = S.el; S.el = S.geo = S.qui = null; S.ph = -1;
   if (tout) { el.remove(); return; } el.classList.add('fini'); setTimeout(() => el.remove(), motionOK() ? 340 : 0);
 }
 function suiviPoser(S, d, art, W, k, ph) {
   const [a, b] = ph.L[k], para = $(`.para[data-i="${paraIndexAt(d, W[a].s)}"]`, art); if (!para) { suiviOter(S, true); return false; }
-  const cle = para.offsetWidth + 'x' + para.offsetHeight;
-  if (S.el?.isConnected && S.para === para && S.ph === k && S.W === W && S.cle === cle) return true;
-  const suite = S.W === W && S.ph === k;                          // même phrase, page remise en forme : on remesure sans fondu
+  const cle = para.offsetWidth + 'x' + para.offsetHeight, qui = `${W[a].s}@${W[a].t0}+${b - a}`;      // qui : la phrase, même si les heures ont été relues entre-temps (texte qui arrive pendant l'écoute)
+  if (S.el?.isConnected && S.para === para && S.qui === qui && S.cle === cle) { S.ph = k; S.W = W; return true; }
+  const suite = S.qui === qui;                          // même phrase, page remise en forme : on remesure sans fondu
   if (S.geo && S.W === W && k === S.ph + 1) for (const t of S.traits) t.style.transform = 'scaleX(1)';     // le trait précédent va au bout avant de s'effacer
   suiviOter(S, suite || !S.para?.isConnected);
   const geo = suiviMesure(d, para, W, a, b); if (!geo.L.length) return false;
   const el = document.createElement('div'); el.className = 'suivi'; el.setAttribute('aria-hidden', 'true');
   el.innerHTML = geo.L.map(l => `<i style="left:${l.x.toFixed(2)}px;top:${(l.y + l.h * .84).toFixed(2)}px;width:${l.w.toFixed(2)}px"></i>`).join('');
-  para.appendChild(el); Object.assign(S, { el, geo, para, ph: k, W, cle, traits: [...el.children] }); if (!suite) S.u = 0; return true;
+  para.appendChild(el); Object.assign(S, { el, geo, para, ph: k, qui, W, cle, traits: [...el.children] }); if (!suite) S.u = 0; return true;
 }
 
 /* ---------- une image ---------- */

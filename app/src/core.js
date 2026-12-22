@@ -1085,6 +1085,8 @@ function motsDe(d) {
   MOTS.set(d, { text: d.text, mots: d.mots, W }); return W;
 }
 function motsPoser(d, W) { const m = motsEcrire(d.text, W); if (m) d.mots = m; else delete d.mots; }
+/* les heures du passage [s, e[ remplacées par celles de W (positions dans d.text) : passage retranscrit */
+function motsPlacer(d, s, e, W) { motsPoser(d, [...motsDe(d).filter(w => w.e <= s || w.s >= e), ...W.filter(w => w.s >= s && w.e <= e)]); }
 /* plusieurs modifications à la suite : les heures ne sont réécrites qu'une fois, à la fin */
 function motsEnLot(d, faire) {
   if (motsLot || !d.mots) return faire();
