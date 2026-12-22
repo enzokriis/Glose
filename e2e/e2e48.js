@@ -69,7 +69,7 @@ const json = (L, spk) => JSON.stringify({ language: 'fr', segments: L.map(([a, b
   // 5. séparer à partir du son, moteur simulé
   await w.evaluate(() => { window.__q = []; const f = { etat: async () => VX.etat, file: async () => [], oublier: async () => { }, annuler: async id => { __q.push('annuler'); }, annulerInstallation: async () => { }, installer: async () => { __q.push('installer'); VX.etat = { ...VX.etat, voix: true }; }, ajouter: async t => { __q.push(t); return t; }, resultat: async () => ({ complet: true, duree: 30, tours: window.__tours }) }; vxTr = () => f; VX.etat = { phase: 'absent', voix: false }; });
   await ouvrir('B'); await w.waitForSelector('[data-vx="separer"]'); T(!(await etat()).sp['Voix 1'], 'transcription sans voix : « Séparer les voix… » est proposé');
-  await w.click('[data-vx="separer"]'); await w.waitForSelector('#vxGo'); await w.click('[data-vxn="3"]'); await w.waitForTimeout(350); await w.screenshot({ path: SHOTS + '/4-dialogue.png' }); await w.click('#vxGo'); await w.waitForTimeout(300);
+  await w.click('[data-vx="separer"]'); await w.waitForSelector('#vxGo'); await w.click('[data-vxn="5"]'); T(/corriger/.test(await w.textContent('#vxAide')), 'à quatre ou plus, la fenêtre prévient'); await w.click('[data-vxn="3"]'); await w.waitForTimeout(350); await w.screenshot({ path: SHOTS + '/4-dialogue.png' }); await w.click('#vxGo'); await w.waitForTimeout(300);
   const q = await w.evaluate(() => __q); T(q[0] === 'installer' && q[1]?.seulement === 'voix' && q[1].voix === 3 && /Entretien B\.wav$/.test(q[1].parties[0].chemin) && /^voix-[\w-]+$/.test(q[1].id), 'le modèle est installé, puis la tâche lancée', q);
   await w.evaluate(id => vxSuivre({ id, phase: 'voix', fait: 12, total: 30, reste: 95 }), q[1].id); await w.waitForSelector('.vxprog'); await w.waitForTimeout(300); await w.evaluate(() => $('.vxprog').scrollIntoView({ block: 'center' })); await w.screenshot({ path: SHOTS + '/5-avance.png' });
   T(await w.evaluate(() => /Écoute des voix/.test($('.vxl').textContent) && /encore 1 min 35/.test($('.vxr').textContent)), 'avancement et temps restant');
@@ -86,5 +86,11 @@ const json = (L, spk) => JSON.stringify({ language: 'fr', segments: L.map(([a, b
   // enveloppe sans moteur : nommer reste possible, séparer disparaît
   T(await w.evaluate(() => { vxTr = () => null; renderInspector(); return !$('[data-vx="separer"]'); }), 'sans moteur dans l’enveloppe, rien n’est proposé');
   await ouvrir('A'); for (const c of ['dark', 'hc']) { await w.evaluate(c => { while (!Object.keys(docById(UI.docId).speakers).some(l => /^Loc/.test(l))) undo(); document.documentElement.classList.add(c); renderAll(); $('.vxv')?.scrollIntoView({ block: 'start' }); }, c); await w.waitForTimeout(300); await w.screenshot({ path: `${SHOTS}/7-${c}.png` }); await w.evaluate(c => document.documentElement.classList.remove(c), c); }
-  T(!errs.length, 'aucune erreur', errs.slice(0, 3)); console.log(`${ok} réussis, ${ko} échoués`); await app.close(); process.exit(ko ? 1 : 0);
+  T(!errs.length, 'aucune erreur', errs.slice(0, 3)); 
+  // quitter pendant un enregistrement : Glose attend qu'il finisse, sans annoncer à tort que le projet n'a pas pu être enregistré
+  await app.evaluate(({ dialog }) => { globalThis.__dit = []; dialog.showMessageBox = async (_w, o) => { globalThis.__dit.push(o.message); return { response: 1 }; }; });
+  await w.evaluate(() => { const f = FS.dir.getFileHandle.bind(FS.dir); FS.dir.getFileHandle = async (...a) => { await new Promise(r => setTimeout(r, 1200)); return f(...a); }; save(true); });
+  await app.evaluate(({ BrowserWindow, app }) => { const w = BrowserWindow.getAllWindows()[0]; globalThis.__ferme = new Promise(r => w.on('closed', r)); app.removeAllListeners('window-all-closed'); app.on('window-all-closed', () => { }); w.close(); });
+  const dit = await app.evaluate(async () => { await globalThis.__ferme; return globalThis.__dit; }); T(!dit.length, 'quitter pendant un enregistrement : rien d’alarmant', dit);
+  console.log(`${ok} réussis, ${ko} échoués`); await app.close(); process.exit(ko ? 1 : 0);
 })().catch(e => { console.error('✗', e); process.exit(1); });

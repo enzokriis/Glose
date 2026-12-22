@@ -19,7 +19,8 @@ const LOCAUX = [[], [0], [1], [2], [0, 1], [0, 2], [1, 2]];   // les sept répon
 const MIN_EMP = 0.8;           // s de parole seule pour une empreinte utilisable
 const MAX_AHC = 2500;          // au-delà, les empreintes les plus courtes rejoignent les groupes formés par les plus longues
 const SUR = 0.5;                // distance (1 − cosinus) moyenne au-dessous de laquelle deux empreintes sont à coup sûr de la même personne
-const SEUIL = 0.45;             // distance entre les centres de deux groupes au-dessous de laquelle c'est la même personne
+const SEUIL = 0.45;             // distance entre les centres de deux groupes au-dessous de laquelle c'est la même personne, si l'un des deux pèse 1,5 % de la parole au plus
+const SEUIL_GRAND = 0.32;       // la même, si les deux pèsent au moins 5 %
 const SECONDE = 0.25;           // la même, quand il ne resterait qu'une personne et que le second groupe pèse au moins 10 %
 const MIN_VOIX = 40;            // durée cumulée des empreintes pour compter une personne (chaque instant est vu quatre fois : environ 10 s de parole)
 const arret = signal => { if (signal?.aborted) { const e = new Error('séparation des voix arrêtée'); e.name = 'AbortError'; throw e; } };
@@ -109,18 +110,20 @@ function coupe(F, n, k, dur, min) {
   return [...G.values()].filter(g => g.s >= min).sort((a, b) => b.s - a.s);
 }
 /* empreintes → centres des personnes. nombre null : décidé par la distance entre les groupes */
-function personnes(L, nombre, o) {
+function personnes(L, nombre) {
   const T = [...L].sort((a, b) => b.dur - a.dur).slice(0, MAX_AHC), E = T.map(x => x.emp), dur = T.map(x => x.dur), n = T.length;
   if (!n) return [];
-  const total = dur.reduce((a, b) => a + b, 0), min = Math.min(o.min ?? MIN_VOIX, total * .03), F = arbre(E);
+  const total = dur.reduce((a, b) => a + b, 0), min = Math.min(MIN_VOIX, total * .03), F = arbre(E);
   const centre = ids => { const c = new Float64Array(E[0].length); for (const i of ids) for (let d = 0; d < c.length; d++) c[d] += E[i][d] * dur[i]; return unite(c); };
   /* D'abord des groupes sûrs, quitte à couper une personne en plusieurs. Puis les groupes se rejoignent selon la distance de leurs centres :
-     moyennés sur beaucoup d'empreintes, ils ne portent plus le bruit du moment, et l'écart entre « même personne » et « deux personnes » devient net. */
+     moyennés sur beaucoup d'empreintes, ils ne portent plus le bruit du moment, et l'écart entre « même personne » et « deux personnes » devient net.
+     Un petit groupe reste bruité : il rejoint les autres de plus loin. m = 1 : à la limite entre une et deux personnes. */
+  const limite = s => { const p = Math.max(0, Math.min(1, (s / total - .015) / .035)); return SEUIL + p * (SEUIL_GRAND - SEUIL); };
   const groupes = (s, m) => { let k = 0; while (k < F.length && F[k][2] < s) k++; return coupe(F, n, k, dur, m); };
   const joindre = (G, fini) => {
     G = G.map(g => ({ ...g, c: centre(g.ids) }));
     while (G.length > 1) {
-      let m = Infinity, a = 0, b = 1; for (let i = 0; i < G.length; i++) for (let j = 0; j < i; j++) { const d = 1 - cosi(G[i].c, G[j].c); if (d < m) { m = d; a = j; b = i; } }
+      let m = Infinity, a = 0, b = 1; for (let i = 0; i < G.length; i++) for (let j = 0; j < i; j++) { const d = (1 - cosi(G[i].c, G[j].c)) / limite(Math.min(G[i].s, G[j].s)); if (d < m) { m = d; a = j; b = i; } }
       if (fini(G, m)) break;
       const g = { ids: [...G[a].ids, ...G[b].ids], s: G[a].s + G[b].s }; g.c = centre(g.ids); G.splice(b, 1); G[a] = g;
     }
@@ -128,13 +131,13 @@ function personnes(L, nombre, o) {
   };
   let G;
   if (nombre) {
-    for (const [s, m] of [[SUR, min], [SUR * .8, min], [SUR * .6, min / 2], [0, 0]]) { G = groupes(o.sur ?? s, m); if (G.length >= nombre) break; }
+    for (const [s, m] of [[SUR, min], [SUR * .8, min], [SUR * .6, min / 2], [0, 0]]) { G = groupes(s, m); if (G.length >= nombre) break; }
     G = joindre(G, G => G.length <= nombre);
   } else {
-    const D = groupes(o.sur ?? SUR, min / 4), seuil = o.seuil ?? SEUIL; G = joindre(D, (G, m) => m >= seuil).filter(g => g.s >= min);
+    const D = groupes(SUR, min / 4); G = joindre(D, (G, m) => m >= 1).filter(g => g.s >= min);
     // une seule voix : dans un échange très rapide, les empreintes se mélangent et se rapprochent. Un second groupe bien fourni reste une personne.
-    if (G.length === 1) { const H = joindre(D.filter(g => g.s >= min), G => G.length <= 2); if (H.length === 2 && 1 - cosi(H[0].c, H[1].c) >= (o.seconde ?? SECONDE) && H[1].s >= total * .1) G = H; }
-    if (!G.length) G = joindre(groupes(o.sur ?? SUR, 0), (G, m) => m >= seuil).slice(0, 1);
+    if (G.length === 1) { const H = joindre(D.filter(g => g.s >= min), G => G.length <= 2); if (H.length === 2 && 1 - cosi(H[0].c, H[1].c) >= SECONDE && H[1].s >= total * .1) G = H; }
+    if (!G.length) G = joindre(groupes(SUR, 0), (G, m) => m >= 1).slice(0, 1);
   }
   let C = G.map(g => centre(g.ids));
   for (let it = 0; it < 4; it++) {      // chaque empreinte rejoint la personne la plus proche, puis les centres sont recalculés
@@ -186,8 +189,8 @@ async function analyser({ son, modeles, fils = 2, signal, avancer = () => { }, o
     return { fen, duree: w.total / HZ, ms: Date.now() - t0 };
   } finally { w.fermer(); await seg?.release?.(); await emp?.release?.(); }
 }
-function assembler({ fen, duree }, nombre, o = {}) {
-  const C = personnes(fen.flat().filter(l => l.emp && l.dur >= MIN_EMP), nombre, o); if (!C.length) return [];
+function assembler({ fen, duree }, nombre) {
+  const C = personnes(fen.flat().filter(l => l.emp && l.dur >= MIN_EMP), nombre); if (!C.length) return [];
   const K = C.length, N = Math.ceil(duree * HZ / TRAME) + 1, S = new Float32Array(N * K), W = new Float32Array(N), pas = PAS / TRAME;
   fen.forEach((loc, f) => {
     const q = repartir(loc, C), T = 589;
