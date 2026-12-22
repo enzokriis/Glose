@@ -1,5 +1,22 @@
 # Journal des versions
 
+## 4.2.95
+
+Préversion d’essai de la version de mars, avec la transcription. Version complète (enveloppe au niveau 9). À essayer sur un projet créé pour l’occasion, pas sur votre thèse.
+
+### Pour vous
+
+- Transcrire un enregistrement sur votre ordinateur : déposez le son dans Glose, choisissez le modèle conseillé, lisez et codez le texte pendant qu’il s’écrit. Aucun son n’est envoyé
+- Les voix sont séparées : vous écoutez un extrait de chacune et vous lui donnez un nom
+- Pendant l’écoute, la phrase entendue se souligne et la page suit (transcriptions faites par Glose)
+- Plusieurs enregistrements pour un même entretien, avec un minutage continu
+- Relecture : passages à réécouter signalés, corrections proposées par Claude à accepter une par une ou en lot
+
+### Détail
+
+- Dépôt de fichiers n’importe où dans la fenêtre ; panneau de droite plus calme, colonnes égales ; étiquettes de marge décollées du bord ; barres de progression
+- Quitter pendant un enregistrement automatique : la dernière modification est toujours écrite, sans fausse alerte
+
 ## 4.2.4
 
 Correctif d’interface, installé dans Glose sans rien retélécharger.

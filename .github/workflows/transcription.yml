@@ -1,7 +1,10 @@
 name: Transcription locale
 # Construit le moteur de transcription (whisper.cpp) pour Mac et Windows, l'essaie dans Glose avec les vrais modèles et une voix de synthèse,
 # puis, seulement à la demande, publie les fichiers que Glose télécharge (version GitHub à part, « transcription-N », jamais marquée « dernière »).
+# Deux façons de publier : l'onglet Actions (une fois ce fichier sur main), ou une étiquette git « transcription-N ».
 on:
+  push:
+    tags: ['transcription-*']
   pull_request:
     paths: ['desktop/transcription/**', 'scripts/transcription-fiche.mjs', 'e2e/transcription-vraie.js', '.github/workflows/transcription.yml']
   workflow_dispatch:
@@ -26,7 +29,7 @@ jobs:
       matrix:
         include:
           # Mac : Metal compris dans le fichier ; jeu d'instructions du M1, pas celui de la machine qui construit
-          - { os: macos-latest, plat: darwin-arm64, options: '-DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 -DCMAKE_OSX_ARCHITECTURES=arm64 -DGGML_METAL=ON -DGGML_METAL_EMBED_LIBRARY=ON -DGGML_CPU_ARM_ARCH=armv8.4-a+dotprod+fp16' }
+          - { os: macos-26, plat: darwin-arm64, options: '-DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 -DCMAKE_OSX_ARCHITECTURES=arm64 -DGGML_METAL=ON -DGGML_METAL_EMBED_LIBRARY=ON -DGGML_CPU_ARM_ARCH=armv8.4-a+dotprod+fp16' }
           # Windows : rien d'autre à installer (bibliothèques Visual C++ dans le fichier, pas d'OpenMP) ; processeurs de 2013 et suivants
           - { os: windows-latest, plat: win32-x64, options: '-DCMAKE_POLICY_DEFAULT_CMP0091=NEW -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON' }
     runs-on: ${{ matrix.os }}
@@ -55,7 +58,7 @@ jobs:
         with: { name: 'moteur-${{ matrix.plat }}', path: sortie }
   voix-de-synthese:
     # un entretien inventé, dit par une voix de synthèse du Mac : aucun son réel dans le dépôt
-    runs-on: macos-latest
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
       - run: |
@@ -70,8 +73,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-latest, plat: darwin-arm64, modele: turbo, fichier: ggml-large-v3-turbo-q5_0.bin }
-          - { os: macos-latest, plat: darwin-arm64, modele: large, fichier: ggml-large-v3-q5_0.bin }
+          - { os: macos-26, plat: darwin-arm64, modele: turbo, fichier: ggml-large-v3-turbo-q5_0.bin }
+          - { os: macos-26, plat: darwin-arm64, modele: large, fichier: ggml-large-v3-q5_0.bin }
           - { os: windows-latest, plat: win32-x64, modele: turbo, fichier: ggml-large-v3-turbo-q5_0.bin }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
@@ -96,10 +99,11 @@ jobs:
         working-directory: e2e
         env: { GLOSE_APP: '${{ github.workspace }}/desktop', GLOSE_TR_SOURCE: '${{ github.workspace }}/sortie', GLOSE_SON: '${{ github.workspace }}/son', MODELE: '${{ matrix.modele }}' }
   publier:
-    if: github.event_name == 'workflow_dispatch' && inputs.publier
+    if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.publier)
     needs: essai
     runs-on: ubuntu-latest
     permissions: { contents: write }
+    env: { T: "${{ github.ref_type == 'tag' && github.ref_name || inputs.etiquette }}", GH_TOKEN: '${{ github.token }}', ORT: 1.31.1 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -112,10 +116,24 @@ jobs:
           for p in darwin-arm64 win32-x64; do mv "recus/moteur-$p" "entree/moteur/$p"; done
           curl -fsSL --retry 5 -o entree/large/modele.bin "$HF/ggml-large-v3-q5_0.bin"
           curl -fsSL --retry 5 -o entree/turbo/modele.bin "$HF/ggml-large-v3-turbo-q5_0.bin"
+          # séparation des voix : les deux modèles, dont l'empreinte est connue, et le module natif d'ONNX Runtime pour chaque ordinateur
+          S=https://github.com/k2-fsa/sherpa-onnx/releases/download; mkdir -p entree/voix/darwin-arm64 entree/voix/win32-x64 seg ort dll
+          curl -fsSL --retry 5 "$S/speaker-segmentation-models/sherpa-onnx-pyannote-segmentation-3-0.tar.bz2" | tar xj -C seg --strip-components 1
+          mv seg/model.onnx entree/voix/segmentation.onnx
+          curl -fsSL --retry 5 -o entree/voix/empreinte.onnx "$S/speaker-recongition-models/wespeaker_en_voxceleb_resnet34_LM.onnx"
+          sha256sum -c <<'EOF'
+          220ad67ca923bef2fa91f2390c786097bf305bceb5e261d4af67b38e938e1079  entree/voix/segmentation.onnx
+          ce2c5db3fb2c438f1d58de35577c951bc27ea0d41ef74968de4a480a1a59e39b  entree/voix/empreinte.onnx
+          EOF
+          npm pack "onnxruntime-node@$ORT" > /dev/null && tar xzf "onnxruntime-node-$ORT.tgz" -C ort; B=ort/package/bin/napi-v6
+          cp $B/darwin/arm64/onnxruntime_binding.node $B/darwin/arm64/libonnxruntime.1.dylib entree/voix/darwin-arm64/
+          cp $B/win32/x64/onnxruntime_binding.node $B/win32/x64/onnxruntime.dll entree/voix/win32-x64/
+          # bibliothèques Visual C++ (redistribuables) : celles déjà publiées avec l'assistance locale
+          gh release download ia-4 --pattern 'win32-x64--*140*.dll.gz' --dir dll
+          for f in dll/*.gz; do n="$(basename "$f" .gz)"; gunzip -c "$f" > "entree/voix/win32-x64/${n#win32-x64--}"; done
+          ls -lR entree
           echo "Empreinte à inscrire dans desktop/transcription/modeles.js : $(node scripts/transcription-fiche.mjs entree sortie "$T")" | tee -a "$GITHUB_STEP_SUMMARY"
-        env: { T: '${{ inputs.etiquette }}' }
       - name: Publier
-        env: { GH_TOKEN: '${{ github.token }}', T: '${{ inputs.etiquette }}' }
         run: |
           # une étiquette publiée ne change plus : son empreinte est inscrite dans l'application
           if gh release view "$T" >/dev/null 2>&1; then echo "La version $T existe déjà : prendre l’étiquette suivante."; exit 1; fi
@@ -125,7 +143,10 @@ jobs:
           - Modèles Whisper large-v3 et large-v3-turbo (OpenAI), version compacte q5_0 du projet whisper.cpp — licence MIT.
           - Moteur : whisper.cpp (Georgi Gerganov et contributeurs) — licence MIT.
 
+          - Séparation des voix : pyannote segmentation 3.0 (© 2022 CNRS, licence MIT) et WeSpeaker ResNet34-LM, appris sur VoxCeleb (équipe WeSpeaker, licence CC BY 4.0), au format ONNX du projet sherpa-onnx, fichiers non modifiés.
+          - Calcul des voix : ONNX Runtime (Microsoft) — licence MIT. Windows : bibliothèques d’exécution Visual C++ redistribuables (Microsoft).
+
           Tout le calcul se fait sur l’ordinateur ; aucun son n’est envoyé.
           EOF
           sed -i 's/^          //' notes.md
-          gh release create "$T" --prerelease --latest=false --title "Transcription locale de Glose ($T)" --notes-file notes.md sortie/*
+          gh release create "$T" --target "$GITHUB_SHA" --prerelease --latest=false --title "Transcription locale de Glose ($T)" --notes-file notes.md sortie/*
