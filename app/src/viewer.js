@@ -118,7 +118,7 @@ function renderViewer() {
   if (!doc) {
     c.innerHTML = `<div class="empty-center"><div class="glyph">§</div>
       <h2>${P.documents.length ? 'Choisissez une source à coder' : 'Commencez par importer vos sources'}</h2>
-      <p>${P.documents.length ? 'Sélectionnez une source dans la colonne de gauche, ou ' + MOD + 'P pour la chercher.' : 'Entretiens transcrits (.docx), archives (.pdf, y compris scannées), notes Markdown/Obsidian (.md), texte brut (.txt) et transcriptions Whisper (.txt, .srt, .vtt).' + (trDispo() ? ' Glose transcrit aussi vos enregistrements : glissez-les ici.' : '')}</p>
+      <p>${P.documents.length ? 'Sélectionnez une source dans la colonne de gauche, ou ' + MOD + 'P pour la chercher.' : 'Entretiens transcrits (.docx), archives (.pdf, y compris scannées), notes Markdown/Obsidian (.md), texte brut (.txt) et transcriptions Whisper (.json de préférence, .srt, .vtt, .txt).' + (trDispo() ? ' Glose transcrit aussi vos enregistrements : glissez-les ici.' : '')}</p>
       ${P.documents.length ? '' : '<button class="btn primary" data-act="import">Importer des sources</button>'}</div>`;
     return;
   }

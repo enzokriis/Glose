@@ -274,7 +274,7 @@ async function relEcouter(d, x) {
 function relAide() {
   const L = P.documents.filter(d => relNouvelle(d) && !d.transcript.nettoyee), dem = 'Nettoie les nouveaux entretiens dans Glose';
   openModal('Nettoyer les transcriptions avec Claude', `
-    <p>${L.length ? `${pl(L.length, 'transcription(s)')} à nettoyer : ${L.slice(0, 5).map(d => `<b>${esc(d.name)}</b>`).join(', ')}${L.length > 5 ? '…' : ''}.` : 'Aucune transcription nouvelle. Importez une transcription Whisper (.json, .srt, .vtt, .txt) : elle apparaîtra ici.'}</p>
+    <p>${L.length ? `${pl(L.length, 'transcription(s)')} à nettoyer : ${L.slice(0, 5).map(d => `<b>${esc(d.name)}</b>`).join(', ')}${L.length > 5 ? '…' : ''}.` : 'Aucune transcription nouvelle. Importez une transcription Whisper (.json de préférence, sinon .srt, .vtt ou .txt) : elle apparaîtra ici.'}</p>
     <p>Dans Claude Desktop, écrivez :</p>
     <div class="relask"><span>${dem}</span><button class="btn" id="relCop">Copier</button></div>
     <p class="muted small">Claude lit la version filtrée et pseudonymisée de vos entretiens, qui est envoyée aux serveurs d’Anthropic. Il propose des corrections et les tours de parole ; ils s’affichent dans le texte et rien ne change sans votre accord.</p>
