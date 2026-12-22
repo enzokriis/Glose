@@ -5,7 +5,7 @@
 'use strict';
 const { app, utilityProcess } = require('electron'); const fs = require('fs'), fsp = fs.promises, path = require('path'), os = require('os'), crypto = require('crypto');
 const RESEAU = require('../reseau.js'), M = require('../transcription/modeles.js');
-const TAG = 'ponctuation-1', FICHE = { url: `https://github.com/enzokriis/Glose/releases/download/${TAG}/manifeste.json`, sha256: '' };   // rempli par scripts/transcription-fiche.mjs
+const TAG = 'ponctuation-1', FICHE = { url: `https://github.com/enzokriis/Glose/releases/download/${TAG}/manifeste.json`, sha256: 'b4af4efd0a271815b6b10361b019e0ec90adb795cd49868d06de73586440b2e0' };   // rempli par scripts/transcription-fiche.mjs
 const SOURCE = () => app.isPackaged ? null : process.env.GLOSE_PONCT_SOURCE || null;                                    // essais : dossier local à la place de GitHub
 const base = () => path.join(app.getPath('userData'), 'ponctuation'), dir = () => path.join(base(), TAG);
 let dire = () => { }, etat = { phase: 'inconnu', octets: 300e6 }, enCours = null, moteur = null, seq = 0; const attente = new Map();
