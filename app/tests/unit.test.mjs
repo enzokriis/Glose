@@ -11,7 +11,7 @@ g.window = g; g.localStorage = { getItem: () => null, setItem() { }, removeItem(
 const el = () => ({ style: {}, setAttribute() { }, appendChild() { }, classList: { add() { }, remove() { }, toggle() { } }, set textContent(v) { }, set className(v) { }, appendChild() { }, remove() { } });
 g.document = { addEventListener() { }, getElementById: () => el(), querySelector: () => el(), querySelectorAll: () => [], createElement: () => ({ style: {} }), body: { classList: { toggle() { } } } };
 const code = ['core', 'search'].map(n => fs.readFileSync(path.join(SRC, n + '.js'), 'utf8')).join('\n');
-(0, eval)(code + `\n;globalThis.G = { reanchorMemos, reimportDoc, pseudonymize, pseudoPairs, txtExtract, transcriptExtract, applyTextEdit, replaceRangeMinimal, paras, citeRef, migrate, newProject, foldedText, foldStr, pushUndo, undo, setP: v => { P = v; }, getP: () => P, SCHEMA, FS, undoLen: () => undoStack.length, nuance, PALETTE, PALETTE_ORDER, bkKeep, trimTimestamps, pseudonymize, attrConf, confText, docDisplayName, speakerOut, motsDe, motsPoser, motA, motsEnLot, motsPlacer, redo };`);
+(0, eval)(code + `\n;globalThis.G = { detectSpeakers, reanchorMemos, reimportDoc, pseudonymize, pseudoPairs, txtExtract, transcriptExtract, applyTextEdit, replaceRangeMinimal, paras, citeRef, migrate, newProject, foldedText, foldStr, pushUndo, undo, setP: v => { P = v; }, getP: () => P, SCHEMA, FS, undoLen: () => undoStack.length, nuance, PALETTE, PALETTE_ORDER, bkKeep, trimTimestamps, pseudonymize, attrConf, confText, docDisplayName, speakerOut, motsDe, motsPoser, motA, motsEnLot, motsPlacer, redo };`);
 
 const G = g.G; function G0() { }
 G.FS.mode = 'demo';
@@ -104,12 +104,18 @@ test('Whisper qui décroche : boucle repliée, durée perdue annoncée, texte sa
   const L = [seg(0, 2, 'Il est parti ?'), seg(2, 3, 'Non.'), ...Array.from({ length: 9 }, (_, i) => seg(3 + i * 30, 33 + i * 30, 'Non.')), seg(273, 280, 'Le bureau délibère.'), seg(280, 290, 'Son apôtre', { avg_logprob: -2.2 }), seg(290, 300, 'devient distribué.', { avg_logprob: -2.2 }),
     ...Array.from({ length: 6 }, (_, i) => seg(300 + i * .05, 300.05 + i * .05, 'D’accord.')), seg(301, 303, 'Oui.'), seg(303, 304, 'Oui.'), seg(304, 305, 'Oui.')];
   const r = G.transcriptExtract(JSON.stringify({ segments: L }), 'json'), T = r.text.split('\n');
-  assert.equal(T[0], '[00:00:00] Il est parti\u00A0? Non.'); assert.equal(T[1], '[00:00:03] [passage non transcrit par Whisper : 4 min 30]');
+  assert.equal(T[0], '[00:00:00] Il est parti ? Non.'); assert.equal(T[1], '[00:00:03] [passage non transcrit par Whisper : 4 min 30]');
   assert.match(T[2], /^\[00:04:33\] Le bureau délibère\. Son apôtre devient distribué\. D’accord\. Oui\. Oui\. Oui\.$/);
   assert.deepEqual(r.douteux.map(x => r.text.slice(x.s, x.e)), ['[passage non transcrit par Whisper : 4 min 30]', 'Son apôtre devient distribué.']);
   assert.equal(r.transcript.perdu, 290); assert.match(r.warn, /4 min 50/);
   const long = G.transcriptExtract(JSON.stringify({ segments: Array.from({ length: 200 }, (_, i) => seg(i, i + 1, 'des mots sans ponctuation ' + i)) }), 'json');
   assert.ok(long.text.split('\n').every(p => p.length < 1100) && !long.warn);
+});
+test('rôles devinés : l’enquêteur est celui qui questionne nettement plus, sinon rien n’est tranché', () => {
+  const T = (v, n, q) => Array.from({ length: n }, (_, i) => `${v} : ${i < q ? 'Et alors, vous y alliez ?' : 'Oui, voilà.'}`), roles = (...L) => Object.values(G.detectSpeakers(project(L.flat().join('\n')).d, {})).map(x => x.role);
+  assert.deepEqual(roles(T('Voix 1', 20, 2), T('Voix 2', 10, 4), T('Voix 3', 20, 1)), ['enquete', 'enqueteur', 'enquete']);
+  assert.deepEqual(roles(T('Voix 1', 10, 3), T('Voix 2', 10, 2)), ['enquete', 'enquete']);
+  assert.deepEqual(roles(T('Voix 1', 10, 8), T('Voix 2', 10, 4)), ['enqueteur', 'enquete']);
 });
 test('TXT Whisper horodaté et TXT brut', () => {
   const lines = Array.from({ length: 6 }, (_, i) => `[00:0${i}.000 --> 00:0${i}.900] phrase ${i}.`).join('\n');

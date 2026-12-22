@@ -223,9 +223,11 @@ async function trFinir(d, o = {}) {
     trPoser(d, r); const perdu = r.transcript.perdu;
     d.transcript = { ...r.transcript, relue: false, glose: res.modele || d.tr.modele, ...(res.language ? { langue: res.language } : {}) }; delete d.tr; trHistorique(d, avant);
     // une transcription faite ici passe par la même mise au propre qu'un fichier importé ; ⌘Z rend le texte de Whisper
+    const devine = d.rolesDevines && TR.auto.get(d.id) === JSON.stringify(d.speakers);
     if (o.manque === undefined) { pushUndo([d.id]); const u = undoStack.at(-1), moi = !PRO.cours; if (moi) PRO.cours = d.id;
       try { if (PRO.etat.phase === 'telechargement') await Promise.race([NATIVE.ponct.installer().then(s => { PRO.etat = s; }), new Promise(z => setTimeout(z, 120e3))]); if (P === projet) await proNettoyer(d); } catch (e) { console.error('mise au propre', e); } finally { if (moi) PRO.cours = null; }
       if (P !== projet) return; if (!d.transcript.propre?.n && !d.transcript.propre?.ponct && d.text === JSON.parse(u.docs[d.id]).text && undoStack.includes(u)) undoStack.splice(undoStack.indexOf(u), 1); }
+    if (devine) d.speakers = detectSpeakers(d, {});      // la ponctuation rétablie montre enfin qui pose les questions
     for (const m of [IAC, IAQ.docOk]) m.delete(d.id); TR.auto.delete(d.id); progOubli('tr:' + id); progOubli('trv:' + id);
     log(`Transcription ${o.manque ? 'arrêtée avant la fin' : 'terminée'} sur cet ordinateur : « ${d.name} » (${words(d.text).toLocaleString('fr-FR')} mots${perdu ? `, ${dureeMots(perdu)} non transcrites` : ''})`); touch();
     const vue = UI.view === 'code' && [UI.docId, UI.docId2].includes(d.id); renderLeft(); if (vue) rerenderViewerKeep(); renderInspector();

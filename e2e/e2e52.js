@@ -50,7 +50,7 @@ function parle(n, mots = true) {
   const a = await E(() => ({ s: souligne(), t: M.currentTime, x: D.text.slice(motsDe(D)[0].s, motA(D, M.currentTime)?.e ?? 0) }));
   T(a.s.length > 5 && a.x.startsWith(a.s.slice(0, -8)) && a.s.length >= a.x.length - 14, 'le trait va jusqu’au mot entendu', a);
   await w.screenshot({ path: SHOTS + '/1-lecture.png' });
-  const inv = await E(() => { const p = $('.para[data-i="0"]'); return p.querySelector('.ptext').textContent === D.text.split('\n')[0] && !p.querySelector('.ptext .suivi') && !$('.playing.para'); });
+  const inv = await E(() => { const p = $('.para[data-i="0"]'); return p.querySelector('.ptext').textContent.replace(/\u00a0/g, ' ') === D.text.split('\n')[0] && !p.querySelector('.ptext .suivi') && !$('.playing.para'); });
   T(inv, 'le texte de la page n’est pas touché, le paragraphe n’est plus coloré');
   // chaque image : le trait ne recule jamais dans une phrase, et avance sans à-coup
   const pas = await E(() => new Promise(res => { const L = []; const f = () => { const e = $('.suivi:not(.fini)'); L.push([SUIVI.get(D.id).ph, e ? $$('i', e).reduce((n, x) => n + x.getBoundingClientRect().width, 0) : 0, performance.now()]); L.length < 150 ? requestAnimationFrame(f) : res(L); }; f(); }));

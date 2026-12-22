@@ -169,7 +169,7 @@ function mcp(msgs) {
   log(JSON.stringify(pert.top));
   assert(pert.on === 'pert' && pert.n > 0 && $countArgent(pert.top) >= 3, `recherche : résultats classés par pertinence (${pert.n} lignes, ${$countArgent(pert.top)} des 5 premiers sur le sujet)`);
   await win.click('.sordr [data-sorder="texte"]'); await win.waitForFunction(() => !$('.spert') && $$('.sdoc2').length > 0, null, { timeout: 10000 }).catch(() => { });      // les Mac de GitHub mettent parfois plus de 200 ms
-  assert(await win.evaluate(() => !$('.spert') && $$('.sdoc2').length > 0 && localStorage.getItem('glose:sordre') === 'texte'), 'recherche : retour à l’ordre du texte, retenu');
+  assert(await win.waitForFunction(() => !$('.spert') && $$('.sdoc2').length > 0 && localStorage.getItem('glose:sordre') === 'texte', null, { timeout: 8000 }).then(() => true, () => false), 'recherche : retour à l’ordre du texte, retenu');
   await win.evaluate(() => { localStorage.setItem('glose:sordre', 'pert'); SR.order = 'pert'; });
   // l'index est rangé dans le projet, et relu à la réouverture sans recalcul
   await win.evaluate(() => iaSave()); await win.waitForTimeout(1500);

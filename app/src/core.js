@@ -241,6 +241,9 @@ function detectSpeakers(doc, prev) {
     const old = prev?.[lab];
     out[lab] = old || { role: deb[lab] ? 'autre' : (quest[lab] || 0) / n > 0.5 ? 'enqueteur' : 'enquete', caseId: '', pseudonym: '' };
   }
+  // personne ne pose surtout des questions (un enquêteur relance, reformule) : c'est celui qui en pose nettement plus que les autres, sinon on ne tranche pas
+  const T = Object.keys(out).filter(l => !prev?.[l] && !deb[l]).map(l => [l, (quest[l] || 0) / counts[l]]).sort((a, b) => b[1] - a[1]);
+  if (T.length > 1 && !Object.values(out).some(x => x.role === 'enqueteur') && quest[T[0][0]] >= 3 && T[0][1] >= .25 && T[0][1] >= 2 * T[1][1]) out[T[0][0]].role = 'enqueteur';
   const n = Object.keys(out).length; if (n === 1) { const k = Object.keys(out)[0]; if (!prev?.[k] && out[k].role === 'enqueteur') out[k].role = 'enquete'; }
   return out;
 }
@@ -1034,11 +1037,6 @@ function groupSegments(segs, o = {}) {
     off += tete.length + p.text.length + 1; return tete + p.text;
   }).join('\n');
 }
-/* « ? », « ! », « ; », « : » et les guillemets ne passent jamais seuls à la ligne : l'espace qui les précède devient insécable.
-   Un caractère pour un autre : aucune position ne bouge. L'en-tête (nom, horodatage) garde ses espaces, la recherche ne fait pas la différence. */
-function insecables(t) {
-  return t.split('\n').map(l => { const n = (/^(?:[^\n:?!;]{1,60} : )?(?:\[\d[\d:.,]*\] )?/.exec(l) || [''])[0].length; return l.startsWith('[passage non transcrit', n) ? l : l.slice(0, n) + l.slice(n).replace(/ (?=[?!:;»])/g, '\u00A0').replace(/« /g, '«\u00A0'); }).join('\n');
-}
 function transcriptExtract(src, ext) {
   let segs = [];
   if (ext === 'srt' || ext === 'vtt') segs = parseCues(src);
@@ -1055,7 +1053,7 @@ function transcriptExtract(src, ext) {
   }
   if (!segs.length) throw new Error('aucun segment de transcription trouvé');
   const heures = [], ancres = { temps: [], douteux: [] };
-  const text = insecables(cleanLines(groupSegments(segs, { ancres: { ...ancres, heures } }))), mots = motsEcrire(text, heures), perdu = segPerdu(segs);
+  const text = cleanLines(groupSegments(segs, { ancres: { ...ancres, heures } })), mots = motsEcrire(text, heures), perdu = segPerdu(segs);
   return { kind: 'txt', text, marks: [], ptypes: {}, ...ancres, ...(mots ? { mots } : {}), ...(perdu ? { warn: `Whisper n’a pas transcrit ${dureeMots(perdu)} de cet enregistrement, le texte est incomplet. Les passages sont signalés « à réécouter ».` } : {}), transcript: { ...(perdu ? { perdu } : {}), format: ext, segments: segs.length, timed: segs.some(s => s.start != null), fin: Math.max(0, ...segs.slice(-20).map(s => s.end || 0)) } };
 }
 function txtExtract(src) {
@@ -1066,7 +1064,7 @@ function txtExtract(src) {
   if (tl.length > 3 && tl.filter(l => tsLine.test(l)).length / tl.length > 0.6) {
     const segs = tl.map(l => tsLine.exec(l)).filter(Boolean).map(m => { const [spk, t] = splitSpeaker(m[3]); return { start: tsSec(m[1]), end: tsSec(m[2]), text: t.trim(), speaker: spk }; });
     const ancres = { temps: [], douteux: [] };
-    return { kind: 'txt', text: insecables(cleanLines(groupSegments(segs, { ancres }))), marks: [], ptypes: {}, ...ancres, transcript: { format: 'txt', segments: segs.length, timed: true } };
+    return { kind: 'txt', text: cleanLines(groupSegments(segs, { ancres })), marks: [], ptypes: {}, ...ancres, transcript: { format: 'txt', segments: segs.length, timed: true } };
   }
   // transcription « brute » : beaucoup de lignes courtes sans ligne vide → regroupement en paragraphes
   const lens = tl.map(l => l.trim().length).sort((a, b) => a - b); const med = lens[Math.floor(lens.length / 2)] || 0;

@@ -24,6 +24,9 @@ function paneCtx(doc) {
     lanes: marginMode() === 'labels' ? null : stripeLanes(doc, show),
   };
 }
+/* « ? », « ! », « ; », « : » et les guillemets ne passent jamais seuls à la ligne. À l'affichage seulement, un caractère pour un autre :
+   le texte enregistré garde ses espaces, et aucune position ne bouge. */
+const insecable = (t, a, e) => (t.slice(a, e) + (t[e] || '')).replace(/ (?=[?!:;»])/g, '\u00A0').replace(/« /g, '«\u00A0').slice(0, e - a);
 function paraHtml(ctx, i) {
   const { doc, show, ps, turns } = ctx; const p = ps[i];
   let html = ctx.pages.has(p.start) ? `<div class="pagemark">page ${ctx.pages.get(p.start)}</div>` : ''; html += ctx.parts.get(i) || '';
@@ -67,7 +70,7 @@ function paraHtml(ctx, i) {
     if (actIn && act.start < e && act.end > a) cls.push('act');
     const pa = relSpan(pP, dP, a, e, p, spkEnd, cls);
     inner += relTourSeul(pP, a, p);
-    inner += `<span data-s="${a}" class="${cls.join(' ')}"${pa}${ts && ts.sec != null ? ` data-t="${ts.sec}"` : ''}${style}>${esc(doc.text.slice(a, e))}</span>`;
+    inner += `<span data-s="${a}" class="${cls.join(' ')}"${pa}${ts && ts.sec != null ? ` data-t="${ts.sec}"` : ''}${style}>${esc(insecable(doc.text, a, e))}</span>`;
     if (actIn && e === act.end) inner += '<span class="hdl he" data-hdl="e" title="Glisser pour déplacer la fin"></span>';
   }
   let margin = '';

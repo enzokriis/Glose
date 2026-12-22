@@ -15,14 +15,14 @@ function wav(sec, hz = 16000, muet) { const n = Math.round(hz * sec), b = Buffer
   fs.writeFileSync(TMP + '/long.wav', wav(180)); fs.writeFileSync(TMP + '/suite.wav', wav(42, 44100)); fs.writeFileSync(TMP + '/muet.wav', wav(20, 16000, true)); fs.writeFileSync(TMP + '/abime.mp3', 'ceci n’est pas du son'); fs.writeFileSync(TMP + '/panne', '');
   const env = { ...process.env, ELECTRON_DISABLE_SECURITY_WARNINGS: '1', GLOSE_TR_SOURCE: TMP + '/pub', GLOSE_TR_LENT: '25', GLOSE_FAUX: '2:boucle,3:vide,4:incertain', GLOSE_FAUX_PANNE: TMP + '/panne', GLOSE_FAUX_MS: '250', PATH: path.dirname(process.execPath) + ':' + process.env.PATH };
   let app, w, errs = [];
-  const ouvrir = async () => { app = await electron.launch({ timeout: 90000, executablePath: ELECTRON, args: [APP, '--no-sandbox', '--lang=fr-FR', `--user-data-dir=${UD}`], env }); w = await app.firstWindow(); w.setDefaultTimeout(30000); await w.waitForLoadState('domcontentloaded'); w.on('pageerror', e => errs.push(String(e.stack || e)));
+  const ouvrir = async () => { app = await electron.launch({ timeout: 90000, executablePath: ELECTRON, args: [APP, '--no-sandbox', '--lang=fr-FR', `--user-data-dir=${UD}`], env }); await app.evaluate(({ dialog }) => { dialog.showMessageBox = async () => ({ response: 1 }); }); w = await app.firstWindow(); w.setDefaultTimeout(30000); await w.waitForLoadState('domcontentloaded'); w.on('pageerror', e => errs.push(String(e.stack || e)));
     await w.evaluate(() => { window.MOT = gloseNative.tr; window.EV = []; window.ET = []; MOT.onTache(t => EV.push(t)); MOT.onEtat(e => ET.push(e)); }); };
   const tr = (n, ...a) => w.evaluate(async ([n, a]) => { try { return await MOT[n](...a); } catch (e) { return { refus: e.message }; } }, [n, a]);
   const jusqua = async (id, ph, ms = 40000) => { for (const z = Date.now() + ms; Date.now() < z; await new Promise(r => setTimeout(r, 120))) { const t = (await tr('file')).find(x => x.id === id); if (t && [].concat(ph).includes(t.phase)) return t; } return { delai: id + ' ' + ph, file: await tr('file') }; };
   await ouvrir();
   // les fichiers doivent venir d'un dossier ouvert par l'utilisateur
   const refus = await tr('ajouter', { id: 'x0', nom: 'x', parties: [{ chemin: '/etc/hostname' }] }); T(refus.refus && !(await tr('file')).length, 'un fichier hors des dossiers ouverts est refusé', refus);
-  await app.evaluate(({ dialog }, p) => { dialog.showMessageBox = async () => ({ response: 1 }); dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); }, TMP); await w.evaluate(() => gloseNative.pickDir({}));
+  await app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); }, TMP); await w.evaluate(() => gloseNative.pickDir({}));
   // 1. installation
   let e = await tr('etat'); T(e.phase === 'absent' && !e.modele && e.modeles.large.octets > 1e9 && !e.voix, 'au départ, aucun modèle', e); T(['large', 'turbo'].includes(e.conseil?.modele) && e.conseil.raison && e.conseil.memoire > 0, 'un modèle est conseillé pour cet ordinateur', e.conseil);
   await tr('ajouter', { id: 'sans', nom: 'Sans modèle', parties: [{ chemin: TMP + '/suite.wav' }] }); let t = await jusqua('sans', 'erreur'); T(t.code === 'modele-absent' && /Installez/.test(t.message), 'sans modèle, la tâche le dit', t); await tr('oublier', 'sans');

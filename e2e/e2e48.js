@@ -50,6 +50,7 @@ const json = (L, spk) => JSON.stringify({ language: 'fr', segments: L.map(([a, b
   await w.click('.ctxmenu >> text=Locuteur 2 parle à partir d’ici'); e = await etat();
   T(e.t[2] === 'Locuteur 1 : [00:00:10] Et qu’est-ce qui a changé ?' && /^Locuteur 2 : \[00:00:1[123]\] Les rappels à l’ordre, on en voit/.test(e.t[3]) && e.t.length === 7, 'les mots passent au tour suivant, sans paragraphe en trop', e.t);
   T(await w.evaluate(() => { const r = P.refs[0], d = docById(r.docId); return !r.orphan && d.text.slice(r.start, r.end); }) === 'à l’ordre', 'le codage voisin a suivi');
+  T(await w.evaluate(() => { const v = $('.docview').textContent, t = docById(UI.docId).text; return /changé \?/.test(t) && !/\u00a0/.test(t) && /changé\u00a0\?/.test(v) && !/ [?!:;»]/.test(v); }), 'un « ? » n’est jamais seul à la ligne ; le texte enregistré garde ses espaces');
   T(await w.evaluate(() => { const d = docById(UI.docId); return d.temps.length === 7 && d.temps.every(([o]) => /\S/.test(d.text[o]) && /\s/.test(d.text[o - 1])); }), 'les repères de temps tombent toujours sur un mot');
   await w.evaluate(() => { const d = docById(UI.docId), c = vxCouper(d, d.text.indexOf('Avant, le'), 3); vxAPartirDIci(d, 3, c.w, 'Locuteur 3'); }); e = await etat();
   T(e.t.length === 7 && /^Locuteur 3 : \[00:00:1\d\] Avant, le président.*regard\. Je confirme/.test(e.t[4]), 'couper un tour au milieu : la suite rejoint le tour voisin de la même voix', e.t);
