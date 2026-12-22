@@ -13,6 +13,7 @@ function register(ipcMain, safe, { envoyer, lisible }) {
   h('file', async () => { const T = await FILE.charger(); FILE.tourner(); return [...T.values()].sort((a, b) => a.rang - b.rang).map(FILE.vue); });
   h('pause', async id => FILE.suspendre(id)); h('reprendre', async id => FILE.poursuivre(id));
   h('annuler', async id => FILE.oublier(id)); h('oublier', async id => FILE.oublier(id)); h('resultat', async id => FILE.resultat(id));
-  app.on('will-quit', () => FILE.quitter());                // et non before-quit : l'utilisateur peut encore renoncer à quitter
+  app.on('will-quit', FILE.quitter);
+  return { quitter: FILE.quitter };                          // appelé quand la fenêtre de Glose est fermée pour de bon, et non à la demande de quitter : l'utilisateur peut y renoncer
 }
 module.exports = { register };
