@@ -44,9 +44,11 @@ const theme = lib('src/theme.css').replace(/url\(font:([\w.-]+)\)/g, (m, f) => `
 const tables = lib('src/tables.css');
 // panneaux en relief (décembre 2026) : la fenêtre, la barre, les colonnes et les ombres ; après le reste, dont ils remplacent l'allure
 const relief = lib('src/relief.css');
+// fenêtre d'annonce d'une mise à jour, avec l'œuvre des grandes versions (img/, voir design/annonce)
+const annonce = lib('src/annonce.css').replace(/url\(img:([\w.-]+)\)/g, (m, f) => `url(data:image/webp;base64,${fs.readFileSync('img/' + f).toString('base64')})`);
 // icône d'onglet (version web) : le G de l'icône, plat et calé au pixel, fabriqué par design/icone/fabriquer.py
 const ico = n => `<link rel="icon" type="image/png" sizes="${n}x${n}" href="data:image/png;base64,${fs.readFileSync(`../claude-extension/icons/glose-${n}.png`).toString('base64')}">`;
-const html = lib('src/shell.html').replace('</style>', () => theme + '\n' + tables + '\n' + relief + '\n</style>').replace('</title>', () => '</title>\n' + ico(16) + '\n' + ico(32)).replace('<!--LIBS-->', () => scripts);
+const html = lib('src/shell.html').replace('</style>', () => theme + '\n' + tables + '\n' + relief + '\n' + annonce + '\n</style>').replace('</title>', () => '</title>\n' + ico(16) + '\n' + ico(32)).replace('<!--LIBS-->', () => scripts);
 fs.mkdirSync('dist', { recursive: true });
 fs.writeFileSync('dist/Glose.html', html);
 console.log('ok', (html.length / 1e6).toFixed(2), 'Mo');
