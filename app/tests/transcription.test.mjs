@@ -46,3 +46,8 @@ test('segments : phrases, voix, phrases inventées sur du silence', () => {
   assert.equal(X.segments(M("Sous-titrage Société Radio-Canada".split(' '))).length, 0); assert.equal(X.segments(M("J'ai regardé la vidéo hier".split(' '))).length, 1);
   assert.equal(X.perte(10, 85).text, '[passage non transcrit par Whisper : 1 min 15]');
 });
+test('modèle conseillé selon l’ordinateur', () => {
+  const { conseiller } = R('../../desktop/transcription/conseil.js'), c = o => conseiller({ plateforme: 'darwin', puce: 'Apple M2', memoire: 16, place: 100, ...o });
+  assert.equal(c({}).modele, 'large'); assert.equal(c({ memoire: 8 }).modele, 'turbo'); assert.match(c({ memoire: 8 }).raison, /^Ce Mac a 8 Go/); assert.equal(c({ memoire: 15.7 }).modele, 'large');
+  assert.equal(c({ place: 1.2 }).modele, 'turbo'); assert.match(c({ place: .4 }).raison, /libérer/); assert.equal(c({ plateforme: 'win32', memoire: 32 }).modele, 'turbo'); assert.equal(c({ place: null }).place, null);
+});

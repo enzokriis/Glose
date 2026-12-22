@@ -7,6 +7,7 @@ const { app } = require('electron');
 const RESEAU = require('../reseau.js');
 const fs = require('fs'), fsp = fs.promises, path = require('path'), crypto = require('crypto'), zlib = require('zlib');
 const { pipeline } = require('stream/promises');
+const os = require('os'), { conseiller } = require('./conseil.js');
 
 const TAG = 'transcription-1';
 const FICHE = { url: `https://github.com/enzokriis/Glose/releases/download/${TAG}/manifeste.json`, sha256: '' };   // rempli par scripts/transcription-fiche.mjs
@@ -22,7 +23,7 @@ const empreinte = async p => { const h = crypto.createHash('sha256'); await pipe
 const reseau = e => e.code && typeof e.code === 'string' && /^[a-z-]+$/.test(e.code) ? e : e.code === 'ENOSPC' ? erreur('disque-plein', 'Il n’y a plus assez de place sur le disque.') : erreur('reseau', 'Le téléchargement s’est interrompu. Vérifiez la connexion, puis reprenez : ce qui est déjà reçu est gardé.');
 
 /* ---------- état ---------- */
-let dire = () => { }, etat = { phase: 'absent', modele: null, modeles: {}, voix: false, voixPrevue: VOIX, recu: 0, total: 0, message: '', code: null }, enCours = null, fiche = null;
+let dire = () => { }, etat = { phase: 'absent', modele: null, modeles: {}, voix: false, voixPrevue: VOIX, conseil: null, recu: 0, total: 0, message: '', code: null }, enCours = null, fiche = null;
 function poser(x) { etat = { ...etat, ...x }; dire(etat); return etat; }
 const installe = async () => (await lireJson(path.join(dir(), 'installe.json'))) || { groupes: {} };
 /* groupes d'une fiche : « moteur » (par ordinateur), « large », « turbo », « voix » (avec sa partie par ordinateur) */
@@ -41,14 +42,20 @@ async function lireFiche() {
   return fiche = m;
 }
 const TAILLES = { large: 1080e6, turbo: 574e6 };   // avant d'avoir lu la fiche
+/* place libre là où iront les modèles : le dossier n'existe pas encore à la première ouverture */
+const libre = async () => { const d = await fsp.statfs(app.getPath('userData')).catch(() => null); return d ? d.bavail * d.bsize : null; };
+async function conseil(dejaPris) {
+  const p = await libre(); return conseiller({ plateforme: process.platform, puce: (os.cpus()[0]?.model || '').trim(), memoire: os.totalmem() / 2 ** 30, place: p == null ? null : (p + dejaPris) / 1e9 });      // un modèle déjà installé ne compte pas contre lui
+}
 async function lire() {
   if (enCours) return etat;
   const i = await installe(), ok = i.plat === plat() ? i.groupes : {};
   const modeles = {}; for (const m of ['large', 'turbo']) modeles[m] = { octets: ok[m]?.octets || TAILLES[m], installe: !!(ok[m] && ok.moteur) };
+  const avis = await conseil(Object.values(ok).reduce((n, g) => n + (g.octets || 0), 0));
   const pris = ['darwin-arm64', 'win32-x64', 'linux-x64'].includes(plat());
   const modele = modeles[i.modele]?.installe ? i.modele : ['large', 'turbo'].find(m => modeles[m].installe) || null;
-  if (etat.phase === 'erreur' && !modele) return poser({ modeles, voix: VOIX && !!ok.voix });
-  return poser({ phase: !pris ? 'indisponible' : modele ? 'pret' : 'absent', modele, modeles, voix: VOIX && !!ok.voix, message: pris ? '' : 'La transcription locale demande un Mac Apple Silicon ou un PC Windows 64 bits.', code: null });
+  if (etat.phase === 'erreur' && !modele) return poser({ conseil: avis, modeles, voix: VOIX && !!ok.voix });
+  return poser({ phase: !pris ? 'indisponible' : modele ? 'pret' : 'absent', modele, conseil: avis, modeles, voix: VOIX && !!ok.voix, message: pris ? '' : 'La transcription locale demande un Mac Apple Silicon ou un PC Windows 64 bits.', code: null });
 }
 
 /* ---------- téléchargement ---------- */
@@ -82,7 +89,7 @@ async function recevoir(f, dest, avance, signal) {
 /* installe un modèle (« large » ou « turbo »), le moteur et les voix ; « voix » seul pour séparer les voix sans Whisper */
 function installer(modele) {
   if (enCours) return enCours.p;
-  if (!['large', 'turbo', 'voix'].includes(modele)) modele = 'large';
+  if (!['large', 'turbo', 'voix'].includes(modele)) modele = etat.conseil?.modele || 'turbo';
   const ctl = new AbortController(); enCours = { ctl };
   return enCours.p = (async () => {
     const avant = etat;
@@ -95,8 +102,8 @@ function installer(modele) {
       const avance = n => { recu += n; if (Date.now() - der > 200) { der = Date.now(); poser({ recu, total }); } };
       poser({ total });
       for (const f of F) { const st = await fsp.stat(path.join(dir(), f.nom)).catch(() => null); if (st?.size === f.taille && await empreinte(path.join(dir(), f.nom)) === f.sha256) avance(f.recu ?? f.taille); else manque.push(f); }
-      const need = manque.reduce((s, f) => s + f.taille, 0) * 1.05 + 3e8, d = await fsp.statfs(dir()).catch(() => null);
-      if (manque.length && d && d.bavail * d.bsize < need) throw erreur('disque-plein', `Il faut environ ${(need / 1e9).toFixed(1).replace('.', ',')} Go libres sur le disque.`);
+      const besoin = manque.reduce((s, f) => s + f.taille, 0) * 1.05 + 3e8, place = await libre(), go = n => (Math.ceil(n / 1e8) / 10).toFixed(1).replace('.', ',') + ' Go';
+      if (manque.length && place != null && place < besoin) throw erreur('disque-plein', `Le disque est presque plein : il manque ${go(besoin - place)} pour ce modèle. Libérez de la place, puis réessayez.`);
       for (const f of manque) { const dest = path.join(dir(), f.nom); await fsp.mkdir(path.dirname(dest), { recursive: true }); await recevoir(f, dest, avance, ctl.signal); if (ctl.signal.aborted) throw new Error('arrêt'); }
       const i = await installe(); if (i.plat !== plat()) i.groupes = {}; i.plat = plat(); if (modele !== 'voix') i.modele = modele;
       for (const g of G) i.groupes[g] = { octets: fichiersDe(m, g).reduce((s, f) => s + f.taille, 0), fichiers: fichiersDe(m, g).map(f => f.nom) };
