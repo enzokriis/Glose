@@ -67,6 +67,9 @@ const whisper = (...t) => JSON.stringify({ language: 'fr', segments: t.map((text
 
   // 6. enregistrement seul
   await w.evaluate(() => openDoc(P.documents.find(d => d.name === 'note').id)); await w.waitForTimeout(300);
+  // enveloppe qui sait transcrire : le son seul part à la transcription ; sinon (4.2 et avant), il s'associe à la source ouverte
+  if (await w.evaluate(() => trDispo())) { await deposer([F.seul]); await w.waitForSelector('#trl', { timeout: 5000 }).catch(() => { }); T(/dictaphone/.test(await w.evaluate(() => document.querySelector('#trl')?.textContent || '')), 'son sans source de ce nom : Glose propose de le transcrire'); await calme(); }
+  await w.evaluate(() => { window.__pont = trPont; trPont = null; });
   await deposer([F.seul]); const dlg = await w.evaluate(() => document.querySelector('#dlg .dbox')?.textContent || '');
   T(/source ouverte/.test(dlg) && /dictaphone\.m4a/.test(dlg), 'son sans source de ce nom : Glose propose la source ouverte', dlg);
   T(await w.evaluate(() => depotLieu()) === null, 'question en cours : un autre dépôt est refusé');
@@ -74,6 +77,7 @@ const whisper = (...t) => JSON.stringify({ language: 'fr', segments: t.map((text
   T(/dictaphone/.test(e.docs.find(d => d.n === 'note').m || ''), '… et l’associe après accord', e); await calme();
   await w.evaluate(() => setView('search')); await deposer([F.seul]); e = await etat();
   T(e.docs.length === 4 && /aucune source de ce nom/.test(e.toast), 'sans source ouverte : le message dit quoi faire', e.toast); await calme();
+  await w.evaluate(() => { trPont = __pont; });
 
   // 7. refus toujours expliqués, et le reste passe
   await deposer([F.md2, F.zip, path.join(EXT, 'un dossier')]); e = await etat();
