@@ -42,6 +42,7 @@ function iaJunk(body) {
 }
 const IAC = new Map();
 function iaChunks(d) {
+  if (d.tr) return [];                                          // transcription en cours : analysée à la fin
   const c = IAC.get(d.id); if (c && c.text === d.text) return c.chunks;
   const out = []; const ps = paras(d), turns = speakerTurns(d);
   ps.forEach((p, i) => {
@@ -861,7 +862,14 @@ function iaReliabilityText() {
 function iaUpdateStatus() {
   const el = $('#stIaState'); if (el) el.textContent = iaStatusText();
   const rl = $('#stIaRel'); if (rl) rl.textContent = iaReliabilityText();
-  const bar = $('#stIaBar'); if (bar) { const e = IA.etat || {}; const p = e.phase === 'telechargement' && e.total ? 100 * e.recu / e.total : (iaReady() && P ? 100 * IA.done / Math.max(1, IA.todo) : 0); bar.style.width = Math.round(p) + '%'; }
+  const bar = $('#stIaBar'); if (bar) { const g = iaProg(); progBar(bar, g.f, g.cle); bar.parentNode.setAttribute('aria-valuenow', Math.round(100 * g.f)); }
+}
+/* avancée montrée par la barre de l'assistance : téléchargement du modèle, puis analyse du projet (deux tâches, deux mémoires) */
+function iaProg() {
+  const e = IA.etat || {};
+  if (e.phase === 'telechargement' && e.total) return { f: e.recu / e.total, cle: 'ia-modele' };
+  if (iaReady() && P) { iaCounts(); return { f: IA.done / Math.max(1, IA.todo), cle: 'ia-analyse:' + P.id }; }
+  return { f: 0, cle: null };
 }
 async function iaSetPref(v) {
   localStorage.setItem('glose:ia', v);

@@ -310,7 +310,7 @@ const tool = (name, args = {}) => ({ method: 'tools/call', params: { name, argum
   await win.click('.stnav [data-st="projet"]'); await win.waitForSelector('#stBk', { state: 'attached' });
   await win.screenshot({ path: SHOTS + '/36-reglages.png' });
   await win.evaluate(() => { const r = P.settings; r.readSize = 16.5; savePref('readSize', 16.5); closeModal(); });
-  assert(nTabs === 6 && dark && size, 'réglages : six rubriques, thème, taille du texte avec aperçu');
+  assert(nTabs === (await win.evaluate(() => trPont ? 7 : 6)) && dark && size, 'réglages : ses rubriques (« Transcription » seulement avec le moteur), thème, taille du texte avec aperçu');
   assert(hc, 'réglages : contraste augmenté désactivé par défaut, activable puis retiré');
 
   // garde de version

@@ -76,7 +76,7 @@ function decalerTemps(d, n) {
   for (const m of L) { const s = tsToSec(m[2]) + n, v = m[2].split(':').length === 3 || s >= 3600 ? fmtTs(s) : fmtT(s).padStart(5, '0'); if (v !== m[2]) applyTextEdit(d, m.index + 1, m.index + 1 + m[2].length, v, false); }
   if (d.temps) d.temps = d.temps.map(([o, t]) => [o, Math.round((t + n) * 100) / 100]);
 }
-const joignable = d => d.kind !== 'pdf' && !d.pageStarts;
+const joignable = d => d.kind !== 'pdf' && !d.pageStarts && !d.tr;
 /* met la source b à la suite de a : textes bout à bout, minutage continu, tout ce qui est ancré dans b suit */
 async function joindre(a, b, o = {}) {
   const A = await partiesDe(a), B = await partiesDe(b);
@@ -84,7 +84,7 @@ async function joindre(a, b, o = {}) {
   if (!o.muet) { pushUndo([a.id, b.id], true); backup('avant-reunion'); }
   // les libellés donnés par la machine (« Locuteur 1 ») recommencent à chaque fichier : rien ne dit que c'est la même personne
   const labels = d => paras(d).map(p => speakerLabelOf(d.text.slice(p.start, p.end))?.label), dans = new Set(labels(a)), neuf = l => `${l} (partie ${A.length + 1})`;
-  const gen = new Set(labels(b).filter(l => l && /^Locuteur \d+$/.test(l) && dans.has(l)));
+  const gen = new Set(labels(b).filter(l => l && /^(Locuteur|Voix) \d+$/.test(l) && dans.has(l)));
   if (gen.size) {
     const connu = b.speakers || {}; b.speakers = Object.fromEntries(Object.entries(connu).map(([l, s]) => [gen.has(l) ? neuf(l) : l, s]));
     for (const l of gen) b.speakers[neuf(l)] ||= { role: 'enquete', caseId: '', pseudonym: '' };
@@ -144,6 +144,7 @@ function groupesSuite(noms) {
 }
 const nomEntretien = n => nomSuite(n)?.base.replace(/[ _.-]+$/, '') || n;
 function reunirDialogue(d) {
+  if (trBloque(d)) return;
   const L = P.documents.filter(x => x !== d && joignable(x)).sort((a, b) => collator.compare(a.name, b.name)), s = nomSuite(d.name);
   if (!joignable(d) || !L.length) { toast(joignable(d) ? 'Il faut au moins deux sources de texte dans le projet' : 'Un PDF ne peut pas être réuni avec une autre source'); return; }
   const pre = s && L.find(x => { const y = nomSuite(x.name); return y && norm(y.base) === norm(s.base) && y.rang === s.rang + 1; });

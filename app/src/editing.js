@@ -150,6 +150,7 @@ function afterTextEdit(d) {
   if (FIND.open) findRun(false);
 }
 function editParagraph(d, i) {
+  if (trBloque(d)) return;
   const p = paras(d)[i]; if (!p) return;
   const last = i === paras(d).length - 1;
   openModal(`Modifier le paragraphe ${i + 1}`, `${d.edited ? '' : EDIT_WARN}
@@ -169,6 +170,7 @@ function editParagraph(d, i) {
   }, null, true);
 }
 function editWholeText(d) {
+  if (trBloque(d)) return;
   openModal(`Modifier le texte — ${d.name}`, `${EDIT_WARN}
     <textarea id="edAll" class="edtext big" spellcheck="true" lang="fr">${esc(d.text)}</textarea>
     <p class="muted small">Une ligne = un paragraphe. Pour une correction ponctuelle, préférez le clic droit sur le paragraphe concerné.</p>

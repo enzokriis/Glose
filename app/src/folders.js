@@ -14,11 +14,11 @@ function srcModeHtml() {
 // dans un groupe « Entretien », « Entretien — député B » s'affiche « député B » : le groupe le dit déjà
 function shortDocName(name, grp) { if (!grp) return name; const m = new RegExp('^' + grp.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*[—–:-]\\s+', 'i').exec(name); if (!m || name.length <= m[0].length) return name; const r = name.slice(m[0].length); return r[0].toLocaleUpperCase('fr') + r.slice(1); }
 function ditemHtml(d, refCount, depth = 0, folderId = '', grp = '') {
-  return `<div class="ditem${d.id === UI.docId ? ' on' : ''}${d.status === 'done' ? ' isdone' : ''}" data-doc="${d.id}"${folderId ? ` data-infolder="${folderId}"` : ''} draggable="true" title="${esc(d.path || d.name)}" style="padding-left:${14 + depth * 14}px">
+  return `<div class="ditem${d.id === UI.docId ? ' on' : ''}${d.status === 'done' ? ' isdone' : ''}${d.tr ? ' trenc' + (/erreur|perdue/.test(trPhase(d)) ? ' trko' : '') : ''}" data-doc="${d.id}"${folderId ? ` data-infolder="${folderId}"` : ''} draggable="true" title="${esc(d.path || d.name)}" style="padding-left:${14 + depth * 14}px">
     ${statusHtml(d)}<span class="kind ${d.kind}">${d.kind}</span><span class="dn">${esc(shortDocName(d.name, grp))}</span>
     ${d.media ? '<span class="ico i-media" title="Média associé">♪</span>' : ''}${d.privacy !== 'normal' ? `<span class="ico ${d.privacy === 'pseudo' ? 'i-pseudo' : 'i-noncit'}" title="${d.privacy === 'pseudo' ? 'Pseudonymisée' : 'Non citable'}">⊘</span>` : ''}${d.aiExclude && P.settings.ai ? '<span class="ico i-noai" title="Exclue de Claude">✳̸</span>' : ''}
     ${changedDocs.has(d.id) ? '<span class="dot-warn" title="Source modifiée depuis l’import">●</span>' : ''}
-    <span class="cnt">${refCount.get(d.id) || ''}</span></div>`;
+    ${d.tr ? trCntHtml(d) : `<span class="cnt">${refCount.get(d.id) || ''}</span>`}</div>`;
 }
 function foldersHtml(docs, refCount) {
   const vis = new Set(docs.map(d => d.id)); const coll = UI.foldColl || (UI.foldColl = new Set());

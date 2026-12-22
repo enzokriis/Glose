@@ -3,7 +3,8 @@
    Règles dans design/REGLES-INTERFACE.md. Six gestes, tous coupés quand les animations le sont
    (motionOK) : un menu naît du point cliqué, la pastille d'un sélecteur glisse vers son nouvel onglet,
    un bouton « Copier » dit « Copiée » sur place, un bouton qui lance un travail long devient sa
-   propre barre de progression (et ne peut plus être cliqué deux fois), une liste redessinée fait glisser ses
+   propre barre de progression (et ne peut plus être cliqué deux fois), toute barre de progression avance
+   lentement puis vite (sans jamais reculer ni mentir sur la fin), une liste redessinée fait glisser ses
    lignes au lieu de sauter, une section repliable se déplie en hauteur. Le texte des sources ne bouge jamais. */
 
 const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -140,11 +141,39 @@ function btnProgress(btn, label) {
   if ('disabled' in btn) btn.disabled = true;
   const txt = t => { btn.innerHTML = `<span class="progt">${esc(t)}</span>`; };
   if (label) txt(label);
+  let vu = 0;
   return {
-    set(frac, t) { btn.style.setProperty('--p', clampN(frac, 0, 1)); if (t) txt(t); },
+    // remplissage à la courbe commune des barres (4 bis) : lent au début, rapide à la fin, jamais en arrière
+    set(frac, t) { vu = Math.max(vu, progPercu(frac)); btn.style.setProperty('--p', vu); if (t) txt(t); },
     done() { if (!btn.isConnected) return; btn.classList.remove('prog'); btn.removeAttribute('aria-busy'); btn.style.removeProperty('--p'); btn.style.minWidth = ''; btn.innerHTML = orig; if ('disabled' in btn) btn.disabled = false; }
   };
 }
+
+/* ---------- 4 bis. les barres de progression paraissent plus rapides (règle d'Enzo, 21 décembre 2026) ----------
+   Une barre qui avance doucement au début puis accélère vers la fin paraît plus courte qu'une barre régulière,
+   pour la même durée réelle : on juge une attente surtout à sa fin (Harrison et al., « Rethinking the progress
+   bar », 2007). Toutes les barres de chargement de Glose passent par ici (import, copie du projet, modèle et analyse
+   de l'assistance, téléchargement d'une version complète). Garanties :
+   - courbe commune progPercu : pente 0,4 au départ (la barre n'a jamais l'air figée), 1,6 à l'arrivée ;
+     au milieu du travail réel, la barre est aux 35 % ;
+   - 100 % seulement quand le travail est réellement fini (plafond à 99 % avant) ;
+   - la barre ne recule jamais (mémoire par tâche : progAff garde le maximum affiché) ;
+   - seule la longueur dessinée change : les chiffres (fichiers, Mo, %, paragraphes) et aria-valuenow restent vrais.
+   Mouvement réduit : la barre glisse quand même (choix d'Enzo : toujours fluide ; mouvement petit, linéaire, sur place).
+   Ne s'applique pas à ce qui n'est pas une attente : position de lecture audio, avancée d'un test d'accord. */
+const PERCU_W = .6;
+const progPercu = f => { f = clampN(+f || 0, 0, 1); return f >= 1 ? 1 : Math.min(.99, (1 - PERCU_W) * f + PERCU_W * f * f); };
+const PROG_VU = new Map();
+// fraction affichée pour la tâche « cle » (sans clé : la courbe seule, sans mémoire)
+function progAff(cle, f) {
+  const v = progPercu(f); if (cle == null) return v;
+  const w = Math.max(PROG_VU.get(cle) || 0, v); PROG_VU.set(cle, w); return w;
+}
+const progOubli = cle => PROG_VU.delete(cle);   // nouvelle tâche sous la même clé : repartir de zéro
+const progPc = (cle, f) => (100 * progAff(cle, f)).toFixed(1) + '%';
+function progBar(fill, f, cle) { if (fill) fill.style.width = progPc(cle, f); }
+// laisser voir la barre finir (le moment qu'on retient) avant de fermer sa fenêtre
+const progFin = () => new Promise(r => setTimeout(r, 260));
 
 /* ---------- 5. rien ne saute : les listes se réarrangent en glissant (FLIP) ----------
    Règle (design/REGLES-INTERFACE.md, « Rien ne saute ») : quand une liste est redessinée (sous-codes dépliés,

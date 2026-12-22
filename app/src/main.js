@@ -202,16 +202,18 @@ async function importDialog() {
   const deja = new Set([...have].map(p => p.replace(/\.[^.]+$/, '')));
   const fresh = found.filter(f => !have.has(f.path) && !(/\.json$/i.test(f.path) && deja.has(f.path.slice(0, -5))));
   // entretiens en plusieurs fichiers : groupes proposés d'après les noms, que l'on peut défaire ou compléter
+  const sons = FS.mode === 'fs' && trDispo() ? await trScan().catch(e => (console.warn(e), [])) : [];
   let G = groupesSuite(fresh.map(f => dupOf(f, fresh) || /\.pdf$/i.test(f.path) ? '' : f.path));
   openModal('Importer des sources', `
     ${FS.mode === 'fs' ? `<h4>Dans le dossier du projet</h4>
       ${fresh.length ? `<p class="muted"><button class="lnk txt" id="iall">tout cocher</button> / <button class="lnk txt" id="inone">rien</button></p>
       <div class="ilist" id="ifl"></div><p class="muted small" id="ifg" hidden>Les fichiers dont le nom se suit forment un seul entretien. Glissez un fichier sur un autre pour les réunir.</p>
       <button class="btn primary" id="idoit">Importer la sélection</button>` : `<p class="muted">Toutes les sources du dossier sont déjà importées${found.length ? '' : ' (aucun fichier .docx, .pdf, .md, .txt, .srt, .vtt ou .json de Whisper trouvé)'}.</p>`}
+      ${sons.length ? `<div class="trimp"><span>${sons.length > 1 ? `${sons.length} enregistrements sans transcription dans le dossier` : `« ${esc(sons[0].nom)} » n’a pas de transcription`}</span><button class="btn" id="itr">Transcrire…</button></div>` : ''}
       <h4>D’ailleurs</h4>` : ''}
     <p class="muted">Fichiers situés hors du dossier du projet (par exemple des notes d’un coffre Obsidian) : ils sont copiés dans le projet${FS.mode === 'fs' ? ' et ne seront pas suivis s’ils changent' : ''}.</p>
-    <label class="btn">Choisir des fichiers…<input type="file" id="ifiles" multiple accept=".docx,.pdf,.md,.txt,.srt,.vtt,.json,.tsv" hidden></label>
-    <p class="muted small">Word (.docx, mise en forme et notes conservées), PDF (.pdf${NATIVE ? ', les PDF scannés sont lus par reconnaissance de caractères' : ''}), Markdown (.md), texte (.txt). Un entretien en plusieurs fichiers (07a, 07b) devient une seule source. Transcriptions Whisper (Huma-Num ShareDocs ou autre) : <b>préférez le .json</b>, qui garde aussi la confiance de Whisper et permet à Glose de signaler les passages à réécouter ; .srt, .vtt, .tsv et .txt conviennent. L’enregistrement de même nom placé à côté est associé automatiquement. Projet NVivo/ATLAS.ti/MAXQDA : <button class="lnk txt" data-act="importQdpx">importer un fichier REFI-QDA (.qdpx)</button>.</p>
+    <label class="btn">Choisir des fichiers…<input type="file" id="ifiles" multiple accept=".docx,.pdf,.md,.txt,.srt,.vtt,.json,.tsv${trDispo() ? ',' + AUDIO_EXT.map(x => '.' + x).join() : ''}" hidden></label>
+    <p class="muted small">Word (.docx, mise en forme et notes conservées), PDF (.pdf${NATIVE ? ', les PDF scannés sont lus par reconnaissance de caractères' : ''}), Markdown (.md), texte (.txt). Un entretien en plusieurs fichiers (07a, 07b) devient une seule source. Transcriptions Whisper (Huma-Num ShareDocs ou autre) : <b>préférez le .json</b>, qui garde aussi la confiance de Whisper et permet à Glose de signaler les passages à réécouter ; .srt, .vtt, .tsv et .txt conviennent. L’enregistrement de même nom placé à côté est associé automatiquement.${trDispo() ? ' Un enregistrement seul (.mp3, .m4a, .wav…) est transcrit sur ' + THIS_PC + '.' : ''} Projet NVivo/ATLAS.ti/MAXQDA : <button class="lnk txt" data-act="importQdpx">importer un fichier REFI-QDA (.qdpx)</button>.</p>
     <div id="iprog" class="muted"></div>`, m => {
     const run = async (items, btn, groupes) => {
       if (m._importing) return; if (!items.length) { toast('Cochez au moins une source à importer'); return; } m._importing = true;
@@ -228,7 +230,7 @@ async function importDialog() {
         const L = g.map(k => faits.get(items[k])).filter(Boolean); if (L.length < 2 || !L.every(joignable)) continue; pr.textContent = 'Mise bout à bout…';
         const nom = nomEntretien(L[0].name); try { for (const b of L.slice(1)) { await joindre(L[0], b, { muet: true }); ok--; } L[0].name = nom; last = L[0]; } catch (e) { console.error(e); toast(`${nom} : les parties n’ont pas pu être réunies (${e.message})`, 'err', 6000); }
       }
-      bp.set(1); touch(); closeModal(); if (last) { UI.docId = last.id; UI.insp = { type: 'doc', id: last.id }; UI.view = 'code'; }
+      bp.set(1); touch(); await progFin(); closeModal(); if (last) { UI.docId = last.id; UI.insp = { type: 'doc', id: last.id }; UI.view = 'code'; }
       renderAll(); toast(`${pl(ok, 'source(s) importée(s)')}`);
     };
     if ($('#iall', m)) { $('#iall', m).onclick = () => $$('[data-fi]', m).forEach(c => { c.checked = true; coche.add(+c.dataset.fi); }); $('#inone', m).onclick = () => $$('[data-fi]', m).forEach(c => { c.checked = false; coche.delete(+c.dataset.fi); }); }
@@ -254,12 +256,14 @@ async function importDialog() {
           G = G.map(g => g.filter(i => i !== p)); let g = G.find(x => x.includes(k)); if (!g) G.push(g = [k]); g.push(p); g.sort((a, b) => collator.compare(fresh[a].path, fresh[b].path)); G = G.filter(x => x.length > 1); coche.add(p).add(k); dessine();
         };
       } }
+    if ($('#itr', m)) $('#itr', m).onclick = () => trDialogue(sons);
     if ($('#idoit', m)) $('#idoit', m).onclick = () => { const L = $$('[data-fi]:checked', m).map(c => +c.dataset.fi).sort((a, b) => a - b); run(L.map(i => { const f = fresh[i]; return { name: f.path, path: f.path, get: () => f.handle.getFile() }; }), $('#idoit', m), G.map(g => g.map(i => L.indexOf(i)).filter(k => k >= 0))); };
-    $('#ifiles', m).onchange = async e => {
-      const fs = [...e.target.files], btn = e.target.closest('label'); let g = groupesSuite(fs.map(f => /\.pdf$/i.test(f.name) ? '' : f.name));
+    const choisis = async (fs, btn) => {
+      let g = groupesSuite(fs.map(f => /\.pdf$/i.test(f.name) ? '' : f.name));
       if (g.length) { const r = await askChoice('Un seul entretien ?', g.map(x => x.map(i => `« ${fs[i].name} »`).join(' puis ')).join(' ; ') + ' : ces fichiers se suivent.', ['Mettre bout à bout', 'Garder séparés']); if (r == null) return; if (r !== 0) g = []; }
-      run(fs.map(f => ({ name: f.name, path: null, get: async () => f })), btn, g);
+      await run(fs.map(f => ({ name: f.name, path: null, get: async () => f })), btn, g);
     };
+    $('#ifiles', m).onchange = e => { const fs = [...e.target.files], btn = e.target.closest('label'); return fs.some(f => trEstSon(f.name)) ? trRecevoir(fs, L => choisis(L, btn)) : choisis(fs, btn); };
   });
 }
 
@@ -297,7 +301,7 @@ async function showBackups(fromBroken) {
   });
 }
 function showSettings(tab) {
-  const tabs = ST_TABS.filter(([k]) => P || !['claude', 'projet'].includes(k));
+  const tabs = ST_TABS.filter(([k]) => (P || !['claude', 'projet'].includes(k)) && (k !== 'transcription' || trPont));
   let k = typeof tab === 'string' ? tab : (localStorage.getItem('glose:stTab') || 'general'); if (!tabs.some(t => t[0] === k)) k = 'general';
   openModal('Réglages', `<div class="stwrap"><nav class="stnav" role="tablist" aria-label="Rubriques">${tabs.map(([key, l]) => `<button role="tab" data-st="${key}">${stIco(key)}<span>${l}</span></button>`).join('')}</nav><div class="stpane" role="tabpanel"></div></div>`, m => {
     $('.mbox', m).classList.add('settings');
@@ -387,7 +391,9 @@ NATIVE?.onMenu(async (cmd, arg) => {
 });
 NATIVE?.onCloseRequest(async () => {
   let ok = true;
-  try { if (P && FS.mode !== 'demo') ok = await save(true); await releaseFolderLock(); await aiShutdown(); } catch { ok = false; }
+  // un enregistrement automatique peut être en cours : save() répondrait « non » tout de suite, et Glose annoncerait un échec qui n'en est pas un.
+  // On attend sa fin ; s'il dure plus de 8 s, la coquille le dit (« L'enregistrement ne répond pas ») et laisse le choix.
+  try { while (SAVE.saving) await new Promise(r => setTimeout(r, 50)); if (P && FS.mode !== 'demo') ok = await save(true); await releaseFolderLock(); await aiShutdown(); } catch { ok = false; }
   NATIVE.closeReply(ok);
 });
 

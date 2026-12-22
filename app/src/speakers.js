@@ -1,6 +1,7 @@
 /* Glose — © Enzo Jadot. Logiciel libre sous licence CeCILL v2.1 (voir LICENCE à la racine du dépôt). */
 /* ---------- attribution des tours de parole (transcriptions Whisper) ---------- */
 function assignSpeakers(d, startAt = 0) {
+  if (trBloque(d)) return;
   const ps = paras(d); const known = new Set(Object.keys(d.speakers || {}));
   const labels = Object.keys(d.speakers || {}).length ? Object.entries(d.speakers).map(([l, s]) => ({ from: l, name: l, role: s.role || '' }))
     : [{ from: null, name: 'Enquêteur', role: 'enqueteur' }, { from: null, name: 'Enquêté', role: 'enquete' }];
@@ -52,7 +53,7 @@ function assignSpeakers(d, startAt = 0) {
       d.noSpeakers = false; d.speakers = detectSpeakers(d, map);
       for (const l of labels) if (d.speakers[l.name]) d.speakers[l.name].role = l.role;
       if (n) { d.edited = { n: (d.edited?.n || 0) + 1, last: Date.now() }; log(`Tours de parole attribués dans « ${d.name} » : ${pl(n, 'paragraphe(s)')} (${labels.map(l => l.name).join(', ')})`); }
-      touch(); closeModal(); if (UI.view === 'code') rerenderViewerKeep(); renderInspector(); toast(n ? `${pl(n, 'tour(s)')} de parole mis à jour` : 'Aucun changement');
+      if (d.rolesDevines) trRolesVus(d); touch(); closeModal(); if (UI.view === 'code') rerenderViewerKeep(); renderInspector(); toast(n ? `${pl(n, 'tour(s)')} de parole mis à jour` : 'Aucun changement');
     };
     select(cur); list.focus({ preventScroll: true });
   }, null, true);
