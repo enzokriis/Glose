@@ -224,7 +224,7 @@ async function importDialog() {
         pr.textContent = `Lecture de ${it.name}… (${++n}/${items.length})`; bp.set((n - 1) / items.length, `Import… ${n}/${items.length}`);
         try { last = await importFile(await it.get(), it.path, msg => pr.textContent = `${it.name} — ${msg}`); ok++; } catch (e) { toast(`${it.name} : ${e.message}`, 'err', 6000); }
       }
-      bp.set(1); touch(); closeModal(); if (last) { UI.docId = last.id; UI.insp = { type: 'doc', id: last.id }; UI.view = 'code'; }
+      bp.set(1); touch(); await progFin(); closeModal(); if (last) { UI.docId = last.id; UI.insp = { type: 'doc', id: last.id }; UI.view = 'code'; }
       renderAll(); toast(`${pl(ok, 'source(s) importée(s)')}`);
     };
     if ($('#iall', m)) { $('#iall', m).onclick = () => $$('[data-fi]', m).forEach(c => c.checked = true); $('#inone', m).onclick = () => $$('[data-fi]', m).forEach(c => c.checked = false); }
