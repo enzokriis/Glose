@@ -1,0 +1,131 @@
+name: Transcription locale
+# Construit le moteur de transcription (whisper.cpp) pour Mac et Windows, l'essaie dans Glose avec les vrais modèles et une voix de synthèse,
+# puis, seulement à la demande, publie les fichiers que Glose télécharge (version GitHub à part, « transcription-N », jamais marquée « dernière »).
+on:
+  pull_request:
+    paths: ['desktop/transcription/**', 'scripts/transcription-fiche.mjs', 'e2e/transcription-vraie.js', '.github/workflows/transcription.yml']
+  workflow_dispatch:
+    inputs:
+      etiquette: { description: 'Étiquette de la version', default: transcription-1 }
+      publier: { description: 'Publier les fichiers', type: boolean, default: false }
+permissions:
+  contents: read
+concurrency:
+  group: transcription-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  WHISPER: v1.8.5
+  HF: https://huggingface.co/ggerganov/whisper.cpp/resolve/main
+defaults:
+  run: { shell: bash }
+jobs:
+  moteur:
+    name: Moteur ${{ matrix.plat }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Mac : Metal compris dans le fichier ; jeu d'instructions du M1, pas celui de la machine qui construit
+          - { os: macos-latest, plat: darwin-arm64, options: '-DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 -DCMAKE_OSX_ARCHITECTURES=arm64 -DGGML_METAL=ON -DGGML_METAL_EMBED_LIBRARY=ON -DGGML_CPU_ARM_ARCH=armv8.4-a+dotprod+fp16' }
+          # Windows : rien d'autre à installer (bibliothèques Visual C++ dans le fichier, pas d'OpenMP) ; processeurs de 2013 et suivants
+          - { os: windows-latest, plat: win32-x64, options: '-DCMAKE_POLICY_DEFAULT_CMP0091=NEW -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON' }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - run: git clone --depth 1 --branch $WHISPER https://github.com/ggml-org/whisper.cpp w
+      - name: Construire
+        run: |
+          cmake -S w -B b -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_SERVER=OFF ${{ matrix.options }}
+          cmake --build b --config Release --target whisper-cli -j 4
+          mkdir sortie && find b/bin -name 'whisper-cli*' -type f \( -name '*.exe' -o ! -name '*.*' \) -exec cp {} sortie/ \;
+          ls -l sortie && test -n "$(ls sortie)"
+      - name: Le fichier se suffit à lui-même (Mac)
+        if: runner.os == 'macOS'
+        run: |
+          strip -x sortie/whisper-cli && codesign --force -s - sortie/whisper-cli && codesign -v sortie/whisper-cli
+          otool -L sortie/whisper-cli; ! otool -L sortie/whisper-cli | tail -n +2 | grep -vE '^\s+(/usr/lib|/System)/'
+          sortie/whisper-cli --help > /dev/null
+      - name: Le fichier se suffit à lui-même (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          D="$(ls -d "/c/Program Files"*/"Microsoft Visual Studio"/*/*/VC/Tools/MSVC/*/bin/Hostx64/x64/dumpbin.exe | tail -1)"
+          MSYS_NO_PATHCONV=1 "$D" /dependents sortie/whisper-cli.exe | tee dep.txt; ! grep -iE 'vcruntime|msvcp|vcomp|ggml|whisper\.dll' dep.txt
+          sortie/whisper-cli.exe --help > /dev/null
+      - uses: actions/upload-artifact@v4
+        with: { name: 'moteur-${{ matrix.plat }}', path: sortie }
+  voix-de-synthese:
+    # un entretien inventé, dit par une voix de synthèse du Mac : aucun son réel dans le dépôt
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          say -v '?' | grep fr_FR; V=$(say -v '?' | grep fr_FR | grep -q '^Thomas ' && echo Thomas || say -v '?' | grep fr_FR | head -1 | sed 's/  *fr_FR.*//')
+          say -v "$V" -r 165 -o p.aiff -f e2e/transcription-vraie.txt && afconvert p.aiff -f m4af -d aac entretien.m4a && ls -l entretien.m4a
+      - uses: actions/upload-artifact@v4
+        with: { name: son, path: entretien.m4a }
+  essai:
+    name: Glose transcrit sur ${{ matrix.plat }} (${{ matrix.modele }})
+    needs: [moteur, voix-de-synthese]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, plat: darwin-arm64, modele: turbo, fichier: ggml-large-v3-turbo-q5_0.bin }
+          - { os: macos-latest, plat: darwin-arm64, modele: large, fichier: ggml-large-v3-q5_0.bin }
+          - { os: windows-latest, plat: win32-x64, modele: turbo, fichier: ggml-large-v3-turbo-q5_0.bin }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: 'moteur-${{ matrix.plat }}', path: 'entree/moteur/${{ matrix.plat }}' }
+      - uses: actions/download-artifact@v4
+        with: { name: son, path: son }
+      - run: mkdir -p entree/${{ matrix.modele }} && curl -fsSL --retry 5 -o entree/${{ matrix.modele }}/modele.bin "$HF/${{ matrix.fichier }}" && node scripts/transcription-fiche.mjs entree sortie && cat sortie/manifeste.json
+      - run: npm ci && npm run build
+        working-directory: app
+      - run: npm ci
+        working-directory: desktop
+      - run: node scripts/prepare-desktop.mjs
+      - run: npm install
+        working-directory: e2e
+        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' }
+      - run: node transcription-vraie.js "$MODELE"
+        working-directory: e2e
+        env: { GLOSE_APP: '${{ github.workspace }}/desktop', GLOSE_TR_SOURCE: '${{ github.workspace }}/sortie', GLOSE_SON: '${{ github.workspace }}/son', MODELE: '${{ matrix.modele }}' }
+  publier:
+    if: github.event_name == 'workflow_dispatch' && inputs.publier
+    needs: essai
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'moteur-*', path: recus }
+      - name: Rassembler
+        run: |
+          mkdir -p entree/moteur entree/large entree/turbo
+          for p in darwin-arm64 win32-x64; do mv "recus/moteur-$p" "entree/moteur/$p"; done
+          curl -fsSL --retry 5 -o entree/large/modele.bin "$HF/ggml-large-v3-q5_0.bin"
+          curl -fsSL --retry 5 -o entree/turbo/modele.bin "$HF/ggml-large-v3-turbo-q5_0.bin"
+          echo "Empreinte à inscrire dans desktop/transcription/modeles.js : $(node scripts/transcription-fiche.mjs entree sortie "$T")" | tee -a "$GITHUB_STEP_SUMMARY"
+        env: { T: '${{ inputs.etiquette }}' }
+      - name: Publier
+        env: { GH_TOKEN: '${{ github.token }}', T: '${{ inputs.etiquette }}' }
+        run: |
+          # une étiquette publiée ne change plus : son empreinte est inscrite dans l'application
+          if gh release view "$T" >/dev/null 2>&1; then echo "La version $T existe déjà : prendre l’étiquette suivante."; exit 1; fi
+          cat > notes.md <<'EOF'
+          Fichiers téléchargés par Glose pour la transcription locale. Ce n’est pas une version de l’application : rien à installer à la main.
+
+          - Modèles Whisper large-v3 et large-v3-turbo (OpenAI), version compacte q5_0 du projet whisper.cpp — licence MIT.
+          - Moteur : whisper.cpp (Georgi Gerganov et contributeurs) — licence MIT.
+
+          Tout le calcul se fait sur l’ordinateur ; aucun son n’est envoyé.
+          EOF
+          sed -i 's/^          //' notes.md
+          gh release create "$T" --prerelease --latest=false --title "Transcription locale de Glose ($T)" --notes-file notes.md sortie/*
