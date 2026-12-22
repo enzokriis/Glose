@@ -138,9 +138,9 @@ def calques_icon_composer(dossier):
     rasteriser(travaux)
     srgb = lambda h: 'srgb:' + ','.join(f'{int(h[i:i+2], 16)/255:.5f}' for i in (1, 3, 5)) + ',1.00000'
     groupe = lambda nom, ombre, sombre=None: {
-        'name': nom, 'layers': [dict({'name': nom, 'image-name': nom + '.png', 'glass': True, 'hidden': False, 'opacity': 1},
+        'name': nom, 'layers': [dict({'name': nom, 'image-name': nom + '.png', 'glass': False, 'hidden': False, 'opacity': 1},
                                      **({'fill-specializations': [{'appearance': 'dark', 'value': {'solid': srgb(sombre)}}]} if sombre else {}))],
-        'shadow': {'kind': ombre, 'opacity': 0.5}, 'specular': True, 'lighting': 'individual',
+        'shadow': {'kind': ombre, 'opacity': 0.5}, 'specular': False, 'lighting': 'individual',
         'translucency': {'enabled': False, 'value': 0.5}}
     doc = {
         'fill-specializations': [
