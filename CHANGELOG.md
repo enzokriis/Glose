@@ -31,6 +31,9 @@ Glose transcrit vos enregistrements sur votre ordinateur. Version complète, à 
 - Dossier de projet dupliqué : la copie de secours et la sauvegarde hors du projet de l’un ne sont plus prises pour celles de l’autre
 - Projet dans iCloud ou un autre dossier synchronisé : ouvrir la liste des sauvegardes ne les retélécharge plus toutes ; un enregistrement resté en ligne est signalé comme tel et se relit une fois arrivé
 - Dépôt de fichiers n’importe où dans la fenêtre ; panneau de droite plus calme, colonnes égales ; étiquettes de marge décollées du bord ; barres de progression
+- Enregistrement : rien ne s’affiche quand tout va bien ; un G rouge apparaît si un enregistrement échoue ou tarde. Les sauvegardes s’ouvrent par le menu du projet
+- Lecteur : il se déplie et se replie d’un seul geste, et quitte la barre des menus du Mac trente secondes après la fin de l’écoute
+- « Arrêter » une transcription : un vrai bouton, et une question qui dit ce que devient le texte
 - Notifications : macOS demande l’autorisation à la première transcription lancée, pas à la fin ; Réglages › Transcription ouvre les réglages du système
 - Paragraphes, attribution des mots, seuils des voix, découpe du son et conseil du modèle se corrigent sans retélécharger Glose
 - Un nom corrigé reste pseudonymisé sous toutes ses orthographes ; les mémos de la marge suivent leur passage quand le texte est modifié

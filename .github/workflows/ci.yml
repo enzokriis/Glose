@@ -266,6 +266,12 @@ jobs:
         timeout-minutes: 6
         run: node e2e66.js
         env: { GLOSE_APP: '${{ github.workspace }}/desktop' }
+      - name: Bout-en-bout (état de l’enregistrement, lecteur qui se déplie, commandes de son rendues au système)
+        if: always()
+        working-directory: e2e
+        timeout-minutes: 6
+        run: node e2e67.js
+        env: { GLOSE_APP: '${{ github.workspace }}/desktop', GLOSE_SHOTS: '${{ runner.temp }}/shots' }
       - name: Tests de bout en bout (assistance locale, vrai modèle)
         if: always()
         working-directory: e2e

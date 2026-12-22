@@ -41,6 +41,7 @@ contextBridge.exposeInMainWorld('gloseNative', {
   setMenuExtras: l => call('setMenuExtras', l),
   setTitle: t => call('setTitle', t),
   setDirty: d => call('setDirty', d),
+  sonRendre: () => call('sonRendre'),
   ocrImage: (png, lang) => call('ocrImage', png, lang),
   manualPath: () => callP('manualPath'),
   trash: p => call('trash', p),

@@ -391,6 +391,9 @@ ipcMain.handle('setMenuExtras', safe(async l => {
   buildMenu();
 }));
 ipcMain.handle('setTitle', safe(async t => { if (win) win.setTitle(t); }));
+// plus rien ne joue : la fenêtre, muette un instant, rend au système ses commandes de son (barre des menus du Mac, écran verrouillé).
+// Chromium les garderait sinon jusqu'à la fermeture. La lecture suivante les reprend ; rien ne change dans la page.
+ipcMain.handle('sonRendre', safe(async () => { const c = win?.webContents; if (!c || c.isAudioMuted()) return; c.setAudioMuted(true); c.setAudioMuted(false); }));
 ipcMain.handle('setDirty', safe(async d => { dirty = d; if (win && isMac) win.setDocumentEdited(!!d); }));
 ipcMain.handle('manualPath', safe(async () => UI?.manual || path.join(__dirname, 'app', 'mode-emploi.pdf')));
 /* v3.1 : corbeille, presse-papiers riche, dossier d'échange avec Claude Desktop */

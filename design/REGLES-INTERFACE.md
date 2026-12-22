@@ -20,8 +20,9 @@ Glose se fond dans macOS : la page occupe la fenêtre, les colonnes flottent des
   `--pan` ce qui flotte, `--pan-haut` ce qui passe au-dessus.
 - Le défilement reste à 60 images par seconde : lire toutes les mesures avant d'écrire, ne rien redessiner pendant le défilement.
 - Les deux colonnes commencent **à la même hauteur** ; les outils se posent en haut de celle de droite.
-- **État de l'enregistrement : le petit G de Glose, seul**, vert, jaune ou rouge, sans texte à côté. Les mots sont au survol et pour
-  les lecteurs d'écran ; un échec a en plus un disque pâle et une notification.
+- **État de l'enregistrement : rien quand tout va bien** (Enzo, 22 décembre 2026). Le petit G de Glose apparaît, rouge sur un disque pâle,
+  seulement si l'enregistrement a échoué ou n'est pas fait au bout de 10 s. Les mots sont au survol et pour les lecteurs d'écran ;
+  un échec a en plus une notification. Les sauvegardes s'ouvrent par le menu du projet ou les Réglages.
 - À partir de 1200 px, la fenêtre de codage s'ouvre dans la marge, à la hauteur du passage : elle ne cache pas le texte.
 - Un choix se lit au relief et à l'encre ; dans un sélecteur à icônes, le rouge reste à l'icône.
 - **Pied d'une fenêtre** : les commandes annexes à gauche ; à droite, « Annuler » puis l'action principale (`.btnrow`, automatique).
@@ -87,6 +88,7 @@ visible sans défiler. Règle complète : `design/annonce/LISEZ-MOI.md`.
   - **la transcription passe d'un état à l'autre sans coupure** (Enzo, 22 décembre 2026, `trGlisse`) : la ligne rouge monte du centre à sa place
     sous le titre, le gris arrive en décalé puis glisse, le texte nouveau s'encre sur place (opacité seule, seule exception à « pas le texte des
     sources »), la ligne se remplit puis s'efface à la fin. Entre deux passages, rien ne tourne ;
+  - **le lecteur s'étire de la pastille à la barre** et s'y replie (`mbPlier`, 320 ms) : une seule boîte, le bouton rouge voyage avec elle ;
   - **un menu naît du point cliqué** (`transform-origin` au point du clic ; la fenêtre de codage grandit
     depuis la sélection) ;
   - **la pastille d'un sélecteur glisse** vers le nouveau choix, et **tous les sélecteurs à pastille glissent

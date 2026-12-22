@@ -43,12 +43,8 @@ const dlgOk = async win => { await win.waitForSelector('#dlg [data-dok], #dlg [d
   assert(scan && scan.ocr && /censure|Cachin|président/i.test(await win.evaluate(() => P.documents.find(d => d.name.includes('scannées')).text)), 'OCR du PDF scanné : texte reconnu');
   assert(fs.existsSync(PROJ + '/projet-glose.json'), 'fichier projet écrit sur le disque');
   assert(fs.existsSync(PROJ + '/.glose-verrou.json'), 'verrou de dossier présent pendant le travail');
-  // barre du haut : l'indicateur d'enregistrement ne doit jamais être coupé net (« Enregistré · 00:0 »)
-  for (const w of [1380, 1440]) {
-    await win.setViewportSize({ width: w, height: 900 }).catch(() => { }); await win.waitForTimeout(150);
-    const st = await win.evaluate(() => { setStatus('Enregistré · 00:05', 'ok'); const s = $('#status'); return { cw: s.clientWidth, sw: s.scrollWidth, iw: innerWidth }; });
-    assert(st.sw <= st.cw, `indicateur « Enregistré · heure » entier à ${st.iw} px de large (${st.cw}/${st.sw})`);
-  }
+  // barre du haut : rien ne s'affiche quand l'enregistrement est à jour (e2e67 pour les autres états)
+  assert(await win.evaluate(() => { setStatus('Enregistré · 00:05', 'ok'); return !$('#status').offsetWidth; }), 'enregistrement à jour : aucun indicateur affiché');
   await win.setViewportSize({ width: 1440, height: 900 }).catch(() => { });
   assert(fs.readdirSync(PROJ + '/sauvegardes-glose').length >= 1, 'sauvegarde horodatée créée');
   // codage clavier : favoris et R
@@ -79,7 +75,7 @@ const dlgOk = async win => { await win.waitForSelector('#dlg [data-dok], #dlg [d
   const taille = await win.evaluate(() => ({ width: innerWidth, height: innerHeight }));
   await win.setViewportSize({ width: 1000, height: 700 }); await win.waitForFunction(() => innerWidth <= 1000, null, { timeout: 5000 }).catch(() => { });
   const barre = await win.evaluate(() => { const st = $('#status'), h = st.innerHTML, c = st.className, a = $('#aiBtn'), ah = a?.innerHTML, ad = a?.style.display; if (a) { a.style.display = ''; a.innerHTML = '<span class="aidot"></span>Claude <b>12</b>'; }
-    const o = ['Enregistré · 13:30', 'Modifications…', 'Non enregistré — cliquer ici'].map(t => { setStatus(t); return Math.round($('#nav').getBoundingClientRect().left - $('.navbtns').getBoundingClientRect().right); }); const fin = innerWidth - $('.hright').lastElementChild.getBoundingClientRect().right;
+    const o = ['Enregistré · 13:30', 'Modifications…', 'Non enregistré — cliquer ici'].map(t => { setStatus(t, 'err'); return Math.round($('#nav').getBoundingClientRect().left - $('.navbtns').getBoundingClientRect().right); }); const fin = innerWidth - $('.hright').lastElementChild.getBoundingClientRect().right;
     const nom = ['code', 'search', 'ana', 'cases', 'method', 'export'].map(v => { setView(v); return Math.round($('#pname').getBoundingClientRect().width); }); setView('code');
     st.innerHTML = h; st.className = c; if (a) { a.innerHTML = ah; a.style.display = ad; } return { l: innerWidth, o, fin, nom }; });
   assert(barre.l <= 1000 && barre.o.every(x => x >= 16) && barre.fin >= 0, 'fenêtre étroite : au moins 16 px entre les flèches et les onglets ' + JSON.stringify(barre));

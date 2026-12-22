@@ -123,7 +123,7 @@ function trAccueil() {
   if (!trPont || ['inconnu', 'indisponible'].includes(E.phase) || !(veut && !trInstalle(veut) || dl || trPonctCours || rien && !localStorage.getItem('glose:trPlusTard'))) { z.innerHTML = ''; return; }
   if (dl && $('.trbar i', z)) { $('.trbar i', z).style.width = progPc('trmodele', E.total ? E.recu / E.total : 0); $('.trbar', z).setAttribute('aria-valuenow', E.total ? Math.round(100 * E.recu / E.total) : 0); $('p', z).textContent = trAccueilDit(E); return; }
   const m = trConseil()?.modele || 'large';
-  z.innerHTML = dl ? `<div class="tracc" role="group" aria-label="Transcription"><div class="trbar" role="progressbar" aria-label="Téléchargement du modèle" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i style="width:${progPc('trmodele', E.total ? E.recu / E.total : 0)}"></i></div><p>${esc(trAccueilDit(E))}</p><button class="btn ghost" data-tracc="stop">Arrêter</button></div>`
+  z.innerHTML = dl ? `<div class="tracc" role="group" aria-label="Transcription"><div class="trbar" role="progressbar" aria-label="Téléchargement du modèle" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i style="width:${progPc('trmodele', E.total ? E.recu / E.total : 0)}"></i></div><p>${esc(trAccueilDit(E))}</p><button class="btn" data-tracc="stop">Arrêter</button></div>`
     : trPonctCours ? `<div class="tracc"><p>La ponctuation se termine de télécharger.</p></div>`
     : `<div class="tracc" role="group" aria-label="Transcription"><p><b>Transcrire vos enregistrements sur ${THIS_PC}</b>${E.phase === 'erreur' ? esc(E.message || 'Le téléchargement s’est interrompu.') : `Rien n’est envoyé. Il faut télécharger ${trMo((E.modeles?.[m]?.octets || 0) + trPonct())} une seule fois, pendant que vous travaillez.`}</p>
       <div class="srow"><button class="btn" data-tracc="oui">${E.phase === 'erreur' ? 'Reprendre' : 'Télécharger'}</button><button class="btn ghost" data-tracc="non">Plus tard</button></div></div>`;
@@ -138,7 +138,7 @@ document.addEventListener('click', e => {
 /* bas du texte : avancement et commandes */
 const TR_FATAL = new Set(['son-illisible', 'son-vide', 'son-introuvable']);
 function trBoutons(d) {
-  const p = trPhase(d), b = (a, l, c = '') => `<button class="btn${c}" data-tr="${a}">${l}</button>`, stop = b('arreter', 'Arrêter…', ' ghost');
+  const p = trPhase(d), b = (a, l, c = '') => `<button class="btn${c}" data-tr="${a}">${l}</button>`, stop = b('arreter', 'Arrêter…');
   if (p === 'modele') return b('modele-stop', 'Arrêter le téléchargement');
   if (p === 'modele-erreur') return b('modele', 'Reprendre le téléchargement', ' primary') + stop;
   if (p === 'modele-absent') return b('modele', 'Télécharger le modèle', ' primary') + stop;
@@ -417,8 +417,8 @@ const trPonct = () => typeof NATIVE !== 'undefined' && NATIVE?.ponct && ['absent
 async function trModele(m) { progOubli('trmodele'); localStorage.setItem('glose:trVeut', m); try { await trPont.installer(m); } catch (e) { toast('Le modèle n’a pas pu être téléchargé : ' + trMsg(e), 'err'); } }
 async function trArreter(d) {
   const t = trTache(d), n = P.refs.filter(r => r.docId === d.id).length, fait = d.tr.garde ? 0 : t?.fait || (d.temps?.length ? d.temps[d.temps.length - 1][1] : 0);
-  const garder = d.text ? 'Garder le texte obtenu' : null, retirer = 'Retirer la source';
-  const r = await askChoice(!d.text && TR_FATAL.has(t?.code) ? 'Retirer cette source ?' : 'Arrêter la transcription ?', d.text ? `« ${d.name} » contient déjà ${pl(words(d.text), 'mot(s)')}${n ? ` et ${pl(n, 'codage(s)')}` : ''}. Le passage manquant sera signalé dans le texte.` : `« ${d.name} » n’a pas encore de texte. Vos enregistrements d’origine ne sont pas touchés.`, [garder, retirer].filter(Boolean));
+  const r = d.text ? await askChoice('Arrêter la transcription ?', `« ${d.name} » contient déjà ${pl(words(d.text), 'mot(s)')}${n ? ` et ${pl(n, 'codage(s)')}` : ''}. Si vous gardez le texte, le passage manquant y sera signalé. Si vous retirez la source, ce texte${n ? ' et ces codages disparaissent' : ' disparaît'} du projet. Votre enregistrement d’origine n’est pas touché.`, ['Garder le texte obtenu', 'Retirer la source'])
+    : await askConfirm(TR_FATAL.has(t?.code) ? 'Retirer cette source ?' : 'Arrêter la transcription ?', `« ${d.name} » n’a pas encore de texte : la source sera retirée du projet. Votre enregistrement d’origine n’est pas touché.`, { ok: 'Retirer la source', danger: true }) ? 1 : null;
   if (r == null || !d.tr) return; const id = d.tr.id, projet = P;
   if (d.text && r === 0) {
     if (trPont && t && !d.tr.garde) {
@@ -580,7 +580,7 @@ function trReglages() {
   const T = [...TR.taches.values()].filter(t => !t.plage && t.phase !== 'fini');
   return `<div class="sbanner"><div><b>Les entretiens ne quittent pas votre ordinateur.</b><span>Le modèle se télécharge une fois. Ensuite, la transcription se fait ici, même sans connexion.</span></div></div>` +
     stGroup('Modèles', 'pc', Object.entries(L).filter(([k]) => E.modeles?.[k]).map(([k, [t, x]]) => stRow(t, `${x} ${trMo(E.modeles[k].octets)}.${trConseil()?.modele === k ? ` <b>Conseillé pour ${THIS_PC}.</b> ${esc(trConseil().raison || '')}` : ''}`, E.modeles[k].installe ? `<button class="btn sm danger" data-trm="sup:${k}">Supprimer</button>` : `<button class="btn sm" data-trm="ins:${k}"${dl ? ' disabled' : ''}>Télécharger</button>`)).join('') +
-      (dl ? `<div class="srow sstate"><div class="stx"><b>Téléchargement</b><span id="trRt">${trMo(E.recu)} sur ${trMo(E.total)}</span></div><div class="sct"><div class="stbar" role="progressbar" aria-label="Téléchargement du modèle" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${E.total ? Math.round(100 * E.recu / E.total) : 0}"><i id="trRb" style="width:${progPc('trmodele', E.total ? E.recu / E.total : 0)}"></i></div><button class="btn sm ghost" data-trm="stop">Arrêter</button></div></div>` : E.phase === 'erreur' ? stRow('Téléchargement interrompu', esc(E.message || ''), '') : '')) +
+      (dl ? `<div class="srow sstate"><div class="stx"><b>Téléchargement</b><span id="trRt">${trMo(E.recu)} sur ${trMo(E.total)}</span></div><div class="sct"><div class="stbar" role="progressbar" aria-label="Téléchargement du modèle" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${E.total ? Math.round(100 * E.recu / E.total) : 0}"><i id="trRb" style="width:${progPc('trmodele', E.total ? E.recu / E.total : 0)}"></i></div><button class="btn sm" data-trm="stop">Arrêter</button></div></div>` : E.phase === 'erreur' ? stRow('Téléchargement interrompu', esc(E.message || ''), '') : '')) +
     (T.length ? stGroup('File d’attente', '', T.map(t => stRow(esc(t.nom || 'Entretien'), esc({ attente: 'En attente', pause: 'En pause', erreur: t.message || 'Arrêtée' }[t.phase] || 'En cours') + (P?.documents.some(d => d.tr?.id === t.id) ? '' : ' · autre projet'), P?.documents.some(d => d.tr?.id === t.id) ? '' : `<button class="btn sm" data-trm="abandon:${esc(t.id)}">Abandonner…</button>`)).join('')) : '') + pretReglages();
 }
 function trReglagesMaj() {
