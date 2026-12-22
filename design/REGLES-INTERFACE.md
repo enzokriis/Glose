@@ -8,6 +8,9 @@ Une règle ne se contourne pas en silence : si elle gêne, on la discute et on m
 Glose est un outil de recherche. Le texte des sources est l'objet du travail : l'interface doit
 s'effacer devant lui, répondre tout de suite et ne jamais distraire pendant le codage.
 
+**Ni bouton ni fonction inutile** (règle d'Enzo, 22 décembre 2026). Avant d'en ajouter un, dire quel geste du
+chercheur il sert et pourquoi l'existant n'y suffit pas ; sans réponse nette, on ne l'ajoute pas.
+
 ## 1. Jetons, jamais de valeurs en dur
 
 - Couleurs, rayons, tailles de texte, durées : toujours par les variables de `app/src/theme.css`
@@ -69,6 +72,10 @@ s'effacer devant lui, répondre tout de suite et ne jamais distraire pendant le 
     désactive, se remplit et ne peut plus être cliqué deux fois.
 - L'application doit **faire ressentir sa fluidité** : un changement d'état visible (choix, ouverture, apparition)
   passe par un mouvement court plutôt que par un saut, dans les limites ci-dessus (rien sur le texte des sources).
+- **Suivi de lecture** (`suivi.js`) : pendant l'écoute, seule l'encre avance (un trait rouge Glose, `--rub`, sous la phrase entendue ; un code peut avoir la même couleur, donc le trait se distingue par sa forme : 3 px contre 2, contre les lettres, sans toucher le trait du code, et fondu sous l'encre pour laisser lire jambages et cédilles) et la
+  page garde la ligne lue à hauteur constante. Ni fond coloré, ni repère en marge, ni numéro coloré (choix d'Enzo, 21 décembre
+  2026). Sans l'heure de chaque mot, rien ne s'affiche. La page ne bouge jamais quand l'utilisateur a la main : molette,
+  sélection, fenêtre de codage.
 - **Rien ne saute** (décembre 2026) : quand une liste est redessinée, on n'efface pas pour tout reposer.
   - Appeler `flipAvant(racine, 'sélecteur des lignes')` juste avant de redessiner (exemples : `renderLeft`,
     `renderSearch` dans `finition.js`). Les lignes reconnues avant/après (`data-code`, `data-doc`, `data-case`,

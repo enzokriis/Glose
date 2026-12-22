@@ -10,6 +10,7 @@ passages ; celui du milieu est codé (rouge) et sort légèrement du texte vers 
   - desktop/icons/Glose.icon/            l'icône en calques pour Icon Composer (macOS 26 Tahoe, 27 Golden Gate) :
                                          le système y dessine lui-même le verre, les reflets et les variantes
                                          sombre, transparente et teintée
+  - design/icone/glose-pochette.png      l'image de Glose dans les commandes de son du système (512 px, plate)
   - claude-extension/icon.png et icons/glose-16…512.png (extension pour Claude, sans marges du Dock), docs/manual/img/icon.png
 
 Utilisation (depuis la racine du dépôt) : python3 design/icone/fabriquer.py
@@ -198,6 +199,14 @@ def ecrire_icns(chemin, images):
     open(chemin, 'wb').write(b'icns' + struct.pack('>I', len(corps) + 8) + corps)
 
 
+def pochette():
+    """La plaque de l'app, sans marge ni ombre, coins transparents : le système montre l'image telle quelle et n'arrondit que très peu.
+    Plate, car elle est vue à 16 points dans la barre des menus."""
+    f = os.path.join(tempfile.mkdtemp(), 'pochette.svg'); open(f, 'w').write(icone(relief=False, petit=True, boite=(8, 8, 1008), ombre_plaque=False))
+    sortie = os.path.join(ICI, 'glose-pochette.png'); rasteriser([[f, 512, sortie]])
+    Image.open(sortie).convert('RGBA').save(sortie, optimize=True)
+
+
 def main():
     E = lambda *p: os.path.join(RACINE, *p)
     open(E('design/icone/glose-icone.svg'), 'w').write(icone(relief=True))
@@ -206,6 +215,7 @@ def main():
     open(E('design/icone/glose-icone-windows.svg'), 'w').write(icone(relief=True, boite=(60, 52, 904), ombre_plaque=False))
     open(E('design/icone/glose-icone-windows-plate.svg'), 'w').write(icone(relief=False, petit=True, boite=(60, 60, 904), ombre_plaque=False))
     calques_icon_composer(E('desktop/icons/Glose.icon'))
+    pochette()
 
     tmp = tempfile.mkdtemp()
     t = lambda nom, n: os.path.join(tmp, f'{nom}-{n}.png')
