@@ -283,6 +283,17 @@ function codeStats(id, agg) {
   const rs = P.refs.filter(r => ids.has(r.codeId) && !r.orphan);
   return { refs: rs.length, docs: new Set(rs.map(r => r.docId)).size };
 }
+/* les mêmes comptes pour tout un arbre de codes : les passages ne sont parcourus qu'une fois. À refaire à chaque dessin (rien n'est gardé) */
+function codeCompteur() {
+  const m = new Map(), kids = new Map();
+  for (const r of P.refs) { if (r.orphan) continue; let x = m.get(r.codeId); if (!x) m.set(r.codeId, x = { n: 0, docs: new Set() }); x.n++; x.docs.add(r.docId); }
+  for (const c of P.codes) { const p = c.parentId || null; if (!kids.has(p)) kids.set(p, []); kids.get(p).push(c.id); }
+  return (id, agg) => {
+    const vu = new Set(), docs = new Set(); let refs = 0;
+    const voir = i => { if (vu.has(i)) return; vu.add(i); const x = m.get(i); if (x) { refs += x.n; for (const d of x.docs) docs.add(d); } if (agg) (kids.get(i) || []).forEach(voir); };
+    voir(id); return { refs, docs: docs.size };
+  };
+}
 function casesOfRange(docId, start, end) {
   const d = docById(docId); const out = new Set(d?.caseIds || []);
   for (const l of P.caseLinks) if (l.docId === docId && !l.orphan && l.start < end && l.end > start) out.add(l.caseId);
@@ -497,20 +508,30 @@ function touch() {
 }
 const saveSoon = debounce(() => save(), 900);
 /* Sérialisation : le texte des sources (l'essentiel du volume) est mis en forme une fois et réutilisé tant qu'il ne
-   change pas ; seul le reste du projet est réécrit à chaque enregistrement. */
+   change pas ; seul le reste du projet est réécrit à chaque enregistrement. Même chose pour l'heure des mots (d.mots), aussi
+   longue que le texte. Les octets de ces deux morceaux sont gardés, pas leur chaîne : c'est leur conversion qui figeait la fenêtre. */
 const SER_REP = (k, v) => k.startsWith('_') ? undefined : v;
-const TXT_JSON = new Map();
-function serialize() {
-  const { documents, ...rest } = P;
-  const head = JSON.stringify(rest, SER_REP);
-  const docs = (documents || []).map(d => {
-    let c = TXT_JSON.get(d.id); if (!c || c.text !== d.text) { c = { text: d.text, json: JSON.stringify(d.text ?? '') }; TXT_JSON.set(d.id, c); }
-    const { text, ...meta } = d; const m = JSON.stringify(meta, SER_REP);
-    return m === '{}' ? `{"text":${c.json}}` : `{"text":${c.json},${m.slice(1)}`;
+const TXT_JSON = new Map(), UTF8 = new TextEncoder();
+function serializeBytes() {
+  const { documents, ...rest } = P, L = documents || [], out = []; let txt = '';
+  const pose = b => { if (txt) { out.push(UTF8.encode(txt)); txt = ''; } out.push(b); };
+  const head = JSON.stringify(rest, SER_REP); txt = (head === '{}' ? '{' : head.slice(0, -1) + ',') + '"documents":[';
+  L.forEach((d, i) => {
+    let c = TXT_JSON.get(d.id); if (!c) TXT_JSON.set(d.id, c = {});
+    if (!c.octets || c.text !== d.text) { c.text = d.text; c.octets = UTF8.encode(JSON.stringify(d.text ?? '')); }
+    const { text, ...meta } = d;
+    txt += (i ? ',' : '') + '{"text":'; pose(c.octets);
+    if (typeof d.mots === 'string') {
+      if (!c.heures || c.mots !== d.mots) { c.mots = d.mots; c.heures = UTF8.encode(JSON.stringify(d.mots)); }
+      delete meta.mots; txt += ',"mots":'; pose(c.heures);
+    } else { delete c.mots; delete c.heures; }
+    const m = JSON.stringify(meta, SER_REP); txt += m === '{}' ? '}' : ',' + m.slice(1);
   });
-  if (TXT_JSON.size > (documents || []).length * 2 + 50) { const ids = new Set((documents || []).map(d => d.id)); for (const k of TXT_JSON.keys()) if (!ids.has(k)) TXT_JSON.delete(k); }
-  return (head === '{}' ? '{' : head.slice(0, -1) + ',') + '"documents":[' + docs.join(',') + ']}';
+  if (TXT_JSON.size > L.length * 2 + 50) { const ids = new Set(L.map(d => d.id)); for (const k of TXT_JSON.keys()) if (!ids.has(k)) TXT_JSON.delete(k); }
+  txt += ']}'; pose(new Uint8Array(0));
+  const all = new Uint8Array(out.reduce((n, b) => n + b.length, 0)); let o = 0; for (const b of out) { all.set(b, o); o += b.length; } return all;
 }
+function serialize() { return new TextDecoder().decode(serializeBytes()); }
 async function writeFile(dir, name, data) {
   const fh = await dir.getFileHandle(name, { create: true });
   const w = await fh.createWritable(); await w.write(data); await w.close();   // écriture atomique (fichier temporaire puis remplacement)
@@ -526,12 +547,12 @@ async function save(force) {
   }
   if (!SAVE.dirty && !force) return true;
   SAVE.saving = true; SAVE.dirty = false; const Pj = P;
-  const data = serialize(); const bytes = new TextEncoder().encode(data); const size = bytes.length;
+  const bytes = serializeBytes(), size = bytes.length; let chaine = null; const data = () => chaine ??= new TextDecoder().decode(bytes);   // la chaîne ne sert qu'au miroir et au stockage du navigateur
   try {
     // 1. miroir de secours dans le navigateur (avant toute écriture disque)
     // dans l'application, l'écriture disque est atomique et vérifiée : le miroir n'est rafraîchi que toutes les 2 minutes (et en cas d'échec)
     const native = typeof NATIVE !== 'undefined' && NATIVE && FS.mode === 'fs';
-    if (!native || Date.now() - SAVE.lastMirror > 120000) { await idbSet('mirror:' + Pj.id, { modified: Pj.modified, name: Pj.name, data }).catch(e => console.warn('miroir', e)); SAVE.lastMirror = Date.now(); }
+    if (!native || Date.now() - SAVE.lastMirror > 120000) { await idbSet('mirror:' + Pj.id, { modified: Pj.modified, name: Pj.name, data: data() }).catch(e => console.warn('miroir', e)); SAVE.lastMirror = Date.now(); }
     if (FS.mode === 'fs' && FS.dir) {
       const fh = await FS.dir.getFileHandle(PROJECT_FILE, { create: true });
       // 2. modification externe ? (synchronisation cloud, autre ordinateur…)
@@ -546,18 +567,18 @@ async function save(force) {
       const back = fh.stat ? await fh.stat() : await fh.getFile();
       if (!back || back.size !== size) throw new Error(`vérification échouée (${back.size} octets écrits au lieu de ${size})`);
       SAVE.fileMod = back.lastModified;
-      if (Date.now() - SAVE.lastBackup > (Pj.settings.backupMin || 15) * 60000) await backup('auto', data);
+      if (Date.now() - SAVE.lastBackup > (Pj.settings.backupMin || 15) * 60000) await backup('auto', bytes);
     } else {
-      await idbSet('project', data);
-      const chk = await idbGet('project'); if (!chk || chk.length !== data.length) throw new Error('vérification du stockage navigateur échouée');
-      if (Date.now() - SAVE.lastBackup > (Pj.settings.backupMin || 15) * 60000) await backup('auto', data);
+      await idbSet('project', data());
+      const chk = await idbGet('project'); if (!chk || chk.length !== data().length) throw new Error('vérification du stockage navigateur échouée');
+      if (Date.now() - SAVE.lastBackup > (Pj.settings.backupMin || 15) * 60000) await backup('auto', data());
     }
     SAVE.lastOk = Date.now(); SAVE.failures = 0; if (NATIVE && !SAVE.dirty) NATIVE.setDirty(false);
     setStatus('Enregistré · ' + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }), 'ok');
     return true;
   } catch (e) {
     console.error(e); SAVE.dirty = true; SAVE.failures++;
-    idbSet('mirror:' + Pj.id, { modified: Pj.modified, name: Pj.name, data }).catch(() => { }); SAVE.lastMirror = Date.now();
+    idbSet('mirror:' + Pj.id, { modified: Pj.modified, name: Pj.name, data: data() }).catch(() => { }); SAVE.lastMirror = Date.now();
     setStatus('Non enregistré — cliquer ici', 'err');
     toast('Enregistrement impossible : ' + e.message + '. Une copie de secours est gardée dans le navigateur ; téléchargez une sauvegarde par précaution.', 'err', 10000);
     if (SAVE.failures < 4) setTimeout(() => save(), 4000 * SAVE.failures);

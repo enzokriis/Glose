@@ -13,7 +13,8 @@ const SAVE = arg('enregistrer'), CMP = arg('comparer');
 
 // le HTML d'un écran, rendu comparable : les identifiants et dates viennent d'un hasard et d'une horloge figés,
 // il ne reste qu'à aplatir les blancs et à retirer les éléments de bibliothèques embarquées
-const norm = h => h.replace(/<script[\s\S]*?<\/script>/g, '').replace(/>\s+</g, '><').replace(/\s+/g, ' ').replace(/></g, '>\n<').trim() + '\n';
+// la hauteur estimée d'une fiche hors écran (contain-intrinsic-size) ne se voit pas : elle ne compte pas comme un écart
+const norm = h => h.replace(/<script[\s\S]*?<\/script>/g, '').replace(/(<div class="ref"[^>]*) style="contain-intrinsic-size: auto [\d.]+px;"/g, "$1").replace(/>\s+</g, '><').replace(/\s+/g, ' ').replace(/></g, '>\n<').trim() + '\n';
 
 async function grab(p, sels = ['#app', '#pop', '#modal', '#dlg', '#palette', '#tour', '#toast']) {
   // l'application, puis les fenêtres et menus visibles (ceux qui sont cachés gardent le contenu de l'écran précédent)

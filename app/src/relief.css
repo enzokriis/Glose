@@ -120,6 +120,7 @@
 :root .parsrc{gap:0}
 :root .rsrc{display:flex;justify-content:space-between;gap:12px;padding:16px 0 7px;font:600 12px/1.4 var(--sans);color:var(--ink)} :root .rsrc b{font-weight:500;color:var(--mute);font-variant-numeric:tabular-nums}
 :root .parsrc .ref{position:relative;display:flex;flex-direction:column;margin:0;padding:11px 0 12px;border:0;border-top:1px solid var(--rule);border-radius:0;background:none;box-shadow:none}
+:root #right .fpass .parsrc>.ref{content-visibility:auto}  /* hauteur hors écran posée par renderCodeInspector ; pas de valeur ici, la transition des fiches glisserait de l’une à l’autre */
 :root .parsrc .rsrc+.ref{border-top-color:var(--rule-strong)}
 :root .parsrc .ref blockquote{order:1;margin:0;padding:0;border:0;font:400 15px/1.5 var(--serif);color:var(--ink)}
 :root .parsrc .rmeta{order:2;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin:5px 0 0}
