@@ -46,7 +46,7 @@ function parle(n, mots = true) {
   T(h.n === h.mots && h.b[0] === 'Bonjour,' && Math.abs(h.b[1] - .5) < .02, 'chaque mot a son heure, sur le minutage continu des deux enregistrements', h);
   T(await E(() => !$('.suivi') && !!$('[data-mb="follow"].on')), 'avant l’écoute, rien n’est souligné ; le suivi est proposé et actif');
   // 2. le trait avance avec la voix
-  await E(() => { M.play(); }); await w.waitForTimeout(1300);
+  await E(() => { M.play(); }); await w.waitForFunction(() => M.currentTime > 1.3);        // le son peut mettre du temps à partir (Mac)
   const a = await E(() => ({ s: souligne(), t: M.currentTime, x: D.text.slice(motsDe(D)[0].s, motA(D, M.currentTime)?.e ?? 0) }));
   T(a.s.length > 5 && a.x.startsWith(a.s.slice(0, -8)) && a.s.length >= a.x.length - 14, 'le trait va jusqu’au mot entendu', a);
   await w.screenshot({ path: SHOTS + '/1-lecture.png' });
