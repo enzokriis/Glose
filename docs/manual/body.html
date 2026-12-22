@@ -154,15 +154,15 @@
 <tr><td>PDF (.pdf)</td><td>Texte et numéros de page, paragraphes reconstitués. <b>PDF scannés : reconnaissance de caractères (OCR) intégrée.</b></td></tr>
 <tr><td>Markdown (.md)</td><td>Titres, gras, italique, citations, listes ; les liens <code>[[…]]</code> deviennent du texte.</td></tr>
 <tr><td>Texte (.txt)</td><td>Texte brut, un paragraphe par ligne ou par bloc. Une transcription automatique en lignes courtes est regroupée en paragraphes.</td></tr>
-<tr><td>Whisper (.srt, .vtt, .json, .tsv, .txt)</td><td>Segments regroupés en tours de parole, horodatage <code>[00:12:34]</code> en tête de chaque tour, locuteurs (<code>SPEAKER_00</code> → « Locuteur 1 ») si la transcription les distingue.</td></tr>
+<tr><td>Whisper (.json de préférence, .srt, .vtt, .tsv, .txt)</td><td>Segments regroupés en tours de parole, horodatage <code>[00:12:34]</code> en tête de chaque tour, locuteurs (<code>SPEAKER_00</code> → « Locuteur 1 ») si la transcription les distingue.</td></tr>
 <tr><td>REFI-QDA (.qdpx)</td><td>Projet complet issu de NVivo, ATLAS.ti, MAXQDA… (chapitre 17).</td></tr></table>
 <h3>Transcriptions Whisper (Huma-Num ShareDocs)</h3>
 <div class="two"><figure><img src="img/whisper-import.png"><figcaption>Le .txt doublon du .srt est décoché.</figcaption></figure>
 <div><p>Déposez dans le dossier du projet les fichiers produits par Whisper, à côté de l’enregistrement. Glose :</p>
-<ul><li>préfère le format le plus riche quand une même transcription existe en plusieurs formats (.srt, puis .vtt, puis .txt) et décoche les doublons ;</li>
+<ul><li>préfère le format le plus riche quand une même transcription existe en plusieurs formats (.json, puis .srt, .vtt et .txt) et décoche les doublons. Le <b>.json</b> est à préférer : il garde aussi la confiance de Whisper, phrase par phrase, ce qui permet à Glose de signaler les passages à réécouter ;</li>
 <li><b>associe automatiquement l’enregistrement de même nom</b> (<code>Entretien 07.m4a</code> pour <code>Entretien 07.srt</code>) : les horodatages deviennent cliquables (chapitre 12) ;</li>
 <li>classe la source parmi les entretiens et, si les locuteurs ne sont pas distingués, propose de les <b>attribuer au clavier</b> (chapitre 9).</li></ul>
-<p>Les fichiers .json et .tsv ne sont pas proposés automatiquement (pour ne pas confondre avec d’autres fichiers) : ajoutez-les avec <span class="ui">Choisir des fichiers…</span>.</p></div></div>
+<p>Un .json est proposé quand il porte le nom d’un enregistrement ou d’une transcription du même dossier. Pour un .json seul ou un .tsv, passez par <span class="ui">Choisir des fichiers…</span>.</p></div></div>
 <h3>Reconnaissance de texte (OCR)</h3>
 <p>Quand un PDF ne contient que des images (annales numérisées, archives photographiées), Glose propose de lancer la reconnaissance de caractères. Elle s’effectue <b>sur votre ordinateur</b>, page par page (quelques secondes chacune), en français par défaut (réglable : anglais, ou les deux). Le taux de confiance est indiqué dans l’inspecteur. Pour un PDF dont le texte est mal lu, le bouton <span class="ui">Lire par OCR</span> de l’inspecteur refait la lecture ; vos codages sont replacés lorsque c’est possible.</p>
 <h3>Quand une source change</h3>

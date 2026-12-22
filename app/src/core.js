@@ -840,10 +840,12 @@ async function fileHandleAt(path) {
   } catch { return null; }
 }
 async function scanFolder(dir = FS.dir, prefix = '', out = []) {
-  for await (const [name, h] of dir.entries()) {
+  // un .json n'est proposé que s'il accompagne un enregistrement ou une transcription de même nom : c'est alors une sortie de Whisper
+  const L = [], noms = new Set(); for await (const x of dir.entries()) { L.push(x); const m = /^(.+)\.([^.]+)$/.exec(x[0]); if (m && (AUDIO_EXT.includes(m[2].toLowerCase()) || /^(srt|vtt)$/i.test(m[2]))) noms.add(norm(m[1])); }
+  for (const [name, h] of L) {
     if (name.startsWith('.') || name.startsWith('~$') || name === BACKUP_DIR || name === MEDIA_DIR || name === 'node_modules') continue;
     if (h.kind === 'directory') { if (prefix.split('/').length < 6) await scanFolder(h, prefix + name + '/', out); }
-    else { const ext = name.split('.').pop().toLowerCase(); if (SUPPORTED.includes(ext) && !['json', 'tsv'].includes(ext) && name !== PROJECT_FILE) out.push({ path: prefix + name, handle: h }); }
+    else { const ext = name.split('.').pop().toLowerCase(); if (SUPPORTED.includes(ext) && ext !== 'tsv' && (ext !== 'json' || noms.has(norm(name.slice(0, -5)))) && name !== PROJECT_FILE) out.push({ path: prefix + name, handle: h }); }
   }
   return out.sort((a, b) => collator.compare(a.path, b.path));
 }
