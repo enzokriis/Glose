@@ -993,7 +993,10 @@ function groupSegments(segs, o = {}) {
     if (o.ancres) for (const [at, s, t] of p.seg) {
       const q = off + tete.length + at;
       if (s.start != null) o.ancres.temps.push([q, Math.round(s.start * 100) / 100]);
-      if (s.perte || s.conf < CONF_MIN) o.ancres.douteux.push({ s: q, e: q + t.length, note: s.perte ? 'Whisper a répété la même phrase en boucle' : 'Whisper n’était sûr de rien ici' });
+      if (s.perte || s.conf < CONF_MIN) {
+        const note = s.perte ? 'Whisper a répété la même phrase en boucle' : 'Whisper n’était sûr de rien ici', l = o.ancres.douteux[o.ancres.douteux.length - 1];
+        if (l && l.note === note && q - l.e <= 1) l.e = q + t.length; else o.ancres.douteux.push({ s: q, e: q + t.length, note });      // phrases voisines : un seul passage à réécouter
+      }
       else for (const [a, b] of segDoutes(t, s.words)) o.ancres.douteux.push({ s: q + a, e: q + b });
     }
     off += tete.length + p.text.length + 1; return tete + p.text;
