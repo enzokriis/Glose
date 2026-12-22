@@ -69,7 +69,11 @@ async function resultat(id) {
 const abs = (e, s) => { const P = e.parties; let k = 0; while (k + 1 < P.length && s >= P[k + 1].pos) k++; return P[k].debut + s - P[k].pos; };
 const toursAbs = e => (e.tours || []).map(x => ({ ...x, start: Math.round(abs(e, x.start) * 100) / 100, end: Math.round((abs(e, x.start) + x.end - x.start) * 100) / 100 }));
 
-function filsLibres() { const n = os.cpus().length || 2, b = (() => { try { return powerMonitor.isOnBatteryPower(); } catch { return false; } })(); return Math.max(1, Math.min(b ? 3 : 4, n > 4 ? Math.floor(n / 2) : n - 1)); }
+/* avec Metal, le processeur ne fait presque rien ; sans carte graphique, tout repose sur lui : la moitié des fils, donc les vrais cœurs, sauf sur batterie */
+function filsLibres(processeurSeul) {
+  const n = os.cpus().length || 2, b = (() => { try { return powerMonitor.isOnBatteryPower(); } catch { return false; } })();
+  return Math.max(1, Math.min(b ? 3 : processeurSeul ? 8 : 4, n > 4 ? Math.floor(n / 2) : n - 1));
+}
 
 /* ---------- étapes ---------- */
 async function preparer(t, e, signal) {
@@ -104,7 +108,7 @@ function separer(t, e, signal) {
       if (m.t === 'fini') clore(ok, m.tours); if (m.t === 'erreur') clore(non, new Error(m.message));
     });
     p.on('exit', () => clore(non, new Error('voix arrêtées')));
-    p.postMessage({ t: 'tours', o: { son: path.join(rep(t.id), 'son.wav'), nombre: t.voix === 'auto' ? null : t.voix, modeles: path.join(MODELES.dir(), 'voix'), ortDir: path.join(MODELES.dir(), 'voix'), fils: filsLibres() } });
+    p.postMessage({ t: 'tours', o: { son: path.join(rep(t.id), 'son.wav'), nombre: t.voix === 'auto' ? null : t.voix, modeles: path.join(MODELES.dir(), 'voix'), ortDir: path.join(MODELES.dir(), 'voix'), fils: filsLibres(true) } });
   });
 }
 /* blocs à transcrire, coupés partie par partie */
@@ -140,7 +144,7 @@ async function transcrire(t, e, signal) {
     while (reste.length) {
       const lot = reste.slice(0, LOT), par = new Map(); for (const x of lot) { const n = nomBloc(x.cle); par.set(n, x); await SON.extraire(w, x.a, x.b, path.join(R, n)); }
       let der = Date.now(), vus = 0;
-      const r = await WHISPER.lancer({ ...base, fils: filsLibres(), sansGpu: !gpu, noms: [...par.keys()], surBloc: async (n, json) => {
+      const r = await WHISPER.lancer({ ...base, fils: filsLibres(!gpu || process.platform !== 'darwin'), sansGpu: !gpu, noms: [...par.keys()], surBloc: async (n, json) => {
         const x = par.get(n), s = (Date.now() - der) / 1000; der = Date.now(); if (vus++ && x.b - x.a > 5) { const v = (x.b - x.a) / Math.max(.05, s); vite = vite ? vite * .8 + v * .2 : v; }     // le premier bloc d'un lot compte la lecture du modèle : il ne dit rien de la vitesse
         reste = reste.filter(y => y !== x); await surMots(x, TEXTE.motsDuBloc(json, x.a, x.b)); await fsp.rm(path.join(R, n), { force: true });
       } });
