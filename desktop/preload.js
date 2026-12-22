@@ -61,7 +61,7 @@ contextBridge.exposeInMainWorld('gloseNative', {
     onEtat: cb => ipcRenderer.on('ponct-etat', (_e, s) => cb(s)),
   },
   // transcription locale (4.3) ; appels décrits dans docs/transcription-locale.md
-  prevenir: o => call('prevenir', o),
+  prevenir: o => call('prevenir', o), avisAutoriser: () => call('avisAutoriser'), avisReglages: () => call('avisReglages'),
   tr: {
     etat: () => call('tr:etat'), installer: m => call('tr:installer', m), annulerInstallation: () => call('tr:annulerInstallation'), supprimer: m => call('tr:supprimer', m),
     ajouter: o => call('tr:ajouter', o), file: () => call('tr:file'), resultat: id => call('tr:resultat', id),

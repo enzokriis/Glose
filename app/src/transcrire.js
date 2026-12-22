@@ -454,7 +454,7 @@ async function trLancer(items, S, nom, bp) {
   bp.set(1); await progFin(); if (P !== projet) return; if (!faits.length) { bp.done(); return; }
   closeModal(); touch(); UI.docId = faits[0].id; UI.view = 'code'; UI.insp = { type: 'doc', id: faits[0].id }; renderAll();
   if (!trInstalle(S.modele) && TR.etat.phase !== 'telechargement') trModele(S.modele); else if (trPonct()) { localStorage.setItem('glose:trVeut', S.modele); trPreparer(); }
-  await trEnvoyerTout();
+  await trEnvoyerTout(); pretAutoriser();
 }
 /* un lot de fichiers : les sons sans transcription de même nom partent à la transcription, le reste à l'import habituel */
 async function trRecevoir(L, importer) {

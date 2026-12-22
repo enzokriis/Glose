@@ -39,7 +39,14 @@ function pretJouer() {
   } catch (e) { console.warn('son de fin', e); }                         // pas de sortie audio : tant pis, la notification et le texte sont là
 }
 
+/* Mac : la demande d'autorisation du système arrive à la première transcription lancée, avec sa raison ; à la fin, personne ne serait là pour répondre */
+async function pretAutoriser() {
+  if (!NATIVE?.avisAutoriser || prefs().avisDemande) return;
+  try { if (await NATIVE.avisAutoriser()) { savePref('avisDemande', true); toast('Autorisez les notifications si macOS vous le demande : Glose vous préviendra quand la transcription sera prête.', '', 10000); } } catch (e) { console.warn('notifications', e); }
+}
+
 /* Réglages › Transcription */
-const pretReglages = () => stGroup('Quand c’est prêt', 'pc', stRow('Petit son', 'Une seule fois, quand toute la file est finie. Jamais pendant que vous écoutez un enregistrement dans Glose.', `<button class="btn sm ghost" id="stSonEssai">Écouter</button>${stSwitch('stSonPret', prefs().sonPret !== false)}`));
-document.addEventListener('click', e => { if (e.target.closest('#stSonEssai')) pretJouer(); });
+const pretReglages = () => stGroup('Quand c’est prêt', 'pc', stRow('Petit son', 'Une seule fois, quand toute la file est finie. Jamais pendant que vous écoutez un enregistrement dans Glose.', `<button class="btn sm ghost" id="stSonEssai">Écouter</button>${stSwitch('stSonPret', prefs().sonPret !== false)}`) +
+  (NATIVE?.avisReglages ? stRow('Notification', `Si Glose est à l’arrière-plan, ${NATIVE.platform === 'win32' ? 'Windows' : 'macOS'} vous prévient. Rien ne s’affiche ? Autorisez Glose dans les réglages de votre ordinateur.`, '<button class="btn sm" id="stAvis">Ouvrir…</button>') : ''));
+document.addEventListener('click', e => { if (e.target.closest('#stSonEssai')) pretJouer(); if (e.target.closest('#stAvis')) NATIVE.avisReglages().catch(err => toast(trMsg(err), 'err')); });
 document.addEventListener('change', e => { if (e.target.id === 'stSonPret') savePref('sonPret', e.target.checked); });
