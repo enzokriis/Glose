@@ -192,6 +192,12 @@ jobs:
         timeout-minutes: 6
         run: node e2e57.js
         env: { GLOSE_APP: '${{ github.workspace }}/desktop' }
+      - name: Bout-en-bout (son et notification de fin de transcription)
+        if: always()
+        working-directory: e2e
+        timeout-minutes: 6
+        run: node e2e58.js
+        env: { GLOSE_APP: '${{ github.workspace }}/desktop' }
       - name: Tests de bout en bout (assistance locale, vrai modèle)
         if: always()
         working-directory: e2e

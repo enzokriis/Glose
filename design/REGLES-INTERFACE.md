@@ -110,6 +110,12 @@ s'effacer devant lui, répondre tout de suite et ne jamais distraire pendant le 
   de mouvement : tester `motionOK()` en JavaScript, prévoir `:root.nomotion` en CSS. Seule exception : le
   remplissage des barres de progression (voir plus haut).
 
+## 5 bis. Son
+
+- Glose n'a qu'un son : « c'est prêt », à la fin d'une file de transcription (`pret.js`). Jamais pour un clic, une
+  erreur ou un codage. Une seule fois par file, jamais pendant une écoute, coupable dans Réglages › Transcription.
+- Une notification du système ne nomme ni source, ni personne : elle s'affiche écran verrouillé.
+
 ## 6. Actions risquées
 
 - Suppression courante (code, cas, mémo, dossier, correspondance) : tout de suite, avec « Annuler » dans
