@@ -37,7 +37,7 @@ jobs:
         working-directory: e2e
         shell: bash
         run: |
-          k=0; for i in $(seq 1 12); do for t in $ESSAI; do echo "== passage $i, $t"; node "$t.js" > passage.txt 2>&1 || { k=$((k+1)); cat passage.txt; taskkill //F //IM electron.exe || true; }; done; done; echo "$k échec(s) "; [ $k = 0 ]
+          k=0; for i in $(seq 1 12); do for t in $ESSAI; do echo "== passage $i, $t"; node "$t.js" > passage.txt 2>&1 || { k=$((k+1)); cat passage.txt; taskkill //F //IM electron.exe || true; sleep 3; }; done; done; echo "$k échec(s) "; [ $k = 0 ]
         env: { GLOSE_APP: '${{ github.workspace }}/desktop', GLOSE_SHOTS: '${{ github.workspace }}/captures' }
   unitaires:
     name: Tests unitaires et construction
