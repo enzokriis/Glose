@@ -317,13 +317,13 @@ test('source pseudonymisée : le nom de l’enquêté et son libellé de locuteu
 });
 
 test('nom corrigé partout : pseudonymisé sous toutes ses orthographes', () => {
-  const { P, d } = project('Paul Decuber, puis Deccuber et Dekuber.'); P.settings.pseudoTable = [{ from: 'Decuber', to: 'Martin' }];
-  assert.equal(G.pseudonymize(d.text, d), 'Paul Martin, puis Deccuber et Dekuber.');
-  P.noms = [{ vers: 'Deccuber', formes: ['Decuber', 'Dekuber'], retenir: true }];
+  const { P, d } = project('Paul Decorel, puis Deccorel et Dekorel.'); P.settings.pseudoTable = [{ from: 'Decorel', to: 'Martin' }];
+  assert.equal(G.pseudonymize(d.text, d), 'Paul Martin, puis Deccorel et Dekorel.');
+  P.noms = [{ vers: 'Deccorel', formes: ['Decorel', 'Dekorel'], retenir: true }];
   assert.equal(G.pseudonymize(d.text, d), 'Paul Martin, puis Martin et Martin.');
-  assert.deepEqual(G.pseudoPairs(d).filter(p => !p.alias).map(p => p.from), ['Deccuber']);      // du pseudonyme au nom : la bonne orthographe seulement
-  P.settings.pseudoTable = [{ from: 'Decuber', to: 'Martin' }, { from: 'Deccuber', to: 'Durand' }];
-  assert.equal(G.pseudonymize('Decuber, Deccuber', d), 'Martin, Durand');                        // ce que dit la table l'emporte
+  assert.deepEqual(G.pseudoPairs(d).filter(p => !p.alias).map(p => p.from), ['Deccorel']);      // du pseudonyme au nom : la bonne orthographe seulement
+  P.settings.pseudoTable = [{ from: 'Decorel', to: 'Martin' }, { from: 'Deccorel', to: 'Durand' }];
+  assert.equal(G.pseudonymize('Decorel, Deccorel', d), 'Martin, Durand');                        // ce que dit la table l'emporte
 });
 test('modifier le texte recale aussi les mémos de la marge', () => {
   const { P, d } = project('un deux trois'); P.memos = [{ id: 'm', title: '', text: '', links: [{ t: 'pos', id: 'd1', start: 8, end: 13 }] }];

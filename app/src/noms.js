@@ -1,6 +1,6 @@
 /* Glose — © Enzo Jadot. Logiciel libre sous licence CeCILL v2.1 (voir LICENCE à la racine du dépôt). */
 /* ---------- corriger un nom une seule fois, dans tous les entretiens ----------
-   Whisper écrit un nom propre comme il l'entend : « Decuber » ici, « Dekuber » là. La fenêtre « Corriger un nom partout » montre
+   Whisper écrit un nom propre comme il l'entend : « Decorel » ici, « Dekorel » là. La fenêtre « Corriger un nom partout » montre
    chaque occurrence avant de rien changer, propose les écritures voisines sans les cocher, et s'annule en une fois.
    - Mots entiers, majuscules et accents respectés : « Rose » ne touche ni « rose » ni « Rosemonde » ; « Jean-Paul » n'est pas coché pour « Paul ».
    - Un document écrit (article, rapport) n'est pas coché : y corriger un nom changerait une citation d'origine.
@@ -12,7 +12,7 @@ const NOM = { index: null };
 const nomPropre = s => String(s || '').normalize('NFC').replace(/\s+/g, ' ').trim();
 const nomCaps = s => s.length > 1 && s === s.toLocaleUpperCase('fr') && s !== s.toLocaleLowerCase('fr');
 const nomLettres = s => norm(s).replace(/œ/g, 'oe').replace(/æ/g, 'ae').replace(/[^a-z0-9]/g, '');
-/* comment le nom sonne, à peu près : « Dekuber », « De Cuber » et « Decuberre » se ressemblent */
+/* comment le nom sonne, à peu près : « Dekorel », « De Corel » et « Decorelle » se ressemblent */
 const nomSon = s => nomLettres(s).replace(/ph/g, 'f').replace(/[ae]u|eau/g, 'o').replace(/ch/g, 'S').replace(/[cq]u(?=[ei])|ck|[cqk]/g, 'k').replace(/y/g, 'i').replace(/z/g, 's').replace(/h/g, '').replace(/(.)\1+/g, '$1').replace(/(?<=..)[esdtx]+$/, '');
 function nomEcart(a, b, max) {
   if (Math.abs(a.length - b.length) > max) return max + 1;
@@ -46,7 +46,7 @@ function nomVoisines(de, vers) {
   for (const [t, n] of NOM.index ||= nomIndex()) {
     if (pris.has(t) || t.length > 60) continue;
     const p = Math.min(...R.map(r => nomProche(t, r) ?? 99)); if (p === 99 || (p && !/\p{Lu}/u.test(t))) continue;
-    entier.lastIndex = 0; if (p && entier.test(t)) continue;          // « de Decuber » contient déjà le nom
+    entier.lastIndex = 0; if (p && entier.test(t)) continue;          // « de Decorel » contient déjà le nom
     out.push({ t, n, p });
   }
   return out.sort((a, b) => a.p - b.p || b.n - a.n).slice(0, 8).filter((x, _, L) => !L.some(y => y !== x && x.t.length > y.t.length && nomRe([y.t]).test(x.t)));
@@ -57,7 +57,7 @@ function nomTrouver(d, formes, vers) {
   const deja = []; if (vers) for (const m of d.text.matchAll(nomRe([vers]))) deja.push([m.index, m.index + m[0].length]);
   const lettre = c => !!c && /[\p{L}\p{N}]/u.test(c);
   for (const m of d.text.matchAll(nomRe(F))) {
-    const s = m.index, e = s + m[0].length; if (deja.some(([a, b]) => s >= a && e <= b)) continue;      // « Jean Deccuber » est déjà juste si c'est la bonne écriture
+    const s = m.index, e = s + m[0].length; if (deja.some(([a, b]) => s >= a && e <= b)) continue;      // « Jean Deccorel » est déjà juste si c'est la bonne écriture
     out.push({ d, s, e, t: m[0], neu: nomCaps(m[0]) && !nomCaps(F[0]) ? vers.toLocaleUpperCase('fr') : vers, lie: (d.text[s - 1] === '-' && lettre(d.text[s - 2])) || (d.text[e] === '-' && lettre(d.text[e + 1])) });
   }
   return out;
@@ -130,8 +130,8 @@ function nomDialogue(o = {}) {
   const S = { de: nomPropre(o.de), vers: nomPropre(o.vers), plus: new Set(o.formes || []), off: new Set(), on: new Set(), H: [], G: [], tout: new Set() }; NOM.index = null;
   const cle = h => h.d.id + ':' + h.s, coche = h => !S.off.has(cle(h)) && (S.on.has(cle(h)) || (!h.lie && nomOral(h.d) && !o.vus?.includes(h.d.id))), coG = g => !S.off.has(g) && (!o.vus || S.on.has(g));
   openModal('Corriger un nom partout', `
-    <div class="nmf"><label><span>Écrit</span><input id="nmDe" value="${esc(S.de)}" maxlength="80" spellcheck="false" autocomplete="off" placeholder="Decuber"></label>
-      <span class="nmfl" aria-hidden="true">→</span><label><span>À écrire</span><input id="nmVers" value="${esc(S.vers)}" maxlength="80" spellcheck="false" autocomplete="off" placeholder="Deccuber"></label></div>
+    <div class="nmf"><label><span>Écrit</span><input id="nmDe" value="${esc(S.de)}" maxlength="80" spellcheck="false" autocomplete="off" placeholder="Decorel"></label>
+      <span class="nmfl" aria-hidden="true">→</span><label><span>À écrire</span><input id="nmVers" value="${esc(S.vers)}" maxlength="80" spellcheck="false" autocomplete="off" placeholder="Deccorel"></label></div>
     <div id="nmV"></div><div id="nmL" class="nml" tabindex="-1"></div><div id="nmP"></div>
     <label class="chk nmr"><input type="checkbox" id="nmR" checked><span>Retenir cette orthographe pour les prochaines transcriptions</span></label>
     <div class="btnrow"><button class="btn ghost" data-mclose>Annuler</button><button class="btn primary" id="nmGo" disabled>Corriger</button></div>
@@ -216,7 +216,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-nm]'); if (!b || !P) return; const d = docById(b.closest('.relbar').dataset.doc), L = d && nomReste(d), a = b.dataset.nm; if (!L?.length) return;
   if (a === 'voir') { const { r, H } = L[0]; nomDialogue({ de: H[0].t, vers: r.vers, formes: r.formes.filter(f => f !== H[0].t), vus: r.vus || [] }); return; }
   if (a === 'fermer') { nomVu(d); touch(); relMonter(); return; }
-  // deux règles peuvent viser les mêmes mots (« Decuber » et « Paul Decuber ») : la plus longue l'emporte
+  // deux règles peuvent viser les mêmes mots (« Decorel » et « Paul Decorel ») : la plus longue l'emporte
   const H = []; for (const h of L.flatMap(x => x.H).sort((x, y) => (y.e - y.s) - (x.e - x.s))) if (!H.some(y => h.s < y.e && y.s < h.e)) H.push(h);
   const autres = new Map((P.noms || []).map(r => [r.vers, r.vus || []]));
   nomAppliquer(H, [], L.map(({ r }) => ({ vers: r.vers, formes: r.formes, retenir: true })), `Noms déjà corrigés, repris dans « ${d.name} » : ${L.map(({ r, H }) => `« ${H[0].t} » → « ${r.vers} »`).join(', ')}`);

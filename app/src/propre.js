@@ -56,7 +56,7 @@ function proReprises(d) {
         if (n === 1 && PRO_DETACHE.test(z[0].t)) continue;
         // « difficiles à à planir » : Whisper n'était pas sûr de l'un des mots ou du suivant, c'est un mot mal entendu (« à aplanir ») et pas une reprise. On le laisse à réécouter
         if (n === 1 && (doute(z[0]) || doute(y[0]) || (k[0].length < 3 && L[L.indexOf(w) + 1] && doute(L[L.indexOf(w) + 1])))) continue;
-        const bord = z.findIndex(v => PRO_FIN.test(v.t));             // « … des présidents. La conférence des présidents est… » n'est pas une reprise ; une phrase entière dite deux fois, si
+        const bord = z.findIndex(v => PRO_FIN.test(v.t));             // « … des adhérents. La réunion des adhérents est… » n'est pas une reprise ; une phrase entière dite deux fois, si
         if (bord >= 0 && !(bord === n - 1 && PRO_FIN.test(y[n - 1].t) && (garde.length === 2 * n || PRO_FIN.test(garde[garde.length - 2 * n - 1].t)))) continue;
         z.forEach(v => { v.x = 1; }); garde.splice(-2 * n, n); r++; break;
       }
