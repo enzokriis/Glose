@@ -195,15 +195,17 @@ function vxPoser(d, tours) {
   if (d.transcript) d.transcript = { ...d.transcript, voix: V.length };
   vxFin(d, `Voix séparées à partir du son (${V.length})`, `${V.length} voix séparées dans « ${d.name} »`); return V.length;
 }
+/* mesuré sur des entretiens et des repas du corpus ESLO : juste à deux ou trois, fragile à quatre et plus */
+const VX_AIDE = n => n >= 4 ? 'À quatre ou plus, surtout quand on se coupe la parole, une bonne partie des tours sera à corriger.' : n ? 'Glose cherchera exactement ce nombre de voix.' : 'Glose trouve le nombre seul. Indiquez-le si vous êtes quatre ou plus, ou si quelqu’un parle très peu.';
 function vxDialogue(d) {
   const nommes = Object.keys(d.speakers || {}).filter(l => !VX_NOM.test(l)), deja = Object.keys(d.speakers || {}).length; let n = 0;
   openModal('Séparer les voix', `
     <p>Glose écoute l’enregistrement et reconnaît qui parle au timbre de la voix. Le calcul se fait sur cet ordinateur, le son n’est envoyé nulle part.</p>
     <p class="vxqn" id="vxQ">Combien de personnes parlent ?</p>
     <div class="seg3 vxn" role="radiogroup" aria-labelledby="vxQ">${[[0, 'Je ne sais pas'], [2, '2'], [3, '3'], [4, '4'], [5, '5']].map(([k, l]) => `<button role="radio" aria-checked="${!k}" class="${k ? '' : 'on'}" data-vxn="${k}">${l}</button>`).join('')}</div>
-    <p class="muted small">Si vous connaissez le nombre, indiquez-le : le résultat est plus sûr.${deja ? ` Les tours de parole actuels seront remplacés${nommes.length ? `, les noms déjà donnés (${nommes.map(esc).join(', ')}) seront repris` : ''}. Vous pourrez annuler.` : ''}</p>
+    <p class="muted small" id="vxAide" aria-live="polite">${VX_AIDE(0)}</p>${deja ? `<p class="muted small">Les tours de parole actuels seront remplacés${nommes.length ? `, les noms déjà donnés (${nommes.map(esc).join(', ')}) seront repris` : ''}. Vous pourrez annuler.</p>` : ''}
     <div class="btnrow"><button class="btn primary" id="vxGo">Séparer les voix</button><button class="btn ghost" data-mclose>Annuler</button></div>`, m => {
-    $('.vxn', m).onclick = e => { const b = e.target.closest('[data-vxn]'); if (!b) return; n = +b.dataset.vxn; $$('[data-vxn]', m).forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); }); };
+    $('.vxn', m).onclick = e => { const b = e.target.closest('[data-vxn]'); if (!b) return; n = +b.dataset.vxn; $$('[data-vxn]', m).forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); }); $('#vxAide', m).textContent = VX_AIDE(n); };
     $('#vxGo', m).onclick = () => { closeModal(); vxLancer(d, n); };
   });
 }
