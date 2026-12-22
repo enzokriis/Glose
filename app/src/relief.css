@@ -184,7 +184,7 @@
 :root .trpied{flex:none;box-sizing:border-box}
 :root .trpied.vide{display:flex;flex-direction:column;align-items:center;width:min(460px,calc(100% - 48px));max-width:none;margin:clamp(40px,17vh,170px) auto 0!important;text-align:center}
 :root .trtete{display:flex;flex-direction:column-reverse;align-items:center;gap:12px} :root .trtete h2{margin:0;font:600 21px/1.25 var(--serif);letter-spacing:-.012em;color:var(--ink)}
-:root .trreste{font:500 46px/1.05 var(--serif);letter-spacing:-.03em;font-variant-numeric:lining-nums tabular-nums;color:var(--ink)} :root .trreste:empty{display:none}
+:root .trpied[data-phase=voix] .trtete{flex-direction:column} :root .trreste{font:500 46px/1.05 var(--serif);letter-spacing:-.03em;font-variant-numeric:lining-nums tabular-nums;color:var(--ink)} :root .trreste:empty{display:none}
 :root .vide .trt{order:1;margin:6px 0 0;font-size:var(--t-ui);text-wrap:balance} :root .vide .trbar{order:2;width:100%;height:3px;margin:28px 0 0} :root .vide .tretapes{order:3} :root .vide .trbt{order:4;margin-top:22px;justify-content:center}
 :root .tretapes{display:flex;gap:18px;list-style:none;margin:12px 0 0;padding:0;font:400 var(--t-meta) var(--sans);color:var(--mute)} :root .tretapes [aria-current]{color:var(--ink);font-weight:600} :root .tretapes li.fait::before{content:"✓ "}
 /* le texte vient : l'avancement tient sur une ligne au-dessus de la page et ne défile pas avec elle */

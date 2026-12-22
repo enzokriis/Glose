@@ -86,7 +86,7 @@ function trTexte(d, tete) {
     case 'modele-absent': return 'Le modèle de transcription n’est pas encore sur ' + THIS_PC + '.';
     case 'attente': { const n = [...TR.taches.values()].filter(x => TR_ACTIF.has(x.phase) && x.id !== d.tr.id && x.phase !== 'attente').length; return n ? (tete ? 'Une' : 'En attente : une') + ' autre transcription se termine d’abord.' : tete ? 'La transcription va commencer.' : 'En attente.'; }
     case 'preparation': return tete ? 'Le texte s’affichera ici au fur et à mesure.' : 'Préparation du son.';
-    case 'voix': { const r = trReste(t.reste); return `${tete ? '' : `Repérage des voix${r ? ` : encore ${r}` : ''}. `}Le texte arrive ensuite.${tete ? ' Vous pourrez le lire et le coder au fur et à mesure.' : ''}${trBatterie(d, t)}`; }
+    case 'voix': { const r = trReste(t.reste); return `${tete ? '' : `Repérage des voix${r ? ` : encore ${r}` : ''}. `}${tete && r ? '' : 'Le texte arrive ensuite. '}${tete ? 'Vous pourrez le lire et le coder au fur et à mesure.' : ''}${trBatterie(d, t)}`; }
     case 'transcription': { const r = trReste(t.reste); return `${trFait(t)} sur ${trT(t.total)}${r && !tete ? ` · ${r} restante${t.reste < 60 || Math.round(t.reste / 60) <= 1 ? '' : 's'}` : ''}.${trBatterie(d, t)}`; }
     case 'pause': return tete ? (t.fait ? `${trFait(t)} sur ${trT(t.total)}.` : 'La transcription reprend où elle s’est arrêtée.') : `En pause${t.fait ? ` : ${trFait(t)} sur ${trT(t.total)}` : ''}.`;
     case 'erreur': return t.message || 'La transcription s’est arrêtée.';
@@ -154,10 +154,11 @@ const trBarreLarg = (d, p) => p === 'modele' ? progPc('trmodele', TR.etat.total 
 const trBarreVraie = (d, p) => Math.round(100 * (p === 'modele' ? (TR.etat.total ? TR.etat.recu / TR.etat.total : 0) : trTout(d, trPas(d))));
 /* tant qu'aucun mot n'est arrivé, la page vide dit où l'on en est : l'étape, ce qui reste, puis la suite */
 const TR_ETAPES = [['preparation', 'Son'], ['voix', 'Voix'], ['transcription', 'Texte']];
-const trTitre = p => ({ modele: 'Téléchargement du modèle', attente: 'En attente', preparation: 'Préparation du son', voix: 'Repérage des voix', transcription: 'Transcription', fini: 'Dernière mise en place', pause: 'En pause', 'modele-absent': 'Modèle à télécharger' }[p] || 'Transcription arrêtée');
+/* pendant les voix, le temps restant ne vaut que pour cette étape : on dit ce qu'il annonce, l'arrivée du texte */
+const trTitre = (p, t) => p === 'voix' && trReste(t?.reste) ? 'Le texte arrive dans' : ({ modele: 'Téléchargement du modèle', attente: 'En attente', preparation: 'Préparation du son', voix: 'Repérage des voix', transcription: 'Transcription', fini: 'Dernière mise en place', pause: 'En pause', 'modele-absent': 'Modèle à télécharger' }[p] || 'Transcription arrêtée');
 function trTeteHtml(d, p) {
   const k = TR_ETAPES.findIndex(e => e[0] === p), t = trTache(d), L = d.tr.voix ? TR_ETAPES : TR_ETAPES.filter(e => e[0] !== 'voix');
-  return `<div class="trtete"><h2>${trTitre(p)}</h2><span class="trreste">${esc(trResteTete(p, t))}</span></div>${k < 0 ? '' : `<ol class="tretapes">${L.map(e => { const j = TR_ETAPES.indexOf(e); return `<li${j < k ? ' class="fait"' : j === k ? ' aria-current="step"' : ''}>${e[1]}</li>`; }).join('')}</ol>`}`;
+  return `<div class="trtete"><h2>${trTitre(p, t)}</h2><span class="trreste">${esc(trResteTete(p, t))}</span></div>${k < 0 ? '' : `<ol class="tretapes">${L.map(e => { const j = TR_ETAPES.indexOf(e); return `<li${j < k ? ' class="fait"' : j === k ? ' aria-current="step"' : ''}>${e[1]}</li>`; }).join('')}</ol>`}`;
 }
 /* la suite, avant qu'elle soit écrite : les prochains tours de parole réellement trouvés, à leur heure et à leur longueur (environ 80 signes
    par ligne, 15 signes par seconde), en gris. Le texte vient les remplacer. Sans séparation des voix, rien n'est montré : on n'invente pas. */
@@ -234,7 +235,7 @@ function trMaj(d) {
   for (const r of $$(`.ditem[data-doc="${d.id}"]`)) { const c = $('.trc', r); if (!c) continue; const t = trCourt(d); if (c.textContent !== t) c.textContent = t; c.title = trTexte(d); const b = $('.trb', r); b.classList.toggle('vide', !trAvance(trTache(d))); b.firstElementChild.style.width = trLarg(d); r.classList.toggle('trko', /erreur|perdue/.test(p)); }
   for (const z of $$(`.trpied[data-doc="${d.id}"]`)) {
     if (z.dataset.phase !== p || z.classList.contains('vide') !== trVide(d)) { const f = z.contains(document.activeElement); const v = z.closest('.pane-doc'), tete = z.classList.contains('vide') && trVide(d); z.outerHTML = trPiedHtml(d); if (tete && motionOK()) $('.trpied .trtete', v)?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: 'ease-out' }); if (f) $(`.trpied[data-doc="${d.id}"] .btn`)?.focus({ preventScroll: true }); continue; }
-    const q = $('.trreste', z), y = q && trResteTete(p, trTache(d)); if (q && q.textContent !== y) q.textContent = y;
+    const q = $('.trreste', z), y = q && trResteTete(p, trTache(d)); if (q && q.textContent !== y) q.textContent = y; const h = $('.trtete h2', z), k = trTitre(p, trTache(d)); if (h && h.textContent !== k) h.textContent = k;
     const t = $('.trt', z), x = trTexte(d, trVide(d)); if (t.textContent !== x) t.textContent = x;
     const b = $('.trbar', z); if (b) { $('i', b).style.width = trBarreLarg(d, p); b.setAttribute('aria-valuenow', trBarreVraie(d, p)); }
   }
