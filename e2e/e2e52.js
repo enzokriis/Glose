@@ -1,7 +1,7 @@
 // Suivi de lecture : la phrase entendue se souligne, la page défile avec le son et rend la main ; rien sans l'heure des mots
 const { _electron: electron } = require('playwright'); const fs = require('fs'), os = require('os');
 const APP = process.env.GLOSE_APP || '/home/claude/glose-app', ELECTRON = require(require.resolve('electron', { paths: [APP] }));
-const TMP = (process.platform === 'win32' ? os.tmpdir().replace(/\\/g, '/') : '/tmp') + '/g50', UD = TMP + '/ud', PROJ = TMP + '/proj', SHOTS = process.env.GLOSE_SHOTS ? process.env.GLOSE_SHOTS + '/50' : TMP + '/shots';
+const TMP = (process.platform === 'win32' ? os.tmpdir().replace(/\\/g, '/') : '/tmp') + '/g52', UD = TMP + '/ud', PROJ = TMP + '/proj', SHOTS = process.env.GLOSE_SHOTS ? process.env.GLOSE_SHOTS + '/52' : TMP + '/shots';
 let ok = 0, ko = 0; const T = (c, m, x) => { if (c) { ok++; console.log('✓ ' + m); } else { ko++; console.log('✗ ' + m + (x !== undefined ? ' ' + JSON.stringify(x) : '')); } };
 function wav(sec) { const n = Math.round(8000 * sec), b = Buffer.alloc(44 + n * 2); b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(8000, 24); b.writeUInt32LE(16000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40); for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(800 * Math.sin(i / 6)), 44 + i * 2); return b; }
 const DIT = [
@@ -62,6 +62,12 @@ function parle(n, mots = true) {
   T(p1.y > .1 && p1.y < .65 && p1.top > 100, 'un saut dans le son amène la page à la bonne ligne', p1);
   T(p2.top > p1.top + 20 && Math.abs(p2.y - p1.y) < .09, 'la page défile avec le son, la ligne lue reste à la même hauteur', { p1, p2 });
   await w.screenshot({ path: SHOTS + '/2-defilement.png' });
+  const vite = await E(async () => {
+    M.playbackRate = 2; await new Promise(r => setTimeout(r, 500)); let pire = 0, dy = 0; const y0 = haut();
+    for (let i = 0; i < 25; i++) { await new Promise(r => setTimeout(r, 200)); const S = SUIVI.get(D.id), W = motsDe(D), a = suiviPhrases(D, W).L[S.ph][0], g = S.geo.U, k = g.findIndex(x => S.u <= x[1] + .5); pire = Math.max(pire, Math.abs((k < 0 ? g.length - 1 : k) - (motRang(W, M.currentTime) - a))); const y = haut(); if (y != null) dy = Math.max(dy, Math.abs(y - y0)); }
+    M.playbackRate = 1; return { pire, dy };
+  });
+  T(vite.pire <= 1 && vite.dy < .09, 'à 2×, le trait reste au mot entendu, à un mot près, et la ligne lue ne bouge pas', vite);
   // 4. l'utilisateur prend la main
   await w.mouse.move(700, 450); await w.mouse.wheel(0, -2500); await w.waitForTimeout(300); const q1 = await E(() => $('#docscroll').scrollTop); await w.waitForTimeout(2200);
   const q2 = await E(() => ({ top: $('#docscroll').scrollTop, vu: !!$('.suiret.vu') })); await w.waitForTimeout(200); await w.screenshot({ path: SHOTS + '/3-revenir.png' });
@@ -77,7 +83,7 @@ function parle(n, mots = true) {
   await E(() => { M.play(); }); await w.waitForTimeout(1200); T(await E(() => { const y = haut(); return y > .1 && y < .65; }), 'relancer l’écoute ramène à la ligne entendue'); await E(() => { M.pause(); });
   // 5. texte corrigé : le trait suit les mots, pas les anciennes positions
   const cor = await E(async () => { const p = paras(D)[3], i = D.text.indexOf('un regard', p.start), t = motsDe(D).find(x => x.s === D.text.indexOf('regard', p.start)).t0; pushUndo([D.id]);
-    replaceRangeMinimal(D, p.start, p.end, D.text.slice(p.start, p.end).replace('on en voit beaucoup plus', 'on en voit vraiment beaucoup, beaucoup plus qu’avant').replace('un regard', 'un simple regard')); afterTextEdit(D); M.currentTime = t + .28; await new Promise(r => setTimeout(r, 700)); return souligne(); });
+    replaceRangeMinimal(D, p.start, p.end, D.text.slice(p.start, p.end).replace('on en voit beaucoup plus', 'on en voit vraiment beaucoup, beaucoup plus qu’avant').replace('un regard', 'un simple regard')); afterTextEdit(D); M.currentTime = t + .1; await new Promise(r => setTimeout(r, 700)); return souligne(); });
   T(/simple regard?$/.test(cor) && cor.length < 75, 'après une correction, le trait est toujours sous le mot entendu', cor);
   await w.screenshot({ path: SHOTS + '/4-corrige.png' });
   await E(() => undo()); await w.waitForTimeout(300); T(await E(() => motsDe(D).length > 300 && !!souligne()), 'annuler rend les heures d’origine');
@@ -85,12 +91,27 @@ function parle(n, mots = true) {
   await E(async () => { const c = { id: 'c1', name: 'Discipline', color: '#b04a33', parentId: null }, c2 = { id: 'c2', name: 'Regard', color: '#2f7f79', parentId: null }; P.codes.push(c, c2); const p = paras(D)[3], i = D.text.indexOf('il faisait', p.start); P.refs.push({ id: 'r1', docId: D.id, codeId: 'c1', start: i, end: i + 32 }, { id: 'r2', docId: D.id, codeId: 'c2', start: i, end: i + 20 }); rerenderViewerKeep(); });
   for (const [n, k] of [['5-code', ''], ['6-sombre', 'dark'], ['7-contraste', 'hc']]) { await w.evaluate(k => { document.documentElement.classList.remove('dark', 'hc'); if (k) document.documentElement.classList.add(k); }, k); await w.waitForTimeout(450); await w.screenshot({ path: `${SHOTS}/${n}.png` }); }
   await E(() => document.documentElement.classList.remove('dark', 'hc'));
+  const teinte = await E(() => ({ trait: getComputedStyle($('.suivi i')).backgroundColor, encre: (x => { x.style.color = 'var(--ink)'; document.body.append(x); const c = getComputedStyle(x).color; x.remove(); return c; })(document.createElement('b')), codes: $$('.ptext .hl').map(x => getComputedStyle(x).boxShadow) }));
+  T(teinte.trait === teinte.encre && teinte.codes.length && !teinte.codes.some(x => x.includes(teinte.trait)), 'le trait a la couleur du texte, il ne se confond pas avec celui d’un code', teinte);
+  // phrases : entières, hésitations comprises ; une phrase longue est partagée près de son milieu, jamais un petit bout seul
+  const ph = await E(() => {
+    const f = (text, trous = {}) => { let t = 0; const W = [...text.matchAll(/\S+/g)].map((m, i) => { const t0 = t + (trous[i] || 0); t = t0 + .3; return { s: m.index, e: m.index + m[0].length, t0, t1: t }; }); const r = suiviPhrases({ text }, W); return r.L.map(([a, b], k) => r.de[a] === k && r.de[b] === k ? text.slice(W[a].s, W[b].e) : 'index faux'); };
+    return [f('Oui. Quand ça chauffe dans l’hémicycle, c’est nous qu’on envoie les récupérer, les pancartes brandies. Et voilà.', { 5: 1.2 }), f('Alors moi je suis arrivée au service en 2009, à l’époque on était une douzaine à peu près, et puis petit à petit les gens sont partis sans être remplacés, voilà.'), f(Array(80).fill('mot').join(' '), { 37: .4 })];
+  });
+  T(ph[0].length === 3 && /^Quand.*brandies\.$/.test(ph[0][1]) && ph[1].length === 2 && ph[1].every(x => x.length >= 40) && ph[2].length > 1 && ph[2].every(x => x.length >= 40 && x.length <= 210), 'la phrase reste entière ; trop longue, elle est partagée sans laisser de petit bout', ph);
   // 6. second enregistrement
   await E(() => { M.currentTime = D.parties[1].debut + 2.2; M.play(); }); await w.waitForTimeout(1200);
   T(await E(() => +$('.suivi:not(.fini)').closest('.para').dataset.start >= D.parties[1].pos && haut() < 1), 'le suivi continue dans le second enregistrement'); await w.screenshot({ path: SHOTS + '/8-partie2.png' });
   // 7. sans animation : la phrase entière, d'un coup
   await E(() => { document.documentElement.classList.add('nomotion'); M.currentTime = 1; }); await w.waitForTimeout(400);
-  T(await E(() => souligne()) === 'Bonjour, merci d’avoir accepté', 'sans animation, la phrase est soulignée entière', await E(() => souligne())); await E(() => document.documentElement.classList.remove('nomotion'));
+  T(await E(() => souligne()) === 'Bonjour, merci d’avoir accepté', 'sans animation, la phrase est soulignée entière', await E(() => souligne())); 
+  const pages = await E(async () => {
+    M.currentTime = 40; M.playbackRate = 2; await M.play(); await new Promise(r => setTimeout(r, 600)); const L = []; let y = $('#docscroll').scrollTop, vu = 0;
+    for (let i = 0; i < 45; i++) { await new Promise(r => setTimeout(r, 200)); const z = $('#docscroll').scrollTop, h = haut(); if (z !== y) L.push(Math.round(z - y)); y = z; if (h > 0 && h < 1) vu++; }
+    M.pause(); M.playbackRate = 1; return { L, vu };
+  });
+  T(pages.L.length <= 3 && pages.L.every(x => x > 100) && pages.vu >= 44, 'sans animation, à 2×, la page tourne d’un coup, rarement, et la phrase lue reste visible', pages);
+  await E(() => document.documentElement.classList.remove('nomotion'));
   // 8. arrêt du suivi
   await w.click('[data-mb="follow"]'); await w.waitForTimeout(500); T(await E(() => !$('.suivi')), 'suivi arrêté : plus rien n’est souligné'); await w.click('[data-mb="follow"]'); await w.waitForTimeout(500); T(await E(() => !!$('.suivi')), 'suivi relancé');
   // 9. sans l'heure des mots : rien
