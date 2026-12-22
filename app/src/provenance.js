@@ -49,18 +49,17 @@ function methodeTranscription() {
   S.push(R.join(' ; ') + '.');
   return { texte: S.join(' '), cours };
 }
-/* sur la page « Annexes de méthode », sous les documents : un clic prend tout le paragraphe, un glissé en prend une partie */
+/* copié pour être collé dans la thèse ; les crochets à compléter y arrivent surlignés (mso-highlight : un vrai surlignage dans Word, qui s'enlève comme les autres) */
+const methodeHtml = t => `<p>${esc(t).replace(/\[[^\]]*\]/g, m => `<span style="background:yellow;mso-highlight:yellow">${m}</span>`)}</p>`;
+/* sur la page « Annexes de méthode » : une ligne de plus, la même que les autres, seulement si le projet a des transcriptions automatiques */
 {
   const re = renderExport;
   renderExport = function () {
     re.apply(this, arguments);
-    const card = XP.cur === 'method' && $('.exports2.xone .xgrid > section.card'); if (!card) return;
+    const L = XP.cur === 'method' && $('.exports2.xone .xrows'); if (!L) return;
     const { texte, cours } = methodeTranscription(); if (!texte) return;
-    const x = document.createElement('div'); x.className = 'trmeth';
-    x.innerHTML = `<b id="tmT">Transcription des entretiens</b><span id="tmA">Un paragraphe à adapter pour votre chapitre de méthode : cliquez dessus pour le sélectionner, puis ${MOD === '⌘' ? '⌘C' : 'Ctrl+C'}. Entre crochets, ce que Glose ne peut pas savoir.${cours ? ` ${cours > 1 ? `${cours} transcriptions en cours ne sont pas comptées` : 'La transcription en cours n’est pas comptée'}.` : ''}</span><p tabindex="0" aria-labelledby="tmT" aria-describedby="tmA">${esc(texte)}</p>`;
-    card.appendChild(x);
-    const p = $('p', x), tout = () => { const s = getSelection(); if (s.isCollapsed || !p.contains(s.anchorNode)) s.selectAllChildren(p); };
-    p.onclick = tout; p.onfocus = () => { if (p.matches(':focus-visible')) tout(); };
-    p.oncopy = e => { e.preventDefault(); e.clipboardData.setData('text/plain', String(getSelection())); };      // sans la police ni la couleur de Glose
+    const r = document.createElement('div'); r.className = 'xrow';
+    r.innerHTML = `<div><b>Transcription des entretiens</b><span>Un paragraphe à adapter pour le chapitre de méthode : modèle, nettoyage, relecture. À coller dans votre texte.${cours ? ` ${cours > 1 ? `Les ${cours} transcriptions en cours ne sont pas comptées` : 'La transcription en cours n’est pas comptée'}.` : ''}</span></div><button class="btn" id="xmeth">Copier</button>`;
+    L.appendChild(r); $('#xmeth', r).onclick = () => copyRich({ text: texte, html: methodeHtml(texte) }).then(() => copiedSwap($('#xmeth', r), 'Copié'), e => toast('Erreur : ' + e.message, 'err'));
   };
 }
