@@ -70,7 +70,7 @@ function paraHtml(ctx, i) {
     if (actIn && act.start < e && act.end > a) cls.push('act');
     const pa = relSpan(pP, dP, a, e, p, spkEnd, cls);
     inner += relTourSeul(pP, a, p);
-    inner += `<span data-s="${a}" class="${cls.join(' ')}"${pa}${ts && ts.sec != null ? ` data-t="${ts.sec}"` : ''}${style}>${esc(insecable(doc.text, a, e))}</span>`;
+    inner += `<span data-s="${a}" class="${cls.join(' ')}"${cov.length ? ` data-cr="${[...new Set(cov.map(r => r.codeId))].map(esc).join(' ')}"` : ''}${pa}${ts && ts.sec != null ? ` data-t="${ts.sec}"` : ''}${style}>${esc(insecable(doc.text, a, e))}</span>`;
     if (actIn && e === act.end) inner += '<span class="hdl he" data-hdl="e" title="Glisser pour déplacer la fin"></span>';
   }
   let margin = '';
@@ -83,7 +83,7 @@ function paraHtml(ctx, i) {
     const cells = laneCells(ctx, inP);
     margin = `<div class="stripes">${cells}</div><div class="mextra">${extra.join('')}</div>`;
   } else {
-    const chips = inP.filter(r => r.start >= p.start).map(r => { const c = codeById(r.codeId); return c ? `<button class="chip" data-ref="${r.id}" data-s="${r.start}" title="${esc(codePath(c.id))}${r.comment ? ' — ' + esc(r.comment) : ''}"><i style="background:${c.color}"></i>${esc(c.name)}${r.comment ? ' ✎' : ''}</button>` : ''; });
+    const chips = inP.filter(r => r.start >= p.start).map(r => { const c = codeById(r.codeId); return c ? `<button class="chip" data-ref="${r.id}" data-cr="${esc(c.id)}" data-s="${r.start}" title="${esc(codePath(c.id))}${r.comment ? ' — ' + esc(r.comment) : ''}"><i style="background:${c.color}"></i>${esc(c.name)}${r.comment ? ' ✎' : ''}</button>` : ''; });
     margin = `<div class="mextra glose">${chips.join('')}${extra.join('')}</div>`;
   }
   const pt = doc.ptypes?.[i] || '';
@@ -111,7 +111,7 @@ function paneHtml(doc, slot) {
       </div>
     </div>
     ${slot === 1 && FIND.open ? findBarHtml() : ''}
-    <div class="docscroll" id="${slot === 1 ? 'docscroll' : 'docscroll2'}"><article class="docview ${doc.kind}${P.settings.justify ? ' just' : ''}" lang="fr" id="${slot === 1 ? 'doc' : 'doc2'}" data-doc="${doc.id}" style="--rs:${P.settings.readSize}px;--rw:${P.settings.readWidth}px"${doc.tr ? ' aria-busy="true"' : ''}>${doc.tr && !doc.text ? '' : body}</article>${trPiedHtml(doc)}
+    ${trPiedHtml(doc)}<div class="docscroll" id="${slot === 1 ? 'docscroll' : 'docscroll2'}"><article class="docview ${doc.kind}${P.settings.justify ? ' just' : ''}" lang="fr" id="${slot === 1 ? 'doc' : 'doc2'}" data-doc="${doc.id}" style="--rs:${P.settings.readSize}px;--rw:${P.settings.readWidth}px"${doc.tr ? ' aria-busy="true"' : ''}>${doc.tr && !doc.text ? '' : body}</article>${doc.tr ? trSuiteHtml(doc) : ''}
     ${slot === 1 && !P.refs.length && !doc.tr ? '<div class="hint">Sélectionnez un passage pour le coder (touches 1–9 : favoris, R : répéter) · glissez une sélection sur un code · cliquez un passage surligné pour le modifier</div>' : ''}</div></div>`;
 }
 function renderViewer() {
@@ -299,6 +299,17 @@ function placePop() {
   const mr = bd.pane && $('.mbar.min', bd.pane)?.getBoundingClientRect();
   if (mr && mr.width && mr.left < left + W && mr.right > left) bd.bottom = Math.min(bd.bottom, mr.top - 8);
   const room0 = Math.max(0, bd.bottom - bd.top);
+  // fenêtre large et gloses en marge : la fenêtre de codage se pose dans la marge, à hauteur du passage, et la suite de la phrase reste lisible
+  const mg = vw >= 1200 && !$('.panes.split') && marginMode() === 'labels' && bd.pane && $('.para .margin', bd.pane)?.getBoundingClientRect();
+  pop.classList.toggle('enmarge', !!mg);
+  if (mg) {
+    if (list) list.style.maxHeight = '';
+    const t = r.bottom - r.top > room0 / 2 && popState.focusRect ? popState.focusRect.top : r.top;
+    if (pop.offsetHeight > room0 && list) list.style.maxHeight = Math.max(72, list.offsetHeight - (pop.offsetHeight - room0)) + 'px';
+    pop.style.left = Math.round(Math.min(vw - W - POP_MARGIN, mg.left + 2)) + 'px';
+    pop.style.top = Math.round(Math.max(bd.top, Math.min(t - 14, bd.bottom - pop.offsetHeight))) + 'px';
+    pop.classList.remove('above'); popState.side = null; return;
+  }
   // hauteur « naturelle » : la liste à sa taille habituelle
   if (list) list.style.maxHeight = '';
   const H = pop.offsetHeight, need = Math.min(H, room0);

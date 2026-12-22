@@ -94,7 +94,7 @@ function migrate(o) {
   o.schema = o.schema || 1;
   if (o.schema > SCHEMA) { const e = new Error(`ce projet a été enregistré par une version plus récente de Glose (format ${o.schema}). Mettez Glose à jour pour l’ouvrir : l’ouvrir avec cette version risquerait d’abîmer des données.`); e.name = 'VersionError'; throw e; }
   o.id = o.id || uuid();
-  o.settings = Object.assign({ citeTpl: '{document}, § {§}', noteTpl: 'Entretien avec {Enquêté / auteur}, {Fonction}, {Date:long}.', readSize: 16.5, readWidth: 860, justify: true, speakers: true, backupMin: 15, pseudoTable: [], ai: false }, o.settings || {});
+  o.settings = Object.assign({ citeTpl: '{document}, § {§}', noteTpl: 'Entretien avec {Enquêté / auteur}, {Fonction}, {Date:long}.', readSize: 16.5, readWidth: 860, justify: false, speakers: true, backupMin: 15, pseudoTable: [], ai: false }, o.settings || {});
   if (!o.settings.pseudoTable) o.settings.pseudoTable = [];
   for (const k of ['attributes', 'documents', 'codes', 'refs', 'caseLinks', 'restricted', 'memos', 'journal', 'periods', 'events', 'reliability', 'snapshots', 'folders', 'xlinks', 'xends', 'noms']) o[k] = o[k] || [];
   o.cases = o.cases || { types: [], items: [] };
@@ -485,15 +485,15 @@ const idbKeys = (s = 'kv') => idbOp(s, 'readonly', st => st.getAllKeys()).catch(
 
 /* ---------- enregistrement fiable ---------- */
 const SAVE = { saving: false, dirty: false, fileMod: 0, lastBackup: 0, lastOk: 0, release: null, failures: 0, lastMirror: 0 };
-function setStatus(txt, cls = '') { const s = $('#status'); if (!s) return; const [short, long] = String(txt).split(' — '); const [mot, ...reste] = short.split(' · '); s.innerHTML = `<span class="st-m">${esc(mot)}</span>${reste.length ? `<span class="st-t"> · ${esc(reste.join(' · '))}</span>` : ''}`; s.className = cls; s.title = long ? txt : 'Enregistrement et sauvegardes'; }
+function setStatus(txt, cls = '') { const s = $('#status'); if (!s) return; const [short, long] = String(txt).split(' — '); const [mot, ...reste] = short.split(' · '); (s.querySelector?.('.st-w') || s).innerHTML = `<span class="st-m">${esc(mot)}</span>${reste.length ? `<span class="st-t"> · ${esc(reste.join(' · '))}</span>` : ''}`; s.className = cls; s.title = long ? txt : `${txt}. Cliquer pour voir les sauvegardes`; }
 /* petit bus d'événements : 'change' (projet modifié), 'open', 'close' */
 const EVT = {}; function on(ev, fn) { (EVT[ev] ||= []).push(fn); }
 function emit(ev, ...a) { for (const fn of EVT[ev] || []) { try { fn(...a); } catch (e) { console.error(ev, e); } } }
 function touch() {
   if (!P) return; SAVE.dirty = true; P.modified = Date.now(); emit('change');
-  if (FS.mode === 'demo') { setStatus('Démonstration — rien n’est enregistré', 'pending'); return; }
+  if (FS.mode === 'demo') { setStatus('Démonstration — rien n’est enregistré'); return; }
   if (typeof NATIVE !== 'undefined' && NATIVE) NATIVE.setDirty(true);
-  setStatus('Modifications…', 'pending'); saveSoon();
+  setStatus('Enregistrement…', 'pending'); saveSoon();
 }
 const saveSoon = debounce(() => save(), 900);
 /* Sérialisation : le texte des sources (l'essentiel du volume) est mis en forme une fois et réutilisé tant qu'il ne

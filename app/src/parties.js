@@ -144,7 +144,7 @@ function groupesSuite(noms) {
   const g = new Map(); noms.forEach((n, i) => { const x = nomSuite(n.replace(/\.[^.\/]+$/, '')); if (!x) return; const k = norm(x.base) + '|' + n.split('.').pop().toLowerCase(); if (!g.has(k)) g.set(k, []); g.get(k).push([x.rang, i]); });
   return [...g.values()].map(L => L.sort((a, b) => a[0] - b[0])).filter(L => L.length > 1 && L.every(([r], k) => r === k + 1)).map(L => L.map(x => x[1]));
 }
-const nomEntretien = n => nomSuite(n)?.base.replace(/[ _.-]+$/, '') || n;
+const nomEntretien = n => nomSuite(n)?.base.replace(/[ _.,;:(\[-]+$/, '') || n;
 function reunirDialogue(d) {
   if (trBloque(d)) return;
   const L = P.documents.filter(x => x !== d && joignable(x)).sort((a, b) => collator.compare(a.name, b.name)), s = nomSuite(d.name);

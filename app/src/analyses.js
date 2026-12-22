@@ -405,7 +405,7 @@ function frameView() {
     ctlRow(`<label>Lignes <select id="fwRows">${optList([['docs', 'sources'], ...P.cases.types.map(t => [t.id, 'cas · ' + t.name])], F.rows)}</select></label>
       <label>Colonnes <select id="fwAdd">${codeOptions('', '＋ ajouter un code…')}</select></label>
       <button class="btn sm" id="fwDocx">Exporter (Word)</button>`) +
-    `<div class="chips">${F.codeIds.map(id => `<span class="lpill" style="--c:${codeById(id).color}">${esc(codeById(id).name)} <button class="x" data-fwdel="${id}">×</button></span>`).join('')}</div>
+    `<div class="chips">${F.codeIds.map(id => `<span class="lpill lcode" style="--c:${codeById(id).color}">${esc(codeById(id).name)} <button class="x" data-fwdel="${id}">×</button></span>`).join('')}</div>
     <div class="qwrap fw"><table class="frame"><thead><tr><th class="rh"></th>${F.codeIds.map(id => `<th><i style="background:${codeById(id).color}"></i>${esc(codeById(id).name)}</th>`).join('')}</tr></thead><tbody>
     ${rows.map(r => `<tr><th class="rh">${esc(r.label)}</th>${F.codeIds.map(cid => { const rs = refsFor(descendants(cid), r.match); const k = r.id + '|' + cid; return `<td><div class="fwc"><button class="fwn${rs.length ? '' : ' z'}" data-fwref="${k}">${rs.length}</button><textarea data-fw="${k}" rows="3" placeholder="synthèse…">${esc(F.cells[k] || '')}</textarea></div></td>`; }).join('')}</tr>`).join('') || `<tr><td class="muted pad">Aucune ligne.</td></tr>`}
     </tbody></table></div>`;
@@ -519,6 +519,17 @@ if (!A.tab || A.tab === 'matrix') A.tab = localStorage.getItem('glose:anaLast') 
     back();
   };
 }
+/* l'accueil s'ouvre sur une vraie figure : les thèmes (codes de premier niveau, sous-codes compris, comme dans l'arbre) par source.
+   Un clic ouvre la matrice complète. */
+function anaFigure() {
+  const C = new Map(P.codes.map(c => [c.id, c])), haut = c => { const vu = new Set(); while (c?.parentId && C.has(c.parentId) && !vu.has(c.id)) { vu.add(c.id); c = C.get(c.parentId); } return c; };
+  const N = new Map(), D = new Map(), T = new Map(), plus = (M, k) => M.set(k, (M.get(k) || 0) + 1);
+  for (const r of P.refs) { const c = !r.orphan && haut(C.get(r.codeId)); if (!c) continue; plus(N, c.id + '|' + r.docId); plus(T, c.id); plus(D, r.docId); }
+  const tous = P.codes.filter(c => T.get(c.id)), codes = tous.sort((x, y) => T.get(y.id) - T.get(x.id)).slice(0, 7); if (codes.length < 2 || !D.size) return '';
+  const docs = P.documents.filter(d => D.get(d.id)).sort((x, y) => D.get(y.id) - D.get(x.id)).slice(0, 16), n = (c, d) => N.get(c.id + '|' + d.id) || 0, max = Math.max(...codes.flatMap(c => docs.map(d => n(c, d))));
+  return `<button class="afig" data-atab="matrix" aria-label="Ouvrir la matrice : les thèmes principaux, par source"><span class="afl"><b>Où chaque thème pèse</b><span>${tous.length > codes.length ? `Vos ${codes.length} thèmes principaux` : 'Vos thèmes'}, sous-codes compris${docs.length < D.size ? `, dans les ${docs.length} sources les plus codées` : ''}. Plus la case est foncée, plus il y a de passages.</span></span>
+    <span class="afm${docs.length > 5 ? ' droit' : ''}" style="--n:${docs.length}" aria-hidden="true"><span class="afr afh"><em></em>${docs.map(d => `<u title="${esc(d.name)}"><span>${esc(d.name)}</span></u>`).join('')}<s></s></span>${codes.map(c => `<span class="afr" style="--c:${c.color}"><em><i></i>${esc(c.name)}</em>${docs.map(d => { const v = n(c, d); return `<u title="${esc(d.name)} : ${pl(v, 'passage(s)')}"${v ? ` style="--v:${Math.round(22 + 70 * v / max)}%"` : ''}></u>`; }).join('')}<s>${T.get(c.id)}</s></span>`).join('')}</span></button>`;
+}
 function renderAnaHome(C) {
   const last = localStorage.getItem('glose:anaLast');
   const nref = P.refs.filter(r => !r.orphan).length;
@@ -526,6 +537,7 @@ function renderAnaHome(C) {
     <div class="panehead"><h1>Analyses</h1></div>
     <p class="anadesc">${pl(P.documents.length, 'source(s)')} · ${pl(P.codes.length, 'code(s)')} · ${pl(nref, 'passage(s) codé(s)')}. Choisissez un outil ; Glose rouvrira le dernier utilisé.</p>
     ${!nref ? '<div class="empty">' + SV('<path d="M4 19V5M4 19h16"/><path d="M8 15l3-4 3 2 4-6"/>') + '<h3>Rien à analyser pour l’instant</h3><p>Codez quelques passages dans l’onglet Codage : les analyses se rempliront d’elles-mêmes.</p></div>' : ''}
+    ${anaFigure()}
     <div class="agrid">${ANA_GROUPS.map(([g, sub, ks]) => `<section class="agrp" style="--n:${ks.length}"><h2>${g}<span>${sub}</span></h2><div class="acards">${ks.map(k => `<button class="acard${k === last ? ' last' : ''}" data-atab="${k}"><span class="aico">${anaIco(k)}</span><span class="atx"><b>${ANA_INFO[k].t}${k === last ? '<em>dernier utilisé</em>' : ''}</b><span>${ANA_INFO[k].d}</span></span></button>`).join('')}</div></section>`).join('')}</div></div>
   </div>`;
   $$('[data-atab]', C).forEach(b => b.onclick = () => { A.tab = b.dataset.atab; A.sel = null; renderAnalyses(); });

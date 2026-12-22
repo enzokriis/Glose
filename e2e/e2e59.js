@@ -34,11 +34,11 @@ const SIGNES = { alors: ',', mur: ',', balaie: ',', caisse: ',', grille: '.', le
   await w.click('#trGo'); await w.waitForSelector('.trpied[data-phase="modele"]'); await w.evaluate(() => SIM.telecharge(1)); await w.waitForFunction(() => P.documents[0].tr.envoye && PRO.etat.phase === 'pret');
   // 2. repérage des voix
   const id = await w.evaluate(() => P.documents[0].tr.id), va = (x, s) => w.evaluate(([i, x, s]) => SIM.va(i, x, s), [id, x, s]);
-  await va({ phase: 'voix', total: 1500, fait: 0 }); await va({ fait: 600, reste: 240 }); await w.waitForTimeout(400);
+  await va({ phase: 'voix', total: 1500, fait: 0 }); await va({ fait: 600, reste: 240 }); await w.waitForTimeout(1200);
   let v = await w.evaluate(() => ({ t: $('.trt').textContent, l: $('.ditem .trc').textContent, b: $('.trbar').getAttribute('aria-valuenow'), n: $('.trbar').getAttribute('aria-label'), w: [$('.trbar i').style.width, $('.ditem .trb b').style.width].join(), a: iaAttend() }));
-  T(/^Repérage des voix : encore environ 4\smin\. Le texte arrive ensuite\./.test(v.t) && /branchez-le/.test(v.t) && /^voix, 4\smin$/.test(v.l) && v.b === '40' && v.w === '40%,40%' && v.n === 'Repérage des voix', 'repérage des voix : barre et temps restant', v); await w.screenshot({ path: SHOTS + '/2-voix.png' });
+  T(/^Vous pourrez le lire/.test(v.t) && /^environ 4\smin$/.test(await w.textContent('.trreste')) && await w.textContent('.trtete h2') === 'Le texte arrive dans' && /branchez-le/.test(v.t) && /^voix, 4\smin$/.test(v.l) && v.b === '8' && v.w === '8%,8%' && v.n === 'Avancement de la transcription', 'repérage des voix : barre et temps restant', v); await w.screenshot({ path: SHOTS + '/2-voix.png' });
   T(v.a, 'l’analyse de l’assistance locale attend'); await w.evaluate(() => { trSurBatterie = false; trMajTout(); }); T(!/batterie/.test(await w.textContent('.trt')), 'ordinateur branché : le conseil disparaît');
-  await va({ phase: 'transcription', fait: 0, reste: null }); T(await w.getAttribute('.trbar', 'aria-valuenow') === '0', 'la barre du texte repart de zéro');
+  await va({ phase: 'transcription', fait: 0, reste: null }); T(await w.getAttribute('.trbar', 'aria-valuenow') === '20', 'la barre du texte poursuit celle des voix, sans repartir de zéro');
   // 3. fin
   await va({ phase: 'fini', fait: 1500, reste: 0 }, S); await w.waitForFunction(() => P.documents[0].transcript?.propre?.ponct); await w.waitForTimeout(800); await w.screenshot({ path: SHOTS + '/3-fini.png' });
   v = await w.evaluate(() => { const d = P.documents[0]; return { p: paras(d).map(p => d.text.slice(p.start, p.end)), dt: d.douteux.map(x => d.text.slice(x.s, x.e)), m: motsDe(d).filter(x => /^(outils|grille|lendemain)/.test(d.text.slice(x.s, x.e))).map(x => [d.text.slice(x.s, x.e), Math.round(x.t0)]), toast: $('#toasts')?.textContent, a: iaAttend() }; });

@@ -7,9 +7,12 @@ function folderPath(id) { const p = []; let f = folderById(id); while (f) { p.un
 function docsInFolder(id, deep) { const ids = new Set(); for (const fid of deep ? folderDesc(id) : [id]) for (const d of folderById(fid)?.docIds || []) ids.add(d); return ids; }
 const foldersOfDoc = d => (P.folders || []).filter(f => f.docIds.includes(d.id));
 const srcModeFolders = () => (UI.srcMode || localStorage.getItem('glose:srcMode') || (P.folders?.length ? 'folders' : 'type')) === 'folders';
-function srcModeHtml() {
+/* rangement de la liste des sources : un menu à côté du titre plutôt que deux boutons toujours affichés */
+function srcMode(m) { UI.srcMode = m; localStorage.setItem('glose:srcMode', m); renderLeft(); }
+function srcMenu(x, y) {
   const f = srcModeFolders();
-  return `<div class="srcmode"><div class="dstf">${[['type', 'Par type'], ['folders', 'Par dossier']].map(([k, l]) => `<button class="${(k === 'folders') === f ? 'on' : ''}" data-srcmode="${k}">${l}</button>`).join('')}</div>${f ? '<button class="icon" id="newFolder" title="Nouveau dossier">＋</button>' : ''}</div>`;
+  ctxMenu(x, y, [{ label: 'Ranger par type', on: !f, icon: f ? '' : '✓', run: () => srcMode('type') }, { label: 'Ranger par dossier', on: f, icon: f ? '✓' : '', run: () => srcMode('folders') },
+    '-', { label: 'Nouveau dossier…', icon: '＋', run: () => { if (!srcModeFolders()) srcMode('folders'); createFolder(null); } }]);
 }
 // dans un groupe « Entretien », « Entretien — député B » s'affiche « député B » : le groupe le dit déjà
 function shortDocName(name, grp) { if (!grp) return name; const m = new RegExp('^' + grp.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*[—–:-]\\s+', 'i').exec(name); if (!m || name.length <= m[0].length) return name; const r = name.slice(m[0].length); return r[0].toLocaleUpperCase('fr') + r.slice(1); }
@@ -82,8 +85,6 @@ function pickFolders(d) {
 }
 document.addEventListener('click', e => {
   if (!P) return;
-  const m = e.target.closest('[data-srcmode]'); if (m) { UI.srcMode = m.dataset.srcmode; localStorage.setItem('glose:srcMode', UI.srcMode); renderLeft(); return; }
-  if (e.target.closest('#newFolder')) { createFolder(null); return; }
   const fo = e.target.closest('#left .fold'); if (fo) { const c = UI.foldColl || (UI.foldColl = new Set()); c.has(fo.dataset.folder) ? c.delete(fo.dataset.folder) : c.add(fo.dataset.folder); renderLeft(); return; }
   if (e.target.closest('[data-act="docfolders"]')) { pickFolders(docById(UI.insp?.id || UI.docId)); }
 }, true);

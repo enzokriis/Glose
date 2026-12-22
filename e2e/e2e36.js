@@ -86,14 +86,14 @@ function mcp(msgs) {
     for (const sel of ['#poplist .pi.sug', '#poplist .pi:not(.sug)[data-code]', '#poplist .pi.sug', '#poplist .pi:not(.sug)[data-code]']) {
       const b = await win.evaluate(q => { const r = $(q).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, sel);
       await win.mouse.move(b.x, b.y, { steps: 3 }); await win.waitForTimeout(250);
-      tops.push(await win.evaluate(() => ({ top: $('#pop').getBoundingClientRect().top, above: $('#pop').classList.contains('above'), why: !!$('#pop .pop-why') })));
+      tops.push(await win.evaluate(() => ({ top: $('#pop').getBoundingClientRect().top, entiere: $('#pop').getBoundingClientRect().bottom <= innerHeight, why: !!$('#pop .pop-why') })));
     }
     return tops;
   };
   const t1 = await still(false), t2 = await still(true);
   log('survol, haut de la fenêtre : ' + JSON.stringify(t1.map(t => t.top)) + ' / sans passage : ' + JSON.stringify(t2.map(t => t.top)));
-  assert(t1.every(t => t.above && t.why && Math.abs(t.top - t1[0].top) < 1), 'fenêtre au-dessus de la sélection : le survol des propositions ne la fait pas sursauter');
-  assert(t2.every(t => t.above && !t.why && Math.abs(t.top - t2[0].top) < 1), 'proposition sans passage justificatif : pas d’encart vide, pas de sursaut');
+  assert(t1.every(t => t.entiere && t.why && Math.abs(t.top - t1[0].top) < 1), 'fenêtre ouverte en bas de l’écran (dans la marge ou au-dessus de la sélection), entière : le survol des propositions ne la fait pas sursauter');
+  assert(t2.every(t => t.entiere && !t.why && Math.abs(t.top - t2[0].top) < 1), 'proposition sans passage justificatif : pas d’encart vide, pas de sursaut');
   await win.evaluate(() => closePop());
   await win.evaluate(p => { selectOffsets(p.s, p.e, p.doc); const r = getSelection().getRangeAt(0).getBoundingClientRect(); openCodePopover({ docId: p.doc, start: p.s, end: p.e, rect: r }); }, pick);
   await win.waitForSelector('#poplist .pi.sug', { timeout: 10000 });

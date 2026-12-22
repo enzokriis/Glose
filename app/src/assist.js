@@ -466,11 +466,12 @@ function iaWhy(row, off) {
   // qu'une proposition en a un, et sa hauteur est fixe (deux lignes)
   const withWhy = (st?.sug || []).filter(x => x.t === 'code' && x.why && docById(x.why.docId));
   const s = off || !st ? null : withWhy.find(x => x.id === row?.dataset.code) || withWhy[0];
-  if (!s) { if (el) el.remove(); return; }
-  if (!el) { el = document.createElement('div'); el.className = 'pop-why'; $('#pop .pop-foot')?.before(el); }
+  if (!s) { if (el) { el.remove(); placePop(); } return; }
+  const neuf = !el; if (!el) { el = document.createElement('div'); el.className = 'pop-why'; $('#pop .pop-foot')?.before(el); }
   const k = s.id + '@' + s.why.docId + ':' + s.why.start; if (el.dataset.k === k) return; el.dataset.k = k;
   const d = docById(s.why.docId); const t = iaNorm(d.text.slice(s.why.start, s.why.end));
   el.innerHTML = `${SPARK}<span>${s.fort ? 'Proche de' : 'Peut-être : ressemble à'} <b>${esc(d.name)}, § ${paraIndexAt(d, s.why.start) + 1}</b> : « ${esc(t.length > 150 ? t.slice(0, 150) + '…' : t)} »</span>`;
+  if (neuf) placePop();      // rouverte aussitôt à la même hauteur, la fenêtre ne déclenche pas le ResizeObserver et dépasserait en bas
 }
 {
   const sm = setPopMode;

@@ -2,7 +2,7 @@
 """Fabrique toutes les icônes de Glose à partir d'un seul dessin vectoriel.
 
 Le dessin (piste « 6A », choisie le 15 décembre 2026) : un G noir en Fraunces italique (OFL), découpé en trois
-passages ; celui du milieu est codé (rouge) et sort légèrement du texte vers la droite. Plaque crème. Ce script produit :
+passages ; celui du milieu est codé (rouge) et sort légèrement du texte vers la droite. Plaque en papier uni. Ce script produit :
   - design/icone/glose-icone.svg         le dessin de référence, avec le relief « sorti » (1024 px)
   - design/icone/glose-icone-plate.svg   la version plate, pour 16, 32 et 64 px
   - desktop/icons/Glose.icns             l'icône Mac (macOS 11 à 15, et repli sur 26 et suivants)
@@ -24,7 +24,7 @@ RACINE = os.path.dirname(os.path.dirname(ICI))
 G = json.load(open(os.path.join(ICI, 'glyphe-G-fraunces.json')))
 
 ENCRE, ROUGE, OCRE, BLEU = '#1E1C19', '#C8553D', '#E0A100', '#2F6690'
-CREME_HAUT, CREME_BAS, LISERE = '#F4EADA', '#E6D8C1', '#C4B393'   # « papier » (Enzo, 17 déc. 2026) : le crème précédent se lisait comme du blanc dans le Dock
+PAPIER, LISERE = '#EFE4D2', '#C4B393'   # papier uni (Enzo, 22 déc. 2026) : ni dégradé, ni halo, ni reflet de verre, comme l'interface
 
 
 def plaque(x0, y0, s):
@@ -94,50 +94,34 @@ def icone(relief=True, petit=False, boite=(100, 100, 824), ombre_plaque=True, gr
         u = 1024 / grille; x0, y0, S = round(x0 / u) * u, round(y0 / u) * u, round(S / u) * u
     transfo, tranches = passages(x0, y0, S, grille=grille)
     P = plaque(x0, y0, S)
-    defs = (f'<linearGradient id="fond" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{CREME_HAUT}"/>'
-            f'<stop offset="1" stop-color="{CREME_BAS}"/></linearGradient>')
-    d_t, m = tranches_svg(transfo, tranches)
-    defs += d_t
+    defs, m = tranches_svg(transfo, tranches)
     corps = ''
     if ombre_plaque:
-        defs += ('<filter id="ombre" x="-10%" y="-10%" width="120%" height="125%"><feGaussianBlur in="SourceAlpha" stdDeviation="10"/>'
-                 '<feOffset dy="10"/><feComponentTransfer><feFuncA type="linear" slope=".28"/></feComponentTransfer>'
-                 '<feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>')
-        corps += f'<g filter="url(#ombre)"><path d="{P}" fill="url(#fond)"/></g>'
+        defs += ('<filter id="ombre" x="-10%" y="-10%" width="120%" height="125%">'
+                 '<feDropShadow dx="0" dy="12" stdDeviation="13" flood-color="#241c14" flood-opacity=".26"/></filter>')
+        corps += f'<g filter="url(#ombre)"><path d="{P}" fill="{PAPIER}"/></g>'
     else:
-        corps += f'<path d="{P}" fill="url(#fond)"/>'
+        corps += f'<path d="{P}" fill="{PAPIER}"/>'
     if not relief:
         # version plate : un liseré net, pour que la plaque crème reste visible sur fond blanc
         return svg(corps + m + f'<path d="{P}" fill="none" stroke="{LISERE}" stroke-width="{S*0.012:.1f}"/>', defs)
-    # relief « sorti » : ombre portée douce et ombre de contact sous le G et la bande, reflet sur leurs bords hauts,
-    # bord bas un peu plus sombre ; plaque : halo clair en haut et liseré de verre (clair en haut, plus discret en bas)
+    # relief « sans flou », la même lumière que les panneaux de l'interface : elle vient du haut. Le G projette une ombre de contact et
+    # une ombre portée ; un filet clair net court sur ses arêtes hautes et sur celle de la plaque. Aucun dégradé
     defs += (f'<filter id="sorti" x="-20%" y="-20%" width="140%" height="150%" color-interpolation-filters="sRGB">'
-             f'<feGaussianBlur in="SourceAlpha" stdDeviation="{S*0.017:.1f}"/><feOffset dy="{S*0.0194:.1f}" result="o1"/>'
-             '<feFlood flood-color="#5a4630" flood-opacity=".30"/><feComposite in2="o1" operator="in" result="sh1"/>'
-             f'<feGaussianBlur in="SourceAlpha" stdDeviation="{S*0.003:.1f}"/><feOffset dy="{S*0.0036:.1f}" result="o2"/>'
-             '<feFlood flood-color="#3a2a18" flood-opacity=".35"/><feComposite in2="o2" operator="in" result="sh2"/>'
-             f'<feOffset in="SourceAlpha" dy="{S*0.0073:.1f}" result="dn"/><feComposite in="SourceAlpha" in2="dn" operator="out"/>'
-             f'<feGaussianBlur stdDeviation="{S*0.0027:.1f}" result="tb"/><feFlood flood-color="#fff" flood-opacity=".55"/>'
-             '<feComposite in2="tb" operator="in"/><feComposite in2="SourceAlpha" operator="in" result="hi"/>'
-             f'<feOffset in="SourceAlpha" dy="{-S*0.0085:.1f}" result="up"/><feComposite in="SourceAlpha" in2="up" operator="out"/>'
-             f'<feGaussianBlur stdDeviation="{S*0.0036:.1f}" result="bb"/><feFlood flood-color="#000" flood-opacity=".35"/>'
-             '<feComposite in2="bb" operator="in"/><feComposite in2="SourceAlpha" operator="in" result="lo"/>'
-             '<feMerge><feMergeNode in="sh1"/><feMergeNode in="sh2"/><feMergeNode in="SourceGraphic"/><feMergeNode in="hi"/><feMergeNode in="lo"/></feMerge></filter>'
-             '<linearGradient id="verre" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".95"/>'
-             '<stop offset=".25" stop-color="#fff" stop-opacity=".15"/><stop offset=".8" stop-color="#fff" stop-opacity="0"/>'
-             '<stop offset="1" stop-color="#fff" stop-opacity=".5"/></linearGradient>'
-             '<radialGradient id="halo" cx=".5" cy=".08" r=".75"><stop offset="0" stop-color="#fff" stop-opacity=".6"/>'
-             '<stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>'
+             f'<feDropShadow dx="0" dy="{S*0.0045:.1f}" stdDeviation="{S*0.0035:.1f}" flood-color="#3a2a18" flood-opacity=".30" result="contact"/>'
+             f'<feDropShadow in="SourceGraphic" dx="0" dy="{S*0.02:.1f}" stdDeviation="{S*0.018:.1f}" flood-color="#3a2a18" flood-opacity=".34" result="portee"/>'
+             f'<feOffset in="SourceAlpha" dy="{S*0.0045:.1f}" result="bas"/><feComposite in="SourceAlpha" in2="bas" operator="out" result="arete"/>'
+             '<feFlood flood-color="#fff" flood-opacity=".42"/><feComposite in2="arete" operator="in" result="filet"/>'
+             '<feMerge><feMergeNode in="portee"/><feMergeNode in="contact"/><feMergeNode in="filet"/></feMerge></filter>'
              f'<clipPath id="masque"><path d="{P}"/></clipPath>')
-    corps += f'<g clip-path="url(#masque)"><rect x="{x0}" y="{y0}" width="{S}" height="{S}" fill="url(#halo)"/></g>'
+    corps += (f'<g clip-path="url(#masque)"><path d="{P}" fill="none" stroke="#fff" stroke-width="{S*0.012:.1f}" transform="translate(0,{S*0.004:.1f})"/>'
+              f'<path d="{P}" fill="none" stroke="{LISERE}" stroke-opacity=".75" stroke-width="{S*0.007:.1f}"/></g>')
     corps += f'<g filter="url(#sorti)">{m}</g>'
-    corps += f'<path d="{P}" fill="none" stroke="{LISERE}" stroke-opacity=".55" stroke-width="{S*0.006:.1f}"/>'
-    corps += f'<path d="{P}" fill="none" stroke="url(#verre)" stroke-width="{S*0.006:.1f}"/>'
     return svg(corps, defs)
 
 
 def calques_icon_composer(dossier):
-    """Glose.icon (Icon Composer, macOS 26 Tahoe et 27 Golden Gate) : fond crème en dégradé, et deux groupes à deux
+    """Glose.icon (Icon Composer, macOS 26 Tahoe et 27 Golden Gate) : fond papier uni, et deux groupes à deux
     profondeurs : le texte (tranches noires du G) et, au-dessus, le passage codé (tranche rouge, décalée). Le système
     pose lui-même le verre, les reflets et les ombres, et sépare les deux profondeurs : le passage « sort » du texte.
     Coordonnées pleine page (1024 points, sans marge : le système découpe la forme). Calques en PNG 1024 : les
@@ -160,7 +144,7 @@ def calques_icon_composer(dossier):
         'translucency': {'enabled': False, 'value': 0.5}}
     doc = {
         'fill-specializations': [
-            {'value': {'linear-gradient': [srgb(CREME_HAUT), srgb(CREME_BAS)]}},
+            {'value': {'solid': srgb(PAPIER)}},
             {'appearance': 'dark', 'value': {'solid': srgb('#24211E')}},
         ],
         # le premier groupe est au premier plan : le passage codé au-dessus du texte

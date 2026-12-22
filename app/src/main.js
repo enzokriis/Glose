@@ -51,12 +51,12 @@ async function showStart() {
       ${recents.length ? `<div class="recents"><h4>Récents</h4>${recents.slice(0, 6).map((r, i) => `<button class="recent" data-recent="${i}" title="${esc(r.path)}">${recentThumb(r)}<b>${esc(r.name)}</b><span>${esc(fmtRel(r.t))} · ${esc(String(r.path).replace(/^(\/Users\/|\/home\/)[^/]+/, '~'))}</span><em>${fmtDate(r.t)}</em></button>`).join('')}</div>` : ''}
       <div class="srow"><button class="btn primary big" id="newNative" title="Un projet est un dossier : celui de vos sources, par exemple. Glose y enregistre en continu ${PROJECT_FILE} et des sauvegardes horodatées.">Nouveau projet…</button><button class="btn big" id="openNative">Ouvrir un projet…</button></div>`
     : HAS_FS ? `
-      ${last ? `<button class="btn primary big" id="reopen">Rouvrir « ${esc(last.name)} »</button>` : ''}
-      <button class="btn ${last ? '' : 'primary'} big" id="openDir">Ouvrir ou créer un projet (choisir un dossier)…</button>
+      <div class="srow">${last ? `<button class="btn primary big" id="reopen" title="${esc(last.name)}">Rouvrir « ${esc(last.name)} »</button>` : ''}
+      <button class="btn ${last ? '' : 'primary'} big" id="openDir">${last ? 'Ouvrir un autre dossier…' : 'Ouvrir ou créer un projet (choisir un dossier)…'}</button></div>
       <p class="muted small" title="${PROJECT_FILE} et ${BACKUP_DIR}/">Choisissez le dossier qui contient (ou contiendra) vos sources. Glose y enregistre tout au fur et à mesure, avec des copies de sécurité datées.</p>`
     : `<div class="warnbox"><b>Mode navigateur.</b> Ce navigateur ne permet pas de travailler dans un dossier (Safari, Firefox). Le projet est conservé dans le navigateur ; téléchargez régulièrement une sauvegarde. L’application Glose (Mac ou Windows) ou Chrome/Edge/Brave/Arc permettent de travailler dans un dossier.</div>
-      ${local ? `<button class="btn primary big" id="resume">Reprendre « ${esc(localName || 'le projet')} »</button>` : ''}
-      <button class="btn big" id="newLocal">Nouveau projet</button>`}
+      <div class="srow">${local ? `<button class="btn primary big" id="resume">Reprendre « ${esc(localName || 'le projet')} »</button>` : ''}
+      <button class="btn big" id="newLocal">Nouveau projet</button></div>`}
     <div id="trAcc"></div>
     <div class="srow sec"><button class="btn ghost" id="demo">${lu('book-open')}Projet d’exemple</button>
     <label class="btn ghost">${lu('history')}Ouvrir une sauvegarde…<input type="file" id="openJson" accept=".json" hidden></label></div>
@@ -184,7 +184,7 @@ function afterOpen() {
   UI.docId = null; UI.docId2 = null; UI.codeId = null; UI.caseId = null; UI.insp = null; UI.view = 'code'; undoStack = []; redoStack = []; EX.sel = null; A.net = null;
   UI.search.results = []; mediaURLs.clear(); SAVE.lastBackup = Date.now(); HIST.back = []; HIST.fwd = [];
   document.title = P.name + ' — Glose'; NATIVE?.setTitle(P.name + ' — Glose');
-  setStatus(FS.mode === 'demo' ? 'Démonstration — rien n’est enregistré' : 'Ouvert', FS.mode === 'demo' ? 'pending' : 'ok');
+  setStatus(FS.mode === 'demo' ? 'Démonstration — rien n’est enregistré' : 'Ouvert', FS.mode === 'demo' ? '' : 'ok');
   emit('open');
 }
 async function closeProject(silent) {
@@ -206,16 +206,21 @@ async function importDialog() {
   // entretiens en plusieurs fichiers : groupes proposés d'après les noms, que l'on peut défaire ou compléter
   const sons = FS.mode === 'fs' && trDispo() ? await trScan().catch(e => (console.warn(e), [])) : [];
   let G = groupesSuite(fresh.map(f => dupOf(f, fresh) || /\.pdf$/i.test(f.path) ? '' : f.path));
+  // d'abord déposer ou choisir ; puis ce qui attend déjà dans le dossier du projet ; le détail des formats à la demande
   openModal('Importer des sources', `
-    ${FS.mode === 'fs' ? `<h4>Dans le dossier du projet</h4>
-      ${fresh.length ? `<p class="muted"><button class="lnk txt" id="iall">tout cocher</button> / <button class="lnk txt" id="inone">rien</button></p>
-      <div class="ilist" id="ifl"></div><p class="muted small" id="ifg" hidden>Les fichiers dont le nom se suit forment un seul entretien. Glissez un fichier sur un autre pour les réunir.</p>
-      <button class="btn primary" id="idoit">Importer la sélection</button>` : `<p class="muted">Toutes les sources du dossier sont déjà importées${found.length ? '' : ' (aucun fichier .docx, .pdf, .md, .txt, .srt, .vtt ou .json de Whisper trouvé)'}.</p>`}
-      ${sons.length ? `<div class="trimp"><span>${sons.length > 1 ? `${sons.length} enregistrements sans transcription dans le dossier` : `« ${esc(sons[0].nom)} » n’a pas de transcription`}</span><button class="btn" id="itr">Transcrire…</button></div>` : ''}
-      <h4>D’ailleurs</h4>` : ''}
-    <p class="muted">Fichiers situés hors du dossier du projet (par exemple des notes d’un coffre Obsidian) : ils sont copiés dans le projet${FS.mode === 'fs' ? ' et ne seront pas suivis s’ils changent' : ''}.</p>
-    <label class="btn">Choisir des fichiers…<input type="file" id="ifiles" multiple accept=".docx,.pdf,.md,.txt,.srt,.vtt,.json,.tsv${trDispo() ? ',' + AUDIO_EXT.map(x => '.' + x).join() : ''}" hidden></label>
-    <p class="muted small">Word (.docx, mise en forme et notes conservées), PDF (.pdf${NATIVE ? ', les PDF scannés sont lus par reconnaissance de caractères' : ''}), Markdown (.md), texte (.txt). Un entretien en plusieurs fichiers (07a, 07b) devient une seule source. Transcriptions Whisper (Huma-Num ShareDocs ou autre) : <b>préférez le .json</b>, qui garde aussi la confiance de Whisper et permet à Glose de signaler les passages à réécouter ; .srt, .vtt, .tsv et .txt conviennent. L’enregistrement de même nom placé à côté est associé automatiquement.${trDispo() ? ' Un enregistrement seul (.mp3, .m4a, .wav…) est transcrit sur ' + THIS_PC + '.' : ''} Projet NVivo/ATLAS.ti/MAXQDA : <button class="lnk txt" data-act="importQdpx">importer un fichier REFI-QDA (.qdpx)</button>.</p>
+    <div class="izone"><span class="izi" aria-hidden="true">${ICO.ecoute}</span><div><b>Déposez vos fichiers dans la fenêtre</b><span>${trDispo() ? 'Enregistrements, transcriptions' : 'Transcriptions'}, Word, PDF, texte</span></div>
+      <label class="btn${fresh.length || sons.length ? '' : ' primary'}">Choisir des fichiers…<input type="file" id="ifiles" multiple accept=".docx,.pdf,.md,.txt,.srt,.vtt,.json,.tsv${trDispo() ? ',' + AUDIO_EXT.map(x => '.' + x).join() : ''}" hidden></label></div>
+    ${FS.mode === 'fs' && (fresh.length || sons.length) ? `<h4>Déjà dans le dossier du projet</h4>
+      ${sons.length ? `<div class="trimp"><span>${sons.length > 1 ? `${sons.length} enregistrements sans transcription` : `« ${esc(sons[0].nom)} » n’a pas de transcription`}</span><button class="btn${fresh.length ? '' : ' primary'}" id="itr">Transcrire…</button></div>` : ''}
+      ${fresh.length ? `<div class="ilist" id="ifl"></div><p class="muted small" id="ifg" hidden>Les fichiers dont le nom se suit forment un seul entretien. Glissez un fichier sur un autre pour les réunir.</p>
+      <div class="iact"><span class="muted"${fresh.length > 1 ? '' : ' hidden'}><button class="lnk txt" id="iall">Tout cocher</button> <button class="lnk txt" id="inone">Tout décocher</button></span><button class="btn primary" id="idoit">Importer la sélection</button></div>` : ''}` : ''}
+    <details class="iaide"><summary>Formats et précisions</summary><dl>
+      ${trDispo() ? `<dt>Enregistrement</dt><dd>.mp3, .m4a, .wav… Seul, il est transcrit sur ${THIS_PC}. À côté d’une transcription de même nom, il lui est associé.</dd>` : '<dt>Enregistrement</dt><dd>Placé à côté d’une transcription de même nom, il lui est associé.</dd>'}
+      <dt>Transcription</dt><dd>Whisper, Huma-Num ShareDocs ou autre. <b>Préférez le .json</b> : il garde les passages à réécouter. .srt, .vtt, .tsv et .txt conviennent.</dd>
+      <dt>Texte</dt><dd>Word (.docx, avec mise en forme et notes), PDF${NATIVE ? ' (les PDF scannés sont lus)' : ''}, Markdown, .txt.</dd>
+      <dt>Autre logiciel</dt><dd>NVivo, ATLAS.ti, MAXQDA : <button class="lnk txt" data-act="importQdpx">importer un fichier REFI-QDA (.qdpx)</button></dd>
+      <dt>Plusieurs fichiers</dt><dd>07a et 07b deviennent un seul entretien.</dd>
+      <dt>Copie</dt><dd>Un fichier venu d’ailleurs est copié dans le projet${FS.mode === 'fs' ? ' ; s’il change ensuite, Glose ne le suit pas' : ''}.</dd></dl></details>
     <div id="iprog" class="muted"></div>`, m => {
     const run = async (items, btn, groupes) => {
       if (m._importing) { toast('Un import est déjà en cours'); return; } if (!items.length) { toast('Cochez au moins une source à importer'); return; }
@@ -350,6 +355,10 @@ function doAct(act, arg) {
     backup: () => saveBlob(new Blob([serialize()], { type: 'application/json' }), `${safeName(P.name)}-sauvegarde-${stamp()}.json`, 'Sauvegarde Glose', { 'application/json': ['.json'] }),
     close: () => closeProject(), toggleinsp: toggleInspector, toggleleft: () => toggleLeft(), split: pickSplit, unsplit: () => { UI.docId2 = null; renderViewer(); },
     margin: () => { P.settings.margin = marginMode() === 'labels' ? 'stripes' : 'labels'; touch(); rerenderViewerKeep(); },
+    projmenu: () => menuSous('projmenu', [{ label: 'Renommer le projet…', icon: '✎', run: () => $('#pname').click() }, { label: 'Sauvegardes…', icon: '⟳', run: showBackups }, '-', { label: 'Fermer le projet', icon: '✕', run: closeProject }]),
+    codemenu: () => menuSous('codemenu', (x, y) => codeMenu(codeById(UI.insp?.id), x, y)),
+    srcmenu: () => menuSous('srcmenu', srcMenu),
+    treemenu: () => menuSous('treemenu', [{ label: 'Tout replier', icon: '⊟', run: () => doAct('foldall') }, { label: 'Tout déplier', icon: '⊞', run: () => doAct('unfoldall') }]),
     foldall: () => { for (const c of P.codes) if (childrenOf(c.id).length) UI.collapsed.add(c.id); renderLeft(); },
     unfoldall: () => { UI.collapsed.clear(); renderLeft(); },
     reimport: () => d && reimportDoc(d).catch(err => toast(err.message, 'err')),
