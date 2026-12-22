@@ -40,12 +40,12 @@ function assignSpeakers(d, startAt = 0) {
       if (new Set(labels.map(l => l.name)).size !== labels.length) { toast('Deux locuteurs portent le même nom', 'err'); return; }
       pushUndo([d.id]); backup('avant-tours-de-parole');
       let n = 0; const cps = paras(d);
-      for (let i = cps.length - 1; i >= 0; i--) {
+      motsEnLot(d, () => { for (let i = cps.length - 1; i >= 0; i--) {
         const p = cps[i]; const ex = explicit[i]; const want = A[i] >= 0 ? labels[A[i]].name + ' : ' : '';
         const curLab = ex ? d.text.slice(p.start, p.start + ex.len) : '';
         if (curLab === want || (ex && A[i] >= 0 && labels[A[i]].from === ex.label && labels[A[i]].name === ex.label)) continue;
         applyTextEdit(d, p.start, p.start + (ex ? ex.len : 0), want, false); n++;
-      }
+      } });
       if (d.spkIgnore?.length) d.spkIgnore = d.spkIgnore.filter(x => !labels.some(l => l.name === x));
       const prev = d.speakers || {}; const map = {};
       for (const l of labels) map[l.name] = { ...(l.from && prev[l.from] ? prev[l.from] : {}), role: l.role };

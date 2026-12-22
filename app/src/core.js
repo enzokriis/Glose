@@ -413,7 +413,7 @@ function log(text, kind = 'auto') { if (!P) return; P.journal.push({ t: Date.now
 
 /* ---------- annulation ---------- */
 const UNDO_KEYS = ['codes', 'refs', 'caseLinks', 'restricted', 'cases', 'memos', 'folders', 'xlinks', 'xends'];
-const UNDO_DOC_KEYS = ['text', 'marks', 'ptypes', 'speakers', 'edited', 'pageStarts', 'noSpeakers', 'caseIds', 'spkIgnore', 'transcript', 'temps', 'douteux', 'props', 'media', 'parties', 'attrs', 'memo', 'privacy', 'pseudonym', 'aiExclude'];
+const UNDO_DOC_KEYS = ['text', 'marks', 'ptypes', 'speakers', 'edited', 'pageStarts', 'noSpeakers', 'caseIds', 'spkIgnore', 'transcript', 'temps', 'mots', 'douteux', 'props', 'media', 'parties', 'attrs', 'memo', 'privacy', 'pseudonym', 'aiExclude'];
 const UNDO_BUDGET = 25e6;   // ~25 millions de caractères au total pour l'historique d'annulation
 /* un instantané = l'état des collections + le texte des sources modifiées (édition du texte) ; « liste » : aussi la liste des
    sources, pour une action qui en retire (les sources retirées restent en mémoire telles quelles) */
@@ -790,7 +790,7 @@ async function importFile(file, path, progress) {
   };
   if (r.pageStarts) doc.pageStarts = r.pageStarts;
   if (r.ocr) { doc.ocr = { date: Date.now(), confidence: r.confidence }; }
-  if (r.transcript) { doc.transcript = { ...r.transcript, relue: false }; for (const k of ['temps', 'douteux']) if (r[k]?.length) doc[k] = r[k]; if (!doc.attrs.a_type) doc.attrs.a_type = guessType('entretien', 'txt'); }
+  if (r.transcript) { doc.transcript = { ...r.transcript, relue: false }; for (const k of ['temps', 'mots', 'douteux']) if (r[k]?.length) doc[k] = r[k]; if (!doc.attrs.a_type) doc.attrs.a_type = guessType('entretien', 'txt'); }
   if (path && FS.mode === 'fs') await findSiblingAudio(doc, path);
   doc.speakers = detectSpeakers(doc, {});
   P.documents.push(doc);
@@ -818,7 +818,7 @@ async function reimportDoc(doc, opts = {}) {
   const old = doc.text;
   const a = reanchor(P.refs, doc.id, old, r.text); const b = reanchor(P.caseLinks, doc.id, old, r.text); reanchor(P.restricted, doc.id, old, r.text); reanchor(P.xends || [], doc.id, old, r.text);
   Object.assign(doc, { text: r.text, kind: r.kind, marks: r.marks || [], ptypes: r.ptypes || {}, sourceModified: file.lastModified }); delete doc.edited; resetDocCaches(doc);
-  for (const k of ['temps', 'douteux', 'props']) { if (r[k]?.length) doc[k] = r[k]; else delete doc[k]; }
+  for (const k of ['temps', 'mots', 'douteux', 'props']) { if (r[k]?.length) doc[k] = r[k]; else delete doc[k]; }
   if (r.transcript) doc.transcript = { ...r.transcript, relue: false };
   if (r.pageStarts) doc.pageStarts = r.pageStarts; else delete doc.pageStarts;
   doc.speakers = detectSpeakers(doc, doc.speakers || {});
@@ -928,15 +928,15 @@ function parseCues(src) {
   return segs;
 }
 /* mots d'un segment et confiance de Whisper : « words » (Whisper avec word_timestamps, WhisperX, faster-whisper) ou « tokens » (whisper.cpp -ojf),
-   où un mot peut être coupé en plusieurs morceaux (la confiance retenue est la plus basse) */
+   où un mot peut être coupé en plusieurs morceaux (la confiance retenue est la plus basse). a, b : début et fin en secondes, s'ils sont donnés */
 function segWords(s) {
-  if (Array.isArray(s.words)) return s.words.map(w => ({ t: String(w.word ?? w.text ?? '').trim(), p: w.probability ?? w.score ?? w.p ?? null })).filter(w => w.t);
+  if (Array.isArray(s.words)) return s.words.map(w => ({ t: String(w.word ?? w.text ?? '').trim(), p: w.probability ?? w.score ?? w.p ?? null, a: w.start ?? null, b: w.end ?? null })).filter(w => w.t);
   if (!Array.isArray(s.tokens) || typeof s.tokens[0]?.text !== 'string') return null;
   const out = [];
   for (const k of s.tokens) {
     if (/^\[_|^<\|/.test(k.text)) continue;
-    const l = out[out.length - 1];
-    if (!l || /^\s/.test(k.text)) out.push({ t: k.text.trim(), p: k.p ?? null }); else { l.t += k.text; if (k.p != null) l.p = l.p == null ? k.p : Math.min(l.p, k.p); }
+    const l = out[out.length - 1], a = k.offsets ? k.offsets.from / 1000 : null, b = k.offsets ? k.offsets.to / 1000 : null;
+    if (!l || /^\s/.test(k.text)) out.push({ t: k.text.trim(), p: k.p ?? null, a, b }); else { l.t += k.text; l.a ??= a; l.b = b ?? l.b; if (k.p != null) l.p = l.p == null ? k.p : Math.min(l.p, k.p); }
   }
   return out.filter(w => w.t);
 }
@@ -972,7 +972,7 @@ function segPertes(segs) {
 }
 /* secondes d'enregistrement sans transcription fiable */
 const segPerdu = segs => Math.round(segPertes(segs).reduce((n, s) => n + (s.perte || (s.conf < CONF_MIN && s.end > s.start ? s.end - s.start : 0)), 0));
-/* segments → paragraphes. o.ancres reçoit { temps: [[position, secondes]…], douteux: [{ s, e }…] } dans le texte rendu */
+/* segments → paragraphes. o.ancres reçoit { temps: [[position, secondes]…], douteux: [{ s, e }…], heures: [{ s, e, t0, t1 }…] } dans le texte rendu */
 function groupSegments(segs, o = {}) {
   const pause = o.pause ?? 2.0, minLen = 140, maxLen = 700, sansPoint = 1000; const paras = []; let cur = null;   // sansPoint : Whisper perd parfois la ponctuation, un paragraphe ne doit pas durer vingt minutes
   segs = segPertes(segs);
@@ -993,6 +993,7 @@ function groupSegments(segs, o = {}) {
     if (o.ancres) for (const [at, s, t] of p.seg) {
       const q = off + tete.length + at;
       if (s.start != null) o.ancres.temps.push([q, Math.round(s.start * 100) / 100]);
+      if (o.ancres.heures && !s.perte) for (const w of segHeures(t, s.words)) o.ancres.heures.push({ ...w, s: q + w.s, e: q + w.e });
       if (s.perte || s.conf < CONF_MIN) {
         const note = s.perte ? 'Whisper a répété la même phrase en boucle' : 'Whisper n’était sûr de rien ici', l = o.ancres.douteux[o.ancres.douteux.length - 1];
         if (l && l.note === note && q - l.e <= 1) l.e = q + t.length; else o.ancres.douteux.push({ s: q, e: q + t.length, note });      // phrases voisines : un seul passage à réécouter
@@ -1009,16 +1010,16 @@ function transcriptExtract(src, ext) {
     let o; try { o = JSON.parse(src); } catch { throw new Error('fichier JSON illisible'); }
     const arr = Array.isArray(o) ? o : o.segments || o.transcription || o.results;
     if (!Array.isArray(arr) || !arr.length || typeof (arr[0].text ?? arr[0].transcript) !== 'string') throw new Error('ce fichier JSON n’est pas une transcription Whisper reconnue');
-    segs = arr.map(s => { const [spk, t] = splitSpeaker(String(s.text ?? s.transcript)); return { start: s.start ?? (s.offsets ? s.offsets.from / 1000 : null), end: s.end ?? (s.offsets ? s.offsets.to / 1000 : null), text: t.trim(), speaker: s.speaker ? speakerName(String(s.speaker)) : spk, words: segWords(s), conf: s.avg_logprob }; });
+    segs = arr.map(s => { const [spk, t] = splitSpeaker(String(s.text ?? s.transcript)); return { start: s.start ?? (s.offsets ? s.offsets.from / 1000 : null), end: s.end ?? (s.offsets ? s.offsets.to / 1000 : null), text: t.trim(), speaker: s.speaker ? speakerName(String(s.speaker)) : spk, words: segWords(s), conf: s.avg_logprob, ...(s.perte ? { perte: s.perte } : {}) }; });
   } else if (ext === 'tsv') {
     const rows = src.replace(/\r/g, '').split('\n').filter(Boolean); const head = rows[0].split('\t').map(h => h.trim().toLowerCase());
     const iS = head.indexOf('start'), iE = head.indexOf('end'), iT = head.indexOf('text'); if (iT < 0) throw new Error('fichier TSV non reconnu (colonne « text » absente)');
     segs = rows.slice(1).map(r => { const c = r.split('\t'); const ms = v => v == null ? null : (+v > 1000 ? +v / 1000 : +v); const [spk, t] = splitSpeaker(c[iT] || ''); return { start: ms(c[iS]), end: ms(c[iE]), text: t.trim(), speaker: spk }; });
   }
   if (!segs.length) throw new Error('aucun segment de transcription trouvé');
-  const ancres = { temps: [], douteux: [] };
-  const text = cleanLines(groupSegments(segs, { ancres })), perdu = segPerdu(segs);
-  return { kind: 'txt', text, marks: [], ptypes: {}, ...ancres, ...(perdu ? { warn: `Whisper n’a pas transcrit ${dureeMots(perdu)} de cet enregistrement, le texte est incomplet. Les passages sont signalés « à réécouter ».` } : {}), transcript: { ...(perdu ? { perdu } : {}), format: ext, segments: segs.length, timed: segs.some(s => s.start != null), fin: Math.max(0, ...segs.slice(-20).map(s => s.end || 0)) } };
+  const heures = [], ancres = { temps: [], douteux: [] };
+  const text = cleanLines(groupSegments(segs, { ancres: { ...ancres, heures } })), mots = motsEcrire(text, heures), perdu = segPerdu(segs);
+  return { kind: 'txt', text, marks: [], ptypes: {}, ...ancres, ...(mots ? { mots } : {}), ...(perdu ? { warn: `Whisper n’a pas transcrit ${dureeMots(perdu)} de cet enregistrement, le texte est incomplet. Les passages sont signalés « à réécouter ».` } : {}), transcript: { ...(perdu ? { perdu } : {}), format: ext, segments: segs.length, timed: segs.some(s => s.start != null), fin: Math.max(0, ...segs.slice(-20).map(s => s.end || 0)) } };
 }
 function txtExtract(src) {
   const raw = src.replace(/\r\n?/g, '\n');
@@ -1056,6 +1057,94 @@ async function findSiblingAudio(doc, path) {
   } catch (e) { console.warn('audio', e); }
 }
 
+/* ---------- l'heure de chaque mot ----------
+   d.mots : pour chaque mot dont Whisper a donné l'heure, sa place dans le texte et ses instants. Une chaîne compacte (écarts
+   en base 36, une centaine de Ko par heure de son : le projet est réécrit à chaque enregistrement), précédée de l'empreinte
+   du texte. Si le texte a changé sans que les heures suivent (version plus ancienne de Glose), l'empreinte ne correspond
+   plus et les heures sont ignorées : mieux vaut ne rien montrer que montrer le mauvais mot.
+   On ne lit jamais d.mots directement : motsDe(d) → [{ s, e, t0, t1 }], motsPoser(d, W), motA(d, t). */
+const MOTS = new WeakMap(); let motsLot = null;
+function motsEmpreinte(t) { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return t.length.toString(36) + '.' + (h >>> 0).toString(36); }
+/* mots dans l'ordre du texte, dont les heures avancent toujours : celui qui remonte le temps (heure aberrante, paroles mêlées) perd la sienne */
+function motsOrdonner(W) {
+  W = W.filter(w => w.e > w.s && isFinite(w.t0) && w.t0 >= 0).sort((a, b) => a.s - b.s); let fin = 0; W = W.filter(w => w.s >= fin && (fin = w.e));
+  const tete = [], avant = new Array(W.length);                    // plus longue suite croissante
+  W.forEach((w, i) => { let a = 0, b = tete.length; while (a < b) { const m = a + b >> 1; if (W[tete[m]].t0 <= w.t0) a = m + 1; else b = m; } avant[i] = a ? tete[a - 1] : -1; tete[a] = i; });
+  const out = []; for (let i = tete.length ? tete[tete.length - 1] : -1; i >= 0; i = avant[i]) out.push(W[i]); return out.reverse();
+}
+function motsEcrire(text, W) {
+  W = motsOrdonner(W); if (!W.length) return '';
+  let p = 0, t = 0; const n = x => x.toString(36);
+  return motsEmpreinte(text) + '|' + W.map(w => { const a = Math.round(w.t0 * 100), d = Math.max(1, Math.round(((w.t1 ?? w.t0) - w.t0) * 100)), x = [n(w.s - p), n(w.e - w.s), n(a - t), n(d)].join(); p = w.e; t = a; return x; }).join(';');
+}
+function motsDe(d) {
+  if (motsLot?.d === d) return motsLot.W; if (!d?.mots) return [];
+  const c = MOTS.get(d); if (c && c.text === d.text && c.mots === d.mots) return c.W;
+  const W = [], [cle, suite] = String(d.mots).split('|');
+  if (suite && cle === motsEmpreinte(d.text)) { let p = 0, t = 0; for (const x of suite.split(';')) { const [a, l, h, n] = x.split(',').map(y => parseInt(y, 36)); const s = p + a, e = s + l; t += h; W.push({ s, e, t0: t / 100, t1: (t + n) / 100 }); p = e; } }
+  MOTS.set(d, { text: d.text, mots: d.mots, W }); return W;
+}
+function motsPoser(d, W) { const m = motsEcrire(d.text, W); if (m) d.mots = m; else delete d.mots; }
+/* plusieurs modifications à la suite : les heures ne sont réécrites qu'une fois, à la fin */
+function motsEnLot(d, faire) {
+  if (motsLot || !d.mots) return faire();
+  motsLot = { d, W: motsDe(d).map(w => ({ ...w })) };
+  try { return faire(); } finally { const { W } = motsLot; motsLot = null; motsPoser(d, W); }
+}
+/* rang du dernier mot commencé à l'instant t (-1 : aucun) */
+function motRang(W, t) { let a = 0, b = W.length; while (a < b) { const m = a + b >> 1; if (W[m].t0 <= t) a = m + 1; else b = m; } return a - 1; }
+/* mot entendu à l'instant t, ou null (silence, passage sans heures) */
+function motA(d, t) { const W = motsDe(d), w = W[motRang(W, t)]; return w && t <= w.t1 ? w : null; }
+/* place et heures des mots d'un segment dans son texte */
+function segHeures(text, words) {
+  const out = []; let pos = 0;
+  for (const w of words || []) { const at = text.indexOf(w.t, pos); if (at < 0 || at - pos > 40) continue; pos = at + w.t.length; if (w.a != null) out.push({ s: at, e: pos, t0: +w.a, t1: Math.max(+w.a, +(w.b ?? w.a)) }); }
+  return out;
+}
+/* le passage [s, e[ devient ins. Les mots inchangés gardent leur heure ; un mot corrigé prend celle du mot qu'il remplace ;
+   deux mots pour un se partagent son temps ; un mot ajouté n'en a pas (il n'a pas été entendu à cet endroit). Modifie W. */
+function motsModifier(W, old, s, e, ins) {
+  const plein = c => c != null && /\S/.test(c), delta = ins.length - (e - s);
+  let i = 0, n = W.length; while (i < n) { const m = i + n >> 1; if (W[m].e < s) i = m + 1; else n = m; }
+  while (i < W.length && W[i].e === s && !plein(ins[0])) i++;
+  let j = i; while (j < W.length && (W[j].s < e || (W[j].s === e && plein(ins[ins.length - 1])))) j++;
+  const A = W.slice(i, j).map(w => ({ ...w, k: motCle(old.slice(w.s, w.e)) }));
+  for (let k = j; k < W.length; k++) { W[k].s += delta; W[k].e += delta; }
+  if (!A.length) return W;
+  const neu = old.slice(0, s) + ins + old.slice(e), r0 = Math.min(s, A[0].s), r1 = Math.max(e, A[A.length - 1].e) + delta;
+  // mots du passage, sans les étiquettes de locuteur ni les horodatages
+  const B = []; let p = neu.lastIndexOf('\n', r0 - 1) + 1;
+  while (p < r1) {
+    let q = neu.indexOf('\n', p); if (q < 0) q = neu.length;
+    const L = neu.slice(p, q), lab = speakerLabelOf(L)?.len || 0;
+    for (const m of L.slice(0, r1 - p).replace(/[\[(](?:\d{1,2}:)?\d{1,2}:\d{2}[\])]/g, x => ' '.repeat(x.length)).matchAll(/\S+/g)) { const k = motCle(m[0]); if (k && m.index >= lab && p + m.index >= r0) B.push({ s: p + m.index, e: p + m.index + m[0].length, k }); }
+    p = q + 1;
+  }
+  const out = [], partage = (x, y) => {
+    if (!x.length || !y.length) return;
+    if (x.length === y.length) { y.forEach((w, k) => out.push({ s: w.s, e: w.e, t0: x[k].t0, t1: x[k].t1 })); return; }
+    let t = x[0].t0; const pas = Math.max(.01 * y.length, x[x.length - 1].t1 - t) / y.reduce((z, w) => z + w.k.length, 0);
+    for (const w of y) { const f = t + pas * w.k.length; out.push({ s: w.s, e: w.e, t0: t, t1: f }); t = f; }
+  };
+  const C = A.filter(w => w.k); let a = 0, b = 0;
+  for (const [x, y] of [...motsCommuns(C, B), [C.length, B.length]]) { partage(C.slice(a, x), B.slice(b, y)); if (x < C.length) out.push({ s: B[y].s, e: B[y].e, t0: C[x].t0, t1: C[x].t1 }); a = x + 1; b = y + 1; }
+  W.splice(i, j - i, ...out); return W;
+}
+const motCle = t => norm(t).replace(/[^\p{L}\p{N}]+/gu, '');
+/* paires [rang dans A, rang dans B] des mots communs, dans l'ordre */
+function motsCommuns(A, B) {
+  const out = [], fin = []; let a = 0, x = A.length, y = B.length;
+  while (a < x && a < y && A[a].k === B[a].k) { out.push([a, a]); a++; }
+  while (x > a && y > a && A[x - 1].k === B[y - 1].k) fin.unshift([--x, --y]);
+  const n = x - a, m = y - a;
+  if (n && m && n * m <= 4e6) {
+    const T = new Uint16Array((n + 1) * (m + 1)), l = m + 1;
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) T[i * l + j] = A[a + i].k === B[a + j].k ? T[(i + 1) * l + j + 1] + 1 : Math.max(T[(i + 1) * l + j], T[i * l + j + 1]);
+    for (let i = 0, j = 0; i < n && j < m;) { if (A[a + i].k === B[a + j].k) out.push([a + i++, a + j++]); else if (T[(i + 1) * l + j] >= T[i * l + j + 1]) i++; else j++; }
+  }
+  return [...out, ...fin];
+}
+
 /* ---------- édition du texte dans Glose : recalage de tout ce qui est ancré ---------- */
 function resetDocCaches(d) { for (const k of ['_parasLen', '_spkLen']) if (k in d) d[k] = -1; for (const k of Object.getOwnPropertyNames(d)) if (/^_f\d\d$/.test(k)) delete d[k]; }
 function applyTextEdit(doc, s, e, ins, label) {
@@ -1075,10 +1164,11 @@ function applyTextEdit(doc, s, e, ins, label) {
   // transcription : repères de temps, passages à réécouter et propositions en attente. Ce qui touche au passage modifié tombe : la main du chercheur l'emporte.
   if (doc.temps) doc.temps = doc.temps.filter(x => x[0] <= s || x[0] >= e).map(x => [map(x[0], 'start'), x[1]]);
   for (const k of ['douteux', 'props']) if (doc[k]) doc[k] = doc[k].filter(x => x.k === 't' ? x.s <= s || x.s >= e : x.e <= s || x.s >= e).map(x => ({ ...x, s: x.s >= e ? x.s + delta : x.s, e: x.s >= e ? x.e + delta : x.e }));
+  const heures = doc.mots || motsLot?.d === doc ? motsModifier(motsLot?.d === doc ? motsLot.W : motsDe(doc).map(w => ({ ...w })), doc.text, s, e, ins) : null;
   // types de paragraphes : recalés sur l'index du paragraphe
   const oldParas = paras(doc).map(p => p.start);
   doc.text = doc.text.slice(0, s) + ins + doc.text.slice(e);
-  resetDocCaches(doc);
+  resetDocCaches(doc); if (heures && motsLot?.d !== doc) motsPoser(doc, heures);
   if (doc.ptypes && Object.keys(doc.ptypes).length) { const np = {}; for (const [i, t] of Object.entries(doc.ptypes)) { const pos = map(oldParas[+i] ?? 0, 'start'); np[paraIndexAt(doc, pos)] = t; } doc.ptypes = np; }
   if (label !== false) doc.edited = { n: (doc.edited?.n || 0) + 1, last: Date.now() };
   if (label !== false) log(`Texte modifié dans Glose — « ${doc.name} » : « ${old.slice(0, 80).replace(/\n/g, ' ¶ ')}${old.length > 80 ? '…' : ''} » → « ${ins.slice(0, 80).replace(/\n/g, ' ¶ ')}${ins.length > 80 ? '…' : ''} »${label ? ' (' + label + ')' : ''}`);

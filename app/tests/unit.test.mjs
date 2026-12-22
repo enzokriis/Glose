@@ -11,7 +11,7 @@ g.window = g; g.localStorage = { getItem: () => null, setItem() { }, removeItem(
 const el = () => ({ style: {}, setAttribute() { }, appendChild() { }, classList: { add() { }, remove() { }, toggle() { } }, set textContent(v) { }, set className(v) { }, appendChild() { }, remove() { } });
 g.document = { addEventListener() { }, getElementById: () => el(), querySelector: () => el(), querySelectorAll: () => [], createElement: () => ({ style: {} }), body: { classList: { toggle() { } } } };
 const code = ['core', 'search'].map(n => fs.readFileSync(path.join(SRC, n + '.js'), 'utf8')).join('\n');
-(0, eval)(code + `\n;globalThis.G = { txtExtract, transcriptExtract, applyTextEdit, replaceRangeMinimal, paras, citeRef, migrate, newProject, foldedText, foldStr, pushUndo, undo, setP: v => { P = v; }, getP: () => P, SCHEMA, FS, undoLen: () => undoStack.length, nuance, PALETTE, PALETTE_ORDER, bkKeep, trimTimestamps, pseudonymize, attrConf, confText, docDisplayName, speakerOut };`);
+(0, eval)(code + `\n;globalThis.G = { txtExtract, transcriptExtract, applyTextEdit, replaceRangeMinimal, paras, citeRef, migrate, newProject, foldedText, foldStr, pushUndo, undo, setP: v => { P = v; }, getP: () => P, SCHEMA, FS, undoLen: () => undoStack.length, nuance, PALETTE, PALETTE_ORDER, bkKeep, trimTimestamps, pseudonymize, attrConf, confText, docDisplayName, speakerOut, motsDe, motsPoser, motA, motsEnLot, redo };`);
 
 const G = g.G; function G0() { }
 G.FS.mode = 'demo';
@@ -50,6 +50,48 @@ test('Whisper avec mots : instants des segments et mots peu sûrs, à leur place
   G.replaceRangeMinimal(d, r.douteux[0].s, r.douteux[0].e, 'grand censeur');
   assert.equal(d.text.slice(d.temps[1][0], d.temps[1][0] + 6), 'Mme Du'); assert.equal(d.text.slice(d.props[0].s, d.props[0].s + 3), 'Mme');
   assert.deepEqual(d.douteux.map(x => d.text.slice(x.s, x.e)), ['Du Pont']);
+});
+// texte des mots et leurs heures, pour comparer d'un coup d'œil
+const heures = d => G.motsDe(d).map(w => d.text.slice(w.s, w.e) + '@' + w.t0).join(' ');
+const parle = (...L) => ({ segments: L.map(([t, x, speaker]) => { const m = x.split(' '); return { start: t, end: t + m.length, text: ' ' + x, speaker, words: m.map((w, i) => ({ word: ' ' + w, start: t + i, end: t + i + .8, probability: .9 })) }; }) });
+const importe = o => { const r = G.transcriptExtract(JSON.stringify(o), 'json'), { d, P } = project(r.text); Object.assign(d, { temps: r.temps, mots: r.mots }); return { d, P, r }; };
+test('heure de chaque mot : lue dans Whisper, WhisperX et whisper.cpp, absente ailleurs', () => {
+  const { d, r } = importe(parle([1, 'Le cinzeur, oui.', 'SPEAKER_00'], [10, 'Mme Du Pont.', 'SPEAKER_01']));
+  assert.equal(r.text, 'Locuteur 1 : [00:00:01] Le cinzeur, oui.\nLocuteur 2 : [00:00:10] Mme Du Pont.');
+  assert.equal(heures(d), 'Le@1 cinzeur,@2 oui.@3 Mme@10 Du@11 Pont.@12');
+  assert.equal(d.text.slice(G.motA(d, 11.5).s, G.motA(d, 11.5).e), 'Du'); assert.equal(G.motA(d, 6), null); assert.equal(G.motA(d, .5), null);
+  const c = importe({ transcription: [{ offsets: { from: 0, to: 900 }, text: ' Le censeur.', tokens: [{ text: '[_BEG_]', offsets: { from: 0, to: 0 } }, { text: ' Le', offsets: { from: 0, to: 200 } }, { text: ' cen', offsets: { from: 200, to: 500 } }, { text: 'seur', offsets: { from: 500, to: 800 } }, { text: '.', offsets: { from: 800, to: 900 } }] }] });
+  assert.equal(heures(c.d), 'Le@0 censeur.@0.2'); assert.equal(G.motsDe(c.d)[1].t1, .9);
+  assert.equal(G.transcriptExtract(JSON.stringify({ segments: [{ start: 0, end: 1, text: ' Un deux.' }] }), 'json').mots, undefined);
+  assert.equal(G.transcriptExtract('1\n00:00:01,000 --> 00:00:03,000\nBonjour.\n', 'srt').mots, undefined);
+  // passage perdu signalé par le moteur : pas d'heures dedans
+  const p = parle([0, 'Un deux.'], [60, 'Trois.']); p.segments.splice(1, 0, { start: 2, end: 60, text: '[passage non transcrit]', perte: 58 });
+  assert.equal(heures(importe(p).d), 'Un@0 deux.@1 Trois.@60');
+});
+test('heure de chaque mot : une correction garde les heures justes', () => {
+  const neuf = () => importe(parle([1, 'euh le le cinzeur a dit que non voilà', 'SPEAKER_00'], [20, 'Merci beaucoup.', 'SPEAKER_01'])).d;
+  const change = (d, a, b) => { const s = d.text.indexOf(a); assert.ok(s >= 0); G.applyTextEdit(d, s, s + a.length, b, false); return heures(d); };
+  const suite = ' a@5 dit@6 que@7 non@8 voilà@9 Merci@20 beaucoup.@21';
+  assert.equal(change(neuf(), 'cinzeur', 'censeur'), 'euh@1 le@2 le@3 censeur@4' + suite);
+  assert.equal(change(neuf(), 'euh le le', 'Le'), 'Le@3 cinzeur@4' + suite);                       // hésitation et répétition retirées
+  assert.equal(change(neuf(), 'cinzeur', 'grand censeur'), 'euh@1 le@2 le@3 grand@4 censeur@4.33' + suite);   // deux mots se partagent le temps d'un seul
+  assert.equal(change(neuf(), ' dit', ' bien dit'), 'euh@1 le@2 le@3 cinzeur@4' + suite);          // mot ajouté : sans heure
+  assert.equal(change(neuf(), 'non', 'non,'), 'euh@1 le@2 le@3 cinzeur@4 a@5 dit@6 que@7 non,@8 voilà@9 Merci@20 beaucoup.@21');
+  assert.equal(change(neuf(), ' que non', ' que\nMme Roux : [00:00:08] non'), 'euh@1 le@2 le@3 cinzeur@4' + suite);  // nouveau tour de parole
+  assert.equal(change(neuf(), 'le le cinzeur a dit', 'le censeur nous a dit'), 'euh@1 le@2 censeur@3 nous@4' + suite);
+  assert.equal(change(neuf(), 'euh le le cinzeur a dit que non voilà', ''), 'Merci@20 beaucoup.@21');
+  assert.equal(change(neuf(), 'Locuteur 1', 'Mme de La Tour'), 'euh@1 le@2 le@3 cinzeur@4' + suite);
+  const d = neuf(); G.pushUndo(['d1']); const av = heures(d); change(d, 'cinzeur', 'censeur'); G.undo(); assert.equal(heures(G.getP().documents[0]), av);
+});
+test('heure de chaque mot : en lot comme une par une, et rien si le texte a changé sans elles', () => {
+  const L = Array.from({ length: 300 }, (_, i) => [i * 10, `phrase numero ${i} avec euh des mots`, i % 2 ? 'SPEAKER_00' : 'SPEAKER_01']);
+  const a = importe(parle(...L)).d, modifs = d => { for (let k; (k = d.text.lastIndexOf('euh ')) >= 0;) G.applyTextEdit(d, k, k + 4, '', false); for (let k = d.text.length; (k = d.text.lastIndexOf('numero', k - 1)) > 0;) G.applyTextEdit(d, k, k + 6, 'numéro', false); };
+  modifs(a); const un = heures(a); const b = importe(parle(...L)).d; G.motsEnLot(b, () => modifs(b)); assert.equal(heures(b), un);
+  assert.equal(G.motsDe(b).length, 300 * 6); assert.ok(b.mots.length < b.text.length * 2.2);
+  for (const w of G.motsDe(b)) assert.doesNotMatch(b.text.slice(w.s, w.e), /^\s|\s$/);
+  b.text = b.text.replace('numéro 4', 'n° 4'); assert.deepEqual(G.motsDe(b), []);                    // autre version de Glose : heures ignorées
+  // une heure aberrante est écartée sans gêner les autres
+  const o = parle([0, 'un deux trois quatre']); o.segments[0].words[1].start = 500; o.segments[0].words[1].end = 501; assert.equal(heures(importe(o).d), 'un@0 trois@2 quatre@3');
 });
 test('Whisper qui décroche : boucle repliée, durée perdue annoncée, texte sans ponctuation découpé', () => {
   const seg = (start, end, text, o = {}) => ({ start, end, text: ' ' + text, avg_logprob: -.1, ...o });

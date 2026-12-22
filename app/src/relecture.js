@@ -123,7 +123,8 @@ async function relRecevoir(L) {
 }
 
 /* ---------- accepter, refuser ---------- */
-const relSec = (d, off) => {                                      // instant d'une position, interpolé dans son segment
+const relSec = (d, off) => {                                      // instant d'une position : l'heure du mot si on l'a, sinon interpolé dans son segment
+  const W = motsDe(d), k = W.findIndex(w => w.e >= off), w = W[k]; if (w && w.s - off < 40) return off <= w.s ? w.t0 : w.t0 + (w.t1 - w.t0) * (off - w.s) / (w.e - w.s);
   const T = d.temps; if (!T?.length || off < T[0][0]) return null;
   let i = 0; while (i + 1 < T.length && T[i + 1][0] <= off) i++;
   const [a, t] = T[i], n = T[i + 1]; return n && n[1] > t ? t + (n[1] - t) * (off - a) / Math.max(1, n[0] - a) : t;
@@ -158,7 +159,7 @@ function relAccepter(d, L) {
   pushUndo([d.id]); if (L.length > 1) backup('avant-nettoyage');
   const ids = new Set(L.map(x => x.id)); d.props = d.props.filter(x => !ids.has(x.id));
   const mots = L.length === 1 && L[0].k === 'c' ? d.text.slice(L[0].s, L[0].e) : ''; let parti = Infinity;
-  for (const x of [...L].sort((a, b) => b.s - a.s || (a.k === 'c' ? -1 : 1))) { if (x.s >= parti) continue; parti = relAppliquer(d, x) ?? Infinity; }
+  motsEnLot(d, () => { for (const x of [...L].sort((a, b) => b.s - a.s || (a.k === 'c' ? -1 : 1))) { if (x.s >= parti) continue; parti = relAppliquer(d, x) ?? Infinity; } });
   d.edited = { n: (d.edited?.n || 0) + 1, last: Date.now() };
   const c = L.filter(x => x.k === 'c' && !x.f).length, f = L.filter(x => x.f).length, t = L.length - c - f;
   if (d.transcript) { const N = d.transcript.claude || { c: 0, t: 0, non: 0 }; d.transcript = { ...d.transcript, claude: { ...N, c: N.c + c, f: (N.f || 0) + f, t: N.t + t } }; }
