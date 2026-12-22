@@ -32,7 +32,17 @@ const json = JSON.stringify({ language: 'fr', segments: [...DEBUT, ...seg].map((
   await w.evaluate(() => { closeModal(); startTour(TOUR.length); });
   const importer = async nom => { await w.evaluate(() => importDialog()); await w.waitForSelector('#ifiles', { state: 'attached' }); await w.setInputFiles('#ifiles', { name: nom + '.json', mimeType: 'application/json', buffer: Buffer.from(json) }); await w.waitForFunction(n => P.documents.some(d => d.name === n && d.transcript.propre) && document.querySelector('#modal').style.display !== 'flex', nom); await w.waitForTimeout(400); };
   // en cas de clic impossible : ce qui cache le bouton (un échec rare sous Windows n'a pas dit pourquoi)
-  const cliquer = sel => w.click(sel).catch(async e => { console.log('ÉTAT', JSON.stringify(await Promise.race([w.evaluate(s => { const L = []; for (let x = document.querySelector(s); x; x = x.parentElement) { const c = getComputedStyle(x), r = x.getBoundingClientRect(); L.push([x.tagName + '.' + x.className + '#' + x.id, c.display, c.visibility, Math.round(r.width) + 'x' + Math.round(r.height)]); } return { L, vue: UI.view, html: document.documentElement.className, corps: document.body.className, accueil: document.querySelector('#start').style.display, projet: !!P, fen: [innerWidth, innerHeight, document.visibilityState], cours: PRO.cours, etat: PRO.etat }; }, sel), new Promise(r => setTimeout(() => r('la page ne répond plus'), 5000))]))); await w.screenshot({ path: SHOTS + '/echec.png', timeout: 5000 }).catch(() => { }); throw e; });
+  const cliquer = async sel => {
+    await w.evaluate(s => {
+      const J = window.__suivi = [], t0 = Date.now(), dire = x => { if (J.at(-1)?.[1] !== x) J.push([Date.now() - t0, x]); };
+      if (!window.__rel) { window.__rel = relMonter; relMonter = function () { const r = window.__rel.apply(this, arguments); window.__suivi.push([Date.now() - t0, 'relMonter ' + new Error().stack.split('\n').slice(2, 6).map(l => l.trim().split(' ')[1]).join(' < ')]); return r; }; }
+      clearInterval(window.__suivre); window.__suivre = setInterval(() => {
+        const L = []; for (let x = document.querySelector(s); x && x.parentElement; x = x.parentElement) { const c = getComputedStyle(x), r = x.getBoundingClientRect(); if (c.display === 'none' || c.visibility !== 'visible' || c.contentVisibility !== 'visible' || !r.width || !r.height) L.push(`${x.tagName}.${x.className}#${x.id} ${c.display} ${c.visibility} ${Math.round(r.width)}x${Math.round(r.height)}`); }
+        const d = docById(UI.docId); dire(JSON.stringify([!!document.querySelector(s), L, UI.view, UI.docId, P?.documents.map(x => [x.id, x.name, x.transcript?.propre?.manque]), PRO.etat.phase, PRO.cours, [...PRO.ferme], innerWidth, document.hidden, document.querySelector('#toast')?.textContent.slice(0, 80), d ? paras(d).length : null]));
+      }, 50);
+    }, sel);
+    await w.click(sel).catch(async e => { console.log('ÉTAT', await Promise.race([w.evaluate(() => JSON.stringify(window.__suivi, null, 1)), new Promise(r => setTimeout(() => r('la page ne répond plus'), 5000))])); throw e; });
+  };
   // 1. à l'import, sans modèle : hésitations et reprises
   await importer('Entretien 1');
   const a = await w.evaluate(() => { const d = P.documents[0]; return { t: d.text, x: d.transcript.propre, dt: d.douteux.map(y => d.text.slice(y.s, y.e)), bar: document.querySelector('.relbar')?.textContent, toast: document.querySelector('#toast').textContent, temps: d.temps.every(([o]) => o <= d.text.length) }; });
