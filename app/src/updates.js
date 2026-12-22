@@ -268,10 +268,10 @@ function askUpdateConsent() {
 const NEWS = {
   // image : fichier de app/img (origine et droits : design/annonce/LISEZ-MOI.md). Invisible tant que APP_RELEASE < 4.3
   '4.3': { nom: 'Verbatim', image: 'verbatim',
-    title: 'Écouter, et noter mot pour mot', lead: 'Un entretien vaut par les mots de la personne. Glose les écrit sur votre ordinateur, signale ce dont il doute, et ne remplace jamais un mot sans vous.',
+    title: 'Écouter, et noter mot pour mot', lead: 'Un entretien vaut par les mots de la personne. Glose les écrit sur votre ordinateur, les souligne à l’écoute, signale ce dont il doute, et ne remplace jamais un mot sans vous.',
     cards: [
       { ic: 'voix', t: 'La transcription par locuteur', d: 'Glose écrit tout seul qui dit quoi. À vérifier si l’on se coupe la parole ou à quatre et plus.' },
-      { ic: 'suivi', t: 'Le texte suit l’écoute', d: 'La phrase entendue se souligne, et la page avance avec elle.' },
+      { ic: 'interface', t: 'Une nouvelle interface', d: 'Des panneaux nets autour du texte, et une page qui se remplit pendant la transcription.' },
     ] },
   '4.2': { title: 'Vos projets à l’abri, une page pour lire', lead: 'Glose protège mieux vos projets, se lit comme une page annotée et se met à jour en sûreté. Vos projets et vos codages ne changent pas.',
     cards: [
@@ -323,7 +323,7 @@ for (const [k, v] of Object.entries(NEWS)) if (Array.isArray(v)) NEWS[k] = { ite
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; };
 const GI_NEWS = {
   voix: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
-  suivi: '<path d="M4 6h16M4 12h10M4 20h16"/><path d="M4 16h7" stroke-width="2.6"/>',
+  interface: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16M13 9h4M13 13h4"/>',
   '⤓': '<path d="M12 4.5v11M7.5 11l4.5 4.5 4.5-4.5M5 19.5h14"/>',
   lire: '<path d="M12 5v16"/><path d="M16 13h2"/><path d="M16 9h2"/><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/><path d="M6 13h2"/><path d="M6 9h2"/>',
   verre: '<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/>',
