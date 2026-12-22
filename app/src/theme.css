@@ -785,6 +785,15 @@ html.nomotion .btn.prog::before{transition:transform .24s linear!important}
   :root header .hright>#status{min-width:0}
 }
 @media (max-width:1320px){ :root #status{max-width:150px!important} }
+/* Fenêtre étroite : les onglets ne passent jamais sur le nom « Glose » ni sur les flèches. La colonne de gauche garde
+   136 px (nom et flèches), et c'est l'état d'enregistrement qui se raccourcit, puis le nom du projet qui s'efface. Avant,
+   la droite gardait toute sa largeur : un état plus long ou la pastille Claude poussait les onglets sur les flèches. */
+@media (max-width:1360px){ :root header{grid-template-columns:minmax(136px,1fr) auto minmax(0,max-content)} }
+@media (max-width:1120px){
+  :root header{gap:10px} :root header .hright{gap:6px}
+  :root #nav button{padding:0 7px}
+  :root #status{padding:0 6px}
+}
 :root #status.pending::before{background:transparent;box-shadow:inset 0 0 0 2px #d4a13f,0 0 0 3px rgba(212,161,63,.16)}
 
 /* F6 · à 1280 px la page passe avant les colonnes : colonnes plus étroites, et plus de justification
