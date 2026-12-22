@@ -1037,7 +1037,7 @@ function groupSegments(segs, o = {}) {
 /* « ? », « ! », « ; », « : » et les guillemets ne passent jamais seuls à la ligne : l'espace qui les précède devient insécable.
    Un caractère pour un autre : aucune position ne bouge. L'en-tête (nom, horodatage) garde ses espaces, la recherche ne fait pas la différence. */
 function insecables(t) {
-  return t.split('\n').map(l => { const n = (/^(?:[^\n:?!;]{1,60} : )?(?:\[\d[\d:.,]*\] )?/.exec(l) || [''])[0].length; return l.slice(0, n) + l.slice(n).replace(/ (?=[?!:;»])/g, '\u00A0').replace(/« /g, '«\u00A0'); }).join('\n');
+  return t.split('\n').map(l => { const n = (/^(?:[^\n:?!;]{1,60} : )?(?:\[\d[\d:.,]*\] )?/.exec(l) || [''])[0].length; return l.startsWith('[passage non transcrit', n) ? l : l.slice(0, n) + l.slice(n).replace(/ (?=[?!:;»])/g, '\u00A0').replace(/« /g, '«\u00A0'); }).join('\n');
 }
 function transcriptExtract(src, ext) {
   let segs = [];

@@ -24,6 +24,13 @@ Préversion d’essai de la version de mars, avec la transcription. Version comp
 - Quitter pendant un enregistrement automatique : la dernière modification est toujours écrite, sans fausse alerte
 - Menus du clic droit : toujours entiers dans la fenêtre, même ouverts tout en bas ou à droite ; ils défilent si la fenêtre est trop basse
 
+## 4.2.5
+
+Correctif d’interface, installé dans Glose sans rien retélécharger.
+
+- Important : annuler la relecture d’un fichier source rend aussi l’ancien texte ; avant, seuls les codages revenaient, posés au mauvais endroit
+- Mémos de la marge : après la correction d’un texte ou la relecture d’un fichier source, les mémos attachés à un passage suivent ce passage au lieu de se retrouver en face d’un autre
+
 ## 4.2.4
 
 Correctif d’interface, installé dans Glose sans rien retélécharger.
