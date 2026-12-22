@@ -250,6 +250,9 @@ ipcMain.handle('prevenir', safe(async o => {
   avis.on('click', () => { if (!win || win.isDestroyed()) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); });
   avis.show(); return true;
 }));
+// macOS demande l'autorisation dès qu'une notification est créée, même jamais montrée : l'interface choisit le bon moment (première transcription)
+ipcMain.handle('avisAutoriser', safe(async () => { if (!isMac || !Notification.isSupported()) return false; new Notification({ title: 'Glose', silent: true }); return true; }));
+ipcMain.handle('avisReglages', safe(async () => shell.openExternal(isMac ? 'x-apple.systempreferences:com.apple.Notifications-Settings.extension' : 'ms-settings:notifications')));
 ipcMain.handle('info', safe(async () => ({ host: os.hostname(), offline: OFFLINE, fullDownload: true, keys: liveKeys().map(k => k.id), version: UI?.version || app.getVersion(), shellVersion: app.getVersion(), shell: SHELL, patched: !!UI?.patched, uiNotice, platform: process.platform, arch: app.runningUnderARM64Translation ? 'arm64' : process.arch, osVersion: process.getSystemVersion?.() || os.release(), home: os.homedir() })));
 /* mises à jour : on lit seulement la fiche de la dernière version publiée sur GitHub (aucune donnée envoyée) */
 /* canal (4.2) : « stable » (par défaut) ou « test » (préversions, pour essayer une version avant sa publication). Sur le canal
