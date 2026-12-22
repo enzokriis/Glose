@@ -17,7 +17,7 @@ Tout est écrit au fur et à mesure dans `transcription/taches/<id>` (données d
 
 | Appel | Effet |
 | --- | --- |
-| `etat()`, `onEtat(f)` | modèles installés, téléchargement en cours |
+| `etat()`, `onEtat(f)` | modèles installés, téléchargement en cours ; `voixPrevue` : la séparation des voix vient avec le modèle |
 | `installer('large' \| 'turbo' \| 'voix')`, `annulerInstallation()`, `supprimer(m)` | le téléchargement reprend où il s'était arrêté ; chaque fichier est vérifié (SHA-256) |
 | `ajouter({ id, nom, parties: [{ chemin, debut? }], modele?, langue, voix, vocabulaire?, plage?, seulement? })` | met en file ; `plage` (`{ debut, fin }`) passe devant |
 | `file()`, `onTache(f)` | tâches et avancement ; `onTache` porte aussi les nouveaux `segments` |

@@ -10,6 +10,7 @@ const { pipeline } = require('stream/promises');
 
 const TAG = 'transcription-1';
 const FICHE = { url: `https://github.com/enzokriis/Glose/releases/download/${TAG}/manifeste.json`, sha256: '' };   // rempli par scripts/transcription-fiche.mjs
+const VOIX = true;                                        // la séparation des voix arrive avec le modèle ; false la retire de cette version (l'écran ne la propose plus)
 const SOURCE = () => app.isPackaged ? null : process.env.GLOSE_TR_SOURCE || null;                                    // essais : dossier local à la place de GitHub
 const base = () => path.join(app.getPath('userData'), 'transcription');
 const dir = () => path.join(base(), TAG);
@@ -21,7 +22,7 @@ const empreinte = async p => { const h = crypto.createHash('sha256'); await pipe
 const reseau = e => e.code && typeof e.code === 'string' && /^[a-z-]+$/.test(e.code) ? e : e.code === 'ENOSPC' ? erreur('disque-plein', 'Il n’y a plus assez de place sur le disque.') : erreur('reseau', 'Le téléchargement s’est interrompu. Vérifiez la connexion, puis reprenez : ce qui est déjà reçu est gardé.');
 
 /* ---------- état ---------- */
-let dire = () => { }, etat = { phase: 'absent', modele: null, modeles: {}, voix: false, recu: 0, total: 0, message: '', code: null }, enCours = null, fiche = null;
+let dire = () => { }, etat = { phase: 'absent', modele: null, modeles: {}, voix: false, voixPrevue: VOIX, recu: 0, total: 0, message: '', code: null }, enCours = null, fiche = null;
 function poser(x) { etat = { ...etat, ...x }; dire(etat); return etat; }
 const installe = async () => (await lireJson(path.join(dir(), 'installe.json'))) || { groupes: {} };
 /* groupes d'une fiche : « moteur » (par ordinateur), « large », « turbo », « voix » (avec sa partie par ordinateur) */
@@ -46,8 +47,8 @@ async function lire() {
   const modeles = {}; for (const m of ['large', 'turbo']) modeles[m] = { octets: ok[m]?.octets || TAILLES[m], installe: !!(ok[m] && ok.moteur) };
   const pris = ['darwin-arm64', 'win32-x64', 'linux-x64'].includes(plat());
   const modele = modeles[i.modele]?.installe ? i.modele : ['large', 'turbo'].find(m => modeles[m].installe) || null;
-  if (etat.phase === 'erreur' && !modele) return poser({ modeles, voix: !!ok.voix });
-  return poser({ phase: !pris ? 'indisponible' : modele ? 'pret' : 'absent', modele, modeles, voix: !!ok.voix, message: pris ? '' : 'La transcription locale demande un Mac Apple Silicon ou un PC Windows 64 bits.', code: null });
+  if (etat.phase === 'erreur' && !modele) return poser({ modeles, voix: VOIX && !!ok.voix });
+  return poser({ phase: !pris ? 'indisponible' : modele ? 'pret' : 'absent', modele, modeles, voix: VOIX && !!ok.voix, message: pris ? '' : 'La transcription locale demande un Mac Apple Silicon ou un PC Windows 64 bits.', code: null });
 }
 
 /* ---------- téléchargement ---------- */
@@ -87,7 +88,7 @@ function installer(modele) {
     const avant = etat;
     try {
       poser({ phase: 'telechargement', recu: 0, total: 0, message: '', code: null });
-      const m = await lireFiche(), G = (modele === 'voix' ? ['voix'] : ['moteur', modele, 'voix']).filter(g => fichiersDe(m, g).length);
+      const m = await lireFiche(), G = (modele === 'voix' ? ['voix'] : ['moteur', modele, ...(VOIX ? ['voix'] : [])]).filter(g => fichiersDe(m, g).length);
       if (modele !== 'voix' && !fichiersDe(m, 'moteur').length) { enCours = null; return poser({ phase: 'indisponible', message: 'La transcription locale demande un Mac Apple Silicon ou un PC Windows 64 bits.' }); }
       await fsp.mkdir(dir(), { recursive: true });
       const F = G.flatMap(g => fichiersDe(m, g)), manque = [], total = F.reduce((s, f) => s + (f.recu ?? f.taille), 0); let recu = 0, der = 0;

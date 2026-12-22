@@ -16,8 +16,8 @@ function wav(sec, hz = 16000, muet) { const n = Math.round(hz * sec), b = Buffer
   const env = { ...process.env, ELECTRON_DISABLE_SECURITY_WARNINGS: '1', GLOSE_TR_SOURCE: TMP + '/pub', GLOSE_TR_LENT: '25', GLOSE_FAUX: '2:boucle,3:vide,4:incertain', GLOSE_FAUX_PANNE: TMP + '/panne', GLOSE_FAUX_MS: '250', PATH: path.dirname(process.execPath) + ':' + process.env.PATH };
   let app, w, errs = [];
   const ouvrir = async () => { app = await electron.launch({ timeout: 90000, executablePath: ELECTRON, args: [APP, '--no-sandbox', '--lang=fr-FR', `--user-data-dir=${UD}`], env }); w = await app.firstWindow(); w.setDefaultTimeout(30000); await w.waitForLoadState('domcontentloaded'); w.on('pageerror', e => errs.push(String(e.stack || e)));
-    await w.evaluate(() => { window.TR = gloseNative.tr; window.EV = []; window.ET = []; TR.onTache(t => EV.push(t)); TR.onEtat(e => ET.push(e)); window.un = async (n, ...a) => { const r = await TR[n](...a); if (r && r.__err) throw new Error(r.__err); return r && 'ok' in r && 'v' in r ? r.v : r; }; }); };
-  const tr = (n, ...a) => w.evaluate(async ([n, a]) => { try { return await TR[n](...a); } catch (e) { return { refus: e.message }; } }, [n, a]);
+    await w.evaluate(() => { window.MOT = gloseNative.tr; window.EV = []; window.ET = []; MOT.onTache(t => EV.push(t)); MOT.onEtat(e => ET.push(e)); }); };
+  const tr = (n, ...a) => w.evaluate(async ([n, a]) => { try { return await MOT[n](...a); } catch (e) { return { refus: e.message }; } }, [n, a]);
   const jusqua = async (id, ph, ms = 40000) => { for (const z = Date.now() + ms; Date.now() < z; await new Promise(r => setTimeout(r, 120))) { const t = (await tr('file')).find(x => x.id === id); if (t && [].concat(ph).includes(t.phase)) return t; } return { delai: id + ' ' + ph, file: await tr('file') }; };
   await ouvrir();
   // les fichiers doivent venir d'un dossier ouvert par l'utilisateur
@@ -26,7 +26,7 @@ function wav(sec, hz = 16000, muet) { const n = Math.round(hz * sec), b = Buffer
   // 1. installation
   let e = await tr('etat'); T(e.phase === 'absent' && !e.modele && e.modeles.large.octets > 1e9 && !e.voix, 'au départ, aucun modèle', e);
   await tr('ajouter', { id: 'sans', nom: 'Sans modèle', parties: [{ chemin: TMP + '/suite.wav' }] }); let t = await jusqua('sans', 'erreur'); T(t.code === 'modele-absent' && /Installez/.test(t.message), 'sans modèle, la tâche le dit', t); await tr('oublier', 'sans');
-  await w.evaluate(() => { TR.installer('turbo'); }); await w.waitForFunction(() => ET.some(x => x.recu > 1e6), null, { polling: 30 }); await tr('annulerInstallation');
+  await w.evaluate(() => { MOT.installer('turbo'); }); await w.waitForFunction(() => ET.some(x => x.recu > 1e6), null, { polling: 30 }); await tr('annulerInstallation');
   e = await tr('etat'); const part = UD + '/transcription/transcription-1/turbo/modele.bin.part', deja = fs.existsSync(part) ? fs.statSync(part).size : 0; T(e.phase === 'absent' && deja > 5e5 && deja < 6e6, 'installation interrompue : ce qui est reçu reste', { e, deja });
   await w.evaluate(() => { ET.length = 0; }); e = await tr('installer', 'turbo'); const saut = await w.evaluate(() => Math.max(...ET.map((x, i) => i ? x.recu - ET[i - 1].recu : 0))); T(e.phase === 'pret' && e.modele === 'turbo' && e.modeles.turbo.installe && !e.modeles.large.installe && !fs.existsSync(part), 'reprise puis modèle prêt', e); T(saut >= deja, 'reprise au même octet', { saut, deja });
   T(fs.statSync(UD + '/transcription/transcription-1/moteur/whisper-cli').mode & 0o100, 'le moteur est exécutable');
