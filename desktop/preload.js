@@ -55,6 +55,13 @@ contextBridge.exposeInMainWorld('gloseNative', {
     embed: texts => call('ia:embed', texts),
     onEtat: cb => ipcRenderer.on('ia-etat', (_e, s) => cb(s)),
   },
+  // transcription locale (4.3) ; appels décrits dans docs/transcription-locale.md
+  tr: {
+    etat: () => call('tr:etat'), installer: m => call('tr:installer', m), annulerInstallation: () => call('tr:annulerInstallation'), supprimer: m => call('tr:supprimer', m),
+    ajouter: o => call('tr:ajouter', o), file: () => call('tr:file'), resultat: id => call('tr:resultat', id),
+    pause: id => call('tr:pause', id), reprendre: id => call('tr:reprendre', id), annuler: id => call('tr:annuler', id), oublier: id => call('tr:oublier', id),
+    onEtat: cb => ipcRenderer.on('tr-etat', (_e, s) => cb(s)), onTache: cb => ipcRenderer.on('tr-tache', (_e, t) => cb(t)),
+  },
   onMenu: cb => ipcRenderer.on('menu', (_e, cmd, arg) => cb(cmd, arg)),
   onCloseRequest: cb => ipcRenderer.on('close-request', () => cb()),
   closeReply: ok => ipcRenderer.send('close-reply', ok),

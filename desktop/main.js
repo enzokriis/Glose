@@ -393,6 +393,8 @@ ipcMain.handle('installExtension', safe(async () => {
 
 /* ---------- assistance locale (modèle de sens, calcul sur l'ordinateur) ---------- */
 require('./ia/gestion').register(ipcMain, safe, (ch, v) => { if (win && !win.isDestroyed()) win.webContents.send(ch, v); });
+/* transcription locale (4.3) : Whisper et la séparation des voix, dans des processus à part */
+require('./transcription').register(ipcMain, safe, { envoyer: (ch, v) => { if (win && !win.isDestroyed()) win.webContents.send(ch, v); }, lisible: p => check(p, 'r') });
 
 /* ---------- version complète : téléchargement assisté (4.2) ---------- */
 COMPLETE.register(ipcMain, safe, {
