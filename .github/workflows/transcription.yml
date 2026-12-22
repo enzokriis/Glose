@@ -1,7 +1,9 @@
 name: Transcription locale
 # Construit le moteur de transcription (whisper.cpp) pour Mac et Windows, l'essaie dans Glose avec les vrais modèles et une voix de synthèse,
 # puis, seulement à la demande, publie les fichiers que Glose télécharge (version GitHub à part, « transcription-N », jamais marquée « dernière »).
-# Publier : par l'onglet Actions une fois ce fichier sur main ; d'ici là, en inscrivant l'étiquette voulue dans .github/transcription-publiee sur la branche d'assemblage.
+# Publier : par l'onglet Actions une fois ce fichier sur main ; d'ici là, en inscrivant dans .github/transcription-publiee, sur la branche d'assemblage,
+# l'étiquette voulue puis le numéro du passage dont les moteurs ont été essayés avec succès : ce sont ces fichiers-là qui sont publiés, sans être reconstruits.
+# (GitHub refuse de poser une étiquette sur un commit que la branche a dépassé : un long passage ne peut pas publier lui-même si l'on pousse entre-temps.)
 on:
   push:
     branches: [claude/assemblage-mars]
@@ -24,6 +26,7 @@ defaults:
   run: { shell: bash }
 jobs:
   moteur:
+    if: github.event_name != 'push'
     name: Moteur ${{ matrix.plat }}
     strategy:
       fail-fast: false
@@ -58,6 +61,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: 'moteur-${{ matrix.plat }}', path: sortie }
   voix-de-synthese:
+    if: github.event_name != 'push'
     # un entretien inventé, dit par une voix de synthèse du Mac : aucun son réel dans le dépôt
     runs-on: macos-26
     steps:
@@ -100,20 +104,26 @@ jobs:
         working-directory: e2e
         env: { GLOSE_APP: '${{ github.workspace }}/desktop', GLOSE_TR_SOURCE: '${{ github.workspace }}/sortie', GLOSE_SON: '${{ github.workspace }}/son', MODELE: '${{ matrix.modele }}' }
   publier:
-    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publier)
+    if: ${{ !cancelled() && (github.event_name == 'push' || (inputs.publier && needs.essai.result == 'success')) }}
     needs: essai
     runs-on: ubuntu-latest
-    permissions: { contents: write }
+    permissions: { contents: write, actions: read }
     env: { T: '${{ inputs.etiquette }}', GH_TOKEN: '${{ github.token }}', ORT: 1.31.1 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - name: Retrouver les moteurs essayés
+        run: |
+          R="$GITHUB_RUN_ID"; if [ -z "$T" ]; then read -r T R < .github/transcription-publiee; fi
+          [[ "$T" =~ ^transcription-[0-9]+$ && "$R" =~ ^[0-9]+$ ]]; echo "T=$T" >> "$GITHUB_ENV"; echo "PASSAGE=$R" >> "$GITHUB_ENV"
+          # les trois essais avec la vraie transcription doivent avoir réussi dans ce passage
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$R/jobs?per_page=100" --jq '.jobs[] | select(.name | startswith("Glose transcrit sur")) | [.name, .conclusion] | @tsv' | tee essais.txt
+          [ "$(grep -c 'success$' essais.txt)" = 3 ] && [ "$(wc -l < essais.txt)" = 3 ]
       - uses: actions/download-artifact@v4
-        with: { pattern: 'moteur-*', path: recus }
+        with: { pattern: 'moteur-*', path: recus, run-id: '${{ env.PASSAGE }}', github-token: '${{ github.token }}' }
       - name: Rassembler
         run: |
-          if [ -z "$T" ]; then T="$(tr -d '[:space:]' < .github/transcription-publiee)"; echo "T=$T" >> "$GITHUB_ENV"; fi; [[ "$T" =~ ^transcription-[0-9]+$ ]]
           mkdir -p entree/moteur entree/large entree/turbo
           for p in darwin-arm64 win32-x64; do mv "recus/moteur-$p" "entree/moteur/$p"; done
           curl -fsSL --retry 5 -o entree/large/modele.bin "$HF/ggml-large-v3-q5_0.bin"
