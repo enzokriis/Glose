@@ -142,7 +142,7 @@ jobs:
         if: always()
         working-directory: e2e
         timeout-minutes: 6
-        run: node e2e48.js
+        run: node e2e51.js
         env: { GLOSE_APP: '${{ github.workspace }}/desktop' }
       - name: "Tests de bout en bout (écran de transcription, moteur simulé)"
         if: always()

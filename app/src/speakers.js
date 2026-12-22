@@ -53,7 +53,7 @@ function assignSpeakers(d, startAt = 0) {
       d.noSpeakers = false; d.speakers = detectSpeakers(d, map);
       for (const l of labels) if (d.speakers[l.name]) d.speakers[l.name].role = l.role;
       if (n) { d.edited = { n: (d.edited?.n || 0) + 1, last: Date.now() }; log(`Tours de parole attribués dans « ${d.name} » : ${pl(n, 'paragraphe(s)')} (${labels.map(l => l.name).join(', ')})`); }
-      touch(); closeModal(); if (UI.view === 'code') rerenderViewerKeep(); renderInspector(); toast(n ? `${pl(n, 'tour(s)')} de parole mis à jour` : 'Aucun changement');
+      if (d.rolesDevines) trRolesVus(d); touch(); closeModal(); if (UI.view === 'code') rerenderViewerKeep(); renderInspector(); toast(n ? `${pl(n, 'tour(s)')} de parole mis à jour` : 'Aucun changement');
     };
     select(cur); list.focus({ preventScroll: true });
   }, null, true);

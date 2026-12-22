@@ -1,7 +1,7 @@
 /* Glose — © Enzo Jadot. Logiciel libre sous licence CeCILL v2.1 (voir LICENCE à la racine du dépôt). */
 /* ---------- « Retranscrire ce passage » : refaire un trou signalé dans une transcription ----------
    Proposition non encore validée par Enzo (décembre 2026). Tout tient ici : pour la retirer, supprimer ce fichier, son nom dans
-   build.mjs et la section 7 de e2e48.js ; rien d'autre n'en dépend.
+   build.mjs et la section 7 de e2e51.js ; rien d'autre n'en dépend.
    Le passage à refaire est un doute (d.douteux) qui porte une note ; x.tr = identifiant de la tâche pendant qu'elle tourne. Le doute suit le
    texte (core.js) ; s'il disparaît (passage corrigé à la main), la tâche est abandonnée : la main du chercheur l'emporte. */
 const retTrouver = id => { for (const d of P?.documents || []) { const x = d.douteux?.find(y => y.tr === id); if (x) return [d, x]; } return null; };
@@ -15,7 +15,11 @@ function retBouton(d, x) {
   if (t && t.phase !== 'erreur') { const f = trAvance(t); return `<button class="btn prog retb" disabled aria-busy="true" style="--p:${progAff('tr:' + t.id, f)}"><span class="progt">${t.phase === 'attente' ? 'En attente…' : 'Retranscription…'}</span></button>`; }
   return `<button class="btn retb" data-ret="1" title="Glose réécoute seulement ce passage, sur ${THIS_PC}">Retranscrire ce passage</button>`;
 }
-{ const b = relBarHtml; relBarHtml = function (d) { const h = b.apply(this, arguments), x = h && relCourante(d); return x && retPossible(d, x) ? h.replace(/<button class="btn" data-rel="juste">.*?<\/button>/, m => retBouton(d, x) + (/^\[passage non transcrit/.test(d.text.slice(x.s, x.e)) ? '' : m)) : h; }; }
+/* le bouton suit le champ ; pour un trou, c'est l'action attendue : « Marquer comme relue » lui laisse le rouge */
+{ const b = relBarHtml; relBarHtml = function (d) {
+  const h = b.apply(this, arguments), x = h && relCourante(d); if (!x || !retPossible(d, x)) return h; const trou = relTrou(d, x), r = retBouton(d, x);
+  return (trou ? h.replace('class="btn primary" data-rel="relue"', 'class="btn" data-rel="relue"') : h).replace('<button class="btn" data-rel="juste"', m => (trou ? r.replace('class="btn retb"', 'class="btn primary retb"') : r) + m);
+}; }
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-ret]'); if (!b || !P) return; const pane = b.closest('.pane-doc'), d = docById(+pane.dataset.slot === 2 ? UI.docId2 : UI.docId), x = d && relCourante(d), plage = x && retPlage(d, x); if (!plage) return;
   const m = trInstalle(TR.etat.modele) ? TR.etat.modele : ['large', 'turbo'].find(trInstalle);

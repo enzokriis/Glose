@@ -951,7 +951,10 @@ html.nomotion .trbar i,html.nomotion .ditem .trb b{transition:width .24s linear!
 :root .trf{display:grid;grid-template-columns:170px 1fr;align-items:center;gap:12px;min-height:40px;font:400 var(--t-ui) var(--sans)} :root .trf em{font-style:normal;margin-left:4px}
 :root .trf>input{width:100%;box-sizing:border-box} :root .trseg{justify-self:start} :root .trlg{display:flex;align-items:center;gap:8px} :root .trf [hidden]{display:none}
 :root .trok{justify-content:flex-end;margin-top:14px}
-:root .relbar .retb{margin:0}
+:root .relbar .retb{margin:0} :root .relbar [hidden]{display:none}
+:root .relbar .relin.trou{width:min(300px,34%)}
+:root .spkdev{display:flex;align-items:center;gap:10px;margin:0 0 8px} :root .spkdev span{flex:1}
+:root .trf:has(.trnb){padding-top:6px} :root .trnb{grid-column:2;margin:-6px 0 6px}
 :root .trimp{display:flex;align-items:center;gap:12px;margin:12px 0 4px;padding:10px 10px 10px 14px;border-radius:8px;background:var(--fill)} :root .trimp span{flex:1}
 :root .partb[hidden]{display:none}
 /* fichiers glissés sur la fenêtre */
