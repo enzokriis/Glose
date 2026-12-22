@@ -104,7 +104,7 @@ test('Whisper qui décroche : boucle repliée, durée perdue annoncée, texte sa
   const L = [seg(0, 2, 'Il est parti ?'), seg(2, 3, 'Non.'), ...Array.from({ length: 9 }, (_, i) => seg(3 + i * 30, 33 + i * 30, 'Non.')), seg(273, 280, 'Le bureau délibère.'), seg(280, 290, 'Son apôtre', { avg_logprob: -2.2 }), seg(290, 300, 'devient distribué.', { avg_logprob: -2.2 }),
     ...Array.from({ length: 6 }, (_, i) => seg(300 + i * .05, 300.05 + i * .05, 'D’accord.')), seg(301, 303, 'Oui.'), seg(303, 304, 'Oui.'), seg(304, 305, 'Oui.')];
   const r = G.transcriptExtract(JSON.stringify({ segments: L }), 'json'), T = r.text.split('\n');
-  assert.equal(T[0], '[00:00:00] Il est parti ? Non.'); assert.equal(T[1], '[00:00:03] [passage non transcrit par Whisper : 4 min 30]');
+  assert.equal(T[0], '[00:00:00] Il est parti\u00A0? Non.'); assert.equal(T[1], '[00:00:03] [passage non transcrit par Whisper : 4 min 30]');
   assert.match(T[2], /^\[00:04:33\] Le bureau délibère\. Son apôtre devient distribué\. D’accord\. Oui\. Oui\. Oui\.$/);
   assert.deepEqual(r.douteux.map(x => r.text.slice(x.s, x.e)), ['[passage non transcrit par Whisper : 4 min 30]', 'Son apôtre devient distribué.']);
   assert.equal(r.transcript.perdu, 290); assert.match(r.warn, /4 min 50/);

@@ -13,6 +13,10 @@ const PRO_HESITE = /^(e+u+h+|h+e+u+h*|h+u+m+|h*m{2,}h*)$/;
 const PRO_OUTILS = new Set('de du des d le la les l un une et ou que qu qui je j tu il elle on ils elles ce c cet cette ça à au aux en dans par pour sur avec sans est était a mais donc si se s son sa ses mon ma mes leur leurs y ne n c’est j’ai qu’il'.split(' ').map(x => norm(x).replace(/[’']/g, '')));
 /* un mot long répété tel quel est une reprise (« physionomistes physionomistes »), sauf s'il insiste (« vraiment vraiment », « beaucoup beaucoup ») */
 const PRO_INSISTE = /(ment|^(beaucoup|longtemps|toujours|souvent|surtout|tellement|quelques|plusieurs|plus|encore|jamais))$/, proLong = w => w.k.length >= 7 && !PRO_INSISTE.test(w.k) && !/[^\p{L}\p{N}’'-]$/u.test(w.t);
+/* « ça, ça m'a marqué » : une insistance, pas une reprise */
+const PRO_DETACHE = /^(ça|elles?|nous|vous|lui),$/i;
+/* Whisper repart d'une majuscule à chaque bloc de son : « des séances, Et ensuite ». Seuls les petits mots sont rendus à la phrase, jamais un nom */
+const proPetit = t => /^\p{Lu}/u.test(t) && (PRO_OUTILS.has(norm(t).replace(/[’'.,;:!?…]/g, '')) || /^(celui|celle|ceux|celles|cela|ces|ses|nous|vous)[,.]?$/i.test(t) || /^([CDJLMNST]|Qu)['’]\p{Ll}/u.test(t));
 const PRO_SANS = 60;                                               // mots d'affilée sans fin de phrase : Whisper a perdu la ponctuation
 /* transcrit par Glose : chaque bloc de son est court et repart de rien, la ponctuation se perd donc sur de petits passages, et entre deux blocs */
 const proSans = d => d.transcript?.glose ? 32 : PRO_SANS;
@@ -49,6 +53,7 @@ function proReprises(d) {
       for (let n = 1; n <= 12 && 2 * n <= garde.length; n++) {
         const y = garde.slice(-n), z = garde.slice(-2 * n, -n), k = y.map(v => v.k);
         if (k.some((v, i) => v !== z[i].k) || (n === 1 ? !proLong(z[0]) && !PRO_OUTILS.has(k[0].replace(/'/g, '')) && !/^(c|j|n|qu|s|m|t|d|l)'/.test(k[0]) : new Set(k).size === 1)) continue;
+        if (n === 1 && PRO_DETACHE.test(z[0].t)) continue;
         // « difficiles à à planir » : Whisper n'était pas sûr de l'un des mots ou du suivant, c'est un mot mal entendu (« à aplanir ») et pas une reprise. On le laisse à réécouter
         if (n === 1 && (doute(z[0]) || doute(y[0]) || (k[0].length < 3 && L[L.indexOf(w) + 1] && doute(L[L.indexOf(w) + 1])))) continue;
         const bord = z.findIndex(v => PRO_FIN.test(v.t));             // « … des présidents. La conférence des présidents est… » n'est pas une reprise ; une phrase entière dite deux fois, si
@@ -92,6 +97,7 @@ function proPhrases(d, M, Z, signes) {
     if (x) E.push([w.e, w.e, x === '?' || x === ':' ? '\u00A0' + x : x]);
     // après un point, une majuscule, même là où Whisper avait ponctué ; des points de suspension peuvent continuer la phrase
     if ((dans.has(i) ? !i || M[i - 1].trou || fin(i - 1) : i && !M[i - 1].trou && /[.!?]["»)]*$/.test(M[i - 1].t) && !/\.\.$/.test(M[i - 1].t) && fin(i - 1)) && /^\p{Ll}/u.test(w.t)) E.push([w.s, w.s + 1, w.t[0].toLocaleUpperCase('fr')]);
+    else if (i && !M[i - 1].trou && !proAutre(w, M[i - 1]) && proPetit(w.t) && (signes[i - 1] === ',' || /[\p{Ll}\p{N},]$/u.test(M[i - 1].t) && !signes[i - 1])) E.push([w.s, w.s + 1, w.t[0].toLocaleLowerCase('fr')]);
     if (fin(i)) fins.push(i);
   });
   // une phrase est une question adressée à l'autre : le tour de parole change sans doute avant et après elle
@@ -111,7 +117,7 @@ function proPhrases(d, M, Z, signes) {
     const q = !noms && phrase && question.has(i) !== question.has(i - 1), libre = dans.has(i) || dans.has(i - 1);
     const veut = phrase && (q || (libre ? long > PRO_PARA : coupe));
     if (veut || (coupe && !libre)) long = 0;
-    if (veut && !coupe) { const t = d.transcript.timed ? relSec(d, w.s) : null; E.push([v.e, w.s, '\n' + (t != null ? `[${fmtTs(t)}] ` : '')]); }
+    if (veut && !coupe) { const t = d.transcript.timed ? relSec(d, w.s) : null; E.push([v.e, w.s, '\n' + (v.nom && w.qui ? w.qui + ' : ' : '') + (t != null ? `[${fmtTs(t)}] ` : '')]); }
     else if (coupe && !veut && libre) E.push([v.e, w.s, ' ']);
   }
   return E;

@@ -1034,6 +1034,11 @@ function groupSegments(segs, o = {}) {
     off += tete.length + p.text.length + 1; return tete + p.text;
   }).join('\n');
 }
+/* « ? », « ! », « ; », « : » et les guillemets ne passent jamais seuls à la ligne : l'espace qui les précède devient insécable.
+   Un caractère pour un autre : aucune position ne bouge. L'en-tête (nom, horodatage) garde ses espaces, la recherche ne fait pas la différence. */
+function insecables(t) {
+  return t.split('\n').map(l => { const n = (/^(?:[^\n:?!;]{1,60} : )?(?:\[\d[\d:.,]*\] )?/.exec(l) || [''])[0].length; return l.slice(0, n) + l.slice(n).replace(/ (?=[?!:;»])/g, '\u00A0').replace(/« /g, '«\u00A0'); }).join('\n');
+}
 function transcriptExtract(src, ext) {
   let segs = [];
   if (ext === 'srt' || ext === 'vtt') segs = parseCues(src);
@@ -1050,7 +1055,7 @@ function transcriptExtract(src, ext) {
   }
   if (!segs.length) throw new Error('aucun segment de transcription trouvé');
   const heures = [], ancres = { temps: [], douteux: [] };
-  const text = cleanLines(groupSegments(segs, { ancres: { ...ancres, heures } })), mots = motsEcrire(text, heures), perdu = segPerdu(segs);
+  const text = insecables(cleanLines(groupSegments(segs, { ancres: { ...ancres, heures } }))), mots = motsEcrire(text, heures), perdu = segPerdu(segs);
   return { kind: 'txt', text, marks: [], ptypes: {}, ...ancres, ...(mots ? { mots } : {}), ...(perdu ? { warn: `Whisper n’a pas transcrit ${dureeMots(perdu)} de cet enregistrement, le texte est incomplet. Les passages sont signalés « à réécouter ».` } : {}), transcript: { ...(perdu ? { perdu } : {}), format: ext, segments: segs.length, timed: segs.some(s => s.start != null), fin: Math.max(0, ...segs.slice(-20).map(s => s.end || 0)) } };
 }
 function txtExtract(src) {
@@ -1061,7 +1066,7 @@ function txtExtract(src) {
   if (tl.length > 3 && tl.filter(l => tsLine.test(l)).length / tl.length > 0.6) {
     const segs = tl.map(l => tsLine.exec(l)).filter(Boolean).map(m => { const [spk, t] = splitSpeaker(m[3]); return { start: tsSec(m[1]), end: tsSec(m[2]), text: t.trim(), speaker: spk }; });
     const ancres = { temps: [], douteux: [] };
-    return { kind: 'txt', text: cleanLines(groupSegments(segs, { ancres })), marks: [], ptypes: {}, ...ancres, transcript: { format: 'txt', segments: segs.length, timed: true } };
+    return { kind: 'txt', text: insecables(cleanLines(groupSegments(segs, { ancres }))), marks: [], ptypes: {}, ...ancres, transcript: { format: 'txt', segments: segs.length, timed: true } };
   }
   // transcription « brute » : beaucoup de lignes courtes sans ligne vide → regroupement en paragraphes
   const lens = tl.map(l => l.trim().length).sort((a, b) => a - b); const med = lens[Math.floor(lens.length / 2)] || 0;
