@@ -1,10 +1,11 @@
 name: Transcription locale
 # Construit le moteur de transcription (whisper.cpp) pour Mac et Windows, l'essaie dans Glose avec les vrais modèles et une voix de synthèse,
 # puis, seulement à la demande, publie les fichiers que Glose télécharge (version GitHub à part, « transcription-N », jamais marquée « dernière »).
-# Deux façons de publier : l'onglet Actions (une fois ce fichier sur main), ou une étiquette git « transcription-N ».
+# Publier : par l'onglet Actions une fois ce fichier sur main ; d'ici là, en inscrivant l'étiquette voulue dans .github/transcription-publiee sur la branche d'assemblage.
 on:
   push:
-    tags: ['transcription-*']
+    branches: [claude/assemblage-mars]
+    paths: [.github/transcription-publiee]
   pull_request:
     paths: ['desktop/transcription/**', 'scripts/transcription-fiche.mjs', 'e2e/transcription-vraie.js', '.github/workflows/transcription.yml']
   workflow_dispatch:
@@ -99,11 +100,11 @@ jobs:
         working-directory: e2e
         env: { GLOSE_APP: '${{ github.workspace }}/desktop', GLOSE_TR_SOURCE: '${{ github.workspace }}/sortie', GLOSE_SON: '${{ github.workspace }}/son', MODELE: '${{ matrix.modele }}' }
   publier:
-    if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.publier)
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publier)
     needs: essai
     runs-on: ubuntu-latest
     permissions: { contents: write }
-    env: { T: "${{ github.ref_type == 'tag' && github.ref_name || inputs.etiquette }}", GH_TOKEN: '${{ github.token }}', ORT: 1.31.1 }
+    env: { T: '${{ inputs.etiquette }}', GH_TOKEN: '${{ github.token }}', ORT: 1.31.1 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -112,6 +113,7 @@ jobs:
         with: { pattern: 'moteur-*', path: recus }
       - name: Rassembler
         run: |
+          if [ -z "$T" ]; then T="$(tr -d '[:space:]' < .github/transcription-publiee)"; echo "T=$T" >> "$GITHUB_ENV"; fi; [[ "$T" =~ ^transcription-[0-9]+$ ]]
           mkdir -p entree/moteur entree/large entree/turbo
           for p in darwin-arm64 win32-x64; do mv "recus/moteur-$p" "entree/moteur/$p"; done
           curl -fsSL --retry 5 -o entree/large/modele.bin "$HF/ggml-large-v3-q5_0.bin"
