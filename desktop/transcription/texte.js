@@ -30,17 +30,17 @@ function motsDuBloc(json, debut, fin) {
 }
 
 /* un bloc raté : { cause } ou null. parle : secondes de parole mesurées dans le bloc */
-function defaut(M, parle) {
+function defaut(M, parle, { rateVide = 2.5, rateDoute = -1.6, rateTroue = .45 } = {}) {
   const c = M.map(m => mot(m.word)).filter(Boolean);
-  if (!c.length) return parle >= 2.5 ? { cause: 'vide' } : null;
+  if (!c.length) return parle >= rateVide ? { cause: 'vide' } : null;
   // la même suite de 1 à 12 mots, répétée d'affilée
   for (let n = 1; n <= 12; n++) for (let i = 0; i + n * 2 <= c.length; i++) {
     let k = 1; while (i + n * (k + 1) <= c.length && c.slice(i, i + n).every((x, j) => x === c[i + n * k + j])) k++;
     if (k >= (n === 1 ? 8 : n === 2 ? 5 : n < 5 ? 4 : 3)) return { cause: 'boucle' };
   }
   const p = M.reduce((s, m) => s + Math.log(Math.max(1e-4, m.probability)), 0) / M.length;
-  if (p < -1.6) return { cause: 'incertain' };
-  if (parle >= 6 && c.length / parle < .45) return { cause: 'troue' };
+  if (p < rateDoute) return { cause: 'incertain' };
+  if (parle >= 6 && c.length / parle < rateTroue) return { cause: 'troue' };
   return null;
 }
 

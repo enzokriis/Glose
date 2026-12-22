@@ -23,7 +23,7 @@ const empreinte = async p => { const h = crypto.createHash('sha256'); await pipe
 const reseau = e => e.code && typeof e.code === 'string' && /^[a-z-]+$/.test(e.code) ? e : e.code === 'ENOSPC' ? erreur('disque-plein', 'Il n’y a plus assez de place sur le disque.') : erreur('reseau', 'Le téléchargement s’est interrompu. Vérifiez la connexion, puis reprenez : ce qui est déjà reçu est gardé.');
 
 /* ---------- état ---------- */
-let dire = () => { }, etat = { phase: 'absent', modele: null, modeles: {}, voix: false, voixPrevue: VOIX, conseil: null, recu: 0, total: 0, message: '', code: null }, enCours = null, fiche = null;
+let dire = () => { }, etat = { phase: 'absent', modele: null, modeles: {}, voix: false, voixPrevue: VOIX, machine: null, conseil: null, recu: 0, total: 0, message: '', code: null }, enCours = null, fiche = null;
 function poser(x) { etat = { ...etat, ...x }; dire(etat); return etat; }
 const installe = async () => (await lireJson(path.join(dir(), 'installe.json'))) || { groupes: {} };
 /* groupes d'une fiche : « moteur » (par ordinateur), « large », « turbo », « voix » (avec sa partie par ordinateur) */
@@ -44,18 +44,18 @@ async function lireFiche() {
 const TAILLES = { large: 1080e6, turbo: 574e6 };   // avant d'avoir lu la fiche
 /* place libre là où iront les modèles : le dossier n'existe pas encore à la première ouverture */
 const libre = async () => { const d = await fsp.statfs(app.getPath('userData')).catch(() => null); return d ? d.bavail * d.bsize : null; };
-async function conseil(dejaPris) {
-  const p = await libre(); return conseiller({ plateforme: process.platform, puce: (os.cpus()[0]?.model || '').trim(), memoire: os.totalmem() / 2 ** 30, place: p == null ? null : (p + dejaPris) / 1e9 });      // un modèle déjà installé ne compte pas contre lui
+async function ordinateur(dejaPris) {
+  const p = await libre(); return { plateforme: process.platform, puce: (os.cpus()[0]?.model || '').trim(), memoire: os.totalmem() / 2 ** 30, place: p == null ? null : (p + dejaPris) / 1e9 };      // un modèle déjà installé ne compte pas contre lui
 }
 async function lire() {
   if (enCours) return etat;
   const i = await installe(), ok = i.plat === plat() ? i.groupes : {};
   const modeles = {}; for (const m of ['large', 'turbo']) modeles[m] = { octets: ok[m]?.octets || TAILLES[m], installe: !!(ok[m] && ok.moteur) };
-  const avis = await conseil(Object.values(ok).reduce((n, g) => n + (g.octets || 0), 0));
+  const machine = await ordinateur(Object.values(ok).reduce((n, g) => n + (g.octets || 0), 0)), avis = conseiller(machine);      // l'interface refait ce conseil d'après « machine »
   const pris = ['darwin-arm64', 'win32-x64', 'linux-x64'].includes(plat());
   const modele = modeles[i.modele]?.installe ? i.modele : ['large', 'turbo'].find(m => modeles[m].installe) || null;
-  if (etat.phase === 'erreur' && !modele) return poser({ conseil: avis, modeles, voix: VOIX && !!ok.voix });
-  return poser({ phase: !pris ? 'indisponible' : modele ? 'pret' : 'absent', modele, conseil: avis, modeles, voix: VOIX && !!ok.voix, message: pris ? '' : 'La transcription locale demande un Mac Apple Silicon ou un PC Windows 64 bits.', code: null });
+  if (etat.phase === 'erreur' && !modele) return poser({ machine, conseil: avis, modeles, voix: VOIX && !!ok.voix });
+  return poser({ phase: !pris ? 'indisponible' : modele ? 'pret' : 'absent', modele, machine, conseil: avis, modeles, voix: VOIX && !!ok.voix, message: pris ? '' : 'La transcription locale demande un Mac Apple Silicon ou un PC Windows 64 bits.', code: null });
 }
 
 /* ---------- téléchargement ---------- */

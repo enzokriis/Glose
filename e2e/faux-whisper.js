@@ -2,7 +2,7 @@
 /* Glose — © Enzo Jadot. Logiciel libre sous licence CeCILL v2.1 (voir LICENCE à la racine du dépôt). */
 // Remplace whisper-cli dans les essais : mêmes options, même format (-ojf), sans modèle. Un mot par demi-seconde de son.
 // GLOSE_FAUX : liste de « numéro de bloc:effet » (boucle, vide, incertain) ; GLOSE_FAUX_PANNE : fichier effacé à la première panne ; GLOSE_FAUX_MS : durée d'un bloc.
-const fs = require('fs'), path = require('path'), A = process.argv.slice(2), val = new Set(['-m', '-l', '-t', '-dtw', '-mc', '--prompt']), F = [];
+const fs = require('fs'), path = require('path'), A = process.argv.slice(2), val = new Set(['-m', '-l', '-t', '-dtw', '-mc', '--prompt', '-bs', '-bo', '-et', '-lpt', '-nth']), F = [];
 for (let i = 0; i < A.length; i++) { if (val.has(A[i])) i++; else if (!A[i].startsWith('-')) F.push(A[i]); }
 const opt = k => A[A.indexOf(k) + 1]; if (!fs.existsSync(opt('-m'))) process.exit(3);
 const effets = Object.fromEntries((process.env.GLOSE_FAUX || '').split(',').filter(Boolean).map(x => x.split(':'))), MOTS = 'le chien passe devant la maison quand ses voisins rentrent tard et personne ne sait vraiment pourquoi il attend ici'.split(' ');

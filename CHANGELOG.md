@@ -25,7 +25,7 @@ Préversion d’essai de la version de mars, avec la transcription. Version comp
 - Moins de mémoire : le modèle de l’assistance locale est rendu après une minute sans calcul, et l’analyse du projet attend la fin d’une transcription
 - Dépôt de fichiers n’importe où dans la fenêtre ; panneau de droite plus calme, colonnes égales ; étiquettes de marge décollées du bord ; barres de progression
 - Notifications : macOS demande l’autorisation à la première transcription lancée, pas à la fin ; Réglages › Transcription ouvre les réglages du système
-- Paragraphes et attribution des mots calculés dans l’interface : ils se corrigent sans retélécharger Glose
+- Paragraphes, attribution des mots, seuils des voix, découpe du son et conseil du modèle se corrigent sans retélécharger Glose
 - Un nom corrigé reste pseudonymisé sous toutes ses orthographes ; les mémos de la marge suivent leur passage quand le texte est modifié
 - Quitter pendant un enregistrement automatique : la dernière modification est toujours écrite, sans fausse alerte
 - Menus du clic droit : toujours entiers dans la fenêtre, même ouverts tout en bas ou à droite ; ils défilent si la fenêtre est trop basse

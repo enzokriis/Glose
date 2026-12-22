@@ -31,6 +31,11 @@ let ok = 0, ko = 0; const T = (c, m, x) => { if (c) { ok++; console.log('✓ ' +
   T(await w.evaluate(async () => { const f = await lancer(['D', 'E']); finir(f[0]); await bilan(); await trPont.pause(f[1]); const n = await bilan(); await trPont.reprendre(f[1]); finir(f[1]); return [n, await bilan()].join(); }) === '0,1', 'pause sur la dernière : silence ; reprise puis fin : un son'); a = await avis(); T(a.length === 1 && a[0].corps === 'L’entretien est transcrit.', 'sans recompter le premier', a);
   // 4. pendant une écoute
   T(await w.evaluate(async () => { const f = await lancer(['F']); MEDIA.set('essai', { paused: false, pause() { } }); finir(f[0]); const n = await bilan(); MEDIA.delete('essai'); return n; }) === 0 && (await avis()).length === 1, 'pendant une écoute : pas de son, la notification reste');
+  // 4 bis. le premier entretien se nettoie encore quand le second est prêt : on attend les deux
+  T(await w.evaluate(async () => {
+    const vrai = proNettoyer, f = await lancer(['Long', 'Court']); let lent = true, vu = 0; proNettoyer = async () => { vu++; if (lent) { lent = false; await new Promise(r => setTimeout(r, 3500)); } };
+    finir(f[0]); await new Promise(r => setTimeout(r, 300)); finir(f[1]); const tot = await bilan(); await new Promise(r => setTimeout(r, 2500)); const n = await bilan(); proNettoyer = vrai; return [vu, tot, n].join();
+  }) === '2,0,1', 'nettoyage encore en cours : le son attend, et ne joue qu’une fois'); a = await avis(); T(a.length === 1 && a[0].corps === '2 entretiens sont transcrits.', 'une seule notification pour les deux', a);
   // 5. arrêt demandé par l'utilisateur
   T(await w.evaluate(async () => { const [i] = await lancer(['G']); const d = trDocs().find(x => x.tr.id === i); SIM.va(i, { phase: 'transcription', total: 9, fait: 8 }, [{ start: 0, end: 5, text: ' Un début.', words: [] }]); await trSync(d); await trPont.pause(i); await trFinir(d, { manque: null }); return bilan(); }) === 0 && !(await avis()).length, 'arrêter soi-même : ni son, ni notification');
   // 6. réglage
