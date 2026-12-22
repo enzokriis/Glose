@@ -140,14 +140,14 @@ function memosLinkedTo(t, id) { return P.memos.filter(m => m.links.some(l => (l.
 function refCard(r, opts = {}) {
   const d = docById(r.docId), c = codeById(r.codeId); if (!d || !c) return '';
   const t = refText(r); const lab = speakerAt(d, r.start);
-  const pin = opts.pin ? `<button class="lnk pin" data-pin="${r.id}" title="Choisir comme exemple type du code">${opts.pinned ? '★ exemple type' : '☆'}</button>` : '';
+  const pin = opts.pin ? `<button class="lnk pin" data-pin="${r.id}" title="Choisir comme exemple type du code">${!opts.pinned ? '☆' : opts.nom ? '★' : '★ exemple type'}</button>` : '';
   return `<div class="ref" data-open="${r.id}">
     <div class="rmeta">${opts.showCode !== false ? `<span class="tag" style="--c:${c.color}" title="${esc(codePath(c.id))}">${esc(c.name)}</span>` : ''}
-      <span class="src">${opts.sansSource ? '' : esc(d.name) + ' · '}§ ${paraIndexAt(d, r.start) + 1}${opts.sansSource && minuteAt(d, r.start) ? ' · ' + minuteAt(d, r.start) : ''}${d.pageStarts ? ' · p. ' + pageAt(d, r.start) : ''}${lab ? ' · ' + esc(lab) : ''}</span>
+      <span class="src">${opts.sansSource && !opts.nom ? '' : esc(d.name) + ' · '}§ ${paraIndexAt(d, r.start) + 1}${opts.sansSource && minuteAt(d, r.start) ? ' · ' + minuteAt(d, r.start) : ''}${d.pageStarts ? ' · p. ' + pageAt(d, r.start) : ''}${lab ? ' · ' + esc(lab) : ''}</span>
       ${isRestricted(r.docId, r.start, r.end) ? '<span class="badge red" title="Exclu des exports de citations">non citable</span>' : ''}
-      ${opts.sansSource && !opts.pinned ? '' : pin}</div>
+      ${opts.sansSource && (!opts.pinned || opts.nom) ? '' : pin}</div>
     <blockquote>${esc(t.length > 900 && !opts.full ? t.slice(0, 900) + '…' : t)}</blockquote>
-    ${r.comment ? `<div class="rcom">✎ ${esc(r.comment)}</div>` : ''}${opts.sansSource ? `<div class="ract">${opts.pinned ? '' : pin}` : ''}<button class="ctxb" data-ctx="${r.docId}|${r.start}|${r.end}" title="Afficher le paragraphe précédent et suivant">± contexte</button><button class="ctxb" data-cite="${r.id}" title="Copier la citation et sa note de bas de page">❝ citer</button>${opts.sansSource ? '</div>' : ''}</div>`;
+    ${r.comment ? `<div class="rcom">✎ ${esc(r.comment)}</div>` : ''}${opts.sansSource ? `<div class="ract">${opts.pinned && !opts.nom ? '' : pin}` : ''}<button class="ctxb" data-ctx="${r.docId}|${r.start}|${r.end}" title="Afficher le paragraphe précédent et suivant">± contexte</button><button class="ctxb" data-cite="${r.id}" title="Copier la citation et sa note de bas de page">❝ citer</button>${opts.sansSource ? '</div>' : ''}</div>`;
 }
 /* la minute écrite au début du paragraphe, sans les zéros inutiles (« 4:12 ») ; rien si la transcription n'est pas minutée */
 function minuteAt(d, pos) {
@@ -301,7 +301,7 @@ function renderCodeInspector(R, c) {
     </div>
     <div class="isec fdef"><h4>Définition</h4><textarea id="codeMemo" rows="1" placeholder="Ce que recouvre le code, définition opératoire…">${esc(c.memo || '')}</textarea>
       ${crit('codeIncl', 'Critères d’inclusion', 'Coder quand…', c.incl)}${crit('codeExcl', 'Critères d’exclusion', 'Ne pas coder quand… (voir plutôt tel code)', c.excl)}
-      ${ex ? `<h4 class="sub">Exemple type</h4>${refCard(ex, { showCode: false, pin: true, pinned: true })}` : F.crit ? '<h4 class="sub">Exemple type</h4><p class="muted small">Cliquez ☆ sur un passage ci-dessous pour en faire l’exemple type.</p>' : ''}
+      ${ex ? `<h4 class="sub">Exemple type</h4><div class="parsrc exemple">${refCard(ex, { showCode: false, sansSource: true, nom: true, pin: true, pinned: true })}</div>` : F.crit ? '<h4 class="sub">Exemple type</h4><p class="muted small">Cliquez ☆ sur un passage ci-dessous pour en faire l’exemple type.</p>' : ''}
       ${!F.crit && !(c.incl && c.excl && ex) ? `<button class="lnk fcrit" id="codeCrit">${c.incl || c.excl || ex ? 'Compléter les critères ou l’exemple type' : 'Ajouter des critères ou un exemple type'}</button>` : ''}
       ${memos.length ? `<div class="chips">${memos.map(m => `<span class="mpill" data-memo="${m.id}">✎ ${esc(m.title)}</span>`).join('')}</div>` : ''}</div>
     <div class="isec fpass"><h4>Passages <span class="muted">${rs.length} dans ${pl(nd, 'source(s)')}</span></h4>

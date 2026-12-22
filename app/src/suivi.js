@@ -35,7 +35,8 @@ function suiviPhrases(d, W) {
 function suiviMesure(d, para, W, a, b) {
   const nus = $$('.ptext span[data-s]', para).filter(x => x.firstChild?.nodeType === 3).map(x => [+x.dataset.s, x.firstChild]), o = para.getBoundingClientRect(), L = [], U = [], r = document.createRange();
   for (let i = a; i <= b; i++) {
-    let { s, e } = W[i];                                           // le trait ne passe ni sous le guillemet ouvrant ni sous le point final
+    let { s, e } = W[i]; if (i > a) { const m = d.text.slice(W[i - 1].e, s).search(/\p{L}/u); if (m >= 0) s = W[i - 1].e + m; }      // un mot ajouté à la main n'a pas d'heure : il est souligné avec le suivant
+                                                                                       // le trait ne passe ni sous le guillemet ouvrant ni sous le point final
     if (i === a) while (s < e - 1 && !/[\p{L}\p{N}]/u.test(d.text[s])) s++; if (i === b) while (e > s + 1 && !/[\p{L}\p{N}]/u.test(d.text[e - 1])) e--;
     let u0 = null, u1 = null;
     for (const [q, n] of nus) {

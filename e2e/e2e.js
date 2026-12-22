@@ -86,12 +86,15 @@ const dlgOk = async win => { await win.waitForSelector('#dlg [data-dok], #dlg [d
   assert(barre.nom.every(x => x === 0 || x >= 40), 'fenêtre étroite : nom du projet lisible ou absent, dans chaque vue ' + JSON.stringify(barre.nom));
   await win.setViewportSize(taille); await win.waitForTimeout(300);
   // près du bas de l'écran, la fenêtre de codage s'ouvre au-dessus de la sélection, et y reste en tapant
-  const low = await win.evaluate(async () => { const d = docById(UI.docId); const vh = innerHeight, vw = innerWidth; const rect = { left: vw - 160, right: vw - 40, top: vh - 34, bottom: vh - 16, width: 120, height: 18 };
+  const low = await win.evaluate(async () => { const mg = P.settings.margin; P.settings.margin = 'stripes'; renderAll(); const d = docById(UI.docId); const vh = innerHeight, vw = innerWidth; const rect = { left: vw - 160, right: vw - 40, top: vh - 34, bottom: vh - 16, width: 120, height: 18 };
     openCodePopover({ docId: d.id, start: 0, end: 10, rect }); await new Promise(r => setTimeout(r, 200)); const a = $('#pop').getBoundingClientRect();
     $('#popq').value = 'z'; $('#popq').dispatchEvent(new Event('input')); await new Promise(r => setTimeout(r, 200)); const b = $('#pop').getBoundingClientRect(); closePop();
     const hi = { left: 300, right: 400, top: 120, bottom: 138, width: 100, height: 18 }; openCodePopover({ docId: d.id, start: 0, end: 10, rect: hi }); await new Promise(r => setTimeout(r, 200)); const c = $('#pop').getBoundingClientRect(); closePop();
-    return { vh, vw, a: [a.left, a.top, a.right, a.bottom], b: [b.top, b.bottom], c: [c.top], selTop: rect.top, hiBottom: hi.bottom }; });
+    // fenêtre large et codes en marge : elle se pose dans la marge, sans couvrir le texte
+    P.settings.margin = 'labels'; renderAll(); let enMarge = null; if (vw >= 1200) { const t = $('.para .ptext').getBoundingClientRect(); openCodePopover({ docId: d.id, start: 0, end: 10, rect: new DOMRect(t.left, 300, 100, 18) }); await new Promise(r => setTimeout(r, 200)); const m = $('#pop').getBoundingClientRect(); closePop(); enMarge = m.left >= t.right && m.right <= vw && m.top >= 0 && m.bottom <= vh; }
+    P.settings.margin = mg; renderAll(); return { enMarge, vh, vw, a: [a.left, a.top, a.right, a.bottom], b: [b.top, b.bottom], c: [c.top], selTop: rect.top, hiBottom: hi.bottom }; });
   log('fenêtre de codage en bas : ' + JSON.stringify(low));
+  assert(low.enMarge !== false, 'fenêtre de codage : dans la marge quand la fenêtre est large, à côté du texte');
   assert(low.a[3] <= low.selTop && low.a[1] >= 0 && low.a[2] <= low.vw && low.b[1] <= low.selTop && low.b[0] >= 0 && low.c[0] >= low.hiBottom, 'fenêtre de codage : au-dessus de la sélection près du bas de l’écran (même en tapant), en dessous sinon, toujours dans l’écran');
   await win.screenshot({ path: SHOTS + '/10-code.png' });
   // média
