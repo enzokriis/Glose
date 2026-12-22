@@ -903,6 +903,7 @@ html.nomotion .btn.prog::before{transition:transform .24s linear!important}
 :root #left .ditem.trenc{position:relative}
 :root .ditem .trc{white-space:nowrap;font-weight:400}
 :root .ditem .trb{position:absolute;left:31px;right:10px;bottom:2px;height:2px;border-radius:99px;background:var(--fill2);overflow:hidden}
+:root .ditem .trb.vide{display:none}
 :root .ditem .trb b{display:block;height:100%;border-radius:99px;background:var(--warn);transition:width .24s linear}
 :root .ditem.trko .trc{color:var(--danger)} :root .ditem.trko .trb b{background:var(--mute)}
 :root .trst{cursor:default} :root .trst:hover{background:transparent;color:var(--mute)}
@@ -926,14 +927,15 @@ html.nomotion .trbar i,html.nomotion .ditem .trb b{transition:width .24s linear!
 :root .trgh{display:flex;align-items:center;gap:8px;min-height:28px;font:400 var(--t-ui) var(--sans)} :root .trgh b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} :root .trgh .muted{white-space:nowrap}
 :root .trga{margin-left:auto;flex:none} :root .trdu{min-width:58px;text-align:right;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
 :root [data-tg=reunir],:root .trfi .icon{opacity:0;transition:opacity var(--d-2) var(--e-out)} :root section.trg:is(:hover,:focus-within) [data-tg=reunir],:root .trfi:is(:hover,:focus-within) .icon{opacity:1}
-:root .trfi{display:flex;align-items:center;gap:8px;min-height:26px;padding:0 4px;border-radius:4px;cursor:grab;font:400 var(--t-meta) var(--sans);color:var(--ink2)}
+:root .trfi{display:flex;align-items:center;gap:8px;min-height:26px;padding:0 0 0 4px;border-radius:4px;cursor:grab;font:400 var(--t-meta) var(--sans);color:var(--ink2)}
 :root .trfi:hover{background:var(--hover)} :root .trl .on{background:var(--rub2)}
 :root .trfi .ico-son{display:inline-flex;color:var(--mute)} :root .trfi .ico-son svg{width:14px;height:14px}
-:root .trfn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} :root .trkd{color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+:root .trfn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} :root .trkd{min-width:58px;text-align:right;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
 :root .trfi .icon{width:24px;height:24px;padding:0;border-radius:99px;color:var(--mute);display:inline-flex;align-items:center;justify-content:center;flex:none} :root .trfi .icon svg{width:13px;height:13px}
 :root .trf{display:grid;grid-template-columns:170px 1fr;align-items:center;gap:12px;min-height:40px;font:400 var(--t-ui) var(--sans)} :root .trf em{font-style:normal;margin-left:4px}
 :root .trf>input{width:100%;box-sizing:border-box} :root .trseg{justify-self:start} :root .trlg{display:flex;align-items:center;gap:8px} :root .trf [hidden]{display:none}
 :root .trok{justify-content:flex-end;margin-top:14px}
+:root .relbar .retb{margin:0}
 :root .trimp{display:flex;align-items:center;gap:12px;margin:12px 0 4px;padding:10px 10px 10px 14px;border-radius:8px;background:var(--fill)} :root .trimp span{flex:1}
 :root .partb[hidden]{display:none}
 /* fichiers glissés sur la fenêtre */

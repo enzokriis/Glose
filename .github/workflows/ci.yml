@@ -132,6 +132,12 @@ jobs:
         timeout-minutes: 6
         run: node e2e47.js
         env: { GLOSE_APP: '${{ github.workspace }}/desktop', GLOSE_CORPUS: '${{ github.workspace }}/app/testcorpus', GLOSE_EXT: '${{ github.workspace }}/claude-extension/server/index.js' }
+      - name: "Tests de bout en bout (écran de transcription, moteur simulé)"
+        if: always()
+        working-directory: e2e
+        timeout-minutes: 6
+        run: node e2e48.js
+        env: { GLOSE_APP: '${{ github.workspace }}/desktop' }
       - name: "Tests de bout en bout (petites attentions)"
         if: always()
         working-directory: e2e

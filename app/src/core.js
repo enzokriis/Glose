@@ -237,7 +237,7 @@ function detectSpeakers(doc, prev) {
   });
   const out = {};
   for (const [lab, n] of Object.entries(counts)) {
-    if (n < 2 && !deb[lab] && !prev?.[lab]) continue;
+    if (n < 2 && !deb[lab] && !prev?.[lab] && !/^Voix \d+$/.test(lab)) continue;      // une voix séparée par Glose compte dès sa première phrase
     const old = prev?.[lab];
     out[lab] = old || { role: deb[lab] ? 'autre' : (quest[lab] || 0) / n > 0.5 ? 'enqueteur' : 'enquete', caseId: '', pseudonym: '' };
   }
@@ -994,7 +994,7 @@ function groupSegments(segs, o = {}) {
       const q = off + tete.length + at;
       if (s.start != null) o.ancres.temps.push([q, Math.round(s.start * 100) / 100]);
       if (s.perte || s.conf < CONF_MIN) {
-        const note = s.perte ? 'Whisper a répété la même phrase en boucle' : 'Whisper n’était sûr de rien ici', l = o.ancres.douteux[o.ancres.douteux.length - 1];
+        const note = s.perte ? s.note || 'Whisper a répété la même phrase en boucle' : 'Whisper n’était sûr de rien ici', l = o.ancres.douteux[o.ancres.douteux.length - 1];
         if (l && l.note === note && q - l.e <= 1) l.e = q + t.length; else o.ancres.douteux.push({ s: q, e: q + t.length, note });      // phrases voisines : un seul passage à réécouter
       }
       else for (const [a, b] of segDoutes(t, s.words)) o.ancres.douteux.push({ s: q + a, e: q + b });
@@ -1009,7 +1009,8 @@ function transcriptExtract(src, ext) {
     let o; try { o = JSON.parse(src); } catch { throw new Error('fichier JSON illisible'); }
     const arr = Array.isArray(o) ? o : o.segments || o.transcription || o.results;
     if (!Array.isArray(arr) || !arr.length || typeof (arr[0].text ?? arr[0].transcript) !== 'string') throw new Error('ce fichier JSON n’est pas une transcription Whisper reconnue');
-    segs = arr.map(s => { const [spk, t] = splitSpeaker(String(s.text ?? s.transcript)); return { start: s.start ?? (s.offsets ? s.offsets.from / 1000 : null), end: s.end ?? (s.offsets ? s.offsets.to / 1000 : null), text: t.trim(), speaker: s.speaker ? speakerName(String(s.speaker)) : spk, words: segWords(s), conf: s.avg_logprob, ...(s.perte ? { perte: s.perte } : {}), ...(s.coupe ? { coupe: true } : {}) }; });
+    segs = arr.map(s => { const [spk, t] = s.perte ? [null, String(s.text)] : splitSpeaker(String(s.text ?? s.transcript));   // « [passage non transcrit…] » n'est pas un nom de locuteur
+      return { start: s.start ?? (s.offsets ? s.offsets.from / 1000 : null), end: s.end ?? (s.offsets ? s.offsets.to / 1000 : null), text: t.trim(), speaker: s.speaker ? speakerName(String(s.speaker)) : spk, words: segWords(s), conf: s.avg_logprob, ...(s.perte ? { perte: s.perte, note: 'Ce passage n’a pas été transcrit' } : {}), ...(s.coupe ? { coupe: true } : {}) }; });
   } else if (ext === 'tsv') {
     const rows = src.replace(/\r/g, '').split('\n').filter(Boolean); const head = rows[0].split('\t').map(h => h.trim().toLowerCase());
     const iS = head.indexOf('start'), iE = head.indexOf('end'), iT = head.indexOf('text'); if (iT < 0) throw new Error('fichier TSV non reconnu (colonne « text » absente)');

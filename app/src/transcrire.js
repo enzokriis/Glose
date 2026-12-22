@@ -14,7 +14,7 @@ const TR_LANGUES = [['en', 'Anglais'], ['ar', 'Arabe'], ['de', 'Allemand'], ['es
 const trDispo = () => !!trPont && FS.mode === 'fs' && !['inconnu', 'indisponible'].includes(TR.etat.phase);
 const trDocs = () => P ? P.documents.filter(d => d.tr) : [];
 const trInstalle = m => !!TR.etat.modeles?.[m]?.installe;
-const trMo = o => o >= 1e9 ? (o / 1e9).toFixed(1).replace('.', ',') + ' Go' : Math.round((o || 0) / 1e6) + ' Mo';
+const trMo = o => o >= 1e9 ? (o / 1e9).toFixed(1).replace('.', ',') + '\u00a0Go' : Math.round((o || 0) / 1e6) + '\u00a0Mo';
 const trPrefixe = () => 'g' + String(P.id).replace(/[^A-Za-z0-9_-]/g, '') + '-';
 const trChemin = m => pjoin(FS.dir.path, m.path);
 const trMsg = e => String(e?.message || e).replace(/^Error invoking remote method '[^']*': (Error: )?/, '');
@@ -27,7 +27,8 @@ function trPhase(d) {
 }
 const trTache = d => TR.taches.get(d.tr?.id);
 const trAvance = t => t?.phase === 'transcription' || t?.phase === 'pause' || t?.phase === 'erreur' ? (t.total > 0 ? Math.min(1, (t.fait || 0) / t.total) : 0) : 0;
-const trFait = t => `${fmtDur(t.fait)} transcrite${t.fait < 90 ? '' : 's'}`;
+const trT = s => s < 90 ? dureeMots(s) : fmtDur(s);
+const trFait = t => `${trT(t.fait)} transcrite${t.fait < 2 || (t.fait >= 60 && t.fait < 90) ? '' : 's'}`;
 function trReste(s) { return s == null || !isFinite(s) ? '' : s < 60 ? 'moins d’une minute' : 'environ ' + fmtDur(s); }
 /* ligne de la liste des sources : une quantité (temps restant), pas un pourcentage à côté de la barre */
 function trCourt(d) {
@@ -35,7 +36,7 @@ function trCourt(d) {
   if (p === 'transcription') return t.reste == null ? 'en cours' : t.reste < 60 ? 'bientôt fini' : `reste ${fmtDur(t.reste)}`;
   return { attente: 'en attente', preparation: 'en cours', voix: 'en cours', pause: 'en pause', fini: 'bientôt fini', modele: 'en attente', erreur: 'arrêtée', perdue: 'arrêtée', sans: 'arrêtée', 'modele-erreur': 'arrêtée', 'modele-absent': 'en attente' }[p] || '';
 }
-function trCntHtml(d) { return `<span class="cnt trc" title="${esc(trTexte(d))}">${esc(trCourt(d))}</span><i class="trb" aria-hidden="true"><b style="width:${trLarg(d)}"></b></i>`; }
+function trCntHtml(d) { return `<span class="cnt trc" title="${esc(trTexte(d))}">${esc(trCourt(d))}</span><i class="trb${trAvance(trTache(d)) ? '' : ' vide'}" aria-hidden="true"><b style="width:${trLarg(d)}"></b></i>`; }
 const trLarg = d => { const f = trAvance(trTache(d)); return f ? progPc('tr:' + d.tr.id, f) : '0%'; };
 function trTexte(d) {
   const p = trPhase(d), t = trTache(d);
@@ -46,8 +47,8 @@ function trTexte(d) {
     case 'attente': { const n = [...TR.taches.values()].filter(x => TR_ACTIF.has(x.phase) && x.id !== d.tr.id && x.phase !== 'attente').length; return n ? 'En attente : une autre transcription se termine d’abord.' : 'En attente.'; }
     case 'preparation': return 'Préparation du son.';
     case 'voix': return 'Repérage des voix. Le texte arrive ensuite.';
-    case 'transcription': { const r = trReste(t.reste); return `${trFait(t)} sur ${fmtDur(t.total)}${r ? ` · ${r} restante${t.reste < 60 || Math.round(t.reste / 60) <= 1 ? '' : 's'}` : ''}.${d.text ? ' Vous pouvez déjà lire et coder ce qui est affiché.' : ''}`; }
-    case 'pause': return `En pause${t.fait ? ` : ${trFait(t)} sur ${fmtDur(t.total)}` : ''}.`;
+    case 'transcription': { const r = trReste(t.reste); return `${trFait(t)} sur ${trT(t.total)}${r ? ` · ${r} restante${t.reste < 60 || Math.round(t.reste / 60) <= 1 ? '' : 's'}` : ''}.${d.text ? ' Vous pouvez déjà lire et coder ce qui est affiché.' : ''}`; }
+    case 'pause': return `En pause${t.fait ? ` : ${trFait(t)} sur ${trT(t.total)}` : ''}.`;
     case 'erreur': return t.message || 'La transcription s’est arrêtée.';
     case 'fini': return 'Dernière mise en place.';
     case 'perdue': return `La transcription a été interrompue et son avancement n’est pas sur ${THIS_PC}.${d.text ? ' Le texte déjà obtenu est conservé.' : ''}`;
@@ -59,7 +60,7 @@ function trTexte(d) {
 const TR_FATAL = new Set(['son-illisible', 'son-vide', 'son-introuvable']);
 function trBoutons(d) {
   const p = trPhase(d), b = (a, l, c = '') => `<button class="btn${c}" data-tr="${a}">${l}</button>`, stop = b('arreter', 'Arrêter…', ' ghost');
-  if (p === 'modele') return b('modele-stop', 'Arrêter le téléchargement', ' ghost');
+  if (p === 'modele') return b('modele-stop', 'Arrêter le téléchargement');
   if (p === 'modele-erreur') return b('modele', 'Reprendre le téléchargement', ' primary') + stop;
   if (p === 'modele-absent') return b('modele', 'Télécharger le modèle', ' primary') + stop;
   if (p === 'pause') return b('reprendre', 'Reprendre', ' primary') + stop;
@@ -85,7 +86,7 @@ function trStatutHtml(d) {
 /* mise à jour sur place : la barre glisse, rien n'est redessiné autour */
 function trMaj(d) {
   if (!d?.tr) return; const p = trPhase(d);
-  for (const r of $$(`.ditem[data-doc="${d.id}"]`)) { const c = $('.trc', r); if (!c) continue; const t = trCourt(d); if (c.textContent !== t) c.textContent = t; c.title = trTexte(d); $('.trb b', r).style.width = trLarg(d); r.classList.toggle('trko', /erreur|perdue/.test(p)); }
+  for (const r of $$(`.ditem[data-doc="${d.id}"]`)) { const c = $('.trc', r); if (!c) continue; const t = trCourt(d); if (c.textContent !== t) c.textContent = t; c.title = trTexte(d); const b = $('.trb', r); b.classList.toggle('vide', !trAvance(trTache(d))); b.firstElementChild.style.width = trLarg(d); r.classList.toggle('trko', /erreur|perdue/.test(p)); }
   for (const z of $$(`.trpied[data-doc="${d.id}"]`)) {
     if (z.dataset.phase !== p) { const f = z.contains(document.activeElement); z.outerHTML = trPiedHtml(d); if (f) $(`.trpied[data-doc="${d.id}"] .btn`)?.focus({ preventScroll: true }); continue; }
     const t = $('.trt', z), x = trTexte(d); if (t.textContent !== x) t.textContent = x;
@@ -121,11 +122,15 @@ function trPoser(d, r) {
   d.speakers = detectSpeakers(d, libre ? {} : d.speakers); if (libre) TR.auto.set(d.id, JSON.stringify(d.speakers));
   return i0;
 }
-/* un choix en cours sur le paragraphe qui change : on attend qu'il soit fini */
-function trOccupe(d) {
-  if ($('#pop').style.display === 'block' && popState?.docId === d.id) return true;
-  const s = getSelection(); return !!s.rangeCount && !s.isCollapsed && !!s.anchorNode && $$(`article.docview[data-doc="${d.id}"]`).some(a => a.contains(s.anchorNode));
+/* un choix en cours (souris ou fenêtre de codage) dans les paragraphes qui changent, à partir du n-ième : on attend qu'il soit fini.
+   Une sélection oubliée plus haut dans le texte ne retient rien : ces paragraphes ne sont pas redessinés */
+function trOccupe(d, n = 0) {
+  if ($('#pop').style.display === 'block' && popState?.docId === d.id && paraIndexAt(d, popState.end) >= n) return true;
+  const s = getSelection(); if (!s.rangeCount || s.isCollapsed) return false; const r = s.getRangeAt(0);
+  return $$(`article.docview[data-doc="${d.id}"]`).some(a => $$('.para', a).slice(n).some(p => r.intersectsNode(p)));
 }
+/* premier paragraphe déjà affiché que le nouveau texte modifie (Infinity : la suite commence un paragraphe) */
+function trTouche(d, b) { const a = d.text; let k = 0; while (k < a.length && a[k] === b[k]) k++; return !a || (k === a.length && b[k] === '\n') ? Infinity : paraIndexAt(d, Math.max(0, k - 1)); }
 /* seuls les paragraphes nouveaux (ou le dernier, complété) sont dessinés : ni défilement, ni clignotement */
 function trPeindre(d, i0) {
   const arts = $$(`article.docview[data-doc="${d.id}"]`); if (!arts.length || i0 < 0) return;
@@ -148,9 +153,10 @@ async function trSync(d) {
     const res = await trPont.resultat(d.tr.id); if (P !== projet || !d.tr || !res || !P.documents.includes(d) || TR.fin.has(d.id)) return;
     trPoserParties(d, res.parties); if (d.tr.garde) return;                      // reprise à zéro : l'ancien texte reste jusqu'à la fin
     const r = trExtrait(d, res); if (!r || r.text === d.text) return;
-    if (!r.text.startsWith(d.text) && trOccupe(d)) { e.encore = true; return; }
+    if (trOccupe(d, trTouche(d, r.text))) { e.encore = true; return; }
     const lab = Object.keys(d.speakers || {}).join(), i0 = trPoser(d, r); touch();
     if (UI.view === 'code') lab === Object.keys(d.speakers).join() ? trPeindre(d, i0) : trOccupe(d) ? trPeindre(d, i0) : rerenderViewerKeep();
+    if (lab !== Object.keys(d.speakers).join() && UI.insp?.type === 'doc' && UI.insp.id === d.id && !$('#right').contains(document.activeElement)) renderInspector();      // les voix entendues s'affichent à droite
     trMaj(d);
   } catch (err) { console.warn('transcription', err); }
   finally { e.busy = false; if (e.encore && d.tr && P === projet) setTimeout(() => P === projet && d.tr && trSync(d), 1500); }
@@ -202,7 +208,7 @@ function trEtatRecu(e) {
 /* les sources lancées avant l'arrivée du modèle partent dès qu'il est là */
 async function trEnvoyerTout() { for (const d of trDocs()) if (!d.tr.envoye && trInstalle(d.tr.modele)) await trEnvoyer(d); }
 async function trEnvoyer(d) {
-  if (d.tr.envoye || TR.envoi === d.id) return; TR.envoi = d.id; const x = d.tr;
+  if (d.tr.envoye || TR.envoi === d.id) return; TR.envoi = d.id; const x = d.tr; (TR.connues ||= new Set()).add(x.id);
   try {
     const L = multi(d) ? d.parties : [{ media: d.media, debut: 0 }], sur = L.every((p, k) => !k || p.duree != null && L[k - 1].duree);
     const t = await trPont.ajouter({ id: x.id, nom: d.name, parties: L.map(p => ({ chemin: trChemin(p.media), ...(sur ? { debut: p.debut } : {}) })), modele: x.modele, langue: x.langue, voix: x.voix ?? null, ...(x.vocabulaire ? { vocabulaire: x.vocabulaire } : {}) });
@@ -303,7 +309,7 @@ function trDialogue(items) {
   const pret = m => trInstalle(m), M = TR.etat.modeles || {}, choix = ['large', 'turbo'].filter(m => M[m]);
   const S = { G: items.map((x, i) => dans.has(i) ? vues.find(g => g[0] === i) : [i]).filter(Boolean).map(g => [...g]), langue: 'fr', voix: TR.etat.voix ? 2 : null, modele: TR.etat.modele || (pret('large') || !pret('turbo') ? 'large' : 'turbo') };
   if (!choix.includes(S.modele)) S.modele = choix[0] || 'large';
-  const nom = g => nomEntretien(trSansExt(items[g[0]].nom)), tot = g => g.every(i => items[i].duree) ? g.reduce((s, i) => s + items[i].duree, 0) : null;
+  const nom = g => g.length > 1 ? nomEntretien(trSansExt(items[g[0]].nom)) : trSansExt(items[g[0]].nom), tot = g => g.every(i => items[i].duree) ? g.reduce((s, i) => s + items[i].duree, 0) : null;
   const seg = (id, L, v) => `<div class="seg trseg" id="${id}" role="radiogroup">${L.map(([k, l]) => `<button type="button" role="radio" data-v="${k}" aria-checked="${k === String(v)}" class="${k === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   openModal('Transcrire sur ' + THIS_PC, `
     <p class="muted trintro">Rien n’est envoyé : la transcription se fait ici. Vous pouvez continuer à travailler pendant ce temps.</p>
@@ -323,7 +329,7 @@ function trDialogue(items) {
     };
     const dessine = foc => {
       $('#trl', m).innerHTML = S.G.map((g, gi) => { const t = tot(g); return `<section class="trg" data-g="${gi}"><div class="trgh"><b>${esc(nom(g))}</b>${g.length > 1 ? `<span class="muted">${g.length} parties, mises bout à bout</span>` : ''}<span class="trga">${g.length > 1 ? `<button class="btn sm" data-tg="separer">Séparer</button>` : gi ? `<button class="btn sm" data-tg="reunir" title="Même entretien que « ${esc(nom(S.G[gi - 1]))} »">Réunir au précédent</button>` : ''}</span><span class="trdu">${t ? fmtDur(t) : ''}</span></div>
-        ${g.map((i, k) => `<div class="trfi" draggable="true" data-f="${i}"><span class="ico-son">${ICO.ecoute}</span><span class="trfn" title="${esc(items[i].path || items[i].nom)}">${esc(items[i].nom)}</span>${items[i].duree === null ? '<span class="trkd">durée inconnue</span>' : g.length > 1 && items[i].duree ? `<span class="trkd">${fmtDur(items[i].duree)}</span>` : ''}${g.length > 1 && k ? `<button class="icon" data-tg="monter" title="Placer avant" aria-label="Placer ${esc(items[i].nom)} avant">${SVG('<path d="M12 18.5v-13M6.5 11L12 5.5l5.5 5.5"/>')}</button>` : ''}<button class="icon" data-tg="oter" title="Ne pas transcrire ce fichier" aria-label="Ne pas transcrire ${esc(items[i].nom)}">${ICO.close}</button></div>`).join('')}</section>`; }).join('') || '<p class="muted">Aucun enregistrement choisi.</p>';
+        ${g.map((i, k) => `<div class="trfi" draggable="true" data-f="${i}"><span class="ico-son">${ICO.ecoute}</span><span class="trfn" title="${esc(items[i].path || items[i].nom)}">${esc(items[i].nom)}</span>${g.length > 1 && k ? `<button class="icon" data-tg="monter" title="Placer avant" aria-label="Placer ${esc(items[i].nom)} avant">${SVG('<path d="M12 18.5v-13M6.5 11L12 5.5l5.5 5.5"/>')}</button>` : ''}<button class="icon" data-tg="oter" title="Ne pas transcrire ce fichier" aria-label="Ne pas transcrire ${esc(items[i].nom)}">${ICO.close}</button><span class="trkd">${items[i].duree === null ? 'durée inconnue' : g.length > 1 && items[i].duree ? fmtDur(items[i].duree) : ''}</span></div>`).join('')}</section>`; }).join('') || '<p class="muted">Aucun enregistrement choisi.</p>';
       $('#trg', m).hidden = items.length < 2; bas(); if (foc) ($(foc, m) || $('#trl button', m) || $('#trGo', m)).focus({ preventScroll: true });
     };
     dessine(); items.forEach(x => trDuree(x).then(v => { x.duree = v; if (m.contains($('#trl', m)) && !m._tr) dessine(); }));

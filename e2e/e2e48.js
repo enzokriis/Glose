@@ -35,12 +35,12 @@ const C = [{ start: 40, end: 58, perte: 18, text: '[passage non transcrit : 18 s
   await w.focus('[data-g="1"] [data-tg=reunir]'); await w.keyboard.press('Enter'); T((await g()).startsWith('entretien-07:07a+07b'), 'réunir au clavier', await g());
   await w.click('[data-f="1"] [data-tg=monter]', { force: true }); T((await g()).includes('07b+07a'), 'changer l’ordre', await g()); await w.click('[data-f="0"] [data-tg=monter]', { force: true });
   await w.dragAndDrop('[data-f="2"]', '[data-f="0"]'); T((await g()).split(' ').length === 1, 'glisser un fichier sur un entretien l’y ajoute', await g()); await w.click('[data-tg=separer]'); await w.focus('[data-g="1"] [data-tg=reunir]'); await w.keyboard.press('Enter');
-  T(await w.textContent('#trGo') === 'Télécharger et transcrire 2 entretiens' && /1,1 Go/.test(await w.textContent('#trd')), 'le téléchargement du modèle est annoncé avec sa taille', await w.textContent('#trd'));
+  T(await w.textContent('#trGo') === 'Télécharger et transcrire 2 entretiens' && /1,1\sGo/.test(await w.textContent('#trd')), 'le téléchargement du modèle est annoncé avec sa taille', await w.textContent('#trd'));
   await w.fill('#trVo', 'Varène, Questure'); await w.click('#trGo'); await w.waitForFunction(() => P.documents.length === 2 && $('.trpied[data-phase="modele"]'));
   // 2. modèle
   await w.evaluate(() => SIM.telecharge(.5)); await W(400); await shot('3-modele');
   let v = await w.evaluate(() => ({ t: $('.trt').textContent, now: $('.trbar').getAttribute('aria-valuenow'), l: parseFloat($('.trbar i').style.width), row: $$('.ditem .trc').map(x => x.textContent), n: SIM.S.appels.length }));
-  T(/540 Mo sur 1,1 Go/.test(v.t) && v.now === '50' && v.l > 30 && v.l < 40 && v.row.join() === 'en attente,en attente' && v.n === 1, 'téléchargement visible : quantités vraies, barre à la courbe commune', v);
+  T(/540\sMo sur 1,1\sGo/.test(v.t) && v.now === '50' && v.l > 30 && v.l < 40 && v.row.join() === 'en attente,en attente' && v.n === 1, 'téléchargement visible : quantités vraies, barre à la courbe commune', v);
   await w.click('[data-tr=modele-stop]'); await w.waitForSelector('[data-tr=modele]'); T(true, 'arrêter le téléchargement laisse les sources prêtes à reprendre'); await w.click('[data-tr=modele]'); await W(100); await w.evaluate(() => SIM.coupe('Connexion perdue.')); T(/Connexion perdue/.test(await w.textContent('.trt')), 'coupure du réseau expliquée'); await shot('4-reseau');
   await w.click('[data-tr=modele]'); await W(100); await w.evaluate(() => SIM.telecharge(1)); await W(400);
   const ids = await w.evaluate(() => P.documents.map(d => d.tr.id)), aj = await w.evaluate(() => SIM.S.appels.filter(x => x[0] === '{').map(JSON.parse));
@@ -70,7 +70,6 @@ const C = [{ start: 40, end: 58, perte: 18, text: '[passage non transcrit : 18 s
   v = await w.evaluate(async ([i, s]) => { const d = P.documents.find(x => x.tr); SIM.va(i, { phase: 'transcription', total: 20, fait: 6, reste: 30 }, s.slice(0, 1)); await trSync(d); pushUndo([d.id]); d.memo = 'note'; SIM.va(i, { phase: 'fini', fait: 20 }, s.slice(1)); await new Promise(r => setTimeout(r, 1500)); const n = d.text.length; undo(); const e = docById(d.id); return { n, m: e.text.length, memo: e.memo, tr: e.tr }; }, [ids[1], A]);
   T(v.n === v.m && !v.memo && !v.tr, 'annuler après la fin garde le texte complet', v);
   // 6. fichier du dehors, arrêt en gardant le texte, retrait puis annulation
-  await w.evaluate(async () => { const f = new File([await (await fetch('file:///tmp/none').catch(() => new Response(new Blob()))).blob()], 'x.txt'); return f.size; });
   await w.evaluate(() => importDialog()); await w.waitForSelector('#ifiles', { state: 'attached' }); await w.setInputFiles('#ifiles', TMP + '/dehors/entretien-09.wav'); await w.waitForSelector('#trGo'); await W(400); T(await w.textContent('#trGo') === 'Transcrire l’entretien', 'fichier choisi ailleurs : la fenêtre s’ouvre, sans téléchargement'); await w.click('#trGo');
   await w.waitForFunction(() => P.documents.length === 3); await W(600); const i9 = await w.evaluate(() => docById(UI.docId).tr.id);
   T(fs.readdirSync(PROJ + '/medias-glose').some(x => /entretien-09/.test(x)), 'l’enregistrement est copié dans le projet');
@@ -78,6 +77,7 @@ const C = [{ start: 40, end: 58, perte: 18, text: '[passage non transcrit : 18 s
   await w.evaluate(async () => { doAct('deldoc'); }); await w.click('[data-dok]'); await W(1200); T(await w.evaluate(i => SIM.S.taches[i].phase, i9) === 'pause', 'source retirée : sa transcription s’arrête'); await w.evaluate(() => undo()); await W(1200); T(await w.evaluate(i => SIM.S.taches[i].phase, i9) === 'attente', '« Annuler » la rend et la relance');
   await w.evaluate(i => { openDoc(P.documents.find(d => d.tr).id); SIM.va(i, { phase: 'transcription' }); }, i9); await w.click('[data-tr=arreter]'); await W(200); await shot('8-arreter'); await w.click('[data-dc="0"]'); await W(1200);
   v = await w.evaluate(() => { const d = docById(UI.docId); return { tr: d.tr, t: d.text.slice(-60), p: d.transcript.perdu, n: SIM.S.appels.slice(-2) }; });
+  T(await w.evaluate(() => Object.keys(docById(UI.docId).speakers).join()) === 'Voix 1,Voix 2', 'une voix entendue une seule fois est bien un locuteur');
   T(!v.tr && /\[passage non transcrit : 16 s\]$/.test(v.t) && v.p === 16 && /^annuler/.test(v.n[0]), 'arrêter en gardant le texte : le manque est signalé', v);
   // 7. « Retranscrire ce passage » (retranscrire.js)
   await w.evaluate(() => relVerifier(docById(UI.docId))); await w.waitForSelector('[data-ret]'); await shot('9-retranscrire'); await w.click('[data-ret]'); await W(200);
@@ -88,5 +88,11 @@ const C = [{ start: 40, end: 58, perte: 18, text: '[passage non transcrit : 18 s
   T(/\[00:00:15\] On a retrouvé la fin de la phrase\. Et voilà/.test(v.t) && !/non transcrit/.test(v.t) && v.p === undefined && v.k[0][1] === 15 && v.k[0][0] === 'On a r' && v.reste === 0 && v.u && v.dom, 'le passage est remplacé, minuté, et on peut annuler', v);
   // 8. réglages, petite fenêtre
   await w.evaluate(() => showSettings('transcription')); await shot('10-reglages'); T(await w.evaluate(() => $$('[data-trm]').map(x => x.dataset.trm).join()) === 'sup:large,ins:turbo', 'réglages : modèles installés ou non'); await w.evaluate(() => closeModal());
+  // 9. glisser des fichiers dans la fenêtre ; fenêtre étroite ; une longue liste
+  await w.evaluate(() => { const dt = new DataTransfer(); for (const n of ['terrain-12a.mp3', 'terrain-12b.mp3', 'terrain-13.m4a']) dt.items.add(new File([new Uint8Array(9)], n)); window._dt = dt; document.body.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt })); }); await w.screenshot({ path: SHOTS + '/11-depot.png' });
+  await w.evaluate(() => document.body.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: _dt }))); await w.waitForSelector('#trl'); T(await g() === 'terrain-12:terrain-12a.mp3+terrain-12b.mp3 terrain-13:terrain-13.m4a' && !(await w.evaluate(() => document.body.classList.contains('trdepot'))), 'glisser des fichiers dans Glose ouvre la fenêtre, regroupés', await g()); await w.evaluate(() => closeModal());
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1100, 720)); await w.setViewportSize({ width: 1100, height: 720 }).catch(() => { });
+  await w.evaluate(async ([s]) => { const d = P.documents[0], n = { ...JSON.parse(JSON.stringify(d)), id: 'd_long', name: 'entretien-10-huissiere-assemblee', parties: undefined, text: '', temps: [], douteux: [], transcript: undefined, speakers: {}, tr: { id: trPrefixe() + 'long', modele: 'large', langue: 'fr', voix: 2, envoye: false } }; P.documents.push(n); openDoc(n.id); await trEnvoyer(n); SIM.va(n.tr.id, { phase: 'transcription', total: 5400, fait: 2700, reste: 3000 }, s); await trSync(n); }, [A]); await shot('12-etroit');
+  T(await w.evaluate(() => { const r = $('.ditem[data-doc=d_long]'), c = $('.trc', r).getBoundingClientRect(), b = r.getBoundingClientRect(); return c.right <= b.right && document.documentElement.scrollWidth <= innerWidth; }), 'fenêtre étroite : rien ne déborde'); await w.evaluate(() => showSettings('transcription')); await shot('13-reglages-file'); await w.evaluate(() => closeModal());
   T(!errs.length, 'aucune erreur dans la page', errs.slice(0, 3)); console.log(`${ok} vérifications, ${ko} échec(s)`); await app.close(); process.exit(ko ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
