@@ -39,7 +39,10 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
+      - uses: actions/checkout@v4
       - run: git clone --depth 1 --branch $WHISPER https://github.com/ggml-org/whisper.cpp w
+      # une ligne : les tableaux qui servent aux heures des mots sont calculés dès que possible, donc rendus plus tôt. Même résultat, moins de mémoire
+      - run: git -C w apply --ignore-whitespace "$GITHUB_WORKSPACE/.github/whisper-memoire.patch" && git -C w diff --stat
       - name: Construire
         run: |
           cmake -S w -B b -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_SERVER=OFF ${{ matrix.options }}
@@ -68,9 +71,9 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           say -v '?' | grep fr_FR; V=$(say -v '?' | grep fr_FR | grep -q '^Thomas ' && echo Thomas || say -v '?' | grep fr_FR | head -1 | sed 's/  *fr_FR.*//')
-          say -v "$V" -r 165 -o p.aiff -f e2e/transcription-vraie.txt && afconvert p.aiff -f m4af -d aac entretien.m4a && ls -l entretien.m4a
+          say -v "$V" -r 165 -o p.aiff -f e2e/transcription-vraie.txt && afconvert p.aiff -f m4af -d aac entretien.m4a && afconvert p.aiff -f WAVE -d LEI16@16000 -c 1 entretien.wav && ls -l entretien.*
       - uses: actions/upload-artifact@v4
-        with: { name: son, path: entretien.m4a }
+        with: { name: son, path: entretien.* }
   essai:
     name: Glose transcrit sur ${{ matrix.plat }} (${{ matrix.modele }})
     needs: [moteur, voix-de-synthese]
@@ -92,6 +95,11 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: son, path: son }
       - run: mkdir -p entree/${{ matrix.modele }} && curl -fsSL --retry 5 -o entree/${{ matrix.modele }}/modele.bin "$HF/${{ matrix.fichier }}" && node scripts/transcription-fiche.mjs entree sortie && cat sortie/manifeste.json
+      - name: Même résultat que le moteur déjà publié, et mémoire de chacun
+        run: |
+          gh release download transcription-1 --repo "$GITHUB_REPOSITORY" --pattern 'moteur-${{ matrix.plat }}-*' --dir ancien; chmod +x ancien/* entree/moteur/*/*
+          node e2e/moteur-comparer.js ancien/* entree/moteur/${{ matrix.plat }}/* entree/${{ matrix.modele }}/modele.bin ${{ matrix.modele }} son/entretien.wav
+        env: { GH_TOKEN: '${{ github.token }}' }
       - run: npm ci && npm run build
         working-directory: app
       - run: npm ci
