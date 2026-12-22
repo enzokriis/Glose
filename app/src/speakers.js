@@ -1,6 +1,7 @@
 /* Glose — © Enzo Jadot. Logiciel libre sous licence CeCILL v2.1 (voir LICENCE à la racine du dépôt). */
 /* ---------- attribution des tours de parole (transcriptions Whisper) ---------- */
 function assignSpeakers(d, startAt = 0) {
+  if (trBloque(d)) return;
   const ps = paras(d); const known = new Set(Object.keys(d.speakers || {}));
   const labels = Object.keys(d.speakers || {}).length ? Object.entries(d.speakers).map(([l, s]) => ({ from: l, name: l, role: s.role || '' }))
     : [{ from: null, name: 'Enquêteur', role: 'enqueteur' }, { from: null, name: 'Enquêté', role: 'enquete' }];

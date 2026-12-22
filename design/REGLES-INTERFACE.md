@@ -67,6 +67,23 @@ s'effacer devant lui, répondre tout de suite et ne jamais distraire pendant le 
     `copiedSwap`), plutôt que seulement une notification ailleurs ;
   - **un bouton qui lance un travail long devient sa barre de progression** (`btnProgress`) : il se
     désactive, se remplit et ne peut plus être cliqué deux fois.
+  - **toute barre de progression avance doucement au début puis accélère vers la fin** (règle d'Enzo,
+    21 décembre 2026) : à durée réelle égale, l'attente paraît plus courte, car on la juge surtout à sa fin.
+    C'est un composant commun de `finition.js` (« 4 bis ») : une barre de chargement ne pose jamais sa largeur
+    elle-même, elle passe par `progBar(remplissage, fraction réelle, clé de la tâche)` (ou `progPc` dans un
+    gabarit, `btnProgress` pour un bouton). Garanties : la barre **ne recule jamais** (`progOubli(clé)` au début
+    d'une nouvelle tâche), **jamais 100 % avant la vraie fin** (plafond à 99 %), courbe qui ne paraît jamais figée
+    au départ ; **seule la longueur dessinée change** : chiffres, Mo, temps restant et
+    `aria-valuenow` restent vrais. À côté d'une barre, on écrit plutôt des quantités (« 120 Mo sur 240 », « 3 sur 8 ») qu'un pourcentage, qui se comparerait à la longueur. Le glissé entre deux mesures est linéaire et court (240 ms), seule exception
+    à la courbe `--e-out` (une courbe qui freine ferait avancer par à-coups). Il reste actif en mouvement réduit
+    (choix d'Enzo : la barre doit toujours être fluide ; c'est une information qui avance sur place, pas un décor),
+    seule exception à la coupure des animations.
+  - **un travail de plusieurs minutes se suit là où est son résultat** (transcription, `transcrire.js`) : dans la
+    liste, un temps restant en mots courts et un filet de 2 px sous la ligne, absent tant que rien n'avance ; en bas
+    du texte, la barre, une phrase et au plus deux boutons. Ni pastille qui clignote, ni fenêtre qui retient. Ce qui
+    est déjà affiché **ne se redessine pas** quand la suite arrive, et une sélection en cours n'est jamais défaite.
+    Quand une fenêtre se ferme à la fin d'un travail, `await progFin()` laisse voir la barre finir. Ne s'applique
+    pas à ce qui n'est pas une attente (position de lecture audio, avancée d'un test d'accord inter-codeurs).
 - L'application doit **faire ressentir sa fluidité** : un changement d'état visible (choix, ouverture, apparition)
   passe par un mouvement court plutôt que par un saut, dans les limites ci-dessus (rien sur le texte des sources).
 - **Rien ne saute** (décembre 2026) : quand une liste est redessinée, on n'efface pas pour tout reposer.
@@ -86,7 +103,8 @@ s'effacer devant lui, répondre tout de suite et ne jamais distraire pendant le 
   et en sombre) : vérifier qu'elle se lance ne suffit pas (leçon de la 4.2.0, où la pastille s'effaçait au lieu
   de glisser parce qu'un fondu CSS du bouton la masquait).
 - Toute animation se coupe quand Réglages › Animations est sur « Non » ou que le système demande moins
-  de mouvement : tester `motionOK()` en JavaScript, prévoir `:root.nomotion` en CSS.
+  de mouvement : tester `motionOK()` en JavaScript, prévoir `:root.nomotion` en CSS. Seule exception : le
+  remplissage des barres de progression (voir plus haut).
 
 ## 6. Actions risquées
 

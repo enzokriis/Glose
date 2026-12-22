@@ -1,0 +1,424 @@
+/* Glose — © Enzo Jadot. Logiciel libre sous licence CeCILL v2.1 (voir LICENCE à la racine du dépôt). */
+/* ---------- transcrire sur cet ordinateur : dépôt des enregistrements, avancement, texte lisible au fur et à mesure ----------
+   Le moteur (Whisper) vit dans la coquille : window.gloseNative.tr. Ce module n'en est que l'écran.
+   La source existe dès le lancement ; d.tr = { id, modele, langue, voix, vocabulaire, envoye } tant que la transcription n'est pas finie :
+   - le texte s'allonge par la fin (trSync) : on peut lire, écouter et coder ce qui est affiché ; les codages ne bougent pas ;
+   - le texte ne se modifie pas pendant ce temps (trBloque), sinon la suite ne saurait plus où se poser ;
+   - Claude et l'assistance locale attendent la fin.
+   Le moteur garde sa file après une fermeture : à l'ouverture du projet, on se raccroche à la tâche par son identifiant.
+   TR.taches : dernier état connu de chaque tâche. TR.etat : le modèle (absent, en téléchargement, prêt…). */
+let trPont = NATIVE?.tr || null;                     // « let » : les tests posent un moteur simulé à la place
+const TR = { etat: { phase: 'inconnu' }, taches: new Map(), lu: false, sync: new Map(), auto: new Map(), fin: new Set(), orphelines: new Set() };
+const TR_ACTIF = new Set(['attente', 'preparation', 'voix', 'transcription']);
+const TR_LANGUES = [['en', 'Anglais'], ['ar', 'Arabe'], ['de', 'Allemand'], ['es', 'Espagnol'], ['it', 'Italien'], ['nl', 'Néerlandais'], ['pl', 'Polonais'], ['pt', 'Portugais'], ['ro', 'Roumain'], ['ru', 'Russe'], ['tr', 'Turc'], ['uk', 'Ukrainien'], ['zh', 'Chinois']];
+const trDispo = () => !!trPont && FS.mode === 'fs' && !['inconnu', 'indisponible'].includes(TR.etat.phase);
+const trDocs = () => P ? P.documents.filter(d => d.tr) : [];
+const trInstalle = m => !!TR.etat.modeles?.[m]?.installe;
+const trMo = o => o >= 1e9 ? (o / 1e9).toFixed(1).replace('.', ',') + '\u00a0Go' : Math.round((o || 0) / 1e6) + '\u00a0Mo';
+const trPrefixe = () => 'g' + String(P.id).replace(/[^A-Za-z0-9_-]/g, '') + '-';
+const trChemin = m => pjoin(FS.dir.path, m.path);
+const trMsg = e => String(e?.message || e).replace(/^Error invoking remote method '[^']*': (Error: )?/, '');
+
+/* ---------- état d'une source ---------- */
+function trPhase(d) {
+  if (!trPont) return 'sans';
+  if (!d.tr.envoye) { const p = TR.etat.phase; return trInstalle(d.tr.modele) ? 'attente' : p === 'telechargement' ? 'modele' : p === 'erreur' ? 'modele-erreur' : 'modele-absent'; }
+  const t = TR.taches.get(d.tr.id); return t ? t.phase : TR.lu ? 'perdue' : 'attente';
+}
+const trTache = d => TR.taches.get(d.tr?.id);
+const trAvance = t => t?.phase === 'transcription' || t?.phase === 'pause' || t?.phase === 'erreur' ? (t.total > 0 ? Math.min(1, (t.fait || 0) / t.total) : 0) : 0;
+const trT = s => s < 90 ? dureeMots(s) : fmtDur(s);
+const trFait = t => `${trT(t.fait)} transcrite${t.fait < 2 || (t.fait >= 60 && t.fait < 90) ? '' : 's'}`;
+function trReste(s) { return s == null || !isFinite(s) ? '' : s < 60 ? 'moins d’une minute' : 'environ ' + fmtDur(s); }
+/* ligne de la liste des sources : une quantité (temps restant), pas un pourcentage à côté de la barre */
+function trCourt(d) {
+  const p = trPhase(d), t = trTache(d);
+  if (p === 'transcription') return t.reste == null ? 'en cours' : t.reste < 60 ? 'bientôt fini' : `reste ${fmtDur(t.reste)}`;
+  return { attente: 'en attente', preparation: 'en cours', voix: 'en cours', pause: 'en pause', fini: 'bientôt fini', modele: 'en attente', erreur: 'arrêtée', perdue: 'arrêtée', sans: 'arrêtée', 'modele-erreur': 'arrêtée', 'modele-absent': 'en attente' }[p] || '';
+}
+function trCntHtml(d) { return `<span class="cnt trc" title="${esc(trTexte(d))}">${esc(trCourt(d))}</span><i class="trb${trAvance(trTache(d)) ? '' : ' vide'}" aria-hidden="true"><b style="width:${trLarg(d)}"></b></i>`; }
+const trLarg = d => { const f = trAvance(trTache(d)); return f ? progPc('tr:' + d.tr.id, f) : '0%'; };
+function trTexte(d) {
+  const p = trPhase(d), t = trTache(d);
+  switch (p) {
+    case 'modele': return `Téléchargement du modèle de transcription : ${trMo(TR.etat.recu)} sur ${trMo(TR.etat.total)}. La transcription commencera ensuite, sans autre réglage.`;
+    case 'modele-erreur': return `Le modèle de transcription n’a pas pu être téléchargé. ${TR.etat.message || ''}`.trim();
+    case 'modele-absent': return 'Le modèle de transcription n’est pas encore sur ' + THIS_PC + '.';
+    case 'attente': { const n = [...TR.taches.values()].filter(x => TR_ACTIF.has(x.phase) && x.id !== d.tr.id && x.phase !== 'attente').length; return n ? 'En attente : une autre transcription se termine d’abord.' : 'En attente.'; }
+    case 'preparation': return 'Préparation du son.';
+    case 'voix': return 'Repérage des voix. Le texte arrive ensuite.';
+    case 'transcription': { const r = trReste(t.reste); return `${trFait(t)} sur ${trT(t.total)}${r ? ` · ${r} restante${t.reste < 60 || Math.round(t.reste / 60) <= 1 ? '' : 's'}` : ''}.${d.text ? ' Vous pouvez déjà lire et coder ce qui est affiché.' : ''}`; }
+    case 'pause': return `En pause${t.fait ? ` : ${trFait(t)} sur ${trT(t.total)}` : ''}.`;
+    case 'erreur': return t.message || 'La transcription s’est arrêtée.';
+    case 'fini': return 'Dernière mise en place.';
+    case 'perdue': return `La transcription a été interrompue et son avancement n’est pas sur ${THIS_PC}.${d.text ? ' Le texte déjà obtenu est conservé.' : ''}`;
+    case 'sans': return 'La transcription se poursuit avec la version de Glose qui l’a commencée.';
+  }
+  return '';
+}
+/* bas du texte : avancement et commandes */
+const TR_FATAL = new Set(['son-illisible', 'son-vide', 'son-introuvable']);
+function trBoutons(d) {
+  const p = trPhase(d), b = (a, l, c = '') => `<button class="btn${c}" data-tr="${a}">${l}</button>`, stop = b('arreter', 'Arrêter…', ' ghost');
+  if (p === 'modele') return b('modele-stop', 'Arrêter le téléchargement');
+  if (p === 'modele-erreur') return b('modele', 'Reprendre le téléchargement', ' primary') + stop;
+  if (p === 'modele-absent') return b('modele', 'Télécharger le modèle', ' primary') + stop;
+  if (p === 'pause') return b('reprendre', 'Reprendre', ' primary') + stop;
+  if (p === 'erreur') { const c = trTache(d).code; return c === 'modele-absent' ? b('modele', 'Télécharger le modèle', ' primary') + stop : c === 'son-illisible' || c === 'son-vide' ? b('arreter', 'Arrêter…') : b('reprendre', 'Réessayer', ' primary') + stop; }
+  if (p === 'perdue') return b('refaire', 'Transcrire de nouveau', ' primary') + stop;
+  if (p === 'sans') return stop;
+  if (p === 'fini') return '';
+  return b('pause', 'Mettre en pause') + stop;
+}
+const trBarre = p => ['modele', 'transcription', 'pause', 'erreur'].includes(p);
+const trBarreLarg = (d, p) => p === 'modele' ? progPc('trmodele', TR.etat.total ? TR.etat.recu / TR.etat.total : 0) : trLarg(d);
+const trBarreVraie = (d, p) => Math.round(100 * (p === 'modele' ? (TR.etat.total ? TR.etat.recu / TR.etat.total : 0) : trAvance(trTache(d))));
+function trPiedHtml(d) {
+  if (!d.tr) return ''; const p = trPhase(d), ko = /erreur|perdue|sans/.test(p);
+  return `<div class="trpied${ko ? ' ko' : ''}${p === 'pause' ? ' repos' : ''}" data-doc="${d.id}" data-phase="${p}" role="group" aria-label="Transcription">
+    ${trBarre(p) ? `<div class="trbar" role="progressbar" aria-label="${p === 'modele' ? 'Téléchargement du modèle' : 'Avancement de la transcription'}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${trBarreVraie(d, p)}"><i style="width:${trBarreLarg(d, p)}"></i></div>` : ''}
+    <p class="trt"${ko ? ' role="alert"' : ''}>${esc(trTexte(d))}</p><div class="trbt">${trBoutons(d)}</div></div>`;
+}
+function trStatutHtml(d) {
+  const p = trPhase(d), l = { pause: 'Transcription en pause', erreur: 'Transcription arrêtée', perdue: 'Transcription arrêtée', sans: 'Transcription arrêtée', 'modele-erreur': 'Transcription arrêtée', attente: 'Transcription en attente', modele: 'Transcription en attente', 'modele-absent': 'Transcription en attente' }[p] || 'Transcription en cours';
+  return `<span class="relst trst"><i></i><span> ${l}</span></span>`;
+}
+/* mise à jour sur place : la barre glisse, rien n'est redessiné autour */
+function trMaj(d) {
+  if (!d?.tr) return; const p = trPhase(d);
+  for (const r of $$(`.ditem[data-doc="${d.id}"]`)) { const c = $('.trc', r); if (!c) continue; const t = trCourt(d); if (c.textContent !== t) c.textContent = t; c.title = trTexte(d); const b = $('.trb', r); b.classList.toggle('vide', !trAvance(trTache(d))); b.firstElementChild.style.width = trLarg(d); r.classList.toggle('trko', /erreur|perdue/.test(p)); }
+  for (const z of $$(`.trpied[data-doc="${d.id}"]`)) {
+    if (z.dataset.phase !== p) { const f = z.contains(document.activeElement); z.outerHTML = trPiedHtml(d); if (f) $(`.trpied[data-doc="${d.id}"] .btn`)?.focus({ preventScroll: true }); continue; }
+    const t = $('.trt', z), x = trTexte(d); if (t.textContent !== x) t.textContent = x;
+    const b = $('.trbar', z); if (b) { $('i', b).style.width = trBarreLarg(d, p); b.setAttribute('aria-valuenow', trBarreVraie(d, p)); }
+  }
+  for (const pane of $$('.pane-doc')) if ((+pane.dataset.slot === 2 ? UI.docId2 : UI.docId) === d.id) { const s = $('.trst', pane), h = trStatutHtml(d); if (s && s.outerHTML !== h) s.outerHTML = h; }
+}
+const trMajTout = () => trDocs().forEach(trMaj);
+/* gestes qui changent le texte : ils attendent la fin */
+function trBloque(d) { if (!d?.tr) return false; toast('Le texte se modifie une fois la transcription terminée. Vous pouvez déjà le lire et le coder.', '', 5000); return true; }
+
+/* ---------- le texte arrive ---------- */
+/* résultat du moteur → même chemin qu'un fichier Whisper importé ; une nouvelle partie commence toujours un paragraphe */
+function trExtrait(d, res, o = {}) {
+  const segs = (res.segments || []).map(s => ({ ...s })); if (o.manque) segs.push(o.manque); if (!segs.length) return null;
+  if (multi(d)) for (const p of d.parties.slice(1)) { const s = segs.find(x => x.start >= p.debut - .01); if (s) s.coupe = true; }
+  return transcriptExtract(JSON.stringify({ segments: segs }), 'json');
+}
+function trPoserParties(d, L) { if (!multi(d) || L?.length !== d.parties.length) return; d.parties = d.parties.map((p, k) => ({ ...p, debut: L[k].debut ?? p.debut, duree: L[k].duree ?? p.duree })); }
+/* pose le texte r dans la source ; rend l'indice du premier paragraphe changé (-1 : rien de neuf) */
+function trPoser(d, r) {
+  const a = d.text, b = r.text; let i0 = -1;
+  if (a !== b) {
+    let k = 0; while (k < a.length && k < b.length && a[k] === b[k]) k++;
+    let z = 0; if (k < a.length) while (z < a.length - k && z < b.length - k && a[a.length - 1 - z] === b[b.length - 1 - z]) z++;
+    i0 = k === a.length && b[k] === '\n' ? paras(d).length : paraIndexAt(d, Math.max(0, k - 1));
+    if (!a) i0 = 0; applyTextEdit(d, k, a.length - z, b.slice(k, b.length - z), false);
+  }
+  for (const [k, v] of Object.entries(r)) if (!['kind', 'text', 'marks', 'ptypes', 'transcript', 'warn'].includes(k)) d[k] = v;     // repères de temps, mots, passages douteux
+  if (multi(d)) d.parties = d.parties.map((p, k) => { if (!k) return p; const x = (r.temps || []).find(y => y[1] >= p.debut - .01); return { ...p, pos: x ? paras(d)[paraIndexAt(d, x[0])].start : d.text.length }; });
+  // rôles devinés d'après les questions : recalculés à mesure, sauf si le chercheur les a déjà réglés
+  const libre = !Object.keys(d.speakers || {}).length || JSON.stringify(d.speakers) === TR.auto.get(d.id);
+  d.speakers = detectSpeakers(d, libre ? {} : d.speakers); if (libre) TR.auto.set(d.id, JSON.stringify(d.speakers));
+  return i0;
+}
+/* un choix en cours (souris ou fenêtre de codage) dans les paragraphes qui changent, à partir du n-ième : on attend qu'il soit fini.
+   Une sélection oubliée plus haut dans le texte ne retient rien : ces paragraphes ne sont pas redessinés */
+function trOccupe(d, n = 0) {
+  if ($('#pop').style.display === 'block' && popState?.docId === d.id && paraIndexAt(d, popState.end) >= n) return true;
+  const s = getSelection(); if (!s.rangeCount || s.isCollapsed) return false; const r = s.getRangeAt(0);
+  return $$(`article.docview[data-doc="${d.id}"]`).some(a => $$('.para', a).slice(n).some(p => r.intersectsNode(p)));
+}
+/* premier paragraphe déjà affiché que le nouveau texte modifie (Infinity : la suite commence un paragraphe) */
+function trTouche(d, b) { const a = d.text; let k = 0; while (k < a.length && a[k] === b[k]) k++; return !a || (k === a.length && b[k] === '\n') ? Infinity : paraIndexAt(d, Math.max(0, k - 1)); }
+/* seuls les paragraphes nouveaux (ou le dernier, complété) sont dessinés : ni défilement, ni clignotement */
+function trPeindre(d, i0) {
+  const arts = $$(`article.docview[data-doc="${d.id}"]`); if (!arts.length || i0 < 0) return;
+  const ps = paras(d), avant = $$('.para', arts[0]).length;
+  if (i0 === 0 || marginMode() !== UI.mm) { rerenderViewerKeep(); return; }
+  if (i0 < avant) rerenderRange(d.id, ps[i0].start, ps[Math.min(avant, ps.length) - 1].end);
+  const ctx = paneCtx(d); d._cols = ctx.cols ? ctx.cols.join(',') : null; d._lanes = ctx.lanes;
+  for (const art of arts) {
+    $$('.para', art).slice(ps.length).forEach(x => x.remove());
+    let h = ''; for (let i = $$('.para', art).length; i < ps.length; i++) h += paraHtml(ctx, i);
+    if (h) art.insertAdjacentHTML('beforeend', h);
+  }
+  observeParas();
+  if (FIND.open && FIND.docId === d.id) findRun(false);
+}
+async function trSync(d) {
+  const x = TR.sync.get(d.id); if (x?.busy) { x.encore = true; return; }
+  const e = { busy: true, t: Date.now(), encore: false }; TR.sync.set(d.id, e); const projet = P;
+  try {
+    const res = await trPont.resultat(d.tr.id); if (P !== projet || !d.tr || !res || !P.documents.includes(d) || TR.fin.has(d.id)) return;
+    trPoserParties(d, res.parties); if (d.tr.garde) return;                      // reprise à zéro : l'ancien texte reste jusqu'à la fin
+    const r = trExtrait(d, res); if (!r || r.text === d.text) return;
+    if (trOccupe(d, trTouche(d, r.text))) { e.encore = true; return; }
+    const lab = Object.keys(d.speakers || {}).join(), i0 = trPoser(d, r); touch();
+    if (UI.view === 'code') lab === Object.keys(d.speakers).join() ? trPeindre(d, i0) : trOccupe(d) ? trPeindre(d, i0) : rerenderViewerKeep();
+    if (lab !== Object.keys(d.speakers).join() && UI.insp?.type === 'doc' && UI.insp.id === d.id && !$('#right').contains(document.activeElement)) renderInspector();      // les voix entendues s'affichent à droite
+    trMaj(d);
+  } catch (err) { console.warn('transcription', err); }
+  finally { e.busy = false; if (e.encore && d.tr && P === projet) setTimeout(() => P === projet && d.tr && trSync(d), 1500); }
+}
+function trSyncBientot(d) { const x = TR.sync.get(d.id), n = 2500 - (Date.now() - (x?.t || 0)); if (n <= 0) trSync(d); else if (!x.min) x.min = setTimeout(() => { x.min = 0; if (d.tr && P?.documents.includes(d)) trSync(d); }, n); }
+
+/* fin : le texte devient une transcription comme les autres (« Non relue »), puis le moteur oublie son travail une fois le projet enregistré */
+async function trFinir(d, o = {}) {
+  if (!d.tr || TR.fin.has(d.id)) return; TR.fin.add(d.id); const projet = P, id = d.tr.id;
+  try {
+    const res = await trPont.resultat(id); if (P !== projet || !d.tr || !P.documents.includes(d)) return;
+    trPoserParties(d, res?.parties); const r = res && trExtrait(d, res, o);
+    if (!r) { TR.taches.set(id, { ...(TR.taches.get(id) || { id }), phase: 'erreur', code: 'son-vide', message: 'Aucune parole reconnue dans cet enregistrement.' }); trMaj(d); return; }
+    if (d.tr.garde && d.text && d.text !== r.text) {
+      await backup('avant-retranscription'); if (P !== projet || !d.tr) return; const old = d.text; for (const k of ['refs', 'caseLinks', 'restricted', 'xends']) reanchor(P[k] || [], d.id, old, r.text); d.text = r.text; resetDocCaches(d);
+    }
+    trPoser(d, r); const perdu = r.transcript.perdu;
+    d.transcript = { ...r.transcript, relue: false, glose: res.modele || d.tr.modele, ...(res.language ? { langue: res.language } : {}) }; delete d.tr; trHistorique(d);
+    for (const m of [IAC, IAQ.docOk]) m.delete(d.id); TR.auto.delete(d.id); progOubli('tr:' + id);
+    log(`Transcription ${o.manque ? 'arrêtée avant la fin' : 'terminée'} sur cet ordinateur : « ${d.name} » (${words(d.text).toLocaleString('fr-FR')} mots${perdu ? `, ${dureeMots(perdu)} non transcrites` : ''})`); touch();
+    const vue = UI.view === 'code' && [UI.docId, UI.docId2].includes(d.id); renderLeft(); if (vue) rerenderViewerKeep(); renderInspector();
+    if (!o.manque) toast(`« ${d.name} » est transcrite${perdu ? `. ${dureeMots(perdu)} restent à réécouter` : ''}`, '', 8000, vue ? undefined : { label: 'Ouvrir', run: () => docById(d.id) && openDoc(d.id) });
+    for (let n = 0; n < 20 && P === projet; n++) if (await save(true)) { if (o.manque !== undefined) await trPont.annuler(id).catch(() => { }); await trOublier(id); break; } else await new Promise(z => setTimeout(z, 1500));
+  } catch (err) { console.error(err); toast(`« ${d.name} » : le texte n’a pas pu être mis en place (${trMsg(err)}). Il est conservé, Glose réessaiera à la prochaine ouverture.`, 'err'); }
+  finally { TR.fin.delete(d.id); }
+}
+async function trOublier(id) { TR.taches.delete(id); await trPont.oublier(id).catch(() => { }); }
+/* annuler une action faite pendant la transcription ne doit pas ramener le texte incomplet de ce moment-là */
+function trHistorique(d) {
+  const K = ['text', 'transcript', 'parties', 'media', 'marks', 'ptypes', 'speakers', ...Object.keys(d).filter(k => ['temps', 'mots', 'douteux'].includes(k))];
+  for (const s of [...undoStack, ...redoStack]) if (s.docs?.[d.id]) { const x = JSON.parse(s.docs[d.id]); for (const k of K) x[k] = d[k]; s.docs[d.id] = JSON.stringify(x); }
+}
+
+/* ---------- événements du moteur ---------- */
+function trRecu(t) {
+  if (!t?.id) return; const av = TR.taches.get(t.id);
+  const { segments, ...x } = t; TR.taches.set(t.id, x);
+  if (x.phase === 'transcription' && x.reste > 0 && x.fait > 120) { try { localStorage.setItem('glose:trVit', ((x.total - x.fait) / x.reste).toFixed(2)); } catch { } }      // vitesse réelle, pour la prochaine estimation
+  if (x.plage) { if (typeof retRecu === 'function') retRecu(x); return; }
+  const d = trDocs().find(y => y.tr.id === t.id);
+  if (!d) { if (x.phase === 'fini' && av && av.phase !== 'fini' && !(P && t.id.startsWith(trPrefixe()))) toast(`« ${x.nom} » est transcrite. Ouvrez son projet pour la lire.`, '', 8000); return; }
+  trMaj(d); if (av && av.phase !== x.phase) trMajTout();
+  if (x.phase === 'fini') trFinir(d); else if (x.fait && x.fait !== av?.fait) trSyncBientot(d);
+}
+function trEtatRecu(e) {
+  const av = TR.etat; TR.etat = { ...e }; if (e.phase === 'telechargement' && av.phase !== 'telechargement') progOubli('trmodele');
+  trEnvoyerTout(); trMajTout(); trReglagesMaj();
+}
+/* les sources lancées avant l'arrivée du modèle partent dès qu'il est là */
+async function trEnvoyerTout() { for (const d of trDocs()) if (!d.tr.envoye && trInstalle(d.tr.modele)) await trEnvoyer(d); }
+async function trEnvoyer(d) {
+  if (d.tr.envoye || TR.envoi === d.id) return; TR.envoi = d.id; const x = d.tr; (TR.connues ||= new Set()).add(x.id);
+  try {
+    const L = multi(d) ? d.parties : [{ media: d.media, debut: 0 }], sur = L.every((p, k) => !k || p.duree != null && L[k - 1].duree);
+    const t = await trPont.ajouter({ id: x.id, nom: d.name, parties: L.map(p => ({ chemin: trChemin(p.media), ...(sur ? { debut: p.debut } : {}) })), modele: x.modele, langue: x.langue, voix: x.voix ?? null, ...(x.vocabulaire ? { vocabulaire: x.vocabulaire } : {}) });
+    x.envoye = true; if (t?.id && !TR.taches.has(t.id)) TR.taches.set(t.id, t); touch();
+  } catch (e) { x.envoye = true; TR.taches.set(x.id, { id: x.id, nom: d.name, phase: 'erreur', code: e.code || '', message: trMsg(e), jamais: true }); }
+  finally { TR.envoi = null; }
+  trMaj(d);
+}
+async function trLire() { try { const [e, L] = await Promise.all([trPont.etat(), trPont.file()]); TR.etat = { ...e }; TR.taches = new Map((L || []).map(t => [t.id, t])); TR.lu = true; } catch (e) { console.warn('moteur de transcription', e); } }
+async function trOuvrir() {
+  TR.orphelines.clear(); TR.sync.clear(); TR.auto.clear(); if (!trPont) return; const projet = P; await trLire(); if (P !== projet) return;
+  for (const d of trDocs()) { const t = trTache(d); if (t?.phase === 'fini') trFinir(d); else if (t?.fait) trSync(d); }
+  if (typeof retOuvrir === 'function') retOuvrir(); trEnvoyerTout(); trMajTout();
+}
+/* source retirée pendant sa transcription : la tâche se met en pause (« Annuler » la rend et la relance), puis disparaît à la fermeture du projet */
+const trVeille = debounce(() => {
+  if (!P || !trPont || !TR.lu) return; const ici = new Set(trDocs().map(d => d.tr.id));
+  for (const t of TR.taches.values()) {
+    if (t.plage || !t.id.startsWith(trPrefixe())) continue;
+    if (!ici.has(t.id) && TR.connues?.has(t.id) && !TR.orphelines.has(t.id)) { TR.orphelines.add(t.id); if (TR_ACTIF.has(t.phase)) trPont.pause(t.id).catch(() => { }); }
+    else if (ici.has(t.id) && TR.orphelines.delete(t.id)) { if (t.phase === 'fini') trFinir(trDocs().find(d => d.tr.id === t.id)); else trPont.reprendre(t.id).catch(() => { }); }
+  }
+  TR.connues = new Set([...(TR.connues || []), ...ici]);
+}, 700);
+on('open', () => { TR.connues = new Set(trDocs().map(d => d.tr.id)); trOuvrir(); });
+on('change', trVeille);
+on('close', async () => { if (!trPont) return; for (const id of TR.orphelines) { await trPont.annuler(id).catch(() => { }); await trOublier(id); } TR.orphelines.clear(); });
+function trBrancher() { if (!trPont) return; trPont.onEtat(trEtatRecu); trPont.onTache(trRecu); trLire(); }
+trBrancher();
+
+/* ---------- commandes ---------- */
+async function trModele(m) { progOubli('trmodele'); try { await trPont.installer(m); } catch (e) { toast('Le modèle n’a pas pu être téléchargé : ' + trMsg(e), 'err'); } }
+async function trArreter(d) {
+  const t = trTache(d), n = P.refs.filter(r => r.docId === d.id).length, fait = d.tr.garde ? 0 : t?.fait || (d.temps?.length ? d.temps[d.temps.length - 1][1] : 0);
+  const garder = d.text ? 'Garder le texte obtenu' : null, retirer = 'Retirer la source';
+  const r = await askChoice('Arrêter la transcription ?', d.text ? `« ${d.name} » contient déjà ${pl(words(d.text), 'mot(s)')}${n ? ` et ${pl(n, 'codage(s)')}` : ''}. Le passage manquant sera signalé dans le texte.` : `« ${d.name} » n’a pas encore de texte. Vos enregistrements d’origine ne sont pas touchés.`, [garder, retirer].filter(Boolean));
+  if (r == null || !d.tr) return; const id = d.tr.id, projet = P;
+  if (d.text && r === 0) {
+    if (trPont && t && !d.tr.garde) {
+      await trPont.pause(id).catch(() => { }); const total = t.total || fait, manque = total - fait > 5 ? { start: fait, end: total, perte: total - fait, text: `[passage non transcrit : ${dureeMots(total - fait)}]` } : null;
+      await trFinir(d, { manque }); return;
+    }
+    d.transcript = { format: 'json', segments: d.temps?.length || 0, timed: true, fin: fait, relue: false, glose: d.tr.modele }; delete d.tr; trHistorique(d); log(`Transcription arrêtée : « ${d.name} »`); touch(); renderAll();
+    if (trPont) { await trPont.annuler(id).catch(() => { }); await trOublier(id); } return;
+  }
+  if (n) await backup('avant-retrait-source'); if (P !== projet) return;
+  const copies = (multi(d) ? d.parties.map(p => p.media) : [d.media]).filter(m => m?.path?.startsWith(MEDIA_DIR + '/'));
+  mediaOublier(d); P.documents = P.documents.filter(x => x !== d); for (const k of ['refs', 'caseLinks', 'restricted']) P[k] = P[k].filter(x => x.docId !== d.id);
+  for (const f of P.folders || []) f.docIds = f.docIds.filter(x => x !== d.id);
+  if (UI.docId === d.id) UI.docId = null; if (UI.docId2 === d.id) UI.docId2 = null; if (UI.insp?.id === d.id) UI.insp = null;
+  log(`Transcription abandonnée : « ${d.name} »`); touch(); renderAll(); toast(`« ${d.name} » a été retirée`);
+  if (trPont) { await trPont.annuler(id).catch(() => { }); await trOublier(id); }
+  if (!n) for (const m of copies) await NATIVE.remove(trChemin(m)).catch(() => { });                 // copie faite par Glose, pas l'original
+}
+async function trRefaire(d) { d.tr = { ...d.tr, id: trPrefixe() + uid(), envoye: false, ...(d.text ? { garde: true } : {}) }; touch(); if (trInstalle(d.tr.modele)) await trEnvoyer(d); trMaj(d); }
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-tr]'); if (!b || !P) return; const d = docById(b.closest('.trpied')?.dataset.doc), a = b.dataset.tr; if (!d?.tr) return;
+  if (a === 'arreter') { trArreter(d); return; }
+  b.disabled = true;
+  try {
+    if (a === 'pause') await trPont.pause(d.tr.id);
+    else if (a === 'reprendre') { if (trTache(d)?.jamais) { d.tr.envoye = false; TR.taches.delete(d.tr.id); await trEnvoyer(d); } else await trPont.reprendre(d.tr.id); }
+    else if (a === 'modele') { const t = trTache(d); if (t?.code === 'modele-absent') { TR.taches.delete(d.tr.id); await trPont.oublier(d.tr.id).catch(() => { }); d.tr.envoye = false; } trModele(d.tr.modele); }
+    else if (a === 'modele-stop') await trPont.annulerInstallation();
+    else if (a === 'refaire') await trRefaire(d);
+  } catch (err) { toast(trMsg(err), 'err'); }
+  finally { b.disabled = false; trMaj(d); }
+});
+
+/* ---------- choisir les enregistrements ---------- */
+const trEstSon = n => AUDIO_EXT.includes(n.split('.').pop().toLowerCase());
+const trSansExt = n => n.replace(/\.[^.\/]+$/, '');
+/* enregistrements du dossier du projet qui n'ont ni source, ni transcription de même nom */
+async function trScan(dir = FS.dir, prefix = '', out = null) {
+  const racine = !out; out ||= { sons: [], textes: new Set() };
+  for await (const [name, h] of dir.entries()) {
+    if (name.startsWith('.') || name === BACKUP_DIR || name === MEDIA_DIR || name === 'node_modules') continue;
+    if (h.kind === 'directory') { if (prefix.split('/').length < 6) await trScan(h, prefix + name + '/', out); }
+    else if (trEstSon(name)) out.sons.push({ nom: name, path: prefix + name });
+    else if (SUPPORTED.includes(name.split('.').pop().toLowerCase())) out.textes.add(norm(trSansExt(prefix + name)));
+  }
+  if (!racine) return out;
+  const pris = new Set(P.documents.flatMap(d => [d.media?.path, ...(d.parties || []).map(p => p.media?.path)]).filter(Boolean));
+  return out.sons.filter(s => !pris.has(s.path) && !out.textes.has(norm(trSansExt(s.path)))).sort((a, b) => collator.compare(a.path, b.path));
+}
+async function trDuree(x) {
+  if (x.path) return dureeMedia({ id: 'tmp' + uid(), media: { path: x.path } });
+  const u = URL.createObjectURL(x.file);
+  try { return await new Promise(res => { const a = document.createElement('audio'), fin = v => { clearTimeout(t); a.removeAttribute('src'); res(v); }, t = setTimeout(() => fin(null), 8000); a.preload = 'metadata'; a.onloadedmetadata = () => fin(isFinite(a.duration) ? a.duration : null); a.onerror = () => fin(null); a.src = u; }); }
+  finally { URL.revokeObjectURL(u); }
+}
+/* items : [{ nom, path }] (dossier du projet) ou [{ nom, file }] (choisis ou glissés) */
+function trDialogue(items) {
+  if (FS.mode === 'demo') { toast('Le projet d’exemple ne permet pas de transcrire : créez votre propre projet'); return; }
+  if (!trDispo()) { toast(trPont ? TR.etat.message || 'La transcription n’est pas disponible sur ' + THIS_PC : 'La transcription demande la version complète la plus récente de Glose', 'err'); return; }
+  if (!items.length) return;
+  const vues = groupesSuite(items.map(x => x.path || x.nom)), dans = new Set(vues.flat());
+  const pret = m => trInstalle(m), M = TR.etat.modeles || {}, choix = ['large', 'turbo'].filter(m => M[m]);
+  const S = { G: items.map((x, i) => dans.has(i) ? vues.find(g => g[0] === i) : [i]).filter(Boolean).map(g => [...g]), langue: 'fr', voix: TR.etat.voix ? 2 : null, modele: TR.etat.modele || (pret('large') || !pret('turbo') ? 'large' : 'turbo') };
+  if (!choix.includes(S.modele)) S.modele = choix[0] || 'large';
+  const nom = g => g.length > 1 ? nomEntretien(trSansExt(items[g[0]].nom)) : trSansExt(items[g[0]].nom), tot = g => g.every(i => items[i].duree) ? g.reduce((s, i) => s + items[i].duree, 0) : null;
+  const seg = (id, L, v) => `<div class="seg trseg" id="${id}" role="radiogroup">${L.map(([k, l]) => `<button type="button" role="radio" data-v="${k}" aria-checked="${k === String(v)}" class="${k === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  openModal('Transcrire sur ' + THIS_PC, `
+    <p class="muted trintro">Rien n’est envoyé : la transcription se fait ici. Vous pouvez continuer à travailler pendant ce temps.</p>
+    <div class="trl" id="trl"></div><p class="muted small" id="trg" hidden>Les fichiers dont le nom se suit forment un seul entretien. Glissez un fichier sur un autre pour corriger.</p>
+    <div class="trf"><span>Langue parlée</span><div class="trlg">${seg('trLg', [['fr', 'Français'], ['autre', 'Autre…']], 'fr')}<select id="trLs" aria-label="Autre langue" hidden>${optList(TR_LANGUES, 'en')}</select></div></div>
+    ${TR.etat.voix ? `<div class="trf"><span>Personnes qui parlent</span>${seg('trVx', [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5'], ['auto', 'Je ne sais pas']], '2')}</div>` : ''}
+    <label class="trf"><span>Noms propres <em class="muted">facultatif</em></span><input id="trVo" maxlength="400" value="${esc(P.settings.trNoms || '')}" placeholder="Noms de lieux, de personnes, sigles…" spellcheck="false"></label>
+    ${choix.length > 1 && !choix.some(pret) ? `<div class="trf"><span>Modèle</span>${seg('trMd', [['large', `Précis · ${trMo(M.large.octets)}`], ['turbo', `Rapide · ${trMo(M.turbo.octets)}`]], S.modele)}</div>` : ''}
+    <p class="muted small" id="trd"></p>
+    <div class="btnrow trok"><button class="btn ghost" data-mclose>Annuler</button><button class="btn primary" id="trGo"></button></div>`, m => {
+    $('.mbox', m).classList.add('trbox');
+    const bas = () => {
+      const n = S.G.length, T = S.G.map(tot), v = +localStorage.getItem('glose:trVit'), s = T.every(Boolean) ? T.reduce((a, b) => a + b, 0) : null;
+      const faut = !pret(S.modele);
+      $('#trd', m).textContent = (faut ? `Le modèle (${trMo(M[S.modele]?.octets)}) se télécharge d’abord, une seule fois ; ensuite, Glose transcrit sans connexion. ` : '') + (v > 0 && s ? `Comptez ${trReste(s / v)}${n > 1 ? ' pour l’ensemble' : ''}. ` : 'La durée dépend de l’ordinateur : Glose l’estime dès les premières minutes. ') + 'Si vous fermez Glose, la transcription reprend à la prochaine ouverture.';
+      const b = $('#trGo', m); if (!m._tr) { b.textContent = !n ? 'Transcrire' : (faut ? 'Télécharger et transcrire ' : 'Transcrire ') + (n > 1 ? `${n} entretiens` : 'l’entretien'); b.disabled = !n; }
+    };
+    const dessine = foc => {
+      $('#trl', m).innerHTML = S.G.map((g, gi) => { const t = tot(g); return `<section class="trg" data-g="${gi}"><div class="trgh"><b>${esc(nom(g))}</b>${g.length > 1 ? `<span class="muted">${g.length} parties, mises bout à bout</span>` : ''}<span class="trga">${g.length > 1 ? `<button class="btn sm" data-tg="separer">Séparer</button>` : gi ? `<button class="btn sm" data-tg="reunir" title="Même entretien que « ${esc(nom(S.G[gi - 1]))} »">Réunir au précédent</button>` : ''}</span><span class="trdu">${t ? fmtDur(t) : ''}</span></div>
+        ${g.map((i, k) => `<div class="trfi" draggable="true" data-f="${i}"><span class="ico-son">${ICO.ecoute}</span><span class="trfn" title="${esc(items[i].path || items[i].nom)}">${esc(items[i].nom)}</span>${g.length > 1 && k ? `<button class="icon" data-tg="monter" title="Placer avant" aria-label="Placer ${esc(items[i].nom)} avant">${SVG('<path d="M12 18.5v-13M6.5 11L12 5.5l5.5 5.5"/>')}</button>` : ''}<button class="icon" data-tg="oter" title="Ne pas transcrire ce fichier" aria-label="Ne pas transcrire ${esc(items[i].nom)}">${ICO.close}</button><span class="trkd">${items[i].duree === null ? 'durée inconnue' : g.length > 1 && items[i].duree ? fmtDur(items[i].duree) : ''}</span></div>`).join('')}</section>`; }).join('') || '<p class="muted">Aucun enregistrement choisi.</p>';
+      $('#trg', m).hidden = items.length < 2; bas(); if (foc) ($(foc, m) || $('#trl button', m) || $('#trGo', m)).focus({ preventScroll: true });
+    };
+    dessine(); items.forEach(x => trDuree(x).then(v => { x.duree = v; if (m.contains($('#trl', m)) && !m._tr) dessine(); }));
+    const box = $('#trl', m); let pris = null;
+    const oter = i => { S.G = S.G.map(g => g.filter(x => x !== i)).filter(g => g.length); };
+    box.onclick = e => {
+      const b = e.target.closest('[data-tg]'); if (!b || m._tr) return; const gi = +b.closest('[data-g]').dataset.g, g = S.G[gi], a = b.dataset.tg, i = +b.closest('[data-f]')?.dataset.f;
+      if (a === 'separer') S.G.splice(gi, 1, ...g.map(x => [x])); else if (a === 'reunir') { S.G[gi - 1].push(...g); S.G.splice(gi, 1); }
+      else if (a === 'monter') { const k = g.indexOf(i); [g[k - 1], g[k]] = [g[k], g[k - 1]]; } else if (a === 'oter') oter(i);
+      dessine(a === 'reunir' ? `[data-g="${gi - 1}"] [data-tg]` : `[data-g="${gi}"] [data-tg]`);
+    };
+    const sur = x => $$('.on', box).forEach(y => y !== x && y.classList.remove('on'));
+    box.ondragstart = e => { const r = e.target.closest('[data-f]'); if (r && !m._tr) { pris = +r.dataset.f; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', items[pris].nom); } };
+    box.ondragover = e => { const g = pris != null && e.target.closest('.trg'); if (!g) return; e.preventDefault(); const r = e.target.closest('[data-f]'), t = r && S.G[+g.dataset.g].includes(pris) ? r : g; sur(t); t.classList.add('on'); };
+    box.ondragend = () => { pris = null; sur(); };
+    box.ondrop = e => {
+      const z = e.target.closest('.trg'); if (pris == null || !z) return; e.preventDefault(); const g = S.G[+z.dataset.g], r = e.target.closest('[data-f]'), p = pris; pris = null;
+      if (g.includes(p)) { const k = r ? g.indexOf(+r.dataset.f) : g.length - 1; g.splice(g.indexOf(p), 1); g.splice(k, 0, p); } else { S.G = S.G.map(x => x === g ? x : x.filter(i => i !== p)).filter(x => x.length); g.push(p); g.sort((a, b) => collator.compare(items[a].nom, items[b].nom)); }
+      dessine();
+    };
+    const choisir = (id, fn) => { const s = $('#' + id, m); if (s) s.onclick = e => { const b = e.target.closest('[data-v]'); if (!b || m._tr) return; $$('button', s).forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); }); fn(b.dataset.v); bas(); }; };
+    choisir('trLg', v => { const s = $('#trLs', m); s.hidden = v === 'fr'; S.langue = v === 'fr' ? 'fr' : s.value; }); $('#trLs', m).onchange = e => { S.langue = e.target.value; };
+    choisir('trVx', v => { S.voix = v === 'auto' ? 'auto' : +v > 1 ? +v : null; }); choisir('trMd', v => { S.modele = v; });
+    $('#trGo', m).onclick = async e => {
+      if (m._tr) return; m._tr = true; box.inert = true; S.vocabulaire = $('#trVo', m).value.replace(/\s+/g, ' ').trim();
+      const bp = btnProgress(e.currentTarget, 'Préparation…'); try { await trLancer(items, S, nom, bp); } finally { m._tr = false; }
+    };
+  });
+}
+async function trLancer(items, S, nom, bp) {
+  const projet = P, faits = [], N = S.G.flat().length; let n = 0; P.settings.trNoms = S.vocabulaire;
+  for (const g of S.G) {
+    const d = { id: 'd_' + uid(), name: nom(g), path: null, kind: 'txt', text: '', marks: [], ptypes: {}, memo: '', attrs: { a_type: guessType('entretien', 'txt') }, caseIds: [], privacy: 'normal', pseudonym: '', citekey: '', ...(P.settings.aiNewExclude ? { aiExclude: true } : {}), importedAt: Date.now(), sourceModified: null, speakers: {} };
+    try {
+      const L = []; let debut = 0;
+      for (const i of g) {
+        const x = items[i], v = { id: g.length > 1 ? d.id + '~' + uid() : d.id, name: d.name }; bp.set(n / N, x.path || N < 2 ? 'Préparation…' : `Copie… ${n + 1}/${N}`); n++;
+        if (x.path) { const ext = x.nom.split('.').pop().toLowerCase(); v.media = { path: x.path, name: x.nom, type: (['mp4', 'mov', 'm4v', 'webm'].includes(ext) ? 'video/' : 'audio/') + ({ m4a: 'mp4', mp3: 'mpeg' }[ext] || ext) }; }
+        else await attachMedia(v, x.file);
+        if (P !== projet) return; if (x.duree === undefined) x.duree = await trDuree(x);
+        L.push({ media: v.media, debut, duree: x.duree ?? null, pos: 0 }); debut = Math.ceil(debut + (x.duree || 0));
+      }
+      if (P !== projet) return; d.media = L[0].media; if (L.length > 1) d.parties = L;
+      d.tr = { id: trPrefixe() + uid(), modele: S.modele, langue: S.langue, voix: S.voix, ...(S.vocabulaire ? { vocabulaire: S.vocabulaire } : {}), envoye: false }; P.documents.push(d); faits.push(d);
+      log(`Transcription lancée sur cet ordinateur : « ${d.name} » (${g.map(i => items[i].nom).join(', ')})`);
+    } catch (e) { console.error(e); toast(`${d.name} : l’enregistrement n’a pas pu être copié (${trMsg(e)})`, 'err'); }
+  }
+  bp.set(1); await progFin(); if (P !== projet) return; if (!faits.length) { bp.done(); return; }
+  closeModal(); touch(); UI.docId = faits[0].id; UI.view = 'code'; UI.insp = { type: 'doc', id: faits[0].id }; renderAll();
+  if (!trInstalle(S.modele) && TR.etat.phase !== 'telechargement') trModele(S.modele);
+  await trEnvoyerTout();
+}
+/* fichiers glissés depuis le Finder ou l'Explorateur : sons à transcrire, textes à importer */
+{
+  const fichiers = e => P && FS.mode === 'fs' && e.dataTransfer?.types.includes('Files') && $('#start').style.display === 'none', voile = v => document.body.classList.toggle('trdepot', v); let t;
+  document.addEventListener('dragover', e => { if (!fichiers(e)) return; e.preventDefault(); const ok = $('#modal').style.display !== 'flex'; e.dataTransfer.dropEffect = ok ? 'copy' : 'none'; voile(ok); clearTimeout(t); t = setTimeout(() => voile(false), 200); });
+  document.addEventListener('drop', e => {
+    if (!fichiers(e)) return; e.preventDefault(); voile(false); if ($('#modal').style.display === 'flex') return; const L = [...e.dataTransfer.files]; if (L.length) trRecevoir(L);
+  });
+}
+/* un lot de fichiers : les sons sans transcription de même nom partent à la transcription, le reste à l'import habituel */
+async function trRecevoir(L, importer) {
+  const textes = L.filter(f => SUPPORTED.includes(f.name.split('.').pop().toLowerCase())), noms = new Set(textes.map(f => norm(trSansExt(f.name)))), sons = L.filter(f => trEstSon(f.name) && !noms.has(norm(trSansExt(f.name))));
+  if (!textes.length && !sons.length) { toast('Glose ne lit pas ce type de fichier', 'err'); return; }
+  if (sons.length && !trDispo() && !textes.length) { trDialogue(sons); return; }
+  if (textes.length) { if (importer) await importer(textes); else { await importDialog(); const i = $('#ifiles'), dt = new DataTransfer(); textes.forEach(f => dt.items.add(f)); if (i) { i.files = dt.files; await i.onchange({ target: i }); } } }
+  if (sons.length && trDispo()) trDialogue(sons.map(f => ({ nom: f.name, file: f })));
+}
+
+/* ---------- Réglages › Transcription ---------- */
+function trReglages() {
+  const E = TR.etat; if (!trPont || ['inconnu', 'indisponible'].includes(E.phase)) return stGroup('Transcription', 'pc', stRow('Transcrire les enregistrements', esc(trPont && E.message || 'Disponible avec la version complète la plus récente de Glose.'), ''));
+  const L = { large: ['Modèle précis', 'Whisper large. Le plus fidèle, conseillé pour des entretiens.'], turbo: ['Modèle rapide', 'Whisper turbo. Deux fois plus léger, pour un ordinateur ancien ou un premier jet.'] }, dl = E.phase === 'telechargement';
+  const T = [...TR.taches.values()].filter(t => !t.plage && t.phase !== 'fini');
+  return `<div class="sbanner"><div><b>Les entretiens ne quittent pas votre ordinateur.</b><span>Le modèle se télécharge une fois. Ensuite, la transcription se fait ici, même sans connexion.</span></div></div>` +
+    stGroup('Modèles', 'pc', Object.entries(L).filter(([k]) => E.modeles?.[k]).map(([k, [t, x]]) => stRow(t, `${x} ${trMo(E.modeles[k].octets)}.`, E.modeles[k].installe ? `<button class="btn sm danger" data-trm="sup:${k}">Supprimer</button>` : `<button class="btn sm" data-trm="ins:${k}"${dl ? ' disabled' : ''}>Télécharger</button>`)).join('') +
+      (dl ? `<div class="srow sstate"><div class="stx"><b>Téléchargement</b><span id="trRt">${trMo(E.recu)} sur ${trMo(E.total)}</span></div><div class="sct"><div class="stbar" role="progressbar" aria-label="Téléchargement du modèle" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${E.total ? Math.round(100 * E.recu / E.total) : 0}"><i id="trRb" style="width:${progPc('trmodele', E.total ? E.recu / E.total : 0)}"></i></div><button class="btn sm ghost" data-trm="stop">Arrêter</button></div></div>` : E.phase === 'erreur' ? stRow('Téléchargement interrompu', esc(E.message || ''), '') : '')) +
+    (T.length ? stGroup('File d’attente', 'pc', T.map(t => stRow(esc(t.nom || 'Entretien'), esc({ attente: 'En attente', pause: 'En pause', erreur: t.message || 'Arrêtée' }[t.phase] || 'En cours') + (P?.documents.some(d => d.tr?.id === t.id) ? '' : ' · autre projet'), P?.documents.some(d => d.tr?.id === t.id) ? '' : `<button class="btn sm" data-trm="abandon:${esc(t.id)}">Abandonner…</button>`)).join('')) : '');
+}
+function trReglagesMaj() {
+  const pane = STV.tab === 'transcription' && $('#modal').style.display === 'flex' && $('#modal .stpane'); if (!pane) return; const E = TR.etat;
+  if (E.phase === 'telechargement' && $('#trRb', pane)) { $('#trRt', pane).textContent = `${trMo(E.recu)} sur ${trMo(E.total)}`; progBar($('#trRb', pane), E.total ? E.recu / E.total : 0, 'trmodele'); $('#trRb', pane).parentElement.setAttribute('aria-valuenow', E.total ? Math.round(100 * E.recu / E.total) : 0); return; }
+  stShow($('#modal'), 'transcription');
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-trm]'); if (!b) return; const [a, k] = b.dataset.trm.split(/:(.*)/); b.disabled = true;
+  try {
+    if (a === 'ins') { trModele(k); return; } if (a === 'stop') { await trPont.annulerInstallation(); return; }
+    if (a === 'sup' && await askConfirm('Supprimer ce modèle de ' + THIS_PC + ' ?', 'Vos transcriptions ne sont pas touchées. Il faudra le télécharger de nouveau pour transcrire avec lui.', { ok: 'Supprimer', danger: true })) { await trPont.supprimer(k); TR.etat = { ...(await trPont.etat()) }; }
+    if (a === 'abandon' && await askConfirm('Abandonner cette transcription ?', 'Elle appartient à un autre projet. Ce qui n’y est pas encore enregistré sera perdu ; l’enregistrement n’est pas touché.', { ok: 'Abandonner', danger: true })) { await trPont.annuler(k); await trOublier(k); }
+  } catch (err) { toast(trMsg(err), 'err'); } finally { b.disabled = false; trReglagesMaj(); }
+});

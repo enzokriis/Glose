@@ -108,8 +108,8 @@ function paneHtml(doc, slot) {
       </div>
     </div>
     ${slot === 1 && FIND.open ? findBarHtml() : ''}
-    <div class="docscroll" id="${slot === 1 ? 'docscroll' : 'docscroll2'}"><article class="docview ${doc.kind}${P.settings.justify ? ' just' : ''}" lang="fr" id="${slot === 1 ? 'doc' : 'doc2'}" data-doc="${doc.id}" style="--rs:${P.settings.readSize}px;--rw:${P.settings.readWidth}px">${body}</article>
-    ${slot === 1 && !P.refs.length ? '<div class="hint">Sélectionnez un passage pour le coder (touches 1–9 : favoris, R : répéter) · glissez une sélection sur un code · cliquez un passage surligné pour le modifier</div>' : ''}</div></div>`;
+    <div class="docscroll" id="${slot === 1 ? 'docscroll' : 'docscroll2'}"><article class="docview ${doc.kind}${P.settings.justify ? ' just' : ''}" lang="fr" id="${slot === 1 ? 'doc' : 'doc2'}" data-doc="${doc.id}" style="--rs:${P.settings.readSize}px;--rw:${P.settings.readWidth}px"${doc.tr ? ' aria-busy="true"' : ''}>${doc.tr && !doc.text ? '' : body}</article>${trPiedHtml(doc)}
+    ${slot === 1 && !P.refs.length && !doc.tr ? '<div class="hint">Sélectionnez un passage pour le coder (touches 1–9 : favoris, R : répéter) · glissez une sélection sur un code · cliquez un passage surligné pour le modifier</div>' : ''}</div></div>`;
 }
 function renderViewer() {
   syncAct();
@@ -118,7 +118,7 @@ function renderViewer() {
   if (!doc) {
     c.innerHTML = `<div class="empty-center"><div class="glyph">§</div>
       <h2>${P.documents.length ? 'Choisissez une source à coder' : 'Commencez par importer vos sources'}</h2>
-      <p>${P.documents.length ? 'Sélectionnez une source dans la colonne de gauche, ou ' + MOD + 'P pour la chercher.' : 'Entretiens transcrits (.docx), archives (.pdf, y compris scannées), notes Markdown/Obsidian (.md), texte brut (.txt) et transcriptions Whisper (.json de préférence, .srt, .vtt, .txt).'}</p>
+      <p>${P.documents.length ? 'Sélectionnez une source dans la colonne de gauche, ou ' + MOD + 'P pour la chercher.' : 'Entretiens transcrits (.docx), archives (.pdf, y compris scannées), notes Markdown/Obsidian (.md), texte brut (.txt) et transcriptions Whisper (.json de préférence, .srt, .vtt, .txt).' + (trDispo() ? ' Glose transcrit aussi vos enregistrements : glissez-les ici.' : '')}</p>
       ${P.documents.length ? '' : '<button class="btn primary" data-act="import">Importer des sources</button>'}</div>`;
     return;
   }
