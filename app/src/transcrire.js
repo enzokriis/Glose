@@ -221,7 +221,7 @@ async function trFinir(d, o = {}) {
       await backup('avant-retranscription'); if (P !== projet || !d.tr) return; const old = avant = d.text; for (const k of ['refs', 'caseLinks', 'restricted', 'xends']) reanchor(P[k] || [], d.id, old, r.text); reanchorMemos(d.id, old, r.text); d.text = r.text; resetDocCaches(d);
     }
     trPoser(d, r); const perdu = r.transcript.perdu;
-    d.transcript = { ...r.transcript, relue: false, glose: res.modele || d.tr.modele, ...(res.language ? { langue: res.language } : {}) }; delete d.tr; trHistorique(d, avant);
+    d.transcript = { ...r.transcript, relue: false, glose: res.modele || d.tr.modele, ...(d.tr.voix ? { voix: d.tr.voix } : {}), ...(res.language ? { langue: res.language } : {}) }; delete d.tr; trHistorique(d, avant);
     // une transcription faite ici passe par la même mise au propre qu'un fichier importé ; ⌘Z rend le texte de Whisper
     const devine = d.rolesDevines && TR.auto.get(d.id) === JSON.stringify(d.speakers);
     if (o.manque === undefined) { pushUndo([d.id]); const u = undoStack.at(-1), moi = !PRO.cours; if (moi) PRO.cours = d.id;

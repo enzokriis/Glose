@@ -170,18 +170,19 @@ async function saveXlsx(sheets, name) {
 }
 function linkRows(conf) {
   const cell = x => { const d = docById(x.docId); if (conf && d.privacy === 'nocite') return '[source non citable]'; if (conf && isRestricted(d.id, x.start, x.end)) return '[passage non citable]'; const t = d.text.slice(x.start, x.end).replace(/\s*\n\s*/g, ' '); return conf ? pseudonymize(t, d) : t; };
-  return linksInScope().map(({ l, ends: [a, b] }) => [xlType(l.type)[1], docDisplayName(docById(a.docId), conf), paraIndexAt(docById(a.docId), a.start) + 1, cell(a), docDisplayName(docById(b.docId), conf), paraIndexAt(docById(b.docId), b.start) + 1, cell(b), l.note || '', l.by === 'claude' ? 'Claude (validé)' : '', new Date(l.created).toLocaleDateString('fr-FR')]);
+  return linksInScope().map(({ l, ends: [a, b] }) => [xlType(l.type)[1], docDisplayName(docById(a.docId), conf), paraIndexAt(docById(a.docId), a.start) + 1, cell(a), docDisplayName(docById(b.docId), conf), paraIndexAt(docById(b.docId), b.start) + 1, cell(b), l.note || '', l.by === 'claude' ? 'Claude (validé)' : '', new Date(l.created).toLocaleDateString('fr-FR'), etatRelue(docById(a.docId)), etatRelue(docById(b.docId))]);
 }
 async function exportLinksXlsx() {
   const rows = linkRows(true); if (!rows.length) { toast('Aucune correspondance à exporter'); return; }
-  await saveXlsx([['Correspondances', [['Type', 'Source A', '§ A', 'Passage A', 'Source B', '§ B', 'Passage B', 'Note', 'Proposée par', 'Créée le'], ...rows], [16, 24, 6, 60, 24, 6, 60, 30, 14, 12]]], `Correspondances — ${safeName(P.name)}.xlsx`);
+  await saveXlsx([['Correspondances', [['Type', 'Source A', '§ A', 'Passage A', 'Source B', '§ B', 'Passage B', 'Note', 'Proposée par', 'Créée le', 'Transcription A', 'Transcription B'], ...rows], [16, 24, 6, 60, 24, 6, 60, 30, 14, 12, 14, 14]]], `Correspondances — ${safeName(P.name)}.xlsx`);
 }
 async function exportLinksDocx() {
   const rows = linkRows(true); if (!rows.length) { toast('Aucune correspondance à exporter'); return; }
   const { Paragraph, TextRun, HeadingLevel, Packer, Table, TableRow, TableCell, WidthType, ShadingType } = docx;
   const cell = (t, w, head) => new TableCell({ width: { size: w, type: WidthType.PERCENTAGE }, shading: head ? { type: ShadingType.CLEAR, fill: 'E8E4DC' } : undefined, children: [new Paragraph({ children: [new TextRun({ text: String(t), size: 18, bold: !!head })] })] });
   const trs = [new TableRow({ tableHeader: true, children: [cell('Passage A', 38, 1), cell('Lien', 14, 1), cell('Passage B', 38, 1), cell('Note', 10, 1)] })];
-  for (const r of rows) trs.push(new TableRow({ children: [cell(`${r[1]}, § ${r[2]}\n« ${r[3]} »`, 38), cell(r[0], 14), cell(`${r[4]}, § ${r[5]}\n« ${r[6]} »`, 38), cell(r[7], 10)] }));
+  const nr = x => x === 'non relue' ? ` · ${NON_RELUE}` : '';
+  for (const r of rows) trs.push(new TableRow({ children: [cell(`${r[1]}, § ${r[2]}${nr(r[10])}\n« ${r[3]} »`, 38), cell(r[0], 14), cell(`${r[4]}, § ${r[5]}${nr(r[11])}\n« ${r[6]} »`, 38), cell(r[7], 10)] }));
   const ch = [new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun(`Correspondances entre passages — ${P.name}`)] }), new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: trs })];
   await saveBlob(await Packer.toBlob(docxDoc(ch, true)), `Correspondances — ${safeName(P.name)}.docx`, 'Document Word', DOCX_MIME);
 }
@@ -194,7 +195,7 @@ async function exportCompareDocx() {
   const w = Math.floor(100 / Math.max(1, chosen.length));
   const txt = r => { const d = docById(r.docId); if (d.privacy === 'nocite' || isRestricted(d.id, r.start, r.end)) return '[non citable]'; return pseudonymize(d.text.slice(r.start, r.end).replace(/\s*\n\s*/g, ' '), d); };
   const head = new TableRow({ tableHeader: true, children: chosen.map(d => new TableCell({ width: { size: w, type: WidthType.PERCENTAGE }, shading: { type: ShadingType.CLEAR, fill: 'E8E4DC' }, children: [new Paragraph({ children: [new TextRun({ text: docDisplayName(d, true), bold: true, size: 18 })] })] })) });
-  const body = new TableRow({ children: chosen.map(d => { const rs = refsOf(d); return new TableCell({ width: { size: w, type: WidthType.PERCENTAGE }, children: rs.length ? rs.flatMap(r => [new Paragraph({ children: [new TextRun({ text: `§ ${paraIndexAt(d, r.start) + 1}`, size: 16, color: '777777' })] }), new Paragraph({ children: [new TextRun({ text: `« ${txt(r)} »`, size: 18 })] })]) : [new Paragraph({ children: [new TextRun({ text: '— rien sur ce thème —', italics: true, size: 18, color: '999999' })] })] }); }) });
+  const body = new TableRow({ children: chosen.map(d => { const rs = refsOf(d); return new TableCell({ width: { size: w, type: WidthType.PERCENTAGE }, children: rs.length ? rs.flatMap(r => [new Paragraph({ children: [new TextRun({ text: `§ ${paraIndexAt(d, r.start) + 1}${mentionRelue(r)}`, size: 16, color: '777777' })] }), new Paragraph({ children: [new TextRun({ text: `« ${txt(r)} »`, size: 18 })] })]) : [new Paragraph({ children: [new TextRun({ text: '— rien sur ce thème —', italics: true, size: 18, color: '999999' })] })] }); }) });
   const ch = [new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun(`${codePath(code.id)} — tableau comparatif`)] }), new Paragraph({ children: [new TextRun({ text: `${P.name} · ${new Date().toLocaleDateString('fr-FR')}`, italics: true, size: 18 })] }), new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: [head, body] })];
   await saveBlob(await Packer.toBlob(docxDoc(ch, true)), `Comparatif — ${safeName(code.name)}.docx`, 'Document Word', DOCX_MIME);
 }

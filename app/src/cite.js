@@ -49,7 +49,7 @@ function openCite(rng) {
   const tpl0 = P.settings.noteTpl;
   openModal('Citer', `
     ${blocked ? `<div class="warnbox"><b>${blocked}</b> <button class="lnk" id="ctForce">Citer malgré tout</button></div>` : ''}
-    <div class="ctbox"><div class="cth"><h4>Citation</h4><button class="btn primary sm" id="ctQ"${blocked ? ' disabled' : ''}>Copier la citation <kbd>↵</kbd></button></div><div class="ctq" id="ctQuote"></div></div>
+    <div class="ctbox"><div class="cth"><h4>Citation</h4><button class="btn primary sm" id="ctQ"${blocked ? ' disabled' : ''}>Copier la citation <kbd>↵</kbd></button></div><div class="ctq" id="ctQuote"></div>${nonRelue(d) ? '<p class="ctnr"><i></i>Transcription non relue : réécoutez ce passage avant de le citer.</p>' : ''}</div>
     <div class="ctbox"><div class="cth"><h4>Note de bas de page</h4><button class="btn sm" id="ctN"${blocked ? ' disabled' : ''}>Copier la note</button></div><div class="ctn" id="ctNote"></div>
       <details class="cttpl"><summary>Modèle de la note</summary>
         <select id="ctPre">${optList(NOTE_PRESETS.map(p => [p, p]), NOTE_PRESETS.includes(tpl0) ? tpl0 : '', 'personnalisé')}</select>
