@@ -7,7 +7,7 @@
 const PRET = { prets: 0, arrets: 0 };
 const pretOubli = () => { PRET.prets = PRET.arrets = 0; };
 /* reste-t-il quelque chose à attendre ? (file du moteur, modèle en téléchargement, texte en train d'être posé) */
-const pretEncore = () => [...TR.taches.values()].some(t => !t.plage && TR_ACTIF.has(t.phase)) || trDocs().some(d => TR.fin.has(d.id) || ['attente', 'modele'].includes(trPhase(d)));
+const pretEncore = () => TR.fin.size > 0 || [...TR.taches.values()].some(t => !t.plage && TR_ACTIF.has(t.phase)) || trDocs().some(d => ['attente', 'modele'].includes(trPhase(d)));      // TR.fin : texte en train d'être posé, nettoyé ou enregistré
 const pretBilan = debounce(() => {
   const { prets: n, arrets: k } = PRET; if (!n && !k || pretEncore()) return; pretOubli();
   if (n && prefs().sonPret !== false && ![...MEDIA.values()].some(m => !m.paused)) pretJouer();

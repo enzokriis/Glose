@@ -238,7 +238,7 @@ async function trFinir(d, o = {}) {
     if (!o.muet && !('manque' in o)) pretDire('prets');
     for (let n = 0; n < 20 && P === projet; n++) if (await save(true)) { if (o.manque !== undefined) await trPont.annuler(id).catch(() => { }); await trOublier(id); break; } else await new Promise(z => setTimeout(z, 1500));
   } catch (err) { console.error(err); toast(`« ${d.name} » : le texte n’a pas pu être mis en place (${trMsg(err)}). Il est conservé, Glose réessaiera à la prochaine ouverture.`, 'err'); }
-  finally { TR.fin.delete(d.id); }
+  finally { TR.fin.delete(d.id); pretBilan(); }
 }
 async function trOublier(id) { TR.taches.delete(id); await trPont.oublier(id).catch(() => { }); }
 /* annuler une action faite pendant la transcription ne doit pas ramener le texte incomplet de ce moment-là.
