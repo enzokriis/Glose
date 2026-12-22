@@ -391,7 +391,8 @@ NATIVE?.onMenu(async (cmd, arg) => {
 });
 NATIVE?.onCloseRequest(async () => {
   let ok = true;
-  try { if (P && FS.mode !== 'demo') ok = await save(true); await releaseFolderLock(); await aiShutdown(); } catch { ok = false; }
+  // un enregistrement automatique peut être en cours : save() répondrait « non » tout de suite, et Glose annoncerait un échec qui n'en est pas un
+  try { for (let n = 0; n < 60 && SAVE.saving; n++) await new Promise(r => setTimeout(r, 100)); if (P && FS.mode !== 'demo') ok = await save(true); await releaseFolderLock(); await aiShutdown(); } catch { ok = false; }
   NATIVE.closeReply(ok);
 });
 
