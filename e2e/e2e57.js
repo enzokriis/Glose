@@ -16,7 +16,7 @@ const E2 = [[0, 'Decuber nous a aidés, puis Kubert.'], [6, 'C’est Decuber qui
   await app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); }, PROJ);
   await w.evaluate(() => { localStorage.setItem('glose:toured', '1'); localStorage.setItem('glose:prefs', JSON.stringify({ updates: false, ia: 'off' })); localStorage.setItem('glose:ia', 'off'); localStorage.setItem('glose:aiInstalled', '99'); localStorage.setItem('glose:lastVersion', APP_VERSION); localStorage.setItem('glose:lastRelease', APP_RELEASE); });
   await w.reload(); await w.waitForTimeout(900);
-  await w.click('#newNative'); await w.waitForSelector('#npGo'); await w.fill('#npName', 'Noms'); await w.click('#npGo'); await w.waitForTimeout(1200);
+  await w.click('#newNative'); await w.waitForSelector('#npGo'); await w.fill('#npName', 'Noms'); await w.click('#npGo'); await w.waitForFunction(() => P && !document.documentElement.classList.contains('starting')); await w.waitForTimeout(1200);
   await w.evaluate(() => { closeModal(); startTour(TOUR.length); });
   const importer = async (nom, texte, ext = 'json') => { await w.evaluate(() => importDialog()); await w.waitForSelector('#ifiles', { state: 'attached' }); await w.setInputFiles('#ifiles', { name: `${nom}.${ext}`, mimeType: 'text/plain', buffer: Buffer.from(texte) }); await w.waitForFunction(n => P.documents.some(d => d.name === n) && document.querySelector('#modal').style.display !== 'flex', nom); await w.waitForTimeout(400); };
   await importer('Entretien 1', json(E1)); await importer('Entretien 2', json(E2)); await importer('Article', 'Le maire Decuber a signé hier.', 'txt');

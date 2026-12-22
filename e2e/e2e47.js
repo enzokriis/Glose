@@ -17,7 +17,7 @@ const json = L => JSON.stringify({ language: 'fr', segments: L.map(([t, x, sp], 
   await app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); }, PROJ);
   await w.evaluate(() => { localStorage.setItem('glose:toured', '1'); localStorage.setItem('glose:prefs', JSON.stringify({ updates: false, ia: 'off' })); localStorage.setItem('glose:ia', 'off'); localStorage.setItem('glose:aiInstalled', '99'); localStorage.setItem('glose:lastVersion', APP_VERSION); localStorage.setItem('glose:lastRelease', APP_RELEASE); });
   await w.reload(); await w.waitForTimeout(900);
-  await w.click('#newNative'); await w.waitForSelector('#npGo'); await w.fill('#npName', 'Parties'); await w.click('#npGo'); await w.waitForTimeout(1200);
+  await w.click('#newNative'); await w.waitForSelector('#npGo'); await w.fill('#npName', 'Parties'); await w.click('#npGo'); await w.waitForFunction(() => P && !document.documentElement.classList.contains('starting')); await w.waitForTimeout(1200);
   await w.evaluate(() => { closeModal(); startTour(TOUR.length); });
   // 1. noms
   const g = await w.evaluate(() => [groupesSuite(['Entretien 07b.m4a', 'Entretien 07a.m4a', 'Entretien 08.m4a']), groupesSuite(['Entretien 01.txt', 'Entretien 02.txt']), groupesSuite(['Mme X partie 1.txt', 'Mme X partie 2.txt']), groupesSuite(['2026_12_01.txt', '2026_12_02.txt']), groupesSuite(['Entretien 07 (2).txt', 'Entretien 07 (3).txt']), groupesSuite(['e3_1.json', 'e3_2.json', 'e3_3.json'])]);

@@ -25,7 +25,7 @@ const json = JSON.stringify({ language: 'fr', segments: SEG.map(([t, x], i) => (
   await app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); }, PROJ);
   await w.evaluate(() => { localStorage.setItem('glose:toured', '1'); localStorage.setItem('glose:prefs', JSON.stringify({ updates: false, ia: 'off' })); localStorage.setItem('glose:ia', 'off'); localStorage.setItem('glose:aiInstalled', '99'); localStorage.setItem('glose:lastVersion', APP_VERSION); localStorage.setItem('glose:lastRelease', APP_RELEASE); });
   await w.reload(); await w.waitForTimeout(900);
-  await w.click('#newNative'); await w.waitForSelector('#npGo'); await w.fill('#npName', 'Nettoyage'); await w.click('#npGo'); await w.waitForTimeout(1200);
+  await w.click('#newNative'); await w.waitForSelector('#npGo'); await w.fill('#npName', 'Nettoyage'); await w.click('#npGo'); await w.waitForFunction(() => P && !document.documentElement.classList.contains('starting')); await w.waitForTimeout(1200);
   await w.evaluate(() => { closeModal(); startTour(TOUR.length); });
   // 1. import : repères de temps, mots peu sûrs, statut
   await w.evaluate(async j => { const d = await importFile(new File([j], 'Entretien 07.json'), 'Entretien 07.json'); P.settings.pseudoTable = [{ from: 'Marchand', to: 'Lefort' }]; const s = d.text.indexOf('quatorze'); addRef(d.id, createCode('Effectifs', null, true).id, s, s + 8); const q = d.text.indexOf('cinzeur'); addRef(d.id, P.codes[0].id, q, q + 7); touch(); openDoc(d.id); }, json);

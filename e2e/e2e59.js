@@ -24,7 +24,7 @@ const SIGNES = { alors: ',', mur: ',', balaie: ',', caisse: ',', grille: '.', le
     ipcMain.handle('ponct:etat', () => ({ ...E })); ipcMain.handle('ponct:installer', () => { E.phase = 'pret'; return { ...E }; }); ipcMain.handle('ponct:ponctuer', (_e, M) => M.map(m => signes[m.toLowerCase()] || ''));
   }, { p: PROJ, signes: SIGNES });
   await w.evaluate(() => { localStorage.setItem('glose:toured', '1'); localStorage.setItem('glose:prefs', JSON.stringify({ updates: false, ia: 'off' })); localStorage.setItem('glose:ia', 'off'); localStorage.setItem('glose:aiInstalled', '99'); localStorage.setItem('glose:lastVersion', APP_VERSION); localStorage.setItem('glose:lastRelease', APP_RELEASE); });
-  await w.reload(); await w.waitForTimeout(900); await w.click('#newNative'); await w.waitForSelector('#npGo'); await w.fill('#npName', 'Atelier'); await w.click('#npGo'); await w.waitForTimeout(1200); await w.evaluate(() => { closeModal(); startTour(TOUR.length); });
+  await w.reload(); await w.waitForTimeout(900); await w.click('#newNative'); await w.waitForSelector('#npGo'); await w.fill('#npName', 'Atelier'); await w.click('#npGo'); await w.waitForFunction(() => P && !document.documentElement.classList.contains('starting')); await w.waitForTimeout(1200); await w.evaluate(() => { closeModal(); startTour(TOUR.length); });
   await w.evaluate(simule); await w.waitForTimeout(200);
   // 1. avant de lancer
   const ouvrir = async b => { await w.evaluate(b => { closeModal(); trSurBatterie = b; importDialog(); }, b); await w.click('#itr'); await w.waitForSelector('#trGo'); await w.waitForFunction(() => /25/.test($('.trdu')?.textContent || '')); };

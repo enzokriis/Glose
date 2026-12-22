@@ -26,7 +26,7 @@ const dlgOk = async win => { await win.waitForSelector('#dlg [data-dok], #dlg [d
   let { app, win, errs } = await launch(UD);
   await win.screenshot({ path: SHOTS + '/00-start.png' });
   // nouveau projet
-  await win.click('#newNative'); await win.waitForSelector('#npGo'); await win.fill('#npName', 'Thèse — test'); await win.click('#npGo');
+  await win.click('#newNative'); await win.waitForSelector('#npGo'); await win.fill('#npName', 'Thèse — test'); await win.click('#npGo'); await win.waitForFunction(() => P && !document.documentElement.classList.contains('starting'));
   await win.waitForSelector('#idoit'); await win.click('#idoit');
   await dlgOk(win); // OCR du PDF scanné
   await win.waitForFunction(() => P && P.documents.length >= 5, null, { timeout: 120000 });
@@ -206,7 +206,7 @@ const dlgOk = async win => { await win.waitForSelector('#dlg [data-dok], #dlg [d
   mk(ROOT + '/proj2');
   await app.evaluate((_e, p) => { global.__next.push(p); }, ROOT + '/proj2');
   await win.evaluate(() => closeProject()); await win.waitForTimeout(500);
-  await win.click('#newNative'); await win.waitForSelector('#npGo'); await win.click('#npGo'); await win.waitForTimeout(800);
+  await win.click('#newNative'); await win.waitForSelector('#npGo'); await win.click('#npGo'); await win.waitForFunction(() => P && !document.documentElement.classList.contains('starting')); await win.waitForTimeout(800);
   if (await win.$('#modal .mhead')) await win.keyboard.press('Escape');
   const qb = Array.from(fs.readFileSync(q)); await win.evaluate((bytes) => { window.__imp = importQdpx(new File([new Uint8Array(bytes)], 'test.qdpx')).catch(e => { window.__impErr = e.message; }); }, qb);
   await win.waitForSelector('#dlg [data-dok]', { timeout: 5000 }).then(() => win.click('#dlg [data-dok]')).catch(() => { });

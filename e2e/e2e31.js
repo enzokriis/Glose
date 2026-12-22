@@ -42,7 +42,7 @@ const tool = (name, args = {}) => ({ method: 'tools/call', params: { name, argum
   fs.copyFileSync(CORPUS + '/Entretien riche (test).docx', PROJ + '/Confidentiel.docx');
 
   let { app, win, errs } = await launch();
-  await win.click('#newNative'); await win.waitForSelector('#npGo'); await win.fill('#npName', 'Test 3.1'); await win.click('#npGo');
+  await win.click('#newNative'); await win.waitForSelector('#npGo'); await win.fill('#npName', 'Test 3.1'); await win.click('#npGo'); await win.waitForFunction(() => P && !document.documentElement.classList.contains('starting'));
   await win.waitForSelector('#idoit');
   const checked = await win.$$eval('[data-fi]', els => els.map(e => [e.parentElement.textContent.trim(), e.checked]));
   log(JSON.stringify(checked));

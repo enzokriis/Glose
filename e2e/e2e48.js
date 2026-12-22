@@ -19,7 +19,7 @@ const json = (L, spk) => JSON.stringify({ language: 'fr', segments: L.map(([a, b
   await app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); }, PROJ);
   await w.evaluate(() => { localStorage.setItem('glose:toured', '1'); localStorage.setItem('glose:prefs', JSON.stringify({ updates: false, ia: 'off' })); localStorage.setItem('glose:ia', 'off'); localStorage.setItem('glose:aiInstalled', '99'); localStorage.setItem('glose:lastVersion', APP_VERSION); localStorage.setItem('glose:lastRelease', APP_RELEASE); });
   await w.reload(); await w.waitForTimeout(900);
-  await w.click('#newNative'); await w.waitForSelector('#npGo'); await w.fill('#npName', 'Voix'); await w.click('#npGo'); await w.waitForTimeout(1200);
+  await w.click('#newNative'); await w.waitForSelector('#npGo'); await w.fill('#npName', 'Voix'); await w.click('#npGo'); await w.waitForFunction(() => P && !document.documentElement.classList.contains('starting')); await w.waitForTimeout(1200);
   await w.evaluate(() => { closeModal(); startTour(TOUR.length); importDialog(); }); await w.waitForSelector('#idoit'); await w.waitForTimeout(800); await w.click('#idoit');
   await w.waitForFunction(() => P.documents.length === 2 && $('#modal').style.display !== 'flex'); await w.waitForTimeout(500);
   const etat = () => w.evaluate(() => { const d = docById(UI.docId); return { sp: Object.fromEntries(Object.entries(d.speakers).map(([l, s]) => [l, s.role])), t: d.text.split('\n') }; });

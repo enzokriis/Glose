@@ -10,7 +10,7 @@ async function essai({ lenteur, reflexion, tard }) {
   let boites = ''; app.process().stdout.on('data', x => { boites += (String(x).match(/BOITE [^\n]*/g) || []).join('|'); });
   await app.evaluate(({ dialog }, [p, ms]) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); dialog.showMessageBox = async (_w, o) => { console.log('BOITE ' + o.message); await new Promise(r => setTimeout(r, ms)); return { response: 1 }; }; }, [PROJ, reflexion]);
   await w.evaluate(() => { localStorage.setItem('glose:toured', '1'); localStorage.setItem('glose:prefs', JSON.stringify({ updates: false, ia: 'off' })); localStorage.setItem('glose:ia', 'off'); localStorage.setItem('glose:aiInstalled', '99'); localStorage.setItem('glose:lastVersion', APP_VERSION); localStorage.setItem('glose:lastRelease', APP_RELEASE); });
-  await w.reload(); await w.waitForTimeout(700); await w.click('#newNative'); await w.waitForSelector('#npGo'); await w.fill('#npName', 'Quitter'); await w.click('#npGo'); await w.waitForTimeout(1200);
+  await w.reload(); await w.waitForTimeout(700); await w.click('#newNative'); await w.waitForSelector('#npGo'); await w.fill('#npName', 'Quitter'); await w.click('#npGo'); await w.waitForFunction(() => P && !document.documentElement.classList.contains('starting')); await w.waitForTimeout(1200);
   await w.evaluate(async ([ms, tard]) => {
     closeModal(); while (SAVE.saving) await new Promise(r => setTimeout(r, 50)); const g = FS.dir.getFileHandle.bind(FS.dir); FS.dir.getFileHandle = async (...a) => { await new Promise(r => setTimeout(r, ms)); return g(...a); };
     P.settings.essai = 'mot un'; touch(); save(true); if (tard) { P.settings.essai2 = 'mot deux'; touch(); }

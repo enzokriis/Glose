@@ -28,21 +28,9 @@ const json = JSON.stringify({ language: 'fr', segments: [...DEBUT, ...seg].map((
   }, { p: PROJ, mots, signes });
   await w.evaluate(() => { localStorage.setItem('glose:toured', '1'); localStorage.setItem('glose:prefs', JSON.stringify({ updates: false, ia: 'off' })); localStorage.setItem('glose:ia', 'off'); localStorage.setItem('glose:aiInstalled', '99'); localStorage.setItem('glose:lastVersion', APP_VERSION); localStorage.setItem('glose:lastRelease', APP_RELEASE); });
   await w.reload(); await w.waitForTimeout(900);
-  await w.click('#newNative'); await w.waitForSelector('#npGo'); await w.fill('#npName', 'Propre'); await w.click('#npGo'); await w.waitForTimeout(1200);
+  await w.click('#newNative'); await w.waitForSelector('#npGo'); await w.fill('#npName', 'Propre'); await w.click('#npGo'); await w.waitForFunction(() => P && !document.documentElement.classList.contains('starting')); await w.waitForTimeout(1200);
   await w.evaluate(() => { closeModal(); startTour(TOUR.length); });
   const importer = async nom => { await w.evaluate(() => importDialog()); await w.waitForSelector('#ifiles', { state: 'attached' }); await w.setInputFiles('#ifiles', { name: nom + '.json', mimeType: 'application/json', buffer: Buffer.from(json) }); await w.waitForFunction(n => P.documents.some(d => d.name === n && d.transcript.propre) && document.querySelector('#modal').style.display !== 'flex', nom); await w.waitForTimeout(400); };
-  // en cas de clic impossible : ce qui cache le bouton (un échec rare sous Windows n'a pas dit pourquoi)
-  const cliquer = async sel => {
-    await w.evaluate(s => {
-      const J = window.__suivi = [], t0 = Date.now(), dire = x => { if (J.at(-1)?.[1] !== x) J.push([Date.now() - t0, x]); };
-      if (!window.__rel) { window.__rel = relMonter; relMonter = function () { const r = window.__rel.apply(this, arguments); window.__suivi.push([Date.now() - t0, 'relMonter ' + new Error().stack.split('\n').slice(2, 6).map(l => l.trim().split(' ')[1]).join(' < ')]); return r; }; }
-      clearInterval(window.__suivre); window.__suivre = setInterval(() => {
-        const L = []; for (let x = document.querySelector(s); x && x.parentElement; x = x.parentElement) { const c = getComputedStyle(x), r = x.getBoundingClientRect(); if (c.display === 'none' || c.visibility !== 'visible' || c.contentVisibility !== 'visible' || !r.width || !r.height) L.push(`${x.tagName}.${x.className}#${x.id} ${c.display} ${c.visibility} ${Math.round(r.width)}x${Math.round(r.height)}`); }
-        const d = docById(UI.docId); dire(JSON.stringify([!!document.querySelector(s), L, UI.view, UI.docId, P?.documents.map(x => [x.id, x.name, x.transcript?.propre?.manque]), PRO.etat.phase, PRO.cours, [...PRO.ferme], innerWidth, document.hidden, document.querySelector('#toast')?.textContent.slice(0, 80), d ? paras(d).length : null]));
-      }, 50);
-    }, sel);
-    await w.click(sel).catch(async e => { console.log('ÉTAT', await Promise.race([w.evaluate(() => JSON.stringify(window.__suivi, null, 1)), new Promise(r => setTimeout(() => r('la page ne répond plus'), 5000))])); throw e; });
-  };
   // 1. à l'import, sans modèle : hésitations et reprises
   await importer('Entretien 1');
   const a = await w.evaluate(() => { const d = P.documents[0]; return { t: d.text, x: d.transcript.propre, dt: d.douteux.map(y => d.text.slice(y.s, y.e)), bar: document.querySelector('.relbar')?.textContent, toast: document.querySelector('#toast').textContent, temps: d.temps.every(([o]) => o <= d.text.length) }; });
@@ -55,9 +43,9 @@ const json = JSON.stringify({ language: 'fr', segments: [...DEBUT, ...seg].map((
   T(/reprise/.test(a.toast) && /brut/.test(a.toast), 'l’import dit ce qui a été retiré et propose de garder le brut', a.toast);
   await w.screenshot({ path: SHOTS + '/1-import.png' });
   // 2. téléchargement qui échoue, puis réussit
-  await cliquer('[data-pro="go"]'); await w.waitForSelector('.relbar.pro .stbar'); await w.waitForTimeout(300); await w.screenshot({ path: SHOTS + '/2-telechargement.png' });
+  await w.click('[data-pro="go"]'); await w.waitForSelector('.relbar.pro .stbar'); await w.waitForTimeout(300); await w.screenshot({ path: SHOTS + '/2-telechargement.png' });
   await w.waitForFunction(() => /interrompu/.test(document.querySelector('.relbar')?.textContent)); T(await w.evaluate(t => P.documents[0].text === t, a.t), 'téléchargement interrompu : message clair, texte intact');
-  await cliquer('[data-pro="go"]'); await w.waitForFunction(() => P.documents[0].transcript.propre.ponct); await w.waitForTimeout(400);
+  await w.click('[data-pro="go"]'); await w.waitForFunction(() => P.documents[0].transcript.propre.ponct); await w.waitForTimeout(400);
   const b = await w.evaluate(() => { const d = P.documents[0]; return { t: d.text, ps: paras(d).map(p => d.text.slice(p.start, p.end)), bar: !!document.querySelector('.relbar.pro'), temps: d.temps.filter(([o]) => o && !/\s/.test(d.text[o - 1])).length, insp: document.querySelector('#inspector, #right')?.textContent || document.body.textContent }; });
   const nus = t => t.replace(/\[[\d:]+\]/g, '').toLowerCase().match(/[\p{L}\p{N}’]+/gu).join(' ');
   T(nus(a.t) === nus(b.t), 'la ponctuation n’a changé aucun mot');

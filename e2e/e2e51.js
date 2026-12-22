@@ -21,7 +21,7 @@ const C = [{ start: 40, end: 58, perte: 18, text: '[passage non transcrit : 18 s
   };
   const errs = []; let [app, w] = await lancer(); const shot = async n => { await w.waitForTimeout(350); await w.screenshot({ path: `${SHOTS}/${n}.png` }); }, W = ms => w.waitForTimeout(ms);
   await w.evaluate(() => { localStorage.setItem('glose:toured', '1'); localStorage.setItem('glose:prefs', JSON.stringify({ updates: false, ia: 'off' })); localStorage.setItem('glose:ia', 'off'); localStorage.setItem('glose:aiInstalled', '99'); localStorage.setItem('glose:lastVersion', APP_VERSION); localStorage.setItem('glose:lastRelease', APP_RELEASE); });
-  await w.reload(); await W(900); await w.click('#newNative'); await w.waitForSelector('#npGo'); await w.fill('#npName', 'Transcrire'); await w.click('#npGo'); await W(1200); await w.evaluate(() => { closeModal(); startTour(TOUR.length); });
+  await w.reload(); await W(900); await w.click('#newNative'); await w.waitForSelector('#npGo'); await w.fill('#npName', 'Transcrire'); await w.click('#npGo'); await w.waitForFunction(() => P && !document.documentElement.classList.contains('starting')); await W(1200); await w.evaluate(() => { closeModal(); startTour(TOUR.length); });
   // 0. sans moteur (coquille plus ancienne), rien n'apparaît
   await w.evaluate(() => { trPont = null; }); await w.evaluate(() => importDialog()); await W(500);
   T(await w.evaluate(() => !$('#itr') && !/wav/.test($('#ifiles').accept)), 'sans moteur, l’import ne parle pas de transcription'); await w.evaluate(() => closeModal());

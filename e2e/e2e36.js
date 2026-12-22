@@ -32,7 +32,7 @@ function mcp(msgs) {
   const files = [[], [], [], []]; themed.forEach((x, i) => files[i % 4].push(x.t)); C.filler.forEach((t, i) => files[i % 4].splice(1 + (i * 3) % files[i % 4].length, 0, t));
   files.forEach((ps, i) => fs.writeFileSync(`${PROJ}/Entretien ${i + 1}.txt`, ps.join('\n\n')));
   let { app, win, errs } = await launch();
-  await win.click('#newNative'); await win.waitForSelector('#npGo'); await win.fill('#npName', 'Essai IA'); await win.click('#npGo');
+  await win.click('#newNative'); await win.waitForSelector('#npGo'); await win.fill('#npName', 'Essai IA'); await win.click('#npGo'); await win.waitForFunction(() => P && !document.documentElement.classList.contains('starting'));
   await win.waitForSelector('#idoit'); await win.click('#idoit');
   await win.waitForFunction(() => P && P.documents.length === 4, null, { timeout: 30000 });
   // la seule question, au premier projet
