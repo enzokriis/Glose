@@ -146,8 +146,10 @@ function trBloque(d) { if (!d?.tr) return false; toast('Le texte se corrige à l
 
 /* ---------- le texte arrive ---------- */
 /* résultat du moteur → même chemin qu'un fichier Whisper importé ; une nouvelle partie commence toujours un paragraphe */
+/* les segments d'un résultat, assemblés ici plutôt que par l'enveloppe : paragraphes et voix se corrigent sans téléchargement complet */
+const trSegments = res => res?.blocs ? ASSEMBLAGE.assembler(res.blocs, res.tours, attribuer) : (res?.segments || []).map(s => ({ ...s }));
 function trExtrait(d, res, o = {}) {
-  const segs = (res.segments || []).map(s => ({ ...s })); if (o.manque) segs.push(o.manque); if (!segs.length) return null;
+  const segs = trSegments(res); if (o.manque) segs.push(o.manque); if (!segs.length) return null;
   if (multi(d)) for (const p of d.parties.slice(1)) { const s = segs.find(x => x.start >= p.debut - .01); if (s) s.coupe = true; }
   return transcriptExtract(JSON.stringify({ segments: segs }), 'json');
 }
