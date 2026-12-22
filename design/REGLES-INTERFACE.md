@@ -8,6 +8,9 @@ Une règle ne se contourne pas en silence : si elle gêne, on la discute et on m
 Glose est un outil de recherche. Le texte des sources est l'objet du travail : l'interface doit
 s'effacer devant lui, répondre tout de suite et ne jamais distraire pendant le codage.
 
+**Ni bouton ni fonction inutile** (règle d'Enzo, 22 décembre 2026). Avant d'en ajouter un, dire quel geste du
+chercheur il sert et pourquoi l'existant n'y suffit pas ; sans réponse nette, on ne l'ajoute pas.
+
 ## 1. Jetons, jamais de valeurs en dur
 
 - Couleurs, rayons, tailles de texte, durées : toujours par les variables de `app/src/theme.css`
