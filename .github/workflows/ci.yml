@@ -180,6 +180,12 @@ jobs:
         timeout-minutes: 6
         run: node e2e55.js
         env: { GLOSE_APP: '${{ github.workspace }}/desktop' }
+      - name: Bout-en-bout (mise au propre d'une transcription importée)
+        if: always()
+        working-directory: e2e
+        timeout-minutes: 6
+        run: node e2e56.js
+        env: { GLOSE_APP: '${{ github.workspace }}/desktop' }
       - name: Tests de bout en bout (assistance locale, vrai modèle)
         if: always()
         working-directory: e2e

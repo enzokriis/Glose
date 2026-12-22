@@ -8,7 +8,7 @@ const [, , IN, OUT, TAG = 'transcription-1'] = process.argv; if (!IN || !OUT) { 
 const PLATS = ['darwin-arm64', 'win32-x64', 'linux-x64']; fs.mkdirSync(OUT, { recursive: true });
 const sha = async p => { const h = crypto.createHash('sha256'); await pipeline(fs.createReadStream(p), h); return h.digest('hex'); };
 const groupes = {};
-for (const g of ['moteur', 'large', 'turbo', 'voix']) {
+for (const g of ['moteur', 'large', 'turbo', 'voix', 'ponctuation']) {
   const d = path.join(IN, g); if (!fs.existsSync(d)) continue; groupes[g] = {};
   const ajouter = async (cle, dossier, plat) => { for (const n of fs.readdirSync(dossier).sort()) {
     const p = path.join(dossier, n); if (!fs.statSync(p).isFile()) continue;

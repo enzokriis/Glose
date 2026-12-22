@@ -209,6 +209,7 @@ const relCle = x => x.id ?? x.s;
 /* un trou de la transcription : il n'y a pas de texte à vérifier, mais un passage à écrire (ou à retranscrire) */
 const relTrou = (d, x) => /^\[passage non transcrit/.test(d.text.slice(x.s, x.e));
 function relBarHtml(d) {
+  const pro = proBarHtml(d); if (pro) return pro;
   const L = relListe(d); if (!L.length || REL.ferme.has(d.id) || (REL.mode !== 'doutes' && !d.props?.length)) return '';
   const k = L.findIndex(x => relCle(x) === REL.cur), x = relCourante(d), doute = !d.props?.length, son = d.media && d.temps?.length;
   const nav = `<span class="relnav"><button class="icon" data-rel="prec" title="Précédent" aria-label="Précédent">${ICO.gauche}</button><span class="reln">${k < 0 ? (x ? 'Retouche' : L.length) : `${k + 1} sur ${L.length}`}</span><button class="icon" data-rel="suiv" title="Suivant" aria-label="Suivant">${ICO.droite}</button></span>`;
@@ -291,6 +292,7 @@ function relMenu(d, b) {
   ctxMenu(r.left, r.bottom + 4, [
     n ? { label: `Relire les propositions (${n})`, icon: '✎', run: () => relOuvrir(d) } : NATIVE && relNouvelle(d) ? { label: 'Nettoyer avec Claude…', icon: '✳', run: relAide } : null,
     w && !n ? { label: `Réécouter les passages douteux (${w})`, icon: '♪', run: () => relVerifier(d) } : null,
+    proPossible(d) ? { label: 'Mettre au propre', icon: '¶', run: () => proLancer(d) } : null,
     d.transcript ? { label: 'Attribuer les tours de parole…', icon: '✎', run: () => assignSpeakers(d) } : null,
     relNouvelle(d) ? '-' : null,
     relNouvelle(d) ? { label: 'Marquer comme relue', icon: '✓', run: () => relMarquer(d) } : null,

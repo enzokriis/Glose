@@ -60,12 +60,12 @@ async function lire() {
 
 /* ---------- téléchargement ---------- */
 /* un fichier, repris au même octet s'il a été interrompu ; f.gz : reçu compressé */
-async function recevoir(f, dest, avance, signal) {
+async function recevoir(f, dest, avance, signal, source = SOURCE()) {
   const part = dest + '.part', taille = f.recu ?? f.taille; let deja = (await fsp.stat(part).catch(() => null))?.size || 0;
   if (deja > taille) { await fsp.rm(part, { force: true }); deja = 0; }
   if (deja < taille) {
-    if (SOURCE()) {
-      const s = fs.createReadStream(path.join(SOURCE(), path.basename(new URL(f.url).pathname)), { start: deja }), lent = +process.env.GLOSE_TR_LENT || 0;
+    if (source) {
+      const s = fs.createReadStream(path.join(source, path.basename(new URL(f.url).pathname)), { start: deja }), lent = +process.env.GLOSE_TR_LENT || 0;
       avance(deja); await pipeline(s, async function* (src) { for await (const c of src) { avance(c.length); if (lent) await new Promise(r => setTimeout(r, lent)); yield c; } }, fs.createWriteStream(part, { flags: 'a' }), { signal });
     } else {
       if (!/^https:\/\/github\.com\/enzokriis\/Glose\/releases\/download\/[a-z0-9-]+\/[A-Za-z0-9_.-]+$/i.test(f.url)) throw erreur('fichier-altere', 'adresse non autorisée');
@@ -126,4 +126,4 @@ async function supprimer(modele) {
   if (Object.keys(i.groupes).length) await fsp.writeFile(path.join(dir(), 'installe.json'), JSON.stringify(i)); else await fsp.rm(dir(), { recursive: true, force: true });
   etat = { ...etat, phase: 'absent', recu: 0, total: 0 }; return lire();
 }
-module.exports = { TAG, base, dir, plat, lire, installer, annuler, supprimer, erreur, suivre: f => { dire = f; }, enTelechargement: () => !!enCours };
+module.exports = { TAG, base, dir, plat, lireJson, empreinte, libre, reseau, NOM_OK, recevoir, lire, installer, annuler, supprimer, erreur, suivre: f => { dire = f; }, enTelechargement: () => !!enCours };

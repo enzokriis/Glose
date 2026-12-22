@@ -7,7 +7,7 @@ const app = ['core', 'native', 'ui', 'viewer', 'panels', 'scope', 'search', 'ana
   // modules issus des couches 3.1 à 3.6 (anciens v31.js…v38.js), dans l'ordre d'origine : chacun complète ou
   // enveloppe des fonctions définies plus haut, l'ordre de chargement compte
   'menus', 'editing', 'speakers', 'cite', 'projects', 'reading', 'ai', 'prefs', 'tour', 'updates',
-  'sources', 'bars', 'folders', 'links', 'ico', 'legend', 'parties', 'transcrire', 'media', 'suivi', 'relecture', 'retranscrire', 'voix', 'lecture', 'memos', 'recode', 'icons', 'assist', 'copie', 'depot', 'settings', 'finition', 'attentions', 'main'].map(f => (f === 'voix' ? lib('../desktop/transcription/attribuer.js') + '\n' : '') + lib(`src/${f}.js`)).join('\n');      // voix.js : même règle d'attribution des mots que le moteur de transcription
+  'sources', 'bars', 'folders', 'links', 'ico', 'legend', 'parties', 'transcrire', 'media', 'suivi', 'relecture', 'propre', 'retranscrire', 'voix', 'lecture', 'memos', 'recode', 'icons', 'assist', 'copie', 'depot', 'settings', 'finition', 'attentions', 'main'].map(f => (f === 'voix' ? lib('../desktop/transcription/attribuer.js') + '\n' : '') + lib(`src/${f}.js`)).join('\n');      // voix.js : même règle d'attribution des mots que le moteur de transcription
 // garde-fou : une erreur de syntaxe dans un module bloque la construction (au lieu d'une page blanche)
 try { new Function(app); } catch (e) { console.error('Erreur de syntaxe dans le code de Glose : ' + e.message); process.exit(1); }
 const worker = lib('node_modules/pdfjs-dist/build/pdf.worker.min.js');

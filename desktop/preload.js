@@ -55,6 +55,11 @@ contextBridge.exposeInMainWorld('gloseNative', {
     embed: texts => call('ia:embed', texts),
     onEtat: cb => ipcRenderer.on('ia-etat', (_e, s) => cb(s)),
   },
+  // ponctuation d'une transcription importée qui n'en a pas (4.3)
+  ponct: {
+    etat: () => call('ponct:etat'), installer: () => call('ponct:installer'), annuler: () => call('ponct:annuler'), supprimer: () => call('ponct:supprimer'), ponctuer: mots => call('ponct:ponctuer', mots),
+    onEtat: cb => ipcRenderer.on('ponct-etat', (_e, s) => cb(s)),
+  },
   // transcription locale (4.3) ; appels décrits dans docs/transcription-locale.md
   tr: {
     etat: () => call('tr:etat'), installer: m => call('tr:installer', m), annulerInstallation: () => call('tr:annulerInstallation'), supprimer: m => call('tr:supprimer', m),

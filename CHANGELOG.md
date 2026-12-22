@@ -10,6 +10,7 @@ Préversion d’essai de la version de mars, avec la transcription. Version comp
 - Les voix sont séparées : vous écoutez un extrait de chacune et vous lui donnez un nom
 - Pendant l’écoute, la phrase entendue se souligne et la page suit (transcriptions faites par Glose)
 - Plusieurs enregistrements pour un même entretien, avec un minutage continu
+- Transcriptions importées (.json de ShareDocs, .srt…) : hésitations et reprises retirées dès l’import, ponctuation et paragraphes rétablis sur votre ordinateur, sans changer les mots ; le texte brut reste à un clic
 - Relecture : passages à réécouter signalés, corrections proposées par Claude à accepter une par une ou en lot
 
 ### Détail
