@@ -182,7 +182,8 @@ const msg = e => String(e).replace(/^Error invoking remote method '[^']+': (Erro
 
   // 3. archive altérée, empreinte fausse, archive plus grosse qu'annoncé, signature d'une autre clé, pas de signature
   const before = dlDirs().length;
-  publish(V, { serve: Buffer.concat([ARCHIVE.subarray(0, 1000), Buffer.from([ARCHIVE[1000] ^ 1]), ARCHIVE.subarray(1001)]) });
+  const alteree = Buffer.from(ARCHIVE); alteree[1000] ^= 0xff;   // toujours différent : l'octet d'origine est tiré au hasard
+  publish(V, { serve: alteree });
   const e3 = await w.evaluate(() => NATIVE.fullDownload().then(() => 'accepté', e => e.message)).then(msg);
   T(/empreinte/.test(e3) && dlDirs().length === before, 'archive altérée en route : refusée, rien n’est décompressé', e3);
   await w.evaluate(() => checkUpdates(true)); await w.waitForSelector('#upFullGo', { timeout: 15000 }); await w.click('#upFullGo');
