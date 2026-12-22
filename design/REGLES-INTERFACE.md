@@ -78,6 +78,10 @@ s'effacer devant lui, répondre tout de suite et ne jamais distraire pendant le 
     à la courbe `--e-out` (une courbe qui freine ferait avancer par à-coups). Il reste actif en mouvement réduit
     (choix d'Enzo : la barre doit toujours être fluide ; c'est une information qui avance sur place, pas un décor),
     seule exception à la coupure des animations.
+  - **un travail de plusieurs minutes se suit là où est son résultat** (transcription, `transcrire.js`) : dans la
+    liste, un temps restant en mots courts et un filet de 2 px sous la ligne, absent tant que rien n'avance ; en bas
+    du texte, la barre, une phrase et au plus deux boutons. Ni pastille qui clignote, ni fenêtre qui retient. Ce qui
+    est déjà affiché **ne se redessine pas** quand la suite arrive, et une sélection en cours n'est jamais défaite.
     Quand une fenêtre se ferme à la fin d'un travail, `await progFin()` laisse voir la barre finir. Ne s'applique
     pas à ce qui n'est pas une attente (position de lecture audio, avancée d'un test d'accord inter-codeurs).
 - L'application doit **faire ressentir sa fluidité** : un changement d'état visible (choix, ouverture, apparition)

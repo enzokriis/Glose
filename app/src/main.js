@@ -301,7 +301,7 @@ async function showBackups(fromBroken) {
   });
 }
 function showSettings(tab) {
-  const tabs = ST_TABS.filter(([k]) => P || !['claude', 'projet'].includes(k));
+  const tabs = ST_TABS.filter(([k]) => (P || !['claude', 'projet'].includes(k)) && (k !== 'transcription' || trPont));
   let k = typeof tab === 'string' ? tab : (localStorage.getItem('glose:stTab') || 'general'); if (!tabs.some(t => t[0] === k)) k = 'general';
   openModal('Réglages', `<div class="stwrap"><nav class="stnav" role="tablist" aria-label="Rubriques">${tabs.map(([key, l]) => `<button role="tab" data-st="${key}">${stIco(key)}<span>${l}</span></button>`).join('')}</nav><div class="stpane" role="tabpanel"></div></div>`, m => {
     $('.mbox', m).classList.add('settings');

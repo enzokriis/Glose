@@ -38,7 +38,8 @@ const C = [{ start: 40, end: 58, perte: 18, text: '[passage non transcrit : 18 s
   T(await w.textContent('#trGo') === 'Télécharger et transcrire 2 entretiens' && /1,1\sGo/.test(await w.textContent('#trd')), 'le téléchargement du modèle est annoncé avec sa taille', await w.textContent('#trd'));
   await w.fill('#trVo', 'Varène, Questure'); await w.click('#trGo'); await w.waitForFunction(() => P.documents.length === 2 && $('.trpied[data-phase="modele"]'));
   // 2. modèle
-  await w.evaluate(() => SIM.telecharge(.5)); await W(400); await shot('3-modele');
+  const pas = await w.evaluate(async () => { const L = [], b = $('.trbar i'); SIM.telecharge(.5); const t = performance.now(); while (performance.now() - t < 420) { L.push(b.getBoundingClientRect().width); await new Promise(requestAnimationFrame); } return L; });
+  T(new Set(pas.map(Math.round)).size > 5 && pas.every((x, i) => !i || x >= pas[i - 1] - .01), 'la barre glisse, image par image, sans saut ni recul', pas.filter((x, i) => i % 4 === 0)); await shot('3-modele');
   let v = await w.evaluate(() => ({ t: $('.trt').textContent, now: $('.trbar').getAttribute('aria-valuenow'), l: parseFloat($('.trbar i').style.width), row: $$('.ditem .trc').map(x => x.textContent), n: SIM.S.appels.length }));
   T(/540\sMo sur 1,1\sGo/.test(v.t) && v.now === '50' && v.l > 30 && v.l < 40 && v.row.join() === 'en attente,en attente' && v.n === 1, 'téléchargement visible : quantités vraies, barre à la courbe commune', v);
   await w.click('[data-tr=modele-stop]'); await w.waitForSelector('[data-tr=modele]'); T(true, 'arrêter le téléchargement laisse les sources prêtes à reprendre'); await w.click('[data-tr=modele]'); await W(100); await w.evaluate(() => SIM.coupe('Connexion perdue.')); T(/Connexion perdue/.test(await w.textContent('.trt')), 'coupure du réseau expliquée'); await shot('4-reseau');
