@@ -5,7 +5,7 @@ const didS = k => localStorage.getItem('glose:did:' + k) === '1';
 function firstStepsHtml() {
   if (!P || FS.mode === 'demo' || localStorage.getItem('glose:steps:hidden')) return '';
   const steps = [
-    [P.documents.length > 0, 'Importer des sources', 'Bouton ＋ en face de « Sources », ou déposez vos fichiers n’importe où dans la fenêtre (.docx, .pdf, .txt, .srt, .json…)', 'import'],
+    [P.documents.length > 0, 'Importer des sources', 'Bouton ＋ en face de « Sources », ou glisser des fichiers .docx, .pdf, .txt, .srt…', 'import'],
     [P.codes.length > 0 && P.refs.length > 0, 'Coder un premier passage', 'Sélectionnez du texte : la fenêtre de codage s’ouvre ; tapez le nom d’un code.', null],
     [P.codes.some(c => c.fav), 'Marquer un code favori', 'Étoile ☆ dans l’arbre : ses passages se codent ensuite d’une touche (1 à 9).', null],
     [didS('cite'), 'Citer un passage', `Sélection puis ⇧${MOD}C : citation et note de bas de page pour Word.`, null],

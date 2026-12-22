@@ -216,19 +216,16 @@ async function importDialog() {
       m._importing = true; try { await importer(items, btn); } finally { m._importing = false; }
     };
     const importer = async (items, btn) => {
-      const pr = $('#iprog', m); let n = 0, ok = 0, last = null; const rates = [];
+      const pr = $('#iprog', m); let n = 0, ok = 0, last = null;
       // le bouton qui a lancé l'import devient sa barre de progression ; l'autre ne peut plus relancer
       $$('#idoit, label.btn:has(#ifiles)', m).forEach(b => b !== btn && b.classList.add('wait'));
       const bp = btnProgress(btn, `Import… 0/${items.length}`);
       for (const it of items) {
         pr.textContent = `Lecture de ${it.name}… (${++n}/${items.length})`; bp.set((n - 1) / items.length, `Import… ${n}/${items.length}`);
-        try { last = await importFile(await it.get(), it.path, msg => pr.textContent = `${it.name} — ${msg}`); ok++; } catch (e) { console.warn('import', it.name, e); rates.push(`${it.name} : ${e.message}`); }
+        try { last = await importFile(await it.get(), it.path, msg => pr.textContent = `${it.name} — ${msg}`); ok++; } catch (e) { toast(`${it.name} : ${e.message}`, 'err', 6000); }
       }
       bp.set(1); touch(); closeModal(); if (last) { UI.docId = last.id; UI.insp = { type: 'doc', id: last.id }; UI.view = 'code'; }
-      renderAll();
-      // un fichier refusé est toujours dit : le compte des réussites n'efface plus le message d'erreur
-      if (rates.length) toast((ok ? pl(ok, 'source(s) importée(s)') + '. ' : '') + rates.slice(0, 3).join('. ') + (rates.length > 3 ? `. Et ${rates.length - 3} de plus.` : ''), 'err');
-      else toast(`${pl(ok, 'source(s) importée(s)')}`);
+      renderAll(); toast(`${pl(ok, 'source(s) importée(s)')}`);
     };
     if ($('#iall', m)) { $('#iall', m).onclick = () => $$('[data-fi]', m).forEach(c => c.checked = true); $('#inone', m).onclick = () => $$('[data-fi]', m).forEach(c => c.checked = false); }
     if ($('#idoit', m)) $('#idoit', m).onclick = () => run($$('[data-fi]:checked', m).map(c => { const f = fresh[+c.dataset.fi]; return { name: f.path, path: f.path, get: () => f.handle.getFile() }; }), $('#idoit', m));

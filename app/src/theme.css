@@ -828,15 +828,6 @@
 /* F23 · l'opérateur d'une requête n'est pas une action : à l'encre */
 :root .qrow select[data-qop]{color:var(--ink)}
 
-/* F24 · dépôt de fichiers : la page s'efface derrière une feuille, le filet dit où lâcher (toute la fenêtre) */
-#depot{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:12px;background:color-mix(in srgb,var(--paper) 90%,transparent);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);opacity:0;visibility:hidden;pointer-events:none;transition:opacity var(--d-2) var(--e-out),visibility 0s var(--d-2)}
-#depot.on{opacity:1;visibility:visible;transition:opacity var(--d-2) var(--e-out)}
-#depot::before{content:"";position:absolute;inset:12px;border:1.5px dashed var(--rub);border-radius:var(--r-lg)}
-#depot div{display:grid;gap:4px;text-align:center}
-#depot b{font:600 var(--t-title) var(--display);color:var(--ink)}
-#depot span{font:400 var(--t-ui) var(--sans);color:var(--ink2)}
-:root.nomotion #depot{transition:none}
-
 /* F25 · les notifications se posent en bas à droite, hors de la page de lecture */
 :root #toast{left:auto;right:24px;transform:translateY(20px)}
 :root #toast.show{transform:none}
