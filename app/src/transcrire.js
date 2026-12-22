@@ -175,11 +175,12 @@ async function trFinir(d, o = {}) {
     const res = await trPont.resultat(id); if (P !== projet || !d.tr || !P.documents.includes(d)) return;
     trPoserParties(d, res?.parties); const r = res && trExtrait(d, res, o);
     if (!r) { TR.taches.set(id, { ...(TR.taches.get(id) || { id }), phase: 'erreur', code: 'son-vide', message: 'Aucune parole reconnue dans cet enregistrement.' }); trMaj(d); return; }
+    let avant = null;
     if (d.tr.garde && d.text && d.text !== r.text) {
-      await backup('avant-retranscription'); if (P !== projet || !d.tr) return; const old = d.text; for (const k of ['refs', 'caseLinks', 'restricted', 'xends']) reanchor(P[k] || [], d.id, old, r.text); reanchorMemos(d.id, old, r.text); d.text = r.text; resetDocCaches(d);
+      await backup('avant-retranscription'); if (P !== projet || !d.tr) return; const old = avant = d.text; for (const k of ['refs', 'caseLinks', 'restricted', 'xends']) reanchor(P[k] || [], d.id, old, r.text); reanchorMemos(d.id, old, r.text); d.text = r.text; resetDocCaches(d);
     }
     trPoser(d, r); const perdu = r.transcript.perdu;
-    d.transcript = { ...r.transcript, relue: false, glose: res.modele || d.tr.modele, ...(res.language ? { langue: res.language } : {}) }; delete d.tr; trHistorique(d);
+    d.transcript = { ...r.transcript, relue: false, glose: res.modele || d.tr.modele, ...(res.language ? { langue: res.language } : {}) }; delete d.tr; trHistorique(d, avant);
     for (const m of [IAC, IAQ.docOk]) m.delete(d.id); TR.auto.delete(d.id); progOubli('tr:' + id);
     log(`Transcription ${o.manque ? 'arrêtée avant la fin' : 'terminée'} sur cet ordinateur : « ${d.name} » (${words(d.text).toLocaleString('fr-FR')} mots${perdu ? `, ${dureeMots(perdu)} non transcrites` : ''})`); touch();
     const vue = UI.view === 'code' && [UI.docId, UI.docId2].includes(d.id); renderLeft(); if (vue) rerenderViewerKeep(); renderInspector();
@@ -189,8 +190,17 @@ async function trFinir(d, o = {}) {
   finally { TR.fin.delete(d.id); }
 }
 async function trOublier(id) { TR.taches.delete(id); await trPont.oublier(id).catch(() => { }); }
-/* annuler une action faite pendant la transcription ne doit pas ramener le texte incomplet de ce moment-là */
-function trHistorique(d) {
+/* annuler une action faite pendant la transcription ne doit pas ramener le texte incomplet de ce moment-là.
+   avant : l'ancien texte, quand la transcription est repartie de zéro ; les codages gardés dans l'historique passent alors, eux aussi, sur le nouveau */
+function trHistorique(d, avant) {
+  if (avant != null) for (const pile of [undoStack, redoStack]) {
+    let t = avant;                       // du plus récent au plus ancien : le texte sur lequel cet instantané était posé
+    for (const s of [...pile].reverse()) {
+      if (s.docs?.[d.id]) t = JSON.parse(s.docs[d.id]).text ?? t;
+      if (t === d.text) continue;
+      const o = JSON.parse(s.s); for (const k of ['refs', 'caseLinks', 'restricted', 'xends']) reanchor(o[k] || [], d.id, t, d.text); reanchorMemos(d.id, t, d.text, o.memos); s.s = JSON.stringify(o);
+    }
+  }
   const K = ['text', 'transcript', 'parties', 'media', 'marks', 'ptypes', 'speakers', ...Object.keys(d).filter(k => ['temps', 'mots', 'douteux'].includes(k))];
   for (const s of [...undoStack, ...redoStack]) if (s.docs?.[d.id]) { const x = JSON.parse(s.docs[d.id]); for (const k of K) x[k] = d[k]; s.docs[d.id] = JSON.stringify(x); }
 }

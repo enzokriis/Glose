@@ -87,6 +87,17 @@ const C = [{ start: 40, end: 58, perte: 18, text: '[passage non transcrit : 18 s
   v = await w.evaluate(() => { const d = docById(UI.docId); return { tr: d.tr, t: d.text.slice(-60), p: d.transcript.perdu, n: SIM.S.appels.slice(-2) }; });
   T(await w.evaluate(() => Object.keys(docById(UI.docId).speakers).join()) === 'Voix 1,Voix 2', 'une voix entendue une seule fois est bien un locuteur');
   T(!v.tr && /\[passage non transcrit : 16 s\]$/.test(v.t) && v.p === 16 && /^annuler/.test(v.n[0]), 'arrêter en gardant le texte : le manque est signalé', v);
+  // 6 bis. transcription reprise à zéro : les codages gardés dans l'historique passent aussi sur le nouveau texte
+  v = await w.evaluate(async s => {
+    const d = docById(UI.docId), sv = JSON.stringify([P.refs, P.memos, d]), avant = d.text, m = s[0].text.trim().split(' ').slice(-2).join(' '), i = avant.indexOf(m), lu = () => P.refs.filter(r => r.docId === d.id).map(r => r.orphan ? 'perdu' : docById(d.id).text.slice(r.start, r.end));
+    P.refs.push({ id: 'z1', docId: d.id, codeId: P.codes[0].id, start: i, end: i + m.length }); pushUndo(); P.refs.push({ id: 'z2', docId: d.id, codeId: P.codes[0].id, start: 0, end: 5 }); pushUndo([d.id]); d.memo = 'note';
+    d.tr = { modele: 'large' }; await trRefaire(d); const id = d.tr.id; await new Promise(r => setTimeout(r, 300));
+    SIM.va(id, { phase: 'fini', total: 40, fait: 40 }, [{ start: 0, end: 5, text: ' Une phrase que la première fois avait manquée.', words: [] }, ...s.map(x => ({ ...x, start: x.start + 6, end: x.end + 6, words: (x.words || []).map(y => ({ ...y, start: y.start + 6, end: y.end + 6 })) }))]);
+    for (let n = 0; n < 40 && docById(d.id).tr; n++) await new Promise(r => setTimeout(r, 200));
+    const fin = lu()[0], neuf = docById(d.id).text; undo(); const u1 = [lu()[0], docById(d.id).text === neuf, docById(d.id).memo]; undo(); const u2 = lu(), t2 = docById(d.id).text === neuf;
+    const o = { m, change: neuf !== avant && neuf.indexOf(m) !== i, fin, u1, u2, t2 }; let x; [P.refs, P.memos, x] = JSON.parse(sv); for (const k of Object.keys(d)) delete d[k]; Object.assign(d, x); resetDocCaches(d); undoStack.length = redoStack.length = 0; renderAll(); return o;
+  }, A);
+  T(v.change && v.fin === v.m && v.u1[0] === v.m && v.u1[1] && !v.u1[2] && v.t2 && v.u2.length === 1 && v.u2[0] === v.m, 'reprise à zéro : annuler garde le nouveau texte et chaque codage sur ses mots', v);
   // 7. « Retranscrire ce passage » (retranscrire.js)
   await w.evaluate(() => relVerifier(docById(UI.docId))); await w.waitForSelector('[data-ret]'); await shot('9-retranscrire'); T(await w.evaluate(() => $('.retb').classList.contains('primary') && !$('[data-rel=relue]').classList.contains('primary') && $('.relin').value === '' && $('[data-rel=juste]').hidden), 'pour un trou, retranscrire est l’action principale, le champ est vide');
   await w.fill('.relin', 'Je tape'); T(await w.isVisible('[data-rel=juste]'), 'ou écrire soi-même, puis valider'); await w.fill('.relin', ''); await w.click('[data-ret]'); await W(200);

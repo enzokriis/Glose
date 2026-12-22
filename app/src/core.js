@@ -830,8 +830,8 @@ function reanchor(list, docId, old, text) {
   return { kept, lost };
 }
 /* mémos de la marge : même recalage ; si leur passage a disparu, ils restent à peu près au même endroit du texte plutôt que de se perdre */
-function reanchorMemos(docId, old, text) {
-  for (const m of P.memos || []) for (const l of m.links || []) {
+function reanchorMemos(docId, old, text, memos = P.memos) {
+  for (const m of memos || []) for (const l of m.links || []) {
     if (l.t !== 'pos' || l.id !== docId) continue;
     const frag = old.slice(l.start, l.end), debut = frag.slice(0, 40), i = nearestIndexOf(text, frag, l.start), j = i < 0 ? nearestIndexOf(text, debut, l.start) : i;
     const n = i < 0 && j >= 0 ? debut.length : frag.length; l.start = j >= 0 ? j : Math.min(text.length, Math.round(l.start * text.length / Math.max(1, old.length))); l.end = Math.min(text.length, l.start + n);
