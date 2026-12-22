@@ -1054,9 +1054,6 @@ html.nomotion .trbar i,html.nomotion .ditem .trb b{transition:width .24s linear!
 :root #start .tracc .srow{margin:0;padding:0}
 :root .tracc>.btn{margin-left:-12px}
 
-/* citations non relues, paragraphe de méthode (provenance.js) */
+/* citations non relues (provenance.js) */
 :root .ctnr{display:flex;align-items:center;gap:7px;margin:8px 0 0;font:400 var(--t-meta)/1.4 var(--sans);color:var(--mute)}
 :root .ctnr i{width:6px;height:6px;border-radius:50%;background:var(--warn);flex:none}
-:root .trmeth{display:flex;flex-direction:column;gap:2px;margin-top:4px;padding:12px 2px 2px;border-top:1px solid var(--line3)}
-:root .trmeth b{font-size:var(--t-ui)} :root .trmeth span{font-size:var(--t-meta);color:var(--ink2)}
-:root .trmeth p{max-width:720px;margin:8px 0 0;font:400 var(--t-head)/1.6 var(--serif);color:var(--ink);user-select:text;-webkit-user-select:text;cursor:text;border-radius:4px}

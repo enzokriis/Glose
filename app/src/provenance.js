@@ -49,18 +49,23 @@ function methodeTranscription() {
   S.push(R.join(' ; ') + '.');
   return { texte: S.join(' '), cours };
 }
-/* sur la page « Annexes de méthode », sous les documents : un clic prend tout le paragraphe, un glissé en prend une partie */
+/* le paragraphe dans un document Word, comme les autres annexes ; les crochets à compléter y sont surlignés */
+async function exportMethodeDocx() {
+  const { texte } = methodeTranscription(); if (!texte) return toast('Aucune transcription automatique dans ce projet');
+  const { Paragraph, TextRun, HeadingLevel, Packer } = docx, nom = `Transcription des entretiens — ${safeName(P.name)}.docx`;
+  const ch = [new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun('Transcription des entretiens')] }),
+  new Paragraph({ children: texte.split(/(\[[^\]]*\])/).filter(Boolean).map(t => new TextRun({ text: t, ...(t[0] === '[' ? { highlight: 'yellow' } : {}) })) })];
+  await saveBlob(await Packer.toBlob(docxDoc(ch)), nom, 'Document Word', DOCX_MIME);
+}
+/* sur la page « Annexes de méthode » : une ligne de plus, la même que les autres, seulement si le projet a des transcriptions automatiques */
 {
   const re = renderExport;
   renderExport = function () {
     re.apply(this, arguments);
-    const card = XP.cur === 'method' && $('.exports2.xone .xgrid > section.card'); if (!card) return;
+    const L = XP.cur === 'method' && $('.exports2.xone .xrows'); if (!L) return;
     const { texte, cours } = methodeTranscription(); if (!texte) return;
-    const x = document.createElement('div'); x.className = 'trmeth';
-    x.innerHTML = `<b id="tmT">Transcription des entretiens</b><span id="tmA">Un paragraphe à adapter pour votre chapitre de méthode : cliquez dessus pour le sélectionner, puis ${MOD === '⌘' ? '⌘C' : 'Ctrl+C'}. Entre crochets, ce que Glose ne peut pas savoir.${cours ? ` ${cours > 1 ? `${cours} transcriptions en cours ne sont pas comptées` : 'La transcription en cours n’est pas comptée'}.` : ''}</span><p tabindex="0" aria-labelledby="tmT" aria-describedby="tmA">${esc(texte)}</p>`;
-    card.appendChild(x);
-    const p = $('p', x), tout = () => { const s = getSelection(); if (s.isCollapsed || !p.contains(s.anchorNode)) s.selectAllChildren(p); };
-    p.onclick = tout; p.onfocus = () => { if (p.matches(':focus-visible')) tout(); };
-    p.oncopy = e => { e.preventDefault(); e.clipboardData.setData('text/plain', String(getSelection())); };      // sans la police ni la couleur de Glose
+    const r = document.createElement('div'); r.className = 'xrow';
+    r.innerHTML = `<div><b>Transcription des entretiens · Word</b><span>Un paragraphe à adapter pour le chapitre de méthode : modèle, nettoyage, relecture.${cours ? ` ${cours > 1 ? `Les ${cours} transcriptions en cours ne sont pas comptées` : 'La transcription en cours n’est pas comptée'}.` : ''}</span></div><button class="btn" id="xmeth">Exporter</button>`;
+    L.appendChild(r); $('#xmeth', r).onclick = () => exportMethodeDocx().catch(e => toast('Erreur : ' + e.message, 'err'));
   };
 }

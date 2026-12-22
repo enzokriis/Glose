@@ -42,20 +42,20 @@ const nb = (t, re) => (t.match(re) || []).length, NR = /transcription non relue/
   let c = await citer('dA'); T(/réécoutez ce passage/.test(c.avis) && !/relue/.test(c.c), '« Citer » : un avis, rien dans la copie', c); if (SHOTS) await w.screenshot({ path: SHOTS + '/citer.png' });
   T((await citer('dB')).avis === '' && (await citer('dC')).avis === '' && (await citer('dD')).avis === '', 'aucun avis pour un entretien relu, un état inconnu ou un document écrit'); await w.evaluate(() => closeModal());
   // 3. paragraphe de méthode
-  const page = () => w.evaluate(() => { XP.cur = 'method'; UI.view = 'export'; renderAll(); return $('.trmeth p')?.textContent || ''; });
+  let doc; const page = async () => { if (!(await w.evaluate(() => { XP.cur = 'method'; UI.view = 'export'; renderAll(); return !!$('#xmeth'); }))) return ''; await w.evaluate(() => { SORTIES = {}; }); await w.click('#xmeth'); await w.waitForFunction(() => Object.keys(SORTIES).length); doc = Buffer.from(await w.evaluate(() => Object.values(SORTIES)[0]), 'base64'); return (await mot(doc)).split('\n')[1]; };
   let p = await page(); console.log('  ' + p);
   T(/^2 entretiens ont été transcrits automatiquement avec Whisper \(modèles large-v3 pour 1 entretien et large-v3-turbo pour 1 entretien\)/.test(p) && /1 entretien a été transcrit avec \[outil/.test(p), 'modèles, et part transcrite ailleurs', p);
   T(/1\s200 hésitations et 4 reprises/.test(p) && /non strictement littéral/.test(p) && /ponctuation a été rétablie automatiquement dans 1 entretien/.test(p) && /changements de locuteur ont été repérés automatiquement dans 1 entretien/.test(p), 'nettoyage, ponctuation et locuteurs', p);
   T(/Claude, un modèle de langage en ligne \(Anthropic\)/.test(p) && /8 ont été acceptées et 2 refusées/.test(p), 'Claude : service en ligne, propositions acceptées et refusées', p);
   T(/1 entretien a ensuite été relu \[.*\] ; 1 entretien n’a pas encore été relu ; \[relecture de 1 entretien : à préciser\]\.$/.test(p) && !/Solène|Karim|Ancien/.test(p), 'relecture : relus, non relus, inconnus ; aucun nom', p);
   if (SHOTS) for (const [n, cl] of [['clair', ''], ['sombre', 'dark'], ['contraste', 'hc']]) { await w.evaluate(c => { if (c) document.documentElement.classList.add(c); }, cl); await w.waitForTimeout(300); await w.screenshot({ path: `${SHOTS}/methode-${n}.png` }); await w.evaluate(c => { if (c) document.documentElement.classList.remove(c); }, cl); }
-  await w.click('.trmeth p'); T(await w.evaluate(() => String(getSelection())) === p, 'un clic sélectionne tout le paragraphe');
-  T(await w.evaluate(() => { const e = new ClipboardEvent('copy', { clipboardData: new DataTransfer(), bubbles: true, cancelable: true }); $('.trmeth p').dispatchEvent(e); return e.defaultPrevented && e.clipboardData.getData('text/plain') === $('.trmeth p').textContent && !e.clipboardData.getData('text/html'); }), 'copié en texte simple');
+  T(await w.evaluate(() => { const x = $$('.xrow .btn').map(b => b.getBoundingClientRect().right); return x.length === 5 && x.every(v => Math.abs(v - x[0]) < 1); }), 'une ligne comme les autres, bouton aligné');
+  const xml = await (await JSZip.loadAsync(doc)).file('word/document.xml').async('string'); T(nb(xml, /<w:highlight w:val="yellow"/g) === nb(p, /\[/g), 'dans Word, chaque crochet à compléter est surligné');
   // 4. relu : tout disparaît ; annuler le ramène
   await w.evaluate(() => relMarquer(docById('dA'))); T(nb((await sortir('exportQuotesMd')).toString(), /relue/g) === 0 && (await citer('dA')).avis === '', 'marqué comme relu : plus aucune mention'); await w.evaluate(() => closeModal());
   await w.evaluate(() => undo()); T(nb((await sortir('exportQuotesMd')).toString(), NR) === 1, 'annuler : la mention revient');
   await w.evaluate(() => { for (const d of P.documents) if (d.transcript) d.transcript = { ...d.transcript, relue: 5, glose: 'large', voix: undefined, propre: undefined, claude: undefined, nettoyee: undefined }; }); p = await page();
   T(p === '3 entretiens ont été transcrits automatiquement avec Whisper (modèle large-v3), exécuté sur l’ordinateur de travail par le logiciel Glose, sans envoi des enregistrements à un service en ligne. Tous les entretiens transcrits ont ensuite été relus [en réécoutant l’enregistrement : à préciser].', 'cas simple : deux phrases', p);
-  await w.evaluate(() => { for (const d of P.documents) delete d.transcript; }); T(await page() === '' && !(await w.$('.trmeth')), 'sans transcription automatique : rien sur la page');
+  await w.evaluate(() => { for (const d of P.documents) delete d.transcript; }); T(await page() === '' && !(await w.$('#xmeth')), 'sans transcription automatique : rien sur la page');
   T(!errs.length, 'aucune erreur dans la page', errs.slice(0, 3)); console.log(`${ok} vérifications, ${ko} échec(s)`); await app.close(); process.exit(ko ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
