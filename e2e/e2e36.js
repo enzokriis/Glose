@@ -168,7 +168,7 @@ function mcp(msgs) {
   const pert = await win.evaluate(() => { const rows = $$('.spert .hit2'); const top = UI.search.results.slice().sort((a, b) => (b.rel || 0) - (a.rel || 0)).slice(0, 5).map(r => docById(r.docId).text.slice(r.start, r.end).slice(0, 60)); return { n: rows.length, on: $('.sordr button.on')?.dataset.sorder, top }; });
   log(JSON.stringify(pert.top));
   assert(pert.on === 'pert' && pert.n > 0 && $countArgent(pert.top) >= 3, `recherche : résultats classés par pertinence (${pert.n} lignes, ${$countArgent(pert.top)} des 5 premiers sur le sujet)`);
-  await win.click('.sordr [data-sorder="texte"]'); await win.waitForTimeout(200);
+  await win.click('.sordr [data-sorder="texte"]'); await win.waitForFunction(() => !$('.spert') && $$('.sdoc2').length > 0, null, { timeout: 10000 }).catch(() => { });      // les Mac de GitHub mettent parfois plus de 200 ms
   assert(await win.evaluate(() => !$('.spert') && $$('.sdoc2').length > 0 && localStorage.getItem('glose:sordre') === 'texte'), 'recherche : retour à l’ordre du texte, retenu');
   await win.evaluate(() => { localStorage.setItem('glose:sordre', 'pert'); SR.order = 'pert'; });
   // l'index est rangé dans le projet, et relu à la réouverture sans recalcul

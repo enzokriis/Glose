@@ -24,6 +24,7 @@ Glose reconnaît qui parle au timbre de la voix, sur l'ordinateur. Le code est d
 - Les pires entretiens sont ceux où l'on se coupe sans cesse la parole.
 - Une personne seule n'est jamais coupée en deux (51 essais, avec les empreintes d'une seule personne).
 - Un premier réglage sur 16 entretiens a trouvé le bon nombre sur les 13 suivants. Le seuil des grands groupes a été fixé ensuite, en regardant l'ensemble : il n'a pas été contrôlé sur d'autres entretiens.
-- Vitesse sur un serveur (Xeon 2,1 GHz, 2 fils) : 10 fois le temps réel, 170 Mo de mémoire pour une heure. Pas encore mesuré sur un MacBook Air.
+- Vitesse avec 2 fils : 10 fois le temps réel sur un serveur (Xeon 2,1 GHz), 20 fois sur un PC Windows de GitHub, 4,8 fois sur un Mac M1 virtuel de GitHub (une heure de son en 12 minutes environ). De 70 à 230 Mo de mémoire. Pas encore mesuré sur un MacBook Air.
+- Dialogue de synthèse, vrais modèles, Mac et Windows : 50 tours retrouvés sur 50, 99,4 % de la parole à la bonne personne. C'est un contrôle de fonctionnement, pas une mesure de qualité.
 
 `e2e/voix-vraies.js` et le processus « Séparation des voix » essaient les vrais modèles sur Mac et Windows.
