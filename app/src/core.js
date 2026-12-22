@@ -414,26 +414,27 @@ function log(text, kind = 'auto') { if (!P) return; P.journal.push({ t: Date.now
 const UNDO_KEYS = ['codes', 'refs', 'caseLinks', 'restricted', 'cases', 'memos', 'folders', 'xlinks', 'xends'];
 const UNDO_DOC_KEYS = ['text', 'marks', 'ptypes', 'speakers', 'edited', 'pageStarts', 'noSpeakers', 'caseIds', 'spkIgnore'];
 const UNDO_BUDGET = 25e6;   // ~25 millions de caractères au total pour l'historique d'annulation
-/* un instantané = l'état des collections + le texte des sources modifiées (édition du texte) */
-function undoSnap(docIds) {
+/* un instantané = l'état des collections + le texte des sources modifiées (édition du texte) ; « liste » : aussi la liste des
+   sources, pour une action qui en retire (les sources retirées restent en mémoire telles quelles) */
+function undoSnap(docIds, liste) {
   const o = {}; for (const k of UNDO_KEYS) o[k] = P[k];
-  const snap = { s: JSON.stringify(o), docs: null };
+  const snap = { s: JSON.stringify(o), docs: null, liste: liste ? [...P.documents] : null };
   if (docIds?.length) { snap.docs = {}; for (const id of docIds) { const d = docById(id); if (d) { const x = {}; for (const k of UNDO_DOC_KEYS) x[k] = d[k]; snap.docs[id] = JSON.stringify(x); } } }
   snap.size = snap.s.length + (snap.docs ? Object.values(snap.docs).reduce((a, x) => a + x.length, 0) : 0);
   return snap;
 }
 function restoreSnap(snap) {
-  Object.assign(P, JSON.parse(snap.s));
+  Object.assign(P, JSON.parse(snap.s)); if (snap.liste) P.documents = [...snap.liste];
   if (snap.docs) for (const [id, js] of Object.entries(snap.docs)) { const d = docById(id); if (!d) continue; const x = JSON.parse(js); for (const k of UNDO_DOC_KEYS) { if (x[k] === undefined) delete d[k]; else d[k] = x[k]; } resetDocCaches(d); }
 }
-function pushUndo(docIds) {
-  undoStack.push(undoSnap(docIds)); redoStack = [];
+function pushUndo(docIds, liste) {
+  undoStack.push(undoSnap(docIds, liste)); redoStack = [];
   let total = undoStack.reduce((a, x) => a + x.size, 0);
   while (undoStack.length > 1 && (undoStack.length > 80 || total > UNDO_BUDGET)) total -= undoStack.shift().size;
 }
 function undo() {
   const s = undoStack.pop(); if (!s) { toast('Rien à annuler'); return; }
-  redoStack.push(undoSnap(s.docs ? Object.keys(s.docs) : null));
+  redoStack.push(undoSnap(s.docs ? Object.keys(s.docs) : null, s.liste));
   restoreSnap(s);
   if (UI.codeId && !codeById(UI.codeId)) UI.codeId = null;
   if (UI.insp?.type === 'code' && !codeById(UI.insp.id)) UI.insp = null;
@@ -441,7 +442,7 @@ function undo() {
 }
 function redo() {
   const s = redoStack.pop(); if (!s) { toast('Rien à rétablir'); return; }
-  undoStack.push(undoSnap(s.docs ? Object.keys(s.docs) : null)); restoreSnap(s);
+  undoStack.push(undoSnap(s.docs ? Object.keys(s.docs) : null, s.liste)); restoreSnap(s); if (UI.docId && !docById(UI.docId)) UI.docId = null; if (UI.insp?.type === 'doc' && !docById(UI.insp.id)) UI.insp = null;
   if (UI.insp?.type === 'code' && !codeById(UI.insp.id)) UI.insp = null;
   touch(); renderAll(); toast('Action rétablie');
 }
@@ -497,7 +498,12 @@ async function writeFile(dir, name, data) {
 }
 async function save(force) {
   if (!P || FS.mode === 'demo') return true;
-  if (SAVE.saving) { saveSoon(); return false; }
+  if (SAVE.saving) {
+    if (!force) { saveSoon(); return false; }
+    // on ferme ou on change de projet pendant un enregistrement automatique : attendre sa fin, puis écrire ce qui a changé depuis
+    const Pj = P; while (SAVE.saving) await new Promise(r => setTimeout(r, 40));
+    if (P !== Pj) return true;
+  }
   if (!SAVE.dirty && !force) return true;
   SAVE.saving = true; SAVE.dirty = false; const Pj = P;
   const data = serialize(); const bytes = new TextEncoder().encode(data); const size = bytes.length;

@@ -89,7 +89,7 @@ async function showStart() {
   if ($('#resume')) $('#resume').onclick = async () => { const o = migrate(JSON.parse(local)); if (!(await lockOrWarn(o))) return; P = o; FS.mode = 'idb'; afterOpen(); go(); };
   if ($('#newLocal')) $('#newLocal').onclick = async () => {
     if (local && !(await askConfirm('Remplacer le projet du navigateur ?', `Le projet « ${localName} » est déjà stocké dans ce navigateur. Téléchargez-en d’abord une sauvegarde si besoin.`, { ok: 'Remplacer', danger: true }))) return;
-    newProjectDialog('Mon projet', async p => { P = p; FS.mode = 'idb'; await lockOrWarn(P); afterOpen(); await save(true); go(); importDialog(); });
+    newProjectDialog('Mon projet', async p => { P = p; FS.mode = 'idb'; await lockOrWarn(P); FS.creation = true; try { afterOpen(); await save(true); go(); await importDialog(); } finally { FS.creation = false; } });
   };
   $('#demo').onclick = () => { FS.mode = 'demo'; FS.dir = null; P = buildDemo(); afterOpen(); UI.docId = P.documents[0].id; UI.insp = { type: 'doc', id: UI.docId }; go(); toast('Projet d’exemple : explorez librement, rien n’est enregistré', '', 5000); };
   $('#openJson').onchange = async e => {
@@ -146,7 +146,7 @@ async function loadDir(dir) {
   catch (e) {
     if (e.name === 'NotFoundError') {
       FS.dir = dir; FS.mode = 'fs';
-      return new Promise(res => newProjectDialog(dir.name, async p => { P = p; P.lastApp = APP_VERSION; if (!(await lockOrWarn(P))) return res(false); afterOpen(); SAVE.fileMod = 0; await save(true); await backup('creation'); res(true); importDialog(); }, () => res(false)));
+      return new Promise(res => newProjectDialog(dir.name, async p => { P = p; P.lastApp = APP_VERSION; if (!(await lockOrWarn(P))) return res(false); FS.creation = true; try { afterOpen(); SAVE.fileMod = 0; await save(true); await backup('creation'); res(true); await importDialog(); } finally { FS.creation = false; } }, () => res(false)));
     }
     if (e instanceof SyntaxError) {
       toast('Le fichier du projet est illisible (endommagé). Restaurez une sauvegarde : Glose en garde dans « ' + BACKUP_DIR + ' ».', 'err', 12000);
@@ -305,7 +305,7 @@ function doAct(act, arg) {
     reimport: () => d && reimportDoc(d).catch(err => toast(err.message, 'err')),
     ocr: async () => { if (d && await askConfirm('Lire ce PDF par reconnaissance de caractères ?', 'Le texte sera remplacé par celui obtenu par OCR ; vos codages seront replacés lorsque c’est possible (sinon listés pour être recodés). Une sauvegarde est faite avant.', { ok: 'Lancer l’OCR' })) reimportDoc(d, { ocr: true }).catch(err => toast(err.message, 'err')); },
     opensrc: () => d?.path && FS.dir?.native && NATIVE.openPath(pjoin(FS.dir.path, d.path)),
-    deldoc: async () => { if (!d) return; const n = P.refs.filter(r => r.docId === d.id).length; if (!(await askConfirm(`Retirer « ${d.name} » du projet ?`, `Ses ${pl(n, 'codage(s)')} seront supprimés. Le fichier source n’est pas touché. Une sauvegarde est faite avant.`, { ok: 'Retirer', danger: true }))) return; backup('avant-retrait-source'); pushUndo(); log(`Source retirée du projet : « ${d.name} » (${pl(n, 'codage(s)')})`); P.documents = P.documents.filter(x => x !== d); for (const k of ['refs', 'caseLinks', 'restricted']) P[k] = P[k].filter(r => r.docId !== d.id); if (UI.docId2 === d.id) UI.docId2 = null; UI.docId = null; UI.insp = null; touch(); renderAll(); toastUndo(`« ${d.name} » retiré du projet`); },
+    deldoc: async () => { if (!d) return; const n = P.refs.filter(r => r.docId === d.id).length; if (!(await askConfirm(`Retirer « ${d.name} » du projet ?`, `Ses ${pl(n, 'codage(s)')} seront supprimés. Le fichier source n’est pas touché. Une sauvegarde est faite avant.`, { ok: 'Retirer', danger: true }))) return; backup('avant-retrait-source'); pushUndo(null, true); log(`Source retirée du projet : « ${d.name} » (${pl(n, 'codage(s)')})`); P.documents = P.documents.filter(x => x !== d); for (const k of ['refs', 'caseLinks', 'restricted']) P[k] = P[k].filter(r => r.docId !== d.id); if (UI.docId2 === d.id) UI.docId2 = null; UI.docId = null; UI.insp = null; touch(); renderAll(); toastUndo(`« ${d.name} » retiré du projet`); },
     redetect: () => { if (!d) return; d.noSpeakers = false; d.speakers = detectSpeakers(d, d.speakers || {}); touch(); renderAll(); toast(`${pl(Object.keys(d.speakers).length, 'locuteur(s) détecté(s)')}`); },
     unmedia: () => { if (!d) return; delete d.media; mediaURLs.delete(d.id); touch(); renderAll(); },
     newcase: async () => { const n = await askText('Nouveau cas', '', 'Une personne, une institution, une affaire, un événement…', 'Nom du cas'); if (!n) return; const k = createCase(n, UI.caseType || null); UI.caseId = k.id; UI.leftTab = 'cases'; UI.insp = { type: 'case', id: k.id }; renderAll(); },
