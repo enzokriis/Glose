@@ -17,6 +17,7 @@ Préversion d’essai de la version de mars, avec la transcription. Version comp
 
 ### Détail
 
+- Temps restant d’une transcription calculé sur la vitesse réelle, sans remonter à chaque à-coup ; pour un long enregistrement, la barre montre l’avancement réel
 - Moins de mémoire : le modèle de l’assistance locale est rendu après une minute sans calcul, et l’analyse du projet attend la fin d’une transcription
 - Dépôt de fichiers n’importe où dans la fenêtre ; panneau de droite plus calme, colonnes égales ; étiquettes de marge décollées du bord ; barres de progression
 - Un nom corrigé reste pseudonymisé sous toutes ses orthographes ; les mémos de la marge suivent leur passage quand le texte est modifié

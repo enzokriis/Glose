@@ -152,17 +152,20 @@ function btnProgress(btn, label) {
    - la barre ne recule jamais (mémoire par tâche : progAff garde le maximum affiché) ;
    - seule la longueur dessinée change : les chiffres (fichiers, Mo, %, paragraphes) et aria-valuenow restent vrais.
    Mouvement réduit : la barre glisse quand même (choix d'Enzo : toujours fluide ; mouvement petit, linéaire, sur place).
+   Exception (Enzo, 22 décembre 2026) : la transcription d'un enregistrement de cinq minutes ou plus montre l'avancement réel. Sur une
+   demi-heure de calcul, la courbe donne l'impression que rien n'avance.
    Ne s'applique pas à ce qui n'est pas une attente : position de lecture audio, avancée d'un test d'accord. */
 const PERCU_W = .6;
 const progPercu = f => { f = clampN(+f || 0, 0, 1); return f >= 1 ? 1 : Math.min(.99, (1 - PERCU_W) * f + PERCU_W * f * f); };
 const PROG_VU = new Map();
 // fraction affichée pour la tâche « cle » (sans clé : la courbe seule, sans mémoire)
-function progAff(cle, f) {
-  const v = progPercu(f); if (cle == null) return v;
+// fidele : sans la courbe, pour un travail de plusieurs minutes (transcription d'un entretien)
+function progAff(cle, f, fidele) {
+  const v = fidele && f < 1 ? Math.min(.99, clampN(+f || 0, 0, 1)) : progPercu(f); if (cle == null) return v;
   const w = Math.max(PROG_VU.get(cle) || 0, v); PROG_VU.set(cle, w); return w;
 }
 const progOubli = cle => PROG_VU.delete(cle);   // nouvelle tâche sous la même clé : repartir de zéro
-const progPc = (cle, f) => (100 * progAff(cle, f)).toFixed(1) + '%';
+const progPc = (cle, f, fidele) => (100 * progAff(cle, f, fidele)).toFixed(1) + '%';
 function progBar(fill, f, cle) { if (fill) fill.style.width = progPc(cle, f); }
 // laisser voir la barre finir (le moment qu'on retient) avant de fermer sa fenêtre
 const progFin = () => new Promise(r => setTimeout(r, 260));

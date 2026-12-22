@@ -1,7 +1,7 @@
 /* Glose — © Enzo Jadot. Logiciel libre sous licence CeCILL v2.1 (voir LICENCE à la racine du dépôt). */
 // Glose — processus principal (Electron)
 'use strict';
-const { app, BrowserWindow, ipcMain, dialog, Menu, shell, nativeTheme, clipboard, session } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Menu, shell, nativeTheme, clipboard, session, Notification } = require('electron');
 const RESEAU = require('./reseau.js');
 const COMPLETE = require('./complete.js');   // l'interface coupée du réseau ; l'enveloppe télécharge par une session à part
 const fs = require('fs');
@@ -239,6 +239,17 @@ async function openOut(u) {
   await shell.openExternal(u); return true;
 }
 ipcMain.handle('glass', safe(async () => ({ on: glassWanted(), reduce: !!nativeTheme.prefersReducedTransparency })));
+// fin d'un long travail alors que Glose est à l'arrière-plan : notification sans son (l'interface joue le sien), clic = revenir à Glose.
+// Le Dock ou la barre des tâches fait signe aussi, au cas où le système refuserait la notification.
+let avis = null;
+ipcMain.handle('prevenir', safe(async o => {
+  if (!win || win.isDestroyed() || win.isFocused()) return false;
+  if (isMac) app.dock?.bounce('informational'); else { win.flashFrame(true); win.once('focus', () => win.flashFrame(false)); }
+  if (!Notification.isSupported()) return false;
+  avis = new Notification({ title: String(o?.titre || 'Glose').slice(0, 80), body: String(o?.corps || '').slice(0, 200), silent: true });      // gardée ici, sinon le clic se perd
+  avis.on('click', () => { if (!win || win.isDestroyed()) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); });
+  avis.show(); return true;
+}));
 ipcMain.handle('info', safe(async () => ({ host: os.hostname(), offline: OFFLINE, fullDownload: true, keys: liveKeys().map(k => k.id), version: UI?.version || app.getVersion(), shellVersion: app.getVersion(), shell: SHELL, patched: !!UI?.patched, uiNotice, platform: process.platform, arch: app.runningUnderARM64Translation ? 'arm64' : process.arch, osVersion: process.getSystemVersion?.() || os.release(), home: os.homedir() })));
 /* mises à jour : on lit seulement la fiche de la dernière version publiée sur GitHub (aucune donnée envoyée) */
 /* canal (4.2) : « stable » (par défaut) ou « test » (préversions, pour essayer une version avant sa publication). Sur le canal

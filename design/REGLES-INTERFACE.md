@@ -74,7 +74,7 @@ s'effacer devant lui, répondre tout de suite et ne jamais distraire pendant le 
     gabarit, `btnProgress` pour un bouton). Garanties : la barre **ne recule jamais** (`progOubli(clé)` au début
     d'une nouvelle tâche), **jamais 100 % avant la vraie fin** (plafond à 99 %), courbe qui ne paraît jamais figée
     au départ ; **seule la longueur dessinée change** : chiffres, Mo, temps restant et
-    `aria-valuenow` restent vrais. À côté d'une barre, on écrit plutôt des quantités (« 120 Mo sur 240 », « 3 sur 8 ») qu'un pourcentage, qui se comparerait à la longueur. Le glissé entre deux mesures est linéaire et court (240 ms), seule exception
+    `aria-valuenow` restent vrais. **Exception** (Enzo, 22 décembre 2026) : la transcription d'un enregistrement de cinq minutes ou plus montre l'avancement réel (`progPc(clé, f, true)`). À côté d'une barre, on écrit plutôt des quantités (« 120 Mo sur 240 », « 3 sur 8 ») qu'un pourcentage, qui se comparerait à la longueur. Le glissé entre deux mesures est linéaire et court (240 ms), seule exception
     à la courbe `--e-out` (une courbe qui freine ferait avancer par à-coups). Il reste actif en mouvement réduit
     (choix d'Enzo : la barre doit toujours être fluide ; c'est une information qui avance sur place, pas un décor),
     seule exception à la coupure des animations.
@@ -109,6 +109,12 @@ s'effacer devant lui, répondre tout de suite et ne jamais distraire pendant le 
 - Toute animation se coupe quand Réglages › Animations est sur « Non » ou que le système demande moins
   de mouvement : tester `motionOK()` en JavaScript, prévoir `:root.nomotion` en CSS. Seule exception : le
   remplissage des barres de progression (voir plus haut).
+
+## 5 bis. Son
+
+- Glose n'a qu'un son : « c'est prêt », à la fin d'une file de transcription (`pret.js`). Jamais pour un clic, une
+  erreur ou un codage. Une seule fois par file, jamais pendant une écoute, coupable dans Réglages › Transcription.
+- Une notification du système ne nomme ni source, ni personne : elle s'affiche écran verrouillé.
 
 ## 6. Actions risquées
 

@@ -133,7 +133,8 @@ async function transcrire(t, e, signal) {
   await planifier(t, e);
   const D = rep(t.id), R = path.join(D, 'blocs'), W = path.join(D, 'mots'); await fsp.rm(R, { recursive: true, force: true }); await fsp.mkdir(R, { recursive: true }); await fsp.mkdir(W, { recursive: true });
   const faits = new Set((await fsp.readdir(W)).filter(f => f.endsWith('.json')).map(f => +f.slice(0, -5))), total = e.blocs.reduce((s, b) => s + b.b - b.a, 0);
-  let fait = e.blocs.filter(b => faits.has(b.n)).reduce((s, b) => s + b.b - b.a, 0), vite = null, son = 0, temps = 0;
+  let fait = e.blocs.filter(b => faits.has(b.n)).reduce((s, b) => s + b.b - b.a, 0);
+  const montre = require('./reste.js')(), heure = () => Date.now() / 1000;
   await changer(t, { phase: 'transcription', fait, total, reste: null, demarre: t.demarre || Date.now() });
   const w = await SON.ouvrirWav(path.join(D, 'son.wav')); let gpu = !e.sansGpu, pannes = 0;
   const M = path.join(MODELES.dir(), 'moteur', 'whisper-cli' + (process.platform === 'win32' ? '.exe' : '')), modele = path.join(MODELES.dir(), t.modele, 'modele.bin'), dtw = t.modele === 'large' ? 'large.v3' : 'large.v3.turbo';
@@ -143,11 +144,8 @@ async function transcrire(t, e, signal) {
     let reste = [...L];
     while (reste.length) {
       const lot = reste.slice(0, LOT), par = new Map(); for (const x of lot) { const n = nomBloc(x.cle); par.set(n, x); await SON.extraire(w, x.a, x.b, path.join(R, n)); }
-      let der = Date.now(), vus = 0;
       const r = await WHISPER.lancer({ ...base, fils: filsLibres(!gpu || process.platform !== 'darwin'), sansGpu: !gpu, noms: [...par.keys()], surBloc: async (n, json) => {
-        const x = par.get(n), s = (Date.now() - der) / 1000; der = Date.now(); if (vus++ && s < 1200) { son = son * .97 + x.b - x.a; temps = temps * .97 + s; }     // le premier bloc d'un lot compte la lecture du modèle : il ne dit rien de la vitesse
-        // vitesse = son total sur temps total (deux blocs ramassés ensemble ne font pas un bloc instantané) ; rien n'est annoncé avant 45 s de son
-        if (son >= 45 && temps > 0) vite = son / temps;
+        const x = par.get(n);
         reste = reste.filter(y => y !== x); await surMots(x, TEXTE.motsDuBloc(json, x.a, x.b)); await fsp.rm(path.join(R, n), { force: true });
       } });
       if (signal.aborted) throw new Error('arrêt');
@@ -160,8 +158,9 @@ async function transcrire(t, e, signal) {
   };
   const poser = async (b, mots) => {
     await ecrire(path.join(W, b.n + '.json'), mots); fait += b.b - b.a;
-    await changer(t, { fait, reste: vite ? Math.round((total - fait) / vite) : null, partie: e.parties.findLastIndex(p => b.a >= p.pos) }, segmentsDe(e, mots));
+    await changer(t, { fait, reste: montre.pose(b.b - b.a, total - fait, heure()), partie: e.parties.findLastIndex(p => b.a >= p.pos) }, segmentsDe(e, mots));
   };
+  montre.depart(heure());
   try {
     const A = e.blocs.filter(b => !faits.has(b.n)); let V = null;
     for (let i = 0; i < A.length; i += LOT) {
