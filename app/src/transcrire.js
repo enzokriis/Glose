@@ -135,10 +135,11 @@ function trTeteHtml(d, p) {
 const TR_FRISE = new Map();
 function trFrise(d) {
   const t = trTache(d), T = TR_FRISE.get(d.tr.id), D = t?.total; if (!T?.length || !(D > 0)) return '';
-  if (T.css) return T.css; const V = [...new Set(T.map(x => x.speaker ?? x.voix))].slice(0, 5), L = V.length; if (L < 2) return '';
+  if (T.css) return T.css; const V = T.noms = [...new Set(T.map(x => x.speaker ?? x.voix))].sort().slice(0, 5), L = V.length; if (L < 2) return '';
   const R = T.filter(x => V.includes(x.speaker ?? x.voix)).map(x => `M${(1000 * x.start / D).toFixed(1)} ${V.indexOf(x.speaker ?? x.voix) * 10}h${Math.max(1, 1000 * (x.end - x.start) / D).toFixed(1)}v7H${(1000 * x.start / D).toFixed(1)}z`).join('');
   return T.css = `--frise:url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 ${L * 10 - 3}" preserveAspectRatio="none"><path d="${R}"/></svg>`)}");--lignes:${L}`;
 }
+const trVoix = d => trFrise(d) ? `<ol class="trvoix" aria-hidden="true">${TR_FRISE.get(d.tr.id).noms.map(v => `<li>${esc(typeof v === 'number' ? 'Voix ' + (v + 1) : v)}</li>`).join('')}</ol>` : '';
 const trHeure = s => { s = Math.round(s || 0); const z = x => String(x).padStart(2, '0'); return (s >= 3600 ? Math.floor(s / 3600) + ':' + z(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ':' + z(s % 60); };
 const trFriseOk = p => ['voix', 'transcription', 'pause', 'erreur'].includes(p);
 const trBornes = (d, p) => { const T = trTache(d)?.total; return !d.text && trFriseOk(p) && T ? `<div class="trbornes" aria-hidden="true"><span>0:00</span><span>${trHeure(T)}</span></div>` : ''; };
@@ -146,7 +147,7 @@ const trResteTete = (p, t) => p === 'voix' || p === 'transcription' ? trReste(t?
 function trPiedHtml(d) {
   if (!d.tr) return ''; const p = trPhase(d), ko = /erreur|perdue|sans/.test(p);
   return `<div class="trpied${d.text ? '' : ' vide'}${ko ? ' ko' : ''}${p === 'pause' ? ' repos' : ''}" data-doc="${d.id}" data-phase="${p}" role="group" aria-label="Transcription">${d.text ? '' : trTeteHtml(d, p)}
-    ${trBarre(p) && !(p === 'erreur' && !trAvance(trTache(d))) ? `<div class="trbar${trFriseOk(p) ? ' frise' + (trFrise(d) ? ' voix' : '') : ''}" style="${esc(trFriseOk(p) ? trFrise(d) : '')}" role="progressbar" aria-label="${p === 'modele' ? 'Téléchargement du modèle' : p === 'voix' ? 'Repérage des voix' : 'Avancement de la transcription'}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${trBarreVraie(d, p)}"><i style="width:${trBarreLarg(d, p)}"></i></div>${trBornes(d, p)}` : ''}
+    ${trBarre(p) && !(p === 'erreur' && !trAvance(trTache(d))) ? `<div class="trfr" style="${esc(trFriseOk(p) ? trFrise(d) : '')}">${trFriseOk(p) ? trVoix(d) : ''}<div class="trbar${trFriseOk(p) ? ' frise' + (trFrise(d) ? ' voix' : '') : ''}" role="progressbar" aria-label="${p === 'modele' ? 'Téléchargement du modèle' : p === 'voix' ? 'Repérage des voix' : 'Avancement de la transcription'}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${trBarreVraie(d, p)}"><i style="width:${trBarreLarg(d, p)}"></i></div>${trBornes(d, p)}</div>` : ''}
     <p class="trt"${ko ? ' role="alert"' : ''}>${esc(trTexte(d, !d.text))}</p><div class="trbt">${trBoutons(d)}</div></div>`;
 }
 function trStatutHtml(d) {
