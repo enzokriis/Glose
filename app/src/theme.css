@@ -126,7 +126,7 @@
 
 /* ───────── contrôle segmenté (un seul style) ───────── */
 :root .dstf,:root .ltabs,:root .pop-tabs,:root .tabs2,:root .seg3{display:flex;gap:0;padding:2px;border:0;border-radius:var(--r-sm);background:var(--fill);box-shadow:inset 0 0 0 .5px var(--line3)}
-:root .dstf button,:root .ltabs button:not(.icon),:root .pop-tabs button,:root .tabs2 button,:root .seg3 button{flex:1;height:24px;border:0!important;border-radius:6.5px!important;background:none!important;font:500 12.5px var(--sans)!important;color:var(--ink2)!important;text-transform:none!important;letter-spacing:0!important;padding:0 9px!important;display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;box-shadow:none!important;cursor:pointer;transition:background .15s,box-shadow .15s}
+:root .dstf button,:root .ltabs button:not(.icon),:root .pop-tabs button,:root .tabs2 button,:root .seg3 button{flex:1;height:24px;border:0!important;border-radius:6.5px!important;background:none!important;font:500 12px var(--sans)!important;color:var(--ink2)!important;text-transform:none!important;letter-spacing:0!important;padding:0 9px!important;display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;box-shadow:none!important;cursor:pointer;transition:background .15s,box-shadow .15s}
 :root .dstf button.on,:root .ltabs button.on,:root .pop-tabs button.on,:root .tabs2 button.on,:root .seg3 button.on{background:var(--seg-on)!important;color:var(--ink)!important;box-shadow:var(--seg-lift)!important}
 :root .ltabs button span,:root .tabs2 button .muted{font:500 11.5px var(--sans)!important;color:var(--mute)!important;margin:0}
 :root .tabs2 button{flex:0 1 auto}
@@ -307,11 +307,11 @@
 :root.dark #modal{background:rgba(0,0,0,.4)}
 :root .mbox :is(h1,h2,h3,h4){font-family:var(--sans)!important;font-style:normal!important}
 :root .mbox h2{font-weight:650!important;letter-spacing:-.02em}
-:root .mbox h3{font:600 12.5px var(--sans)!important;color:var(--mute);text-transform:none!important;letter-spacing:0!important}
+:root .mbox h3{font:600 12px var(--sans)!important;color:var(--mute);text-transform:none!important;letter-spacing:0!important}
 :root .ctxmenu,:root .cmenu,:root #palette .pbox{border:0;border-radius:14px;background:var(--glasspop);-webkit-backdrop-filter:blur(36px) saturate(160%);backdrop-filter:blur(36px) saturate(160%);box-shadow:var(--rim),var(--float)}
 :root .ctxmenu .ci,:root .cmenu .cmi{border-radius:8px}
 :root .ctxmenu{box-sizing:border-box;max-height:calc(100vh - 12px);overflow-y:auto;overscroll-behavior:contain}
-:root #toast{background:rgba(36,32,28,.88);color:#fbfaf7;border-radius:99px;padding:9px 18px;font:500 12.5px var(--sans);box-shadow:0 12px 30px -12px rgba(0,0,0,.45)}
+:root #toast{background:rgba(36,32,28,.88);color:#fbfaf7;border-radius:99px;padding:9px 18px;font:500 12px var(--sans);box-shadow:0 12px 30px -12px rgba(0,0,0,.45)}
 :root.dark #toast{background:rgba(236,232,225,.92);color:#24221f}
 
 /* ───────── autres écrans ───────── */
@@ -707,7 +707,7 @@
 /* copie hors de l'ordinateur (fenêtre des sauvegardes) : un bloc posé, filet rubriqué quand la copie date de plus d'une semaine */
 .cpblock{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin:4px 0 14px;padding:10px 14px;border:1px solid var(--line);border-left:3px solid var(--line2);border-radius:8px;background:var(--card)}
 .cpblock>div:first-child{display:flex;flex-direction:column;gap:3px;flex:1 1 300px;min-width:0}
-.cpblock b{font-weight:600} .cpblock span{color:var(--mute);font-size:12.5px;line-height:1.45}
+.cpblock b{font-weight:600} .cpblock span{color:var(--mute);font-size:12px;line-height:1.45}
 .cpblock .btnrow{flex:none;margin:0}
 .cpblock.late{border-left-color:var(--rub)} .cpblock span.cpkey{font-size:12px;margin-top:2px}
 .cpbar{width:100%;margin:6px 0 4px}
@@ -1053,3 +1053,10 @@ html.nomotion .trbar i,html.nomotion .ditem .trb b{transition:width .24s linear!
 :root .tracc p b{display:block;color:var(--ink);font-weight:600;margin-bottom:2px}
 :root #start .tracc .srow{margin:0;padding:0}
 :root .tracc>.btn{margin-left:-12px}
+
+/* citations non relues, paragraphe de méthode (provenance.js) */
+:root .ctnr{display:flex;align-items:center;gap:7px;margin:8px 0 0;font:400 var(--t-meta)/1.4 var(--sans);color:var(--mute)}
+:root .ctnr i{width:6px;height:6px;border-radius:50%;background:var(--warn);flex:none}
+:root .trmeth{display:flex;flex-direction:column;gap:2px;margin-top:4px;padding:12px 2px 2px;border-top:1px solid var(--line3)}
+:root .trmeth b{font-size:var(--t-ui)} :root .trmeth span{font-size:var(--t-meta);color:var(--ink2)}
+:root .trmeth p{max-width:720px;margin:8px 0 0;font:400 var(--t-head)/1.6 var(--serif);color:var(--ink);user-select:text;-webkit-user-select:text;cursor:text;border-radius:4px}

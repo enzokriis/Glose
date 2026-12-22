@@ -7,7 +7,7 @@ let ok = 0, ko = 0; const T = (c, m, x) => { if (c) { ok++; console.log('✓ ' +
   fs.rmSync(TMP, { recursive: true, force: true }); for (const d of [UD, PROJ]) fs.mkdirSync(d, { recursive: true });
   const app = await electron.launch({ timeout: 90000, executablePath: ELECTRON, args: [APP, '--no-sandbox', '--lang=fr-FR', `--user-data-dir=${UD}`], env: { ...process.env, ELECTRON_DISABLE_SECURITY_WARNINGS: '1' } });
   const errs = [], w = await app.firstWindow(); w.setDefaultTimeout(20000); await w.waitForLoadState('domcontentloaded'); w.on('pageerror', e => errs.push(String(e.stack || e))); await w.setViewportSize({ width: 1440, height: 900 }).catch(() => { });
-  await app.evaluate(({ dialog, ipcMain }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); global.avis = []; ipcMain.removeHandler('prevenir'); ipcMain.handle('prevenir', (_e, o) => { global.avis.push(o); return true; }); }, PROJ);
+  await app.evaluate(({ dialog, ipcMain }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); global.avis = []; ipcMain.removeHandler('prevenir'); ipcMain.handle('prevenir', (_e, o) => { global.avis.push(o); return true; }); global.demandes = 0; global.ouverts = 0; ipcMain.removeHandler('avisAutoriser'); ipcMain.handle('avisAutoriser', () => { global.demandes++; return true; }); ipcMain.removeHandler('avisReglages'); ipcMain.handle('avisReglages', () => { global.ouverts++; }); }, PROJ);
   await w.evaluate(() => { localStorage.setItem('glose:toured', '1'); localStorage.setItem('glose:prefs', JSON.stringify({ updates: false, ia: 'off' })); localStorage.setItem('glose:ia', 'off'); localStorage.setItem('glose:aiInstalled', '99'); localStorage.setItem('glose:lastVersion', APP_VERSION); localStorage.setItem('glose:lastRelease', APP_RELEASE); });
   await w.reload(); await w.waitForTimeout(900); await w.click('#newNative'); await w.waitForSelector('#npGo'); await w.fill('#npName', 'Pret'); await w.click('#npGo'); await w.waitForFunction(() => P && !document.documentElement.classList.contains('starting')); await w.waitForTimeout(1200); await w.evaluate(() => { closeModal(); startTour(TOUR.length); });
   await w.evaluate(simule);
@@ -31,6 +31,11 @@ let ok = 0, ko = 0; const T = (c, m, x) => { if (c) { ok++; console.log('✓ ' +
   T(await w.evaluate(async () => { const f = await lancer(['D', 'E']); finir(f[0]); await bilan(); await trPont.pause(f[1]); const n = await bilan(); await trPont.reprendre(f[1]); finir(f[1]); return [n, await bilan()].join(); }) === '0,1', 'pause sur la dernière : silence ; reprise puis fin : un son'); a = await avis(); T(a.length === 1 && a[0].corps === 'L’entretien est transcrit.', 'sans recompter le premier', a);
   // 4. pendant une écoute
   T(await w.evaluate(async () => { const f = await lancer(['F']); MEDIA.set('essai', { paused: false, pause() { } }); finir(f[0]); const n = await bilan(); MEDIA.delete('essai'); return n; }) === 0 && (await avis()).length === 1, 'pendant une écoute : pas de son, la notification reste');
+  // 4 bis. le premier entretien se nettoie encore quand le second est prêt : on attend les deux
+  T(await w.evaluate(async () => {
+    const vrai = proNettoyer, f = await lancer(['Long', 'Court']); let lent = true, vu = 0; proNettoyer = async () => { vu++; if (lent) { lent = false; await new Promise(r => setTimeout(r, 3500)); } };
+    finir(f[0]); await new Promise(r => setTimeout(r, 300)); finir(f[1]); const tot = await bilan(); await new Promise(r => setTimeout(r, 2500)); const n = await bilan(); proNettoyer = vrai; return [vu, tot, n].join();
+  }) === '2,0,1', 'nettoyage encore en cours : le son attend, et ne joue qu’une fois'); a = await avis(); T(a.length === 1 && a[0].corps === '2 entretiens sont transcrits.', 'une seule notification pour les deux', a);
   // 5. arrêt demandé par l'utilisateur
   T(await w.evaluate(async () => { const [i] = await lancer(['G']); const d = trDocs().find(x => x.tr.id === i); SIM.va(i, { phase: 'transcription', total: 9, fait: 8 }, [{ start: 0, end: 5, text: ' Un début.', words: [] }]); await trSync(d); await trPont.pause(i); await trFinir(d, { manque: null }); return bilan(); }) === 0 && !(await avis()).length, 'arrêter soi-même : ni son, ni notification');
   // 6. réglage
@@ -38,6 +43,12 @@ let ok = 0, ko = 0; const T = (c, m, x) => { if (c) { ok++; console.log('✓ ' +
   await w.click('#stSonEssai'); T(await w.evaluate(() => bilan()) === 1, '« Écouter » le fait entendre'); await w.locator('.switch:has(#stSonPret)').click(); await w.evaluate(() => closeModal());
   T(await w.evaluate(async () => { const f = await lancer(['H']); finir(f[0]); return bilan(); }) === 0 && (await avis()).length === 1, 'réglage coupé : pas de son');
   await w.evaluate(() => showSettings('transcription')); T(!await w.isChecked('#stSonPret'), 'le réglage est retenu');
+  await w.click('#stAvis'); await w.waitForTimeout(200); T(await app.evaluate(() => global.ouverts) === 1, 'le réglage des notifications du système s’ouvre d’ici'); await w.evaluate(() => closeModal());
+  // 6 bis. l'autorisation se demande en lançant une vraie transcription, une seule fois, avec sa raison
+  fs.writeFileSync(PROJ + '/un.wav', Buffer.alloc(100)); fs.writeFileSync(PROJ + '/deux.wav', Buffer.alloc(100));
+  const demandes = () => app.evaluate(() => global.demandes); const d0 = await demandes();
+  for (const n of ['un', 'deux']) { await w.evaluate(n => trDialogue([{ nom: n + '.wav', path: n + '.wav', duree: 9 }]), n); await w.waitForSelector('#trGo:not([disabled])'); await w.click('#trGo'); await w.waitForFunction(n => P.documents.some(d => d.name === n && d.tr?.envoye), n); await w.waitForTimeout(400); if (n === 'un') T(await demandes() === 1 && d0 === 0 && await w.evaluate(() => /Autorisez les notifications/.test(document.body.innerText)), 'première transcription : l’autorisation est demandée, et expliquée', [d0, await demandes()]); }
+  T(await demandes() === 1, 'pas de nouvelle demande à la suivante');
   // 7. le son lui-même : ni saturation, ni clic de fin, moins de deux secondes
   const s = await w.evaluate(() => { const S = pretSon(48000); return { max: S.reduce((m, x) => Math.max(m, Math.abs(x)), 0), fin: Math.abs(S.at(-1)), duree: S.length / 48000, nan: S.some(Number.isNaN) }; }); T(s.max < .21 && s.fin < .001 && s.duree < 2 && !s.nan, 'le son est doux et court', s);
   T(!errs.length, 'aucune erreur dans la page', errs.slice(0, 3));

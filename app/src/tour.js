@@ -12,7 +12,7 @@ function firstStepsHtml() {
     [didS('export'), 'Exporter', 'Espace Exports : citations par code, livre de codes, rapport.', 'export'],
   ];
   const n = steps.filter(s => s[0]).length; if (n === steps.length) return '';
-  return `<div class="steps1"><div class="s1h"><h4>Premiers pas <span class="muted">${n} / ${steps.length}</span></h4><button class="lnk small" id="s1hide">masquer</button></div>
+  return `<div class="steps1"><div class="s1h"><h4>Premiers pas <span class="muted">${n} / ${steps.length}</span></h4><button class="lnk small" id="s1hide">Masquer</button></div>
     ${steps.map(([ok, t, d, act]) => `<div class="s1${ok ? ' ok' : ''}"><span class="s1c">${ok ? '✓' : ''}</span><div><b>${t}</b><p class="small muted">${d}</p>${!ok && act ? `<button class="btn sm" data-act="${act === 'export' ? 'viewexport' : act}">${act === 'import' ? 'Importer…' : 'Ouvrir les exports'}</button>` : ''}</div></div>`).join('')}
     <p class="small muted">Mode d’emploi complet : menu Aide.</p></div>`;
 }

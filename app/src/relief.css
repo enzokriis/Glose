@@ -21,12 +21,15 @@
 :root.hc{--pan:var(--paper);--pan-haut:var(--solid);--choix:var(--fill2);--choix-ink:var(--rub);--h1:0 0 0 1px var(--ctl);--h2:0 0 0 1px var(--line2);--h3:0 0 0 1px var(--ctl)}
 
 /* ───────── la fenêtre ───────── */
-:root #app,:root #start,:root.vibrant #app,:root.vibrant #start,:root.opaque #app,:root.opaque #start{background:var(--paper)}
+:root #app,:root.vibrant #app,:root.opaque #app{background:var(--paper)}
 :root #app{grid-template-rows:54px minmax(0,1fr)}
-:root main{--lcw:300px;--rcw:300px}
+:root :is(main,header){--lcw:300px;--rcw:300px}
 /* la colonne de gauche monte jusqu'en haut : les trois boutons de la fenêtre et le nom « Glose. » s'y posent */
 :root #left,:root.dark #left,:root.opaque #left{margin:-44px 0 10px 10px;width:calc(var(--lcw) - 14px);padding-top:46px;border-radius:18px;background:var(--pan);box-shadow:var(--h2)}
-:root #right{margin:6px 10px 10px 0;width:calc(var(--rcw) - 14px);border-radius:18px;background:var(--pan);box-shadow:var(--h2)}
+:root #right{margin:-44px 10px 10px 0;width:calc(var(--rcw) - 14px);border-radius:18px;background:var(--pan);box-shadow:var(--h2)}
+/* les deux colonnes commencent à la même hauteur : à droite, l'état de l'enregistrement et les outils se posent en haut du panneau ;
+   le contenu défile dessous, sans passer derrière eux */
+:root #right::before{content:"";display:block;position:sticky;top:0;z-index:4;height:44px;background:var(--pan)}
 :root #center{margin:0;border-radius:0;background:none;box-shadow:none}
 :root #left,:root #right{z-index:3} /* leur ombre passe au-dessus de la page */
 
@@ -43,23 +46,27 @@
 :root .pal{width:34px;height:34px}
 :root #nav{height:34px;box-sizing:border-box;padding:3px;margin-left:4px}
 :root #nav button.on{background:var(--choix);box-shadow:none;font-weight:600}
-:root .hright{flex:1 0 auto;gap:8px} /* s'il manque de la place, c'est le nom du projet qui se raccourcit, jamais l'état de l'enregistrement */
+:root .aipill,:root .hright{margin-left:auto} :root .aipill:not([style*=none])+.hright{margin-left:0}
+:root .hright{flex:none;box-sizing:border-box;width:calc(var(--rcw) - 14px);padding:0 8px 0 10px;justify-content:flex-end;gap:2px}
+/* panneau déplié : le G en tête, dans l'axe du contenu (comme « Glose. » à gauche), les commandes au même pas jusqu'au bord droit */
+:root body:not(.noinsp) .hright{gap:0;padding:0 11px 0 9px} :root body:not(.noinsp) .hright #status{margin-right:auto}
+:root body:not(.noinsp) .hright .tgroup{padding:0;gap:0} :root body:not(.noinsp) .hright :is(.tgroup .icon,.pal){width:32px;height:32px;min-width:0;padding:0;display:grid;place-items:center}
+:root body:not(.noinsp) .hright :is(.tgroup,.pal){background:none!important;box-shadow:none} :root body.noinsp .hright{width:auto;padding:0;gap:8px}
 :root header .aipill{height:34px;padding:0 12px;border:0;border-radius:99px;background:var(--pan);box-shadow:var(--h1);font:500 var(--t-meta) var(--sans)}
 
 /* le projet : son nom et son menu */
 :root .projet{display:flex;align-items:center;gap:2px;min-width:0;flex:0 1 auto}
 :root .projet #pname{display:block;box-sizing:border-box;max-width:230px;padding:0 6px;border-radius:var(--r-xs);font:600 var(--t-ui)/26px var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 :root header [data-act=projmenu]{width:26px;height:26px;color:var(--mute)}
-/* l'état de l'enregistrement, à sa place habituelle : un petit G de Glose prend la couleur de l'état (vert, jaune, rouge).
-   Le mot dit toujours l'état : la couleur ne fait que le doubler. */
-:root #status{display:inline-flex;align-items:center;gap:6px;height:26px;max-width:none;padding:0 6px;border:0;border-radius:99px;background:none;font:500 var(--t-meta) var(--sans);color:var(--mute);font-variant-numeric:tabular-nums;flex:none}
+/* l'état de l'enregistrement, à sa place habituelle : un petit G de Glose, vert, jaune ou rouge, sans texte (choix d'Enzo).
+   Les mots restent au survol et pour les lecteurs d'écran ; un échec ouvre en plus une notification qui dit quoi faire. */
+:root #status{display:grid;place-items:center;width:34px;height:34px;min-width:0;max-width:none!important;padding:0!important;border:0;border-radius:99px;background:none;flex:none}
 :root #status::before{content:none!important}
-:root #status .gmarque{flex:none;width:14px;height:14px;color:var(--mute);transition:color var(--d-3) var(--e-out)}
+:root #status .gmarque{width:16px;height:16px;color:var(--mute);transition:color var(--d-3) var(--e-out)}
 :root #status.ok .gmarque{color:var(--ok)} :root #status.pending .gmarque{color:var(--cours)} :root #status.err .gmarque{color:var(--danger)}
-:root #status .st-w{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-:root #status:hover{background:var(--hover);color:var(--ink)}
-:root #status.err{color:var(--danger);background:none;font-weight:600}
-:root #status.err .st-w::after{content:", cliquer ici"}
+:root #status .st-w{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+:root #status:hover{background:var(--hover)}
+:root #status.err{background:var(--rub2)} /* le disque pâle distingue l'échec même pour qui confond le vert et le rouge */
 
 /* ───────── colonnes ───────── */
 :root #left .lhead{padding:12px 10px 8px 16px} :root #left .lhead h3{flex:1;font:600 var(--t-head) var(--serif)}
@@ -90,7 +97,167 @@
 :root .aico svg{width:20px;height:20px}
 
 /* ───────── fenêtre plus étroite ───────── */
-@media (max-width:1360px){ :root main{--lcw:280px;--rcw:280px} :root .hleft{width:238px} :root.native.plat-darwin .hleft{width:168px} :root .projet #pname{max-width:180px} :root #status{max-width:none!important} :root #status .st-t{display:none} :root #nav button{padding:0 11px} }
-@media (max-width:1200px){ :root main{--lcw:248px} :root .hleft{width:206px} :root.native.plat-darwin .hleft{width:136px} :root .navbtns{display:none} :root .projet #pname{max-width:130px} :root #status.err .st-w::after{content:none} :root #nav button{padding:0 9px} :root #left .ltabs>button:not(.icon){padding-inline:6px!important} }
-@media (max-width:1120px){ :root header{gap:6px} :root .hright{gap:6px} :root #nav{margin-left:0} :root #nav button{padding:0 7px} :root header .aipill{padding:0 9px;font-size:0;gap:4px} :root header .aipill b{font-size:var(--t-micro)} }
-@media (max-width:1040px){ :root .projet #pname{max-width:96px} }
+@media (max-width:1360px){ :root :is(main,header){--lcw:280px;--rcw:280px} :root .hleft{width:238px} :root.native.plat-darwin .hleft{width:168px} :root .projet #pname{max-width:180px} :root #nav button{padding:0 11px} }
+@media (max-width:1200px){ :root :is(main,header){--lcw:248px} :root .hleft{width:206px} :root.native.plat-darwin .hleft{width:136px} :root .navbtns{display:none} :root .projet #pname{max-width:130px} :root #nav button{padding:0 9px} :root #left .ltabs>button:not(.icon){padding-inline:6px!important} }
+@media (max-width:1120px){ :root header{gap:6px} :root #nav{margin-left:0} :root #nav button{padding:0 7px} :root header .aipill{padding:0 9px;font-size:0;gap:4px} :root header .aipill b{font-size:var(--t-micro)} }
+@media (max-width:1040px){ :root .projet #pname{display:none} } /* un nom coupé à trois lettres ne dit rien : son menu reste */
+
+/* ---------- fiche d'un code : la définition, puis les passages ; le reste à la demande ---------- */
+:root .fcode{padding-bottom:2px!important}
+:root .fcode .crow{gap:6px}
+:root .fcode .title-in{flex:1;min-width:0}
+:root .cpast{flex:none;width:26px;height:26px;padding:0;border:0;background:none;border-radius:8px;display:grid;place-items:center;cursor:default}
+:root .cpast::before{content:"";width:14px;height:14px;border-radius:50%;background:var(--c)}
+:root .cpast:hover{background:var(--choix)}
+:root .fcoul{padding:6px 0 4px} :root .fcoul[hidden],:root .frange[hidden]{display:none}
+:root .fautre{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12px;color:var(--ink2)} :root .fautre input{width:20px;height:20px;border:0;padding:0;background:none}
+:root .fdef{border:0!important;padding-top:4px!important} :root .fdef>h4:first-child{display:none}
+:root #right .fdef textarea{background:none;box-shadow:none;padding:2px 0;min-height:0;resize:none;overflow:hidden;font:400 15px/1.5 var(--serif);color:var(--ink2);border-radius:4px}
+:root #right .fdef textarea:focus{color:var(--ink)}
+:root #right button.fcrit:not(.txt){height:auto;padding:4px 0;background:none;box-shadow:none;font:500 12px var(--sans);color:var(--mute)} :root #right button.fcrit:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+:root .fpass .inline-opts{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px} :root .fpass .inline-opts label{display:flex;align-items:center;gap:7px;width:auto;margin:0;white-space:nowrap;font-size:12px;color:var(--ink2)} :root .fpass .inline-opts select{width:auto}
+:root .pi em:not(.num){order:3;margin-left:auto}
+:root .parsrc{gap:0}
+:root .rsrc{display:flex;justify-content:space-between;gap:12px;padding:16px 0 7px;font:600 12px/1.4 var(--sans);color:var(--ink)} :root .rsrc b{font-weight:500;color:var(--mute);font-variant-numeric:tabular-nums}
+:root .parsrc .ref{position:relative;display:flex;flex-direction:column;margin:0;padding:11px 0 12px;border:0;border-top:1px solid var(--rule);border-radius:0;background:none;box-shadow:none}
+:root .parsrc .rsrc+.ref{border-top-color:var(--rule-strong)}
+:root .parsrc .ref blockquote{order:1;margin:0;padding:0;border:0;font:400 15px/1.5 var(--serif);color:var(--ink)}
+:root .parsrc .rmeta{order:2;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin:5px 0 0}
+:root .parsrc .rmeta .tag{height:auto;padding:0 0 0 7px;background:none!important;border-left:2.5px solid var(--c);border-radius:0;color:var(--ink2)!important;font:italic 400 13px/1.3 var(--serif)} :root .parsrc .rmeta .tag::before{display:none}
+:root .parsrc .badge.red{padding:0;background:none;box-shadow:none;color:var(--ink2);font:500 12px var(--sans)}
+:root #right .parsrc button.pin:not(.txt){height:auto;margin:0;padding:0;background:none;box-shadow:none;font-size:12px;color:var(--ink2)}
+:root .parsrc .ract{position:absolute;right:0;bottom:8px;display:flex;align-items:center;gap:10px;padding:3px 0 3px 12px;background:var(--pan)} :root .parsrc .ract .ctxb{padding:0;margin:0} :root .parsrc .rcom{order:3}
+:root .parsrc .ract{opacity:0} :root .parsrc .ref:is(:hover,:focus-within) .ract{opacity:1}
+
+/* ---------- code ouvert dans le texte ---------- */
+:root #center.focalise .hl{background-color:color-mix(in srgb,var(--hc) 7%,transparent)!important;box-shadow:inset 0 -1px 0 color-mix(in srgb,var(--hc) 75%,transparent)!important}
+:root #center.focalise .mextra.glose>.chip[data-cr]{color:var(--ink2)}
+:root .renvoi{position:absolute;height:0;border-top:1.5px dotted;pointer-events:none;user-select:none}
+:root .trace .renvoi{animation:renvoi 190ms var(--e-out) backwards} @keyframes renvoi{from{clip-path:inset(-2px 100% -2px 0)}to{clip-path:inset(-2px 0 -2px 0)}}
+:root.nomotion .renvoi{animation:none} @media (prefers-reduced-motion:reduce){:root .renvoi{animation:none}}
+:root .parsrc.exemple .ref{border-top:0;padding:4px 0 10px} :root .parsrc .rcom{margin:6px 0 0;padding:0;background:none;color:var(--ink2);font-size:12px}
+
+/* ---------- fenêtres : une feuille opaque posée au-dessus, un titre, une question à la fois ---------- */
+:root .mbox{border-radius:18px;background:var(--pan-haut);box-shadow:var(--h3)}
+:root .mbox:not(.settings):not(.news) .mbody h4{margin:20px 0 8px;font:600 var(--t-ui)/1.3 var(--sans);letter-spacing:0;text-transform:none;color:var(--ink)}
+:root .inspx{top:52px} /* sous les outils posés en haut du panneau */
+:root .pi.sug:not(.piste){background:var(--acc2)}
+:root .sbanner{background:var(--fill);border:0;box-shadow:none}
+:root .mbar{background:var(--paper);-webkit-backdrop-filter:none;backdrop-filter:none}
+
+/* ---------- importer ---------- */
+:root .izone{display:flex;align-items:center;gap:14px;padding:18px;border:1px dashed var(--line2);border-radius:12px;font:400 var(--t-ui)/1.4 var(--sans)}
+:root .izone>div{flex:1;min-width:0;display:grid;gap:2px} :root .izone b{font-weight:600;color:var(--ink)} :root .izone div span{color:var(--ink2)}
+:root .izi{color:var(--rub);display:inline-flex} :root .izi svg{width:20px;height:20px}
+:root .izone .btn{flex:none}
+:root .trimp{margin:0 0 8px;padding:0;min-height:36px;background:none;border-radius:0;font:400 var(--t-ui) var(--sans)}
+:root .mbox .ilist:not(.bk){margin:0;padding:4px 0;border:0;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);border-radius:0;background:none}
+:root .iact{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px} :root .iact>span{display:flex;gap:14px} :root .iact>span[hidden]{display:none} :root .iact .btn{margin-left:auto}
+:root .iaide{margin-top:18px;font:400 var(--t-ui)/1.5 var(--sans)}
+:root .iaide>summary,:root .trplus>summary{list-style:none;cursor:default;border-radius:6px} :root :is(.iaide,.trplus)>summary::-webkit-details-marker{display:none}
+:root .iaide>summary{width:max-content;color:var(--ink2);font-weight:500} :root .iaide>summary::before{content:"";display:inline-block;width:5px;height:5px;margin:0 9px 2px 2px;border-right:1.5px solid;border-bottom:1.5px solid;transform:rotate(-45deg);transition:transform var(--d-2) var(--e-out)} :root .iaide[open]>summary::before{transform:rotate(45deg)}
+:root .iaide dl{display:grid;grid-template-columns:auto 1fr;gap:8px 18px;margin:12px 0 0;color:var(--ink2)} :root .iaide dt{color:var(--ink);font-weight:500} :root .iaide dd{margin:0}
+
+/* ---------- transcrire : les entretiens, le nombre de personnes, puis le départ ---------- */
+/* transcrire : les entretiens d'abord, chacun sur sa fiche ; puis une question ; le reste a déjà sa réponse */
+:root .trbox{width:min(600px,94vw)} :root .trbox .mhead{border-bottom:0;padding-bottom:0} :root .trbox .mhead h2{font-size:21px!important;letter-spacing:-.012em}
+:root .trintro{margin:0 0 18px;font:400 var(--t-ui)/1.5 var(--sans);color:var(--ink2)}
+:root .trl{display:grid;gap:8px;margin:0 0 10px;border:0;max-height:min(340px,42vh)}
+:root section.trg{padding:13px 16px;border:0!important;border-radius:12px;background:var(--fill)}
+:root .trgh{min-height:24px;gap:10px} :root .trgh b{font:600 17px/1.3 var(--serif)} :root .trgh .muted{font-size:var(--t-meta)} :root .trdu{font:500 var(--t-ui) var(--sans);font-variant-numeric:tabular-nums;color:var(--ink)}
+:root .trpts{display:flex;gap:3px;height:5px;margin:9px 0 7px} :root .trpts i{border-radius:99px;background:color-mix(in srgb,var(--ink) 30%,transparent)}
+:root section.trg.seul{display:flex;align-items:center;gap:10px} :root .seul .trgh{display:contents} :root .seul .trgh b{order:1} :root .seul .trfi{order:2;flex:1;min-width:0;padding:0} :root .seul .ico-son{display:none} :root .seul .trfn{flex:none;max-width:220px} :root .seul .meme .trfn{visibility:hidden;width:0} :root .seul .trfi .icon{margin-right:auto} :root .seul .trga{order:3;margin:0} :root .seul .trdu{order:4} :root .seul .trkd:empty{display:none}
+:root .trfi:hover{background:none} :root .trfi:hover .trfn{color:var(--ink)}
+:root .trf.trq{display:block;margin-top:20px;padding:0} :root .trq>span:first-child{display:block;margin-bottom:8px;font:600 var(--t-ui)/1.4 var(--sans);color:var(--ink)} :root .trq>span em{font-weight:400;color:var(--mute)}
+:root .trq .trseg{display:flex;width:100%;height:38px;box-sizing:border-box;padding:3px;border-radius:99px} :root .trq .trseg button{flex:1;height:32px;border-radius:99px;font:500 var(--t-ui) var(--sans);font-variant-numeric:tabular-nums} :root .trq .trseg button:last-child{flex:2.2}
+:root .trq .trnb{display:block;margin:8px 0 0;font-size:var(--t-meta);line-height:1.45} :root #trVa{min-height:0}
+:root .trq .trseg button.on{background:var(--seg-on,var(--solid))!important} :root .mbox .trq>input:not([type=checkbox]):not([type=radio]){height:38px;padding:0 14px;border-radius:99px;font-size:var(--t-ui)}
+:root .trnb{font-size:var(--t-meta);line-height:1.4;margin-top:0}
+:root .trplus{margin:14px 0 0;border:0} :root .trplus>summary{display:inline-flex;align-items:center;gap:4px;min-height:28px;margin-left:-10px;padding:0 8px 0 10px;border-radius:99px;font:500 var(--t-meta) var(--sans);color:var(--ink2)} :root .trplus>summary:hover{background:var(--hover);color:var(--ink)} :root .trplus>summary b{font-weight:500} :root .trplus>summary svg{width:14px;height:14px;transition:transform var(--d-2) var(--e-out)} :root .trplus[open]>summary svg{transform:rotate(180deg)}
+:root .trfin{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-top:16px;padding-top:0;border:0} :root .trfin b{display:block;font:600 15px/1.35 var(--sans);font-variant-numeric:tabular-nums} :root .trfin b:empty{display:none} :root .trfin p{margin:2px 0 0;max-width:36ch;text-wrap:pretty} :root .trfin>div:first-child{flex:1 1 200px;min-width:0} :root .mbox:not(.settings) .trfin .btnrow.trok{flex:none;width:auto!important;flex-wrap:nowrap;margin:0} :root .trok .btn{height:36px;padding:0 18px;font-size:var(--t-ui)}
+@media (max-width:560px){:root .trfin{display:block} :root .trfin .trok{margin-top:14px}}
+:root #right{padding-bottom:64px;box-sizing:border-box} /* une notification ne cache jamais la dernière commande du panneau */
+@media (max-width:700px){:root .izone{flex-wrap:wrap}}
+
+/* attente : la page encore vide dit l'étape et ce qui reste */
+/* une fiche posée là où le texte viendra : l'étape et le temps restant, la frise de l'enregistrement, puis les commandes */
+:root .trpied.vide{box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;width:min(680px,calc(100% - 80px));margin:36px 24px 40px 40px!important;padding:26px 28px 20px;border-radius:18px;background:var(--pan);box-shadow:var(--h1)}
+:root .trpied.vide>*{grid-column:1/-1}
+:root .trtete{display:flex;align-items:baseline;justify-content:space-between;gap:20px} :root .trtete h2{margin:0;font:600 26px/1.15 var(--serif);letter-spacing:-.015em;color:var(--ink)}
+:root .trreste{font:400 26px/1.15 var(--serif);letter-spacing:-.015em;font-variant-numeric:lining-nums tabular-nums;white-space:nowrap;color:var(--mute)}
+:root .vide .trt{order:1;margin:6px 0 0;max-width:62ch;color:var(--ink2)} :root .vide .trbar{order:2;margin:26px 0 0} :root .vide .trbornes{order:3}
+:root .trbornes{display:flex;justify-content:space-between;margin-top:7px;font:400 var(--t-micro) var(--sans);font-variant-numeric:tabular-nums;color:var(--mute)}
+:root .vide .tretapes{order:4;grid-column:1;margin:18px 0 0} :root .vide .trbt{order:5;grid-column:2;margin:18px -4px 0 0;justify-content:flex-end} :root .vide:not(:has(.tretapes)) .trbt{grid-column:1/-1;justify-content:flex-start;margin-left:0}
+:root .tretapes{display:flex;gap:20px;list-style:none;padding:0;font:400 var(--t-meta) var(--sans);color:var(--mute)} :root .tretapes li{display:flex;align-items:center;gap:7px} :root .tretapes li::before{content:"";width:7px;height:7px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--line2)} :root .tretapes li.fait::before{background:var(--mute);box-shadow:none} :root .tretapes [aria-current]{color:var(--ink);font-weight:600} :root .tretapes [aria-current]::before{background:var(--warn);box-shadow:none}
+@media (max-width:1200px){:root .trpied.vide{padding:22px 22px 16px;width:calc(100% - 48px);margin-left:24px!important} :root .trtete h2,:root .trreste{font-size:21px} :root .vide .trbt{grid-column:1/-1;justify-content:flex-start;margin:14px 0 0 -4px}}
+/* la frise est un pochoir : la même barre dessous, donc la même progression et le même mouvement */
+:root .trbar.frise{height:32px;border-radius:0;background:color-mix(in srgb,var(--ink) 17%,transparent);-webkit-mask:repeating-linear-gradient(90deg,#000 0 2px,transparent 2px 7px);mask:repeating-linear-gradient(90deg,#000 0 2px,transparent 2px 7px)} :root .trbar.frise i{border-radius:0} :root .trpied:not(.repos,.ko) .trbar.frise i{background:var(--ink)}
+:root .trbar.frise.voix{height:calc(var(--lignes)*16px);-webkit-mask:var(--frise) 0 0/100% 100% no-repeat;mask:var(--frise) 0 0/100% 100% no-repeat}
+:root .trpied:not(.vide) .trbar.frise:not(.voix){height:4px;border-radius:99px;-webkit-mask:none;mask:none} :root .trpied:not(.vide,.repos,.ko) .trbar.frise:not(.voix) i{background:var(--warn)} :root .trpied:not(.vide) .trbar.frise.voix{height:calc(var(--lignes)*9px);margin-bottom:14px}
+
+/* dépôt : la page s'efface derrière un voile, une feuille en relief dit quoi faire */
+:root #depot{background:rgba(36,32,28,.28);-webkit-backdrop-filter:none;backdrop-filter:none} :root.dark #depot{background:rgba(0,0,0,.5)}
+:root #depot::before{border-color:var(--rub)}
+:root #depot div{padding:26px 36px;border-radius:18px;background:var(--pan-haut);box-shadow:var(--h3)}
+
+/* ---------- finitions communes ---------- */
+:root #right{overflow-x:hidden}
+:root .dstrow{flex-wrap:nowrap;gap:4px} :root .dstrow button{white-space:nowrap;flex:0 1 auto}
+:root .sgroup:has(.stscope.pc)+.sgroup .stscope.pc,:root .sgroup:has(.stscope:not(.pc))+.sgroup .stscope:not(.pc){display:none} /* dit une fois pour les groupes qui se suivent */
+/* contraste augmenté : la page est blanche elle aussi, et les outils posés sur le panneau n'ont pas chacun leur cercle */
+:root.hc #app{background:var(--solid)} :root.hc #center{box-shadow:none}
+:root.hc body:not(.noinsp) .hright :is(.tgroup,.pal){box-shadow:none!important}
+@media (max-width:1120px) and (min-width:1041px){:root .projet #pname{max-width:84px} :root header{gap:4px} :root #nav button{padding:0 6px} :root header .aipill{padding:0 8px;font-size:var(--t-meta)}}
+:root #center .trtete h2{font-family:var(--serif)!important}
+:root #start .srow{padding:0} :root #start .srow .btn.big{max-width:100%;overflow:hidden;text-overflow:ellipsis} /* les commandes s'alignent sur le texte, un nom long ne sort pas de la carte */
+:root .docscroll>.hint{margin:22px 160px 40px 56px;max-width:var(--trw,760px);padding:0;text-align:left;font:400 var(--t-ui)/1.5 var(--sans);text-wrap:pretty} @media (max-width:1150px){:root .docscroll>.hint{margin-left:46px;margin-right:40px}}
+:root.dark .mbox{--seg-on:#5a554f} /* plus haut, donc plus clair */
+
+/* ---------- Analyses : une figure d'abord, les outils ensuite ---------- */
+:root .afig{all:unset;box-sizing:border-box;display:grid;grid-template-columns:220px minmax(0,1fr);gap:28px;width:100%;margin:4px 0 26px;padding:20px 0 24px;border-top:1px solid var(--rule-strong)}
+:root .afig:focus-visible{outline:2px solid var(--acc);outline-offset:4px;border-radius:6px}
+:root .afl{display:flex;flex-direction:column;gap:8px} :root .afl b{font:600 21px/1.2 var(--serif);letter-spacing:-.01em;color:var(--ink)} :root .afl span{font:400 var(--t-ui)/1.5 var(--sans);color:var(--ink2);text-wrap:pretty}
+:root .afig:hover .afl b{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
+:root .afm{display:flex;flex-direction:column;gap:3px} :root .afr{display:grid;grid-template-columns:200px repeat(var(--n),minmax(0,1fr)) 30px;gap:3px;align-items:center}
+:root .afr em{font:500 var(--t-ui)/22px var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)} :root .afr em i{display:inline-block;width:9px;height:9px;margin-right:9px;border-radius:50%;background:var(--c)}
+:root .afr u{height:22px;border-radius:3px;background:var(--fill)} :root .afr u[style]{background:color-mix(in srgb,var(--c) var(--v),var(--paper))} :root.hc .afr u{box-shadow:inset 0 0 0 1px var(--line2)}
+:root .afr s{text-decoration:none;text-align:right;font:600 var(--t-meta) var(--sans);font-variant-numeric:tabular-nums;color:var(--ink2)}
+:root .afr.afh u,:root.hc .afr.afh u{height:auto;min-width:0;background:none;box-shadow:none;text-decoration:none;font:400 var(--t-meta)/1.3 var(--sans);color:var(--ink2);padding-bottom:4px} :root .afh u span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:root .afh{align-items:end} :root .droit .afh u span{writing-mode:vertical-rl;transform:rotate(180deg);max-height:120px;margin:0 auto}
+@media (max-width:1040px){:root .afig{grid-template-columns:1fr;gap:16px}}
+:root #center .method2 .card h2{font-family:var(--serif)!important} :root #center .method2 .card h2 .lnk{font:600 17px/1.3 var(--serif)!important}
+:root .stpane>h2{font-size:21px!important} :root .mhead h2{font-size:17px!important}
+
+/* ---------- accueil : la phrase de présentation est elle-même glosée ---------- */
+
+/* ---------- mêmes objets, même allure sur tous les écrans ---------- */
+:root .lpill.lcode{border:0!important;box-shadow:none;padding-left:9px} :root .lpill.lcode::before{content:"";display:inline-block;flex:none;width:8px;height:8px;margin-right:6px;border-radius:50%;background:var(--c)} :root.hc .lpill.lcode{box-shadow:inset 0 0 0 1px var(--line2)}
+:root #anabody .chips:has(+.fw){margin-bottom:16px} :root .frame tbody th.rh{text-align:left}
+:root .memocard,:root.dark .memocard{border:0;border-radius:14px;padding:16px 18px;background:var(--pan);box-shadow:var(--h1)} :root .memocard:hover{box-shadow:var(--h2)} :root #center .memocard h3{font:600 15px/1.3 var(--serif)!important}
+:root :is(.tabs2,.toolsw) button.on,:root.dark :is(.tabs2,.toolsw) button.on{color:var(--ink)!important} /* le choix se lit au relief, comme dans la barre ; le rouge reste à l'icône */
+:root #palette .pbox,:root.opaque #palette .pbox{background:var(--pan-haut);box-shadow:var(--h3);-webkit-backdrop-filter:none;backdrop-filter:none}
+:root .scope.compact .lnk{padding:0 8px 0 11px}
+/* pied des fenêtres, comme sur le Mac : les commandes annexes à gauche ; à droite, Annuler puis l'action principale */
+:root .mbox:not(.settings) .btnrow:has(>.btn.primary){display:flex;align-items:center;width:100%}
+:root .mbox:not(.settings) .btnrow:has(>.btn.primary)>.btn.primary{order:9} :root .mbox .btnrow:has(>.btn.primary)>[data-mclose]{order:8;margin-left:auto}
+:root .mbox:not(.settings) .btnrow:has(>.btn.primary):not(:has(>[data-mclose]))>.btn.primary{margin-left:auto}
+:root .dbox{border-radius:18px;background:var(--pan-haut);box-shadow:var(--h3)}
+:root #dlg{background:rgba(36,32,28,.28)} :root.dark #dlg{background:rgba(0,0,0,.4)}
+:root.dark .spkc.c0{color:#9db9e8} :root.dark .spkc.c1{color:#f0a08a} :root.dark .spkc.c2{color:#93c9a3} :root.dark .spkc.c3{color:#d3a5d6} :root.dark .spkc.c4{color:#e3c07a} :root.dark .spkc.c5{color:#8fcad0}
+:root .asgrid select{padding:0 22px 0 9px!important;background-position:right 7px center!important}
+
+/* ---------- accord des tailles ----------
+   Source Serif 4 a l'œil plus petit qu'Inter : 15 px en Source Serif se lit comme 13 px en Inter, 13 px comme 11,5 px.
+   Volet : titre 17, section 13 gras, contenu 13 (Inter) ou 15 (texte cité), repères et liens 12. Marge du texte : 13. */
+:root #right .isec h4{font-size:var(--t-ui);color:var(--ink)} :root #right .isec h4 .muted{font-size:var(--t-meta);color:var(--mute)}
+:root #right .isec h4>button.lnk:not(.txt),:root #right :is(.mpill,.lpill,.ctxb,.seg button){font-size:var(--t-meta)}
+:root #right .isec :is(select,input:not([type=checkbox]):not([type=radio]):not([type=color]),textarea:not(.fdef textarea)){font-size:var(--t-ui);font-weight:400}
+:root #right .spk-n{font-size:var(--t-head)}
+:root .ptext .ts{font-size:calc(var(--rs) * .788)} :root .docview .pn{font-size:13px}
+:root .mextra.glose>.chip[data-ref],:root .mextra.glose>.iasug.lab{font-size:13px}
+:root .pop-prev{font-size:15px!important} :root .btn.big{font-size:var(--t-ui)}
+:root #right .dstrow button,:root #right .isec :is(.dstrow,.barrow) button{font-size:var(--t-meta)}
+/* les titres du volet partent du même axe que leur contenu */
+:root #right .title-in{margin-left:0} :root #right .cpast{margin-left:-6px}
+:root #right .cbar{font-size:var(--t-ui)}
+@media (max-width:1360px){:root #right .dstrow{gap:4px} :root #right .dstrow button{padding-left:8px;padding-right:8px}}

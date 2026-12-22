@@ -48,10 +48,10 @@ async function energie(w) {
   return E;
 }
 /* une trame parle si elle dépasse le bruit de fond de l'enregistrement. Le seuil suit le son : dictaphone posé loin, pièce bruyante… */
-function parole(E) {
+function parole(E, part = .3) {
   if (!E.length) return new Uint8Array(0);
   const t = Float32Array.from(E).sort(), q = p => t[Math.min(t.length - 1, Math.floor(p * t.length))];
-  const fond = q(.1), voix = q(.9), seuil = Math.max(-62, Math.min(fond + Math.max(6, (voix - fond) * .3), voix - 6));
+  const fond = q(.1), voix = q(.9), seuil = Math.max(-62, Math.min(fond + Math.max(6, (voix - fond) * part), voix - 6));
   const V = new Uint8Array(E.length); for (let i = 0; i < E.length; i++) V[i] = E[i] > seuil ? 1 : 0;
   return V;
 }
@@ -60,19 +60,20 @@ const secondesParlees = (V, a, b) => { let n = 0; for (let i = Math.floor(a * 50
 /* blocs [{ a, b }] en secondes, de a à b : coupés de préférence sur un changement de voix, puis dans le plus long silence.
    Les blocs où personne ne parle sont écartés : Whisper y invente des phrases (« Sous-titrage… »). */
 function decouper(V, { a = 0, b = V.length / 50, tours = [], max = BLOC_MAX, min = BLOC_MIN } = {}) {
+  const M = Math.round(max * 50), m0 = Math.round(min * 50);      // en trames entières : une durée fractionnaire ferait lire entre deux trames, donc couper en pleine parole
   const T = Math.min(V.length, Math.round(b * 50)); let i = Math.max(0, Math.round(a * 50)); const out = [];
   const chg = new Set(); for (let k = 1; k < tours.length; k++) if (tours[k].voix !== tours[k - 1].voix) chg.add(Math.round((tours[k - 1].end + tours[k].start) * 25));
   while (i < T) {
     while (i < T && !V[i]) i++;                                 // le silence de tête n'est pas transcrit
     if (i >= T) break;
-    const deb = Math.max(0, i - 10), lim = deb + max * 50; let fin = T;
+    const deb = Math.max(0, i - 10), lim = deb + M; let fin = T;
     if (lim < T) {
       let best = -1; fin = lim;
-      for (let k = deb + min * 50; k < lim;) {
+      for (let k = deb + m0; k < lim;) {
         if (V[k]) { k++; continue; }
         let z = k; while (z < T && !V[z]) z++;
         const m = Math.min(lim, (k + Math.min(z, k + 100)) >> 1), sil = Math.min(100, z - k);
-        let s = sil + (m - deb) / (max * 50) * 25;               // un long silence, et plutôt loin : moins de blocs à calculer
+        let s = sil + (m - deb) / M * 25;               // un long silence, et plutôt loin : moins de blocs à calculer
         for (let c = k - 15; c <= z + 15; c++) if (chg.has(c)) { s += 60; break; }
         if (sil >= 6 && s > best) { best = s; fin = m; }
         k = z;

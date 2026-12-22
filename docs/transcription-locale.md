@@ -32,6 +32,14 @@ Codes d'erreur : `modele-absent`, `son-introuvable`, `son-illisible`, `son-vide`
 `etat().conseil` = `{ modele, raison, puce, memoire, place }` (Go), d'après la puce, la mémoire et la place libre (`conseil.js`). `raison` est une phrase à afficher telle quelle. L'utilisateur garde le choix.
 Modèle précis sur les Mac à puce Apple dès 8 Go de mémoire (mesuré sur un MacBook Air M2 de 8 Go), sauf le M1 de 8 Go, pas encore mesuré ; rapide ailleurs.
 
+## Ce qui se corrige sans téléchargement complet
+
+Le moteur rend, avec les segments, les mots bruts de chaque bloc (`blocs`) et les tours de voix (`tours`). L'interface refait l'assemblage avec `attribuer.js` et `assemblage.js`, inclus par `app/build.mjs` : attribution des mots, coupes et paragraphes se corrigent donc par un correctif d'interface, comme la mise au propre. Le conseil du modèle (`conseil.js`) suit la même règle : l'enveloppe décrit l'ordinateur (`etat().machine`), l'interface conseille.
+
+Les seuils de la séparation des voix, de la découpe du son, du contrôle des blocs ratés et cinq réglages de Whisper sont dans `reglages.js`, avec leurs bornes. Un correctif d'interface les change dans `TR_REGLAGES` (`app/src/transcrire.js`), envoyés avec chaque tâche. L'enveloppe n'accepte que des nombres sous un nom connu et entre les bornes ; sinon, la valeur par défaut sert. Les écarts sont figés au lancement et gardés dans `d.transcript.reglages`.
+
+Demandent un téléchargement complet : le moteur Whisper, ONNX Runtime, la méthode de séparation des voix (`voix.js`) et les modèles, dont l'empreinte reste figée.
+
 ## Fichiers à télécharger
 
 La version GitHub `transcription-1` porte le moteur, les modèles et `manifeste.json`. L'empreinte de ce manifeste est inscrite dans `modeles.js` (`FICHE`) : une version publiée ne se modifie pas, on publie `transcription-2`.

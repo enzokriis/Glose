@@ -5,7 +5,7 @@
 'use strict';
 const { app, utilityProcess, powerSaveBlocker, powerMonitor } = require('electron');
 const fs = require('fs'), fsp = fs.promises, path = require('path'), os = require('os');
-const MODELES = require('./modeles.js'), SON = require('./son.js'), TEXTE = require('./texte.js'), WHISPER = require('./whisper.js');
+const MODELES = require('./modeles.js'), SON = require('./son.js'), TEXTE = require('./texte.js'), WHISPER = require('./whisper.js'), REGLAGES = require('./reglages.js');
 const { convertir } = require('./convertir.js');
 const { erreur } = MODELES;
 
@@ -27,6 +27,7 @@ async function charger() {
     const t = ID_OK(e) && await lireJson(path.join(REP(), e, 'tache.json'));
     if (!t || t.id !== e) { if (ID_OK(e)) await fsp.rm(rep(e), { recursive: true, force: true }).catch(() => { }); continue; }
     if (['preparation', 'voix', 'transcription'].includes(t.phase)) { t.phase = 'attente'; t.reste = null; }      // reprise après une fermeture ou une panne
+    t.reglages = REGLAGES.ecarts(t.reglages);                    // le fichier a pu être modifié : même contrôle qu'à la réception
     M.set(e, t);
   }
   suivante = Math.max(0, ...[...M.values()].map(t => t.rang || 0)) + 1;
@@ -42,7 +43,7 @@ async function ajouter(o) {
   const v = o.voix === 'auto' || (Number.isInteger(o.voix) && o.voix >= 2 && o.voix <= 8) ? o.voix : null;
   const pl = o.plage && Number.isFinite(o.plage.debut) && o.plage.fin > o.plage.debut ? { debut: Math.max(0, o.plage.debut), fin: o.plage.fin } : null;
   const t = { id: o.id, nom: String(o.nom || '').slice(0, 200), parties, langue: /^([a-z]{2,3}|auto)$/.test(o.langue || '') ? o.langue : 'fr', modele: ['large', 'turbo'].includes(o.modele) ? o.modele : null, voix: o.seulement === 'voix' ? v || 'auto' : v,
-    seulement: o.seulement === 'voix' ? 'voix' : null, vocabulaire: String(o.vocabulaire || '').replace(/\s+/g, ' ').trim().slice(0, 600), plage: pl, phase: 'attente', fait: 0, total: 0, rang: suivante++, cree: Date.now() };
+    seulement: o.seulement === 'voix' ? 'voix' : null, vocabulaire: String(o.vocabulaire || '').replace(/\s+/g, ' ').trim().slice(0, 600), reglages: REGLAGES.ecarts(o.reglages), plage: pl, phase: 'attente', fait: 0, total: 0, rang: suivante++, cree: Date.now() };
   await fsp.mkdir(rep(t.id), { recursive: true }); await garder(t); T.set(t.id, t); emettre(t);
   if (pl && marche && !marche.t.plage) marche.ctl.abort('attente');                    // un passage à refaire n'attend pas la fin d'un entretien
   tourner(); return vue(t);
@@ -62,7 +63,8 @@ async function resultat(id) {
   const t = (await charger()).get(id); if (!t) return null;
   const e = await lireJson(path.join(rep(id), 'travail.json')) || {}, fini = t.phase === 'fini', parties = e.parties?.map(p => ({ chemin: p.chemin, debut: p.debut, duree: p.duree })) || null;
   if (t.seulement === 'voix') return { complet: fini, duree: e.duree || 0, parties, tours: fini ? toursAbs(e) : [] };
-  return { complet: fini, language: t.langue, modele: t.modele, duree: e.duree || 0, parties, segments: await assembler(t, e), ...(e.tours ? { tours: toursAbs(e) } : {}) };
+  const blocs = await blocsDe(t, e), tours = toursAbs(e);      // blocs et tours : l'interface refait l'assemblage avec sa propre règle, qu'un correctif peut améliorer
+  return { complet: fini, language: t.langue, modele: t.modele, reglages: t.reglages, duree: e.duree || 0, parties, blocs, segments: TEXTE.assembler(blocs, tours, attribuer), ...(e.tours ? { tours } : {}) };
 }
 
 /* le son des parties est mis bout à bout (temps « du son ») ; le minutage de l'entretien peut, lui, avoir des trous entre les parties */
@@ -108,19 +110,20 @@ function separer(t, e, signal) {
       if (m.t === 'fini') clore(ok, m.tours); if (m.t === 'erreur') clore(non, new Error(m.message));
     });
     p.on('exit', () => clore(non, new Error('voix arrêtées')));
-    p.postMessage({ t: 'tours', o: { son: path.join(rep(t.id), 'son.wav'), nombre: t.voix === 'auto' ? null : t.voix, modeles: path.join(MODELES.dir(), 'voix'), ortDir: path.join(MODELES.dir(), 'voix'), fils: filsLibres(true) } });
+    p.postMessage({ t: 'tours', o: { son: path.join(rep(t.id), 'son.wav'), nombre: t.voix === 'auto' ? null : t.voix, modeles: path.join(MODELES.dir(), 'voix'), ortDir: path.join(MODELES.dir(), 'voix'), fils: filsLibres(true), reglages: t.reglages } });
   });
 }
 /* blocs à transcrire, coupés partie par partie */
 async function planifier(t, e) {
   if (e.blocs) return;
+  const Z = REGLAGES.valider(t.reglages);
   const w = await SON.ouvrirWav(path.join(rep(t.id), 'son.wav')), B = [];
   try {
-    const V = SON.parole(await SON.energie(w));
+    const V = SON.parole(await SON.energie(w), Z.parole);
     for (const p of e.parties) {
       let a = p.pos, b = p.pos + p.duree;
       if (t.plage) { a = Math.max(a, p.pos + t.plage.debut - p.debut); b = Math.min(b, p.pos + t.plage.fin - p.debut); }
-      if (b > a) for (const x of SON.decouper(V, { a, b, tours: e.tours || [] })) B.push({ ...x, n: B.length, parle: SON.secondesParlees(V, x.a, x.b) });
+      if (b > a) for (const x of SON.decouper(V, { a, b, tours: e.tours || [], max: Z.blocMax, min: Z.blocMin })) B.push({ ...x, n: B.length, parle: SON.secondesParlees(V, x.a, x.b) });
     }
   } finally { await w.f.close(); }
   if (!B.length) throw erreur('son-vide', 'Aucune parole n’a été entendue dans cet enregistrement.');
@@ -130,7 +133,7 @@ const nomBloc = n => String(n).replace('.', '_').padStart(5, '0') + '.wav';
 async function transcrire(t, e, signal) {
   const E = await MODELES.lire(); if (!E.modele || (t.modele && !E.modeles[t.modele].installe && !Object.values(E.modeles).some(m => m.installe))) throw erreur('modele-absent', 'Installez d’abord un modèle de transcription.');
   if (!t.modele || !E.modeles[t.modele].installe) t.modele = E.modele;
-  await planifier(t, e);
+  await planifier(t, e); const Z = REGLAGES.valider(t.reglages);
   const D = rep(t.id), R = path.join(D, 'blocs'), W = path.join(D, 'mots'); await fsp.rm(R, { recursive: true, force: true }); await fsp.mkdir(R, { recursive: true }); await fsp.mkdir(W, { recursive: true });
   const faits = new Set((await fsp.readdir(W)).filter(f => f.endsWith('.json')).map(f => +f.slice(0, -5))), total = e.blocs.reduce((s, b) => s + b.b - b.a, 0);
   let fait = e.blocs.filter(b => faits.has(b.n)).reduce((s, b) => s + b.b - b.a, 0);
@@ -138,7 +141,7 @@ async function transcrire(t, e, signal) {
   await changer(t, { phase: 'transcription', fait, total, reste: null, demarre: t.demarre || Date.now() });
   const w = await SON.ouvrirWav(path.join(D, 'son.wav')); let gpu = !e.sansGpu, pannes = 0;
   const M = path.join(MODELES.dir(), 'moteur', 'whisper-cli' + (process.platform === 'win32' ? '.exe' : '')), modele = path.join(MODELES.dir(), t.modele, 'modele.bin'), dtw = t.modele === 'large' ? 'large.v3' : 'large.v3.turbo';
-  const base = { moteur: M, modele, dtw, rep: R, langue: t.langue, vocabulaire: t.vocabulaire, signal };
+  const base = { moteur: M, modele, dtw, rep: R, langue: t.langue, vocabulaire: t.vocabulaire, reglages: Z, signal };
   /* passe une liste de morceaux [{ a, b, cle }] dans Whisper ; surMots(morceau, mots) */
   const passer = async (L, surMots) => {
     let reste = [...L];
@@ -165,12 +168,12 @@ async function transcrire(t, e, signal) {
     const A = e.blocs.filter(b => !faits.has(b.n)); let V = null;
     for (let i = 0; i < A.length; i += LOT) {
       const rates = [];
-      await passer(A.slice(i, i + LOT).map(b => ({ a: b.a, b: b.b, cle: b.n, bloc: b })), async (x, mots) => { const d = TEXTE.defaut(mots, x.bloc.parle); if (d) rates.push({ b: x.bloc, mots, cause: d.cause }); else await poser(x.bloc, { mots }); });
+      await passer(A.slice(i, i + LOT).map(b => ({ a: b.a, b: b.b, cle: b.n, bloc: b })), async (x, mots) => { const d = TEXTE.defaut(mots, x.bloc.parle, Z); if (d) rates.push({ b: x.bloc, mots, cause: d.cause }); else await poser(x.bloc, { mots }); });
       // blocs ratés : refaits en morceaux plus courts ; ce qui boucle encore devient un passage perdu, signalé comme tel
       if (rates.length) {
-        V ||= SON.parole(await SON.energie(w)); const L = [];
-        for (const r of rates) { r.m = SON.decouper(V, { a: r.b.a, b: r.b.b, max: 12, min: 3 }).map((x, k) => ({ ...x, cle: r.b.n + '.' + k, parle: SON.secondesParlees(V, x.a, x.b) })); L.push(...r.m); }
-        await passer(L, async (x, mots) => { x.mots = mots; x.d = TEXTE.defaut(mots, x.parle)?.cause; });
+        V ||= SON.parole(await SON.energie(w), Z.parole); const L = [];
+        for (const r of rates) { r.m = SON.decouper(V, { a: r.b.a, b: r.b.b, max: Z.petitMax, min: Z.petitMin }).map((x, k) => ({ ...x, cle: r.b.n + '.' + k, parle: SON.secondesParlees(V, x.a, x.b) })); L.push(...r.m); }
+        await passer(L, async (x, mots) => { x.mots = mots; x.d = TEXTE.defaut(mots, x.parle, Z)?.cause; });
         for (const r of rates) {
           const neufs = r.m.flatMap(x => ['boucle', 'vide'].includes(x.d) ? [] : x.mots || []), perdus = r.m.filter(x => ['boucle', 'vide'].includes(x.d)).map(x => [x.a, x.b]);
           const mieux = ['boucle', 'vide'].includes(r.cause) || neufs.length > r.mots.length * 1.15 || (r.cause === 'incertain' && conf(neufs) > conf(r.mots));
@@ -182,14 +185,12 @@ async function transcrire(t, e, signal) {
 }
 const conf = M => M.length ? M.reduce((s, m) => s + Math.log(Math.max(1e-4, m.probability)), 0) / M.length : -9;
 const surEntretien = (e, mots) => mots.map(m => ({ ...m, start: abs(e, m.start), end: abs(e, m.start) + m.end - m.start }));
-const voixDe = (e, M) => e.tours?.length && M.length ? require('./voix.js').attribuer(M, toursAbs(e)) : null;
-const enSegments = (e, M, V, perdus = []) => [...TEXTE.segments(M, V), ...perdus.filter(([a, b]) => b - a >= 2).map(([a, b]) => TEXTE.perte(abs(e, a), abs(e, a) + b - a))].sort((x, y) => x.start - y.start);
+const { attribuer } = require('./attribuer.js'), blocAbs = (e, { mots, perdus }) => ({ mots: surEntretien(e, mots), perdus: (perdus || []).map(([a, b]) => [abs(e, a), abs(e, a) + b - a]) });
 /* au fil de l'eau : le bloc seul. Le résultat, lui, attribue les voix sur tout l'entretien, d'un bloc à l'autre */
-const segmentsDe = (e, { mots, perdus }) => { const M = surEntretien(e, mots); return enSegments(e, M, voixDe(e, M), perdus); };
-async function assembler(t, e) {
-  const B = []; for (const b of e.blocs || []) { const x = await lireJson(path.join(rep(t.id), 'mots', b.n + '.json')); if (x) B.push({ M: surEntretien(e, x.mots), perdus: x.perdus }); }
-  const V = voixDe(e, B.flatMap(b => b.M)); let k = 0;
-  return B.flatMap(b => enSegments(e, b.M, V && V.slice(k, k += b.M.length), b.perdus));
+const segmentsDe = (e, x) => TEXTE.assembler([blocAbs(e, x)], toursAbs(e), attribuer);
+async function blocsDe(t, e) {
+  const B = []; for (const b of e.blocs || []) { const x = await lireJson(path.join(rep(t.id), 'mots', b.n + '.json')); if (x) B.push(blocAbs(e, x)); }
+  return B;
 }
 
 /* ---------- la boucle ---------- */

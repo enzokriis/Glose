@@ -12,7 +12,7 @@ module.exports = () => {
     ajouter: async o => { if (S.taches[o.id]) throw new Error('déjà là'); const t = S.taches[o.id] = { ...o, phase: 'attente', fait: 0, total: 0, reste: null, segs: [] }; S.appels.push(JSON.stringify(o)); garder(); return pub(t); },
     pause: async id => { const t = S.taches[id]; t.phase = 'pause'; dire(t); }, reprendre: async id => { const t = S.taches[id]; t.phase = 'attente'; t.code = t.message = ''; dire(t); },
     annuler: async id => { S.appels.push('annuler ' + id); delete S.taches[id]; garder(); }, oublier: async id => { S.appels.push('oublier ' + id); delete S.taches[id]; garder(); },
-    resultat: async id => { const t = S.taches[id]; return { complet: t.phase === 'fini', language: t.langue, modele: t.modele, duree: t.total, segments: t.segs }; },
+    resultat: async id => { const t = S.taches[id]; return { complet: t.phase === 'fini', language: t.langue, modele: t.modele, duree: t.total, segments: t.segs, ...(t.tours ? { tours: t.tours } : {}) }; },
   };
   window.SIM = {
     S, telecharge: f => { dl.recu = dl.total * f; if (f >= 1) { S.installe.push(dl.m); dl = null; garder(); } cbE(etat()); }, coupe: msg => { dl = null; S.erreur = msg; cbE(etat()); },

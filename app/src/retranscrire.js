@@ -25,7 +25,7 @@ document.addEventListener('click', async e => {
   const m = trInstalle(TR.etat.modele) ? TR.etat.modele : ['large', 'turbo'].find(trInstalle);
   if (!m) { if (await askConfirm('Télécharger le modèle de transcription ?', 'Il se télécharge une fois, puis tout se fait sur ' + THIS_PC + '. Relancez ensuite ce passage.', { ok: 'Télécharger' })) { trModele('large'); showSettings('transcription'); } return; }
   const id = trPrefixe() + 'p-' + uid(), L = multi(d) ? d.parties : [{ media: d.media, debut: 0 }]; x.tr = id; TR.taches.set(id, { id, phase: 'attente', plage }); touch(); relMonter();
-  try { await trPont.ajouter({ id, nom: d.name, parties: L.map(p => ({ chemin: trChemin(p.media), debut: p.debut })), modele: m, langue: d.transcript?.langue || 'fr', voix: null, ...(nomVocab() ? { vocabulaire: nomVocab() } : {}), plage }); }
+  try { await trPont.ajouter({ id, nom: d.name, parties: L.map(p => ({ chemin: trChemin(p.media), debut: p.debut })), modele: m, langue: d.transcript?.langue || 'fr', voix: null, reglages: TR_REGLAGES, ...(nomVocab() ? { vocabulaire: nomVocab() } : {}), plage }); }
   catch (err) { delete x.tr; TR.taches.delete(id); touch(); relMonter(); toast('Passage non retranscrit : ' + trMsg(err), 'err'); }
 });
 function retRecu(t) {
@@ -39,7 +39,7 @@ async function retFinir(d, x, id) {
   if (TR.fin.has(id)) return; TR.fin.add(id); const projet = P;
   try {
     const res = await trPont.resultat(id); if (P !== projet || !d.douteux?.includes(x)) return;
-    const segs = (res?.segments || []).filter(s => !s.perte && String(s.text || '').trim()).map(({ speaker, ...s }) => s), plage = retPlage(d, x), cur = REL.cur === relCle(x);
+    const segs = trSegments(res).filter(s => !s.perte && String(s.text || '').trim()).map(({ speaker, ...s }) => s), plage = retPlage(d, x), cur = REL.cur === relCle(x);
     if (!segs.length) { delete x.tr; x.note = 'Aucune parole reconnue ici'; touch(); if (cur) relMonter(); toast(`« ${d.name} » : aucune parole reconnue dans ce passage`); }
     else {
       const p = paras(d)[paraIndexAt(d, x.s)], tete = d.text.slice(p.start, x.s), lab = speakerLabelOf(tete), seul = x.e === p.end && !tete.slice(lab && d.speakers?.[lab.label] ? lab.len : 0).replace(TS_RE, '').trim();
