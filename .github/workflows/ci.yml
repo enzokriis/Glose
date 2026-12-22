@@ -22,7 +22,7 @@ jobs:
         working-directory: app
       - run: npm run build
         working-directory: app
-      - run: node --check claude-extension/server/index.js && node --check desktop/main.js && node --check desktop/preload.js && node --check desktop/signature.js
+      - run: node --check claude-extension/server/index.js && node --check desktop/main.js && node --check desktop/preload.js && node --check desktop/signature.js && node --check desktop/transcription/voix.js && node --check desktop/transcription/attribuer.js
   interface:
     # filet de la refonte des couches v31–v38 : les écrans du projet d'exemple doivent rester identiques à ceux de
     # la branche visée. Une PR qui change l'interface exprès le fait échouer : les écarts sont joints en artefact.
@@ -132,6 +132,12 @@ jobs:
         timeout-minutes: 6
         run: node e2e47.js
         env: { GLOSE_APP: '${{ github.workspace }}/desktop', GLOSE_CORPUS: '${{ github.workspace }}/app/testcorpus', GLOSE_EXT: '${{ github.workspace }}/claude-extension/server/index.js' }
+      - name: "Tests de bout en bout (voix d’un entretien : nommer, corriger, séparer)"
+        if: always()
+        working-directory: e2e
+        timeout-minutes: 6
+        run: node e2e48.js
+        env: { GLOSE_APP: '${{ github.workspace }}/desktop' }
       - name: "Tests de bout en bout (petites attentions)"
         if: always()
         working-directory: e2e

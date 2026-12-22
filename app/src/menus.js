@@ -98,6 +98,7 @@ function textMenu(e) {
     ...here.slice(0, 3).map(r => ({ label: `Ajuster les bornes « ${codeById(r.codeId)?.name} »`, icon: '↔', run: () => { UI.insp = { type: 'refs', ids: [r.id] }; UI.activeRef = r.id; showInspector(); renderInspector(); rerenderRange(r.docId, r.start, r.end); } })),
     (sel || here.length) ? '-' : null,
     { label: 'Rechercher dans cette source', icon: '⌕', key: MOD + 'F', run: () => openFind(sel ? d.text.slice(sel.start, sel.end).slice(0, 80) : '') },
+    ...(sel ? [] : vxMenu(d, off, pi)),
     para ? { label: 'Attribuer les tours de parole…', icon: '☰', run: () => assignSpeakers(d, pi) } : null,
     para ? '-' : null,
     para ? { label: 'Modifier ce paragraphe…', icon: '✎', run: () => editParagraph(d, pi) } : null,

@@ -4,7 +4,7 @@
   "description": "Glose — interface (un seul fichier HTML)",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node --test tests/unit.test.mjs"
+    "test": "node --test tests/unit.test.mjs tests/voix.test.mjs"
   },
   "author": "Enzo Jadot",
   "license": "UNLICENSED",
