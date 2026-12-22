@@ -120,7 +120,7 @@ function trBoutons(d) {
   if (p === 'fini') return '';
   return b('pause', 'Mettre en pause') + stop;
 }
-const trBarre = p => ['modele', 'voix', 'transcription', 'pause', 'erreur'].includes(p);
+const trBarre = p => ['modele', 'voix', 'transcription', 'pause', 'erreur', 'fini'].includes(p);
 const trBarreLarg = (d, p) => p === 'modele' ? progPc('trmodele', TR.etat.total ? TR.etat.recu / TR.etat.total : 0) : trLarg(d);
 const trBarreVraie = (d, p) => Math.round(100 * (p === 'modele' ? (TR.etat.total ? TR.etat.recu / TR.etat.total : 0) : trAvance(trTache(d))));
 /* tant qu'aucun mot n'est arrivé, la page vide dit où l'on en est : l'étape, ce qui reste, puis la suite */
@@ -140,18 +140,52 @@ function trToursPose(d, L) {
 }
 function trSuiteDe(d) {
   const T = d.tr && TR_TOURS.get(d.tr.id); if (!T || !['transcription', 'pause'].includes(trPhase(d))) return [];
-  const f = d.text ? Math.max(trTache(d)?.fait || 0, d.temps?.at(-1)?.[1] || 0) + .5 : -1;
+  const f = d.text ? (d.temps?.at(-1)?.[1] ?? trTache(d)?.fait ?? 0) + .5 : -1;      // d'après le texte posé, pas l'avancement : le gris attend d'être remplacé
   return T.filter(x => x.a >= f && x.b - x.a >= .8).slice(0, 9);
 }
 function trSuiteHtml(d) {
   const n = d.text ? paras(d).length : 0, z = x => String(Math.floor(x)).padStart(2, '0');
   return `<div class="trsuite" data-doc="${esc(d.id)}" style="--rs:${P.settings.readSize}px;--rw:${P.settings.readWidth}px" aria-hidden="true">${trSuiteDe(d).map((x, k) => {
-    const s = 15 * (x.b - x.a) + 26, l = Math.min(5, Math.ceil(s / 80)), fin = s > 400 ? 62 : Math.max(8, Math.round((s - 80 * (l - 1)) / .8));
+    const s = 15 * (x.b - x.a) + 26, l = Math.max(1, Math.min(5, Math.ceil((s - 15) / 80))), fin = s > 415 ? 62 : l > 1 && s > 80 * l ? 94 : Math.max(8, Math.round((s - 80 * (l - 1)) / .8));
     const L = Array.from({ length: l }, (_, i) => l === 1 ? Math.min(64, fin) : i === l - 1 ? fin : i ? 94 - (i * 7 + k * 3) % 11 : 64);
-    return `<div><span>${n + k + 1}</span><p><b>${esc(x.v)} :</b><em>[${z(x.a / 3600)}:${z(x.a / 60 % 60)}:${z(x.a % 60)}]</em>${L.map(w => `<i style="width:${w}%"></i>`).join('')}</p></div>`;
+    return `<div data-a="${x.a}"><span>${n + k + 1}</span><p><b>${esc(x.v)} :</b><em>[${z(x.a / 3600)}:${z(x.a / 60 % 60)}:${z(x.a % 60)}]</em>${L.map((w, i) => l > 1 && !i ? '<i></i><u></u>' : `<i style="width:${w}%"></i>`).join('')}</p></div>`;
   }).join('')}</div>`;
 }
 const trSuiteMaj = d => $$(`.trsuite[data-doc="${d.id}"]`).forEach(z => { const h = trSuiteHtml(d); if (z.outerHTML !== h) z.outerHTML = h; });
+/* les passages d'un état à l'autre : on relève les places, on redessine, puis chaque chose glisse de son ancienne place à la nouvelle.
+   Le compte à rebours s'efface et sa ligne rouge monte sous le titre ; le gris qui reste descend ; ce qui est nouveau s'encre sur place.
+   Une fois chaque passage fini, plus rien ne tourne : le processeur est à la transcription. */
+const trPlace = (e, r = e?.getBoundingClientRect()) => r && { x: r.left, y: r.top, l: r.width, h: r.height };
+const trVolets = d => $$('.pane-doc').filter(v => $(`article.docview[data-doc="${d.id}"]`, v));
+function trReleve(d) {
+  if (!motionOK() || document.hidden) return null;
+  return new Map(trVolets(d).map(v => { const z = $('.trpied', v), t = $('.trtete', v);
+    return [v.dataset.slot, { vide: !!z?.classList.contains('vide'), pied: trPlace(z), barre: trPlace($('.trbar', z || v)), tete: t && t.cloneNode(true), ou: trPlace(t), ligne: $('.trbar', z || v)?.cloneNode(true), n: $$('.docview .para', v).length, tours: new Map($$('.trsuite>div', v).map(x => [x.dataset.a, trPlace(x).y])) }]; }));
+}
+function trFantome(e, ou, k, o) {      // ce qui disparaît s'efface à sa place, hors de la page
+  if (!e || !ou?.l) return; e.setAttribute('aria-hidden', 'true'); e.classList.add('trfant'); e.style.cssText = `left:${ou.x}px;top:${ou.y}px;width:${ou.l}px;height:${ou.h}px`;
+  document.body.append(e); const a = e.animate(k, { easing: PLI_EASE, fill: 'forwards', ...o }); a.onfinish = a.oncancel = () => e.remove();
+}
+function trGlisse(d, avant) {
+  if (!avant || !motionOK()) return; const va = (e, k, ms = PLI_MS, delay = 0) => e?.animate(k, { duration: ms, delay, easing: PLI_EASE, fill: 'backwards' });
+  for (const v of trVolets(d)) {
+    const A = avant.get(v.dataset.slot); if (!A) continue; const z = $('.trpied', v), b = z && $('.trbar', z), T = $$('.trsuite>div', v), N = z ? $$('.docview .para', v).slice(A.n) : [];
+    N.forEach(x => x.classList.add('peek')); if (N.length) setTimeout(() => N.forEach(x => x.classList.remove('peek')), 1200);      // hauteur vraie tout de suite (content-visibility)
+    T.forEach(x => x.getAnimations().forEach(a => a.cancel())); const y = T.map(x => trPlace(x).y); let neuf = 0;
+    if (A.vide && z && !z.classList.contains('vide')) {
+      trFantome(A.tete, A.ou, [{ opacity: 1 }, { opacity: 0 }], { duration: 160 }); const p = trPlace(b);
+      if (p && A.barre) va(b, [{ transformOrigin: '0 0', transform: `translate(${A.barre.x - p.x}px,${A.barre.y - p.y}px) scaleX(${A.barre.l / p.l})` }, { transformOrigin: '0 0', transform: 'none' }], 420);
+      for (const x of [$('.trt', z), $('.trbt', z)]) va(x, [{ opacity: 0 }, { opacity: 1 }], 240, 180);
+    } else if (!z && A.pied && !A.vide) {
+      const i = A.ligne && $('i', A.ligne); trFantome(A.ligne, A.barre, [{ opacity: 1 }, { opacity: 1, offset: .55 }, { opacity: 0 }], { duration: 520 }); if (i) { i.getBoundingClientRect(); i.style.width = '100%'; }
+      va($('.docscroll', v), [{ transform: `translateY(${A.pied.h + 4}px)` }, { transform: 'none' }], 420, 200);
+    }
+    T.forEach((x, k) => { const a = A.tours.get(x.dataset.a);
+      if (a === undefined) va(x, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], 320, (A.vide ? 160 : 60) + 45 * neuf++);
+      else if (Math.abs(a - y[k]) > .5) va(x, [{ transform: `translateY(${a - y[k]}px)` }, { transform: 'none' }], 360); });
+    N.forEach((x, k) => va(x, [{ opacity: 0 }, { opacity: 1 }], 480, Math.min(k, 8) * 60));
+  }
+}
 const trVide = d => !d.text && !trSuiteDe(d).length;
 const trResteTete = (p, t) => p === 'voix' || p === 'transcription' ? trReste(t?.reste) : '';
 function trPiedHtml(d) {
@@ -170,7 +204,7 @@ function trMaj(d) {
   if (!d?.tr) return; const p = trPhase(d);
   for (const r of $$(`.ditem[data-doc="${d.id}"]`)) { const c = $('.trc', r); if (!c) continue; const t = trCourt(d); if (c.textContent !== t) c.textContent = t; c.title = trTexte(d); const b = $('.trb', r); b.classList.toggle('vide', !trAvance(trTache(d))); b.firstElementChild.style.width = trLarg(d); r.classList.toggle('trko', /erreur|perdue/.test(p)); }
   for (const z of $$(`.trpied[data-doc="${d.id}"]`)) {
-    if (z.dataset.phase !== p || z.classList.contains('vide') !== trVide(d)) { const f = z.contains(document.activeElement); z.outerHTML = trPiedHtml(d); if (f) $(`.trpied[data-doc="${d.id}"] .btn`)?.focus({ preventScroll: true }); continue; }
+    if (z.dataset.phase !== p || z.classList.contains('vide') !== trVide(d)) { const f = z.contains(document.activeElement); const v = z.closest('.pane-doc'), tete = z.classList.contains('vide') && trVide(d); z.outerHTML = trPiedHtml(d); if (tete && motionOK()) $('.trpied .trtete', v)?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: 'ease-out' }); if (f) $(`.trpied[data-doc="${d.id}"] .btn`)?.focus({ preventScroll: true }); continue; }
     const q = $('.trreste', z), y = q && trResteTete(p, trTache(d)); if (q && q.textContent !== y) q.textContent = y;
     const t = $('.trt', z), x = trTexte(d, trVide(d)); if (t.textContent !== x) t.textContent = x;
     const b = $('.trbar', z); if (b) { $('i', b).style.width = trBarreLarg(d, p); b.setAttribute('aria-valuenow', trBarreVraie(d, p)); }
@@ -237,14 +271,14 @@ async function trSync(d) {
   const e = { busy: true, t: Date.now(), encore: false }; TR.sync.set(d.id, e); const projet = P;
   try {
     const res = await trPont.resultat(d.tr.id); if (P !== projet || !d.tr || !res || !P.documents.includes(d) || TR.fin.has(d.id)) return;
-    if (res.tours?.length && !TR_TOURS.has(d.tr.id)) { trToursPose(d, res.tours); trMaj(d); }
+    if (res.tours?.length && !TR_TOURS.has(d.tr.id)) { const g = trReleve(d); trToursPose(d, res.tours); trMaj(d); trGlisse(d, g); }
     trPoserParties(d, res.parties); if (d.tr.garde) return;                      // reprise à zéro : l'ancien texte reste jusqu'à la fin
     const r = trExtrait(d, res); if (!r || r.text === d.text) return;
     if (trOccupe(d, trTouche(d, r.text))) { e.encore = true; return; }
-    const lab = Object.keys(d.speakers || {}).join(), i0 = trPoser(d, r); touch();
+    const lab = Object.keys(d.speakers || {}).join(), g = trReleve(d), i0 = trPoser(d, r); touch();
     if (UI.view === 'code') lab === Object.keys(d.speakers).join() ? trPeindre(d, i0) : trOccupe(d) ? trPeindre(d, i0) : rerenderViewerKeep();
     if (lab !== Object.keys(d.speakers).join() && UI.insp?.type === 'doc' && UI.insp.id === d.id && !$('#right').contains(document.activeElement)) renderInspector();      // les voix entendues s'affichent à droite
-    trMaj(d);
+    trMaj(d); trGlisse(d, g);
   } catch (err) { console.warn('transcription', err); }
   finally { e.busy = false; if (e.encore && d.tr && P === projet) setTimeout(() => P === projet && d.tr && trSync(d), 1500); }
 }
@@ -271,7 +305,7 @@ async function trFinir(d, o = {}) {
     if (devine) d.speakers = detectSpeakers(d, {});      // la ponctuation rétablie montre enfin qui pose les questions
     for (const m of [IAC, IAQ.docOk]) m.delete(d.id); TR.auto.delete(d.id); progOubli('tr:' + id); progOubli('trv:' + id);
     log(`Transcription ${o.manque ? 'arrêtée avant la fin' : 'terminée'} sur cet ordinateur : « ${d.name} » (${words(d.text).toLocaleString('fr-FR')} mots${perdu ? `, ${dureeMots(perdu)} non transcrites` : ''})`); touch();
-    const vue = UI.view === 'code' && [UI.docId, UI.docId2].includes(d.id); renderLeft(); if (vue) rerenderViewerKeep(); renderInspector();
+    const vue = UI.view === 'code' && [UI.docId, UI.docId2].includes(d.id), g = vue && trReleve(d); renderLeft(); if (vue) rerenderViewerKeep(); renderInspector(); if (g) trGlisse(d, g);
     const net = d.transcript.propre?.n ? `, ${proCompte(d.transcript.propre)}` : '', dit = `« ${d.name} » est transcrite${perdu ? `, sauf ${dureeMots(perdu)}` : ''}${net}`;
     if (!o.manque && vue && net) toastUndo(dit); else if (!o.manque) toast(dit, '', 8000, vue ? undefined : { label: 'Ouvrir', run: () => docById(d.id) && openDoc(d.id) });
     if (!o.muet && !('manque' in o)) pretDire('prets');

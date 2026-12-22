@@ -66,7 +66,8 @@ function updateBars(docId) {
   const dur = m.duration, cur = m.currentTime, f = isFinite(dur) && dur > 0 ? cur / dur : 0;
   let buf = 0; try { if (m.buffered.length && isFinite(dur)) buf = m.buffered.end(m.buffered.length - 1) / dur; } catch { }
   for (const b of mbarFor(docId)) {
-    $$('.mb-play', b).forEach(p => { p.innerHTML = m.paused ? ICO.play : ICO.pause; p.setAttribute('aria-label', m.paused ? 'Lecture' : 'Pause'); });
+    $$('.mb-play', b).forEach(p => { const l = m.paused ? 'Lecture' : 'Pause'; if (p.getAttribute('aria-label') === l) return; p.innerHTML = m.paused ? ICO.play : ICO.pause; p.setAttribute('aria-label', l);      // seulement quand l'état change
+      if (motionOK()) p.firstElementChild?.animate([{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'cubic-bezier(.2,.7,.2,1)' }); });
     b.classList.toggle('playing', !m.paused);
     $$('.mb-cur', b).forEach(x => x.textContent = fmtT(cur));
     $('.mb-dur', b).textContent = isFinite(dur) ? '−' + fmtT(dur - cur) : '–:––';

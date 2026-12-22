@@ -195,7 +195,7 @@
 :root .trsuite{max-width:var(--rw,860px);margin:0 auto;user-select:none;-webkit-user-select:none}
 :root .trsuite>div{display:grid;grid-template-columns:56px minmax(0,1fr) 160px;margin:0 0 16px} :root .trsuite span{padding-right:20px;text-align:right;font:400 13px/30px var(--serif);font-variant-numeric:oldstyle-nums;color:var(--faint);opacity:.6}
 :root .trsuite p{display:flex;flex-wrap:wrap;align-items:center;margin:0} :root .trsuite b{font:600 var(--rs,16.5px)/1.72 var(--serif);font-variant-caps:all-small-caps;letter-spacing:.045em;color:var(--mute)} :root .trsuite em{margin:0 9px 0 5px;font:400 calc(var(--rs,16.5px)*.788)/1.72 var(--serif);font-variant-numeric:lining-nums tabular-nums;color:var(--mute)}
-:root .trsuite i{flex:none;height:9px;margin:calc(var(--rs,16.5px)*.86 - 4.5px) 0;border-radius:99px;background:var(--fill2)} :root .trsuite em+i{max-width:calc(100% - 160px)}
+:root .trsuite i{flex:none;height:9px;margin:calc(var(--rs,16.5px)*.86 - 4.5px) 0;border-radius:99px;background:var(--fill2)} :root .trsuite em+i{max-width:calc(100% - 160px)} :root .trsuite em+i:has(+u){flex:1;max-width:none;margin-right:5%} :root .trsuite u{flex:0 0 100%;height:0}
 @media (max-width:1150px){:root .trsuite>div{grid-template-columns:46px minmax(0,1fr) 120px}} :root .panes.split .trsuite>div{grid-template-columns:44px minmax(0,1fr) 24px} @media print{:root .trsuite{display:none}}
 
 /* dépôt : la page s'efface derrière un voile, une feuille en relief dit quoi faire */
@@ -268,3 +268,7 @@
 /* lecteur : la lecture porte la couleur de Glose, le bouton comme la part déjà entendue */
 :root .mb-play,:root .mb-play:hover{background:var(--rub);color:#fffaf6} :root.dark .mb-play,:root.dark .mb-play:hover{background:#b9573a} :root.hc .mb-play,:root.hc .mb-play:hover{background:var(--rub);color:var(--paper)}
 :root .mb-fill,:root .mb-knob{background:var(--rub)}
+/* le bouton cède sous le doigt ; ce qui s'efface reste un instant à sa place (trFantome) */
+:root .mb-play{transition:transform var(--d-2) var(--e-out)} :root .mb-play:hover{transform:none;filter:brightness(1.07)} :root .mb-play:active{transform:scale(.93)} :root.nomotion .mb-play{transition:none}
+:root .trfant{position:fixed;z-index:5;margin:0!important;pointer-events:none;box-sizing:border-box}
+:root .trfant.trbar{border-radius:99px;overflow:hidden} :root .trfant.trbar i{background:var(--rub)}

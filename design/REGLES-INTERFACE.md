@@ -84,6 +84,9 @@ visible sans défiler. Règle complète : `design/annonce/LISEZ-MOI.md`.
   listes en cascade. Pas de rebond, pas d'effet élastique, pas de bouton « aimanté », pas d'inclinaison
   qui suit la souris, pas d'animation décorative en boucle.
 - On anime ce qui change et seulement quand ça change :
+  - **la transcription passe d'un état à l'autre sans coupure** (Enzo, 22 décembre 2026, `trGlisse`) : la ligne rouge monte du centre à sa place
+    sous le titre, le gris arrive en décalé puis glisse, le texte nouveau s'encre sur place (opacité seule, seule exception à « pas le texte des
+    sources »), la ligne se remplit puis s'efface à la fin. Entre deux passages, rien ne tourne ;
   - **un menu naît du point cliqué** (`transform-origin` au point du clic ; la fenêtre de codage grandit
     depuis la sélection) ;
   - **la pastille d'un sélecteur glisse** vers le nouveau choix, et **tous les sélecteurs à pastille glissent
