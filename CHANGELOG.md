@@ -26,6 +26,7 @@ Préversion d’essai de la version de mars, avec la transcription. Version comp
 - Un nom corrigé reste pseudonymisé sous toutes ses orthographes ; les mémos de la marge suivent leur passage quand le texte est modifié
 - Quitter pendant un enregistrement automatique : la dernière modification est toujours écrite, sans fausse alerte
 - Menus du clic droit : toujours entiers dans la fenêtre, même ouverts tout en bas ou à droite ; ils défilent si la fenêtre est trop basse
+- Fenêtre étroite : les onglets ne passent plus sur les flèches « retour » et « avancer »
 
 ## 4.2.5
 

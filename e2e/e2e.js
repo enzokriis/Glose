@@ -75,6 +75,16 @@ const dlgOk = async win => { await win.waitForSelector('#dlg [data-dok], #dlg [d
     const l = m.getBoundingClientRect(); o.haut2 = l.top; o.bas2 = innerHeight - l.bottom; o.defile = m.scrollHeight > m.clientHeight; closeCtx(); return o; });
   assert(coin.bas >= 5 && coin.droite >= 5, 'menu du clic droit entier dans la fenêtre ' + JSON.stringify(coin));
   assert(coin.haut2 >= 5 && coin.bas2 >= 5 && coin.defile, 'menu plus haut que la fenêtre : il défile ' + JSON.stringify(coin));
+  // fenêtre à sa plus petite largeur : les onglets ne passent pas sur les flèches, même avec un état long et des suggestions de Claude
+  const taille = await win.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+  await win.setViewportSize({ width: 1000, height: 700 }); await win.waitForFunction(() => innerWidth <= 1000, null, { timeout: 5000 }).catch(() => { });
+  const barre = await win.evaluate(() => { const st = $('#status'), h = st.innerHTML, c = st.className, a = $('#aiBtn'), ah = a?.innerHTML, ad = a?.style.display; if (a) { a.style.display = ''; a.innerHTML = '<span class="aidot"></span>Claude <b>12</b>'; }
+    const o = ['Enregistré · 13:30', 'Modifications…', 'Non enregistré — cliquer ici'].map(t => { setStatus(t); return Math.round($('#nav').getBoundingClientRect().left - $('.navbtns').getBoundingClientRect().right); }); const fin = innerWidth - $('.hright').lastElementChild.getBoundingClientRect().right;
+    const nom = ['code', 'search', 'ana', 'cases', 'method', 'export'].map(v => { setView(v); return Math.round($('#pname').getBoundingClientRect().width); }); setView('code');
+    st.innerHTML = h; st.className = c; if (a) { a.innerHTML = ah; a.style.display = ad; } return { l: innerWidth, o, fin, nom }; });
+  assert(barre.l <= 1000 && barre.o.every(x => x >= 16) && barre.fin >= 0, 'fenêtre étroite : au moins 16 px entre les flèches et les onglets ' + JSON.stringify(barre));
+  assert(barre.nom.every(x => x === 0 || x >= 40), 'fenêtre étroite : nom du projet lisible ou absent, dans chaque vue ' + JSON.stringify(barre.nom));
+  await win.setViewportSize(taille); await win.waitForTimeout(300);
   // près du bas de l'écran, la fenêtre de codage s'ouvre au-dessus de la sélection, et y reste en tapant
   const low = await win.evaluate(async () => { const d = docById(UI.docId); const vh = innerHeight, vw = innerWidth; const rect = { left: vw - 160, right: vw - 40, top: vh - 34, bottom: vh - 16, width: 120, height: 18 };
     openCodePopover({ docId: d.id, start: 0, end: 10, rect }); await new Promise(r => setTimeout(r, 200)); const a = $('#pop').getBoundingClientRect();
