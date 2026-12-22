@@ -11,7 +11,7 @@ g.window = g; g.localStorage = { getItem: () => null, setItem() { }, removeItem(
 const el = () => ({ style: {}, setAttribute() { }, appendChild() { }, classList: { add() { }, remove() { }, toggle() { } }, set textContent(v) { }, set className(v) { }, appendChild() { }, remove() { } });
 g.document = { addEventListener() { }, getElementById: () => el(), querySelector: () => el(), querySelectorAll: () => [], createElement: () => ({ style: {} }), body: { classList: { toggle() { } } } };
 const code = ['core', 'search'].map(n => fs.readFileSync(path.join(SRC, n + '.js'), 'utf8')).join('\n');
-(0, eval)(code + `\n;globalThis.G = { txtExtract, transcriptExtract, applyTextEdit, replaceRangeMinimal, paras, citeRef, migrate, newProject, foldedText, foldStr, pushUndo, undo, setP: v => { P = v; }, getP: () => P, SCHEMA, FS, undoLen: () => undoStack.length, nuance, PALETTE, PALETTE_ORDER, bkKeep, trimTimestamps, pseudonymize, attrConf, confText, docDisplayName, speakerOut, motsDe, motsPoser, motA, motsEnLot, motsPlacer, redo };`);
+(0, eval)(code + `\n;globalThis.G = { pseudonymize, pseudoPairs, txtExtract, transcriptExtract, applyTextEdit, replaceRangeMinimal, paras, citeRef, migrate, newProject, foldedText, foldStr, pushUndo, undo, setP: v => { P = v; }, getP: () => P, SCHEMA, FS, undoLen: () => undoStack.length, nuance, PALETTE, PALETTE_ORDER, bkKeep, trimTimestamps, pseudonymize, attrConf, confText, docDisplayName, speakerOut, motsDe, motsPoser, motA, motsEnLot, motsPlacer, redo };`);
 
 const G = g.G; function G0() { }
 G.FS.mode = 'demo';
@@ -308,4 +308,18 @@ test('source pseudonymisée : le nom de l’enquêté et son libellé de locuteu
   assert.equal(G.speakerOut(d, 'Claire Ardent', true), 'Hélène'); assert.equal(G.speakerOut(d, 'Enquêteur', true), 'Enquêteur');
   assert.equal(G.speakerOut(d, 'Claire Ardent', false), 'Claire Ardent');
   d.privacy = 'normal'; assert.equal(G.pseudonymize(d.text, d), d.text, 'source citable : rien sans la table');
+});
+
+test('nom corrigé partout : pseudonymisé sous toutes ses orthographes', () => {
+  const { P, d } = project('Paul Decuber, puis Deccuber et Dekuber.'); P.settings.pseudoTable = [{ from: 'Decuber', to: 'Martin' }];
+  assert.equal(G.pseudonymize(d.text, d), 'Paul Martin, puis Deccuber et Dekuber.');
+  P.noms = [{ vers: 'Deccuber', formes: ['Decuber', 'Dekuber'], retenir: true }];
+  assert.equal(G.pseudonymize(d.text, d), 'Paul Martin, puis Martin et Martin.');
+  assert.deepEqual(G.pseudoPairs(d).filter(p => !p.alias).map(p => p.from), ['Deccuber']);      // du pseudonyme au nom : la bonne orthographe seulement
+  P.settings.pseudoTable = [{ from: 'Decuber', to: 'Martin' }, { from: 'Deccuber', to: 'Durand' }];
+  assert.equal(G.pseudonymize('Decuber, Deccuber', d), 'Martin, Durand');                        // ce que dit la table l'emporte
+});
+test('modifier le texte recale aussi les mémos de la marge', () => {
+  const { P, d } = project('un deux trois'); P.memos = [{ id: 'm', title: '', text: '', links: [{ t: 'pos', id: 'd1', start: 8, end: 13 }] }];
+  G.applyTextEdit(d, 0, 2, 'quatre', false); const l = P.memos[0].links[0]; assert.equal(d.text.slice(l.start, l.end), 'trois');
 });

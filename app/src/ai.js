@@ -271,7 +271,7 @@ function aiLocate(d, citation, para) {
   if (!d || !citation) return null;
   let q = String(citation).replace(/^[«"“\s]+|[»"”\s]+$/g, '').replace(/…$/, '').trim();
   if (q.includes(AI_REDACT)) return { err: 'contient un passage confidentiel' };
-  q = pseudoApply(q, aiPairs(d).filter(p => p.to).map(p => ({ from: p.to, to: p.from })));
+  q = pseudoApply(q, aiPairs(d).filter(p => p.to && !p.alias).map(p => ({ from: p.to, to: p.from })));
   const hay = foldedText(d, true, false); const ps = paras(d);
   const near = para ? ps[Math.max(0, Math.min(ps.length - 1, para - 1))]?.start ?? 0 : 0;
   const find = frag => { const fq = foldStr(frag, true, false).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'); const re = new RegExp(fq, 'gu'); let m, best = null; while ((m = re.exec(hay))) { if (!best || Math.abs(m.index - near) < Math.abs(best[0] - near)) best = [m.index, m.index + m[0].length]; if (!m[0].length) re.lastIndex++; } return best; };

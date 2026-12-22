@@ -25,7 +25,7 @@ document.addEventListener('click', async e => {
   const m = trInstalle(TR.etat.modele) ? TR.etat.modele : ['large', 'turbo'].find(trInstalle);
   if (!m) { if (await askConfirm('Télécharger le modèle de transcription ?', 'Il se télécharge une fois, puis tout se fait sur ' + THIS_PC + '. Relancez ensuite ce passage.', { ok: 'Télécharger' })) { trModele('large'); showSettings('transcription'); } return; }
   const id = trPrefixe() + 'p-' + uid(), L = multi(d) ? d.parties : [{ media: d.media, debut: 0 }]; x.tr = id; TR.taches.set(id, { id, phase: 'attente', plage }); touch(); relMonter();
-  try { await trPont.ajouter({ id, nom: d.name, parties: L.map(p => ({ chemin: trChemin(p.media), debut: p.debut })), modele: m, langue: d.transcript?.langue || 'fr', voix: null, ...(P.settings.trNoms ? { vocabulaire: P.settings.trNoms } : {}), plage }); }
+  try { await trPont.ajouter({ id, nom: d.name, parties: L.map(p => ({ chemin: trChemin(p.media), debut: p.debut })), modele: m, langue: d.transcript?.langue || 'fr', voix: null, ...(nomVocab() ? { vocabulaire: nomVocab() } : {}), plage }); }
   catch (err) { delete x.tr; TR.taches.delete(id); touch(); relMonter(); toast('Passage non retranscrit : ' + trMsg(err), 'err'); }
 });
 function retRecu(t) {

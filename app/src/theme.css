@@ -1018,3 +1018,17 @@ html.nomotion .trbar i,html.nomotion .ditem .trb b{transition:width .24s linear!
 :root #right .spk-g :is(select,input){text-overflow:ellipsis}
 :root:not(.hc) #right .attrs :is(input:not([type=checkbox]):not([type=radio]),select){padding-left:8px!important}
 :root.hc #right .spk-g{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) minmax(max-content,1fr)}
+
+/* corriger un nom partout (noms.js) */
+:root .nmf{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:end;margin-bottom:12px}
+:root .nmf label{display:block;min-width:0} :root .nmf label>span{display:block;font:500 var(--t-meta) var(--sans);color:var(--ink2);margin-bottom:4px}
+:root .nmf input{width:100%;box-sizing:border-box;height:30px;font:400 15px var(--serif)} :root .nmfl{height:30px;line-height:30px;color:var(--mute)}
+:root .nmv{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:12px} :root .nmv .tgl .muted{font-variant-numeric:tabular-nums}
+:root .nml{max-height:min(44vh,420px);overflow:auto;border-block:.5px solid var(--line);margin-bottom:12px;outline:0}
+:root .nml section{padding:8px 0} :root .nml section+section{border-top:.5px solid var(--line)}
+:root .nmh{display:flex;align-items:center;gap:8px;margin:0;padding:4px 0;font:400 var(--t-ui) var(--sans)} :root .nmh .cnt{color:var(--mute);font-variant-numeric:tabular-nums}
+:root .nmo{display:flex;align-items:baseline;gap:8px;margin:0;padding:4px 0 4px 20px;font:400 var(--t-ui)/1.5 var(--sans);cursor:pointer;border-radius:4px} :root .nmo:hover{background:var(--fill)}
+:root .nmo input,:root .nmh input{flex:none;margin:0} :root .nmo .pn{flex:none;min-width:40px;color:var(--mute);font-size:var(--t-meta);font-variant-numeric:tabular-nums} :root .nmt{min-width:0;font-family:var(--serif);color:var(--ink2);overflow-wrap:anywhere}
+:root .nmt del{color:var(--mute);text-decoration-thickness:1px} :root .nmt ins{color:var(--ink);font-weight:600;text-decoration:none}
+:root .nmn{margin:0 0 4px 20px} :root .nmvide{margin:0;padding:12px 0} :root .nmr{margin-bottom:12px}
+:root .nmk{margin-top:12px;font:400 var(--t-ui) var(--sans);color:var(--ink2)} :root .nmkl{display:flex;justify-content:space-between;gap:12px;padding:4px 0}

@@ -10,5 +10,5 @@ Interface : `app/src/propre.js`. Enveloppe : `desktop/ia/ponctuation.js` (télé
 ## Ce que cette étape ne fait pas
 
 - Retrouver ce que Whisper n'a pas écrit : le passage est signalé, rien n'est inventé.
-- Corriger un mot mal entendu ou un nom propre : il faut le son, Claude ou le chercheur.
+- Corriger seule un mot mal entendu ou un nom propre : il faut le son, Claude ou le chercheur. Pour un nom, le chercheur ne le fait qu'une fois (« Corriger un nom partout », `app/src/noms.js`) : chaque occurrence est montrée avant, et l'orthographe retenue est donnée à Whisper et reproposée quand elle revient mal écrite.
 - Dire qui parle. Essayé sans le son, sur un entretien réel à trois voix : une règle sur les questions trouve moins de la moitié des interventions de l'enquêteur, et deux modèles de langue de 3 et 4 milliards de paramètres (2 à 3 Go) ne distinguent pas deux enquêtés. Un nom faux dans une citation est pire qu'un nom absent.

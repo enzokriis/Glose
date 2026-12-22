@@ -68,7 +68,7 @@ function relReduire(avant, apres) {
 }
 /* pseudonymes écrits par Claude → noms d'origine ; null si un pseudonyme désigne plusieurs personnes */
 function relDepseudo(d, t) {
-  const par = new Map(); for (const p of aiPairs(d)) if (p.to) { const k = pseudoKey(p.to); if (!par.has(k)) par.set(k, { from: p.to, to: new Set() }); par.get(k).to.add(p.from); }
+  const par = new Map(); for (const p of aiPairs(d)) if (p.to && !p.alias) { const k = pseudoKey(p.to); if (!par.has(k)) par.set(k, { from: p.to, to: new Set() }); par.get(k).to.add(p.from); }
   for (const p of par.values()) if (p.to.size > 1 && pseudoApply(t, [{ from: p.from, to: '\u0000' }]).includes('\u0000')) return null;
   return pseudoApply(t, [...par.values()].map(p => ({ from: p.from, to: [...p.to][0] })));
 }
@@ -262,7 +262,7 @@ function relJuste(d, x, v) {
   v = v.replace(/\s+/g, ' ').trim(); const pos = x.s; if (!v && relTrou(d, x)) return;
   if (v !== d.text.slice(x.s, x.e)) {
     if (!v) { toast('Pour supprimer ce passage, modifiez le paragraphe (clic droit)'); return; }
-    pushUndo([d.id]); d.douteux = d.douteux.filter(y => y !== x); replaceRangeMinimal(d, x.s, x.e, v); afterTextEdit(d);
+    pushUndo([d.id]); d.douteux = d.douteux.filter(y => y !== x); const avant = d.text.slice(x.s, x.e); replaceRangeMinimal(d, x.s, x.e, v); afterTextEdit(d); nomAilleurs(avant, v);
   } else { d.douteux = d.douteux.filter(y => y !== x); touch(); rerenderRange(d.id, x.s, x.e); }
   relApres(d, pos); relStatuts();
 }
