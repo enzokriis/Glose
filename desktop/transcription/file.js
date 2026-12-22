@@ -154,7 +154,7 @@ async function transcrire(t, e, signal) {
   };
   const poser = async (b, mots) => {
     await ecrire(path.join(W, b.n + '.json'), mots); fait += b.b - b.a;
-    await changer(t, { fait, reste: vite ? Math.round((total - fait) / vite) : null, partie: e.parties.findLastIndex(p => b.a >= p.pos) }, segmentsDe(t, e, b, mots));
+    await changer(t, { fait, reste: vite ? Math.round((total - fait) / vite) : null, partie: e.parties.findLastIndex(p => b.a >= p.pos) }, segmentsDe(e, mots));
   };
   try {
     const A = e.blocs.filter(b => !faits.has(b.n)); let V = null;
@@ -176,15 +176,15 @@ async function transcrire(t, e, signal) {
   } finally { await w.f.close(); await fsp.rm(R, { recursive: true, force: true }).catch(() => { }); }
 }
 const conf = M => M.length ? M.reduce((s, m) => s + Math.log(Math.max(1e-4, m.probability)), 0) / M.length : -9;
-function segmentsDe(t, e, b, { mots, perdus = [] }) {
-  const M = mots.map(m => ({ ...m, start: abs(e, m.start), end: abs(e, m.start) + m.end - m.start }));
-  let voix = null; if (e.tours?.length && M.length) { const A = require('./voix.js').attribuer; voix = A(M, toursAbs(e)); }
-  return [...TEXTE.segments(M, voix), ...perdus.filter(([a, b]) => b - a >= 2).map(([a, b]) => TEXTE.perte(abs(e, a), abs(e, a) + b - a))].sort((x, y) => x.start - y.start);
-}
+const surEntretien = (e, mots) => mots.map(m => ({ ...m, start: abs(e, m.start), end: abs(e, m.start) + m.end - m.start }));
+const voixDe = (e, M) => e.tours?.length && M.length ? require('./voix.js').attribuer(M, toursAbs(e)) : null;
+const enSegments = (e, M, V, perdus = []) => [...TEXTE.segments(M, V), ...perdus.filter(([a, b]) => b - a >= 2).map(([a, b]) => TEXTE.perte(abs(e, a), abs(e, a) + b - a))].sort((x, y) => x.start - y.start);
+/* au fil de l'eau : le bloc seul. Le résultat, lui, attribue les voix sur tout l'entretien, d'un bloc à l'autre */
+const segmentsDe = (e, { mots, perdus }) => { const M = surEntretien(e, mots); return enSegments(e, M, voixDe(e, M), perdus); };
 async function assembler(t, e) {
-  const out = []; if (!e.blocs) return out;
-  for (const b of e.blocs) { const x = await lireJson(path.join(rep(t.id), 'mots', b.n + '.json')); if (x) out.push(...segmentsDe(t, e, b, x)); }
-  return out;
+  const B = []; for (const b of e.blocs || []) { const x = await lireJson(path.join(rep(t.id), 'mots', b.n + '.json')); if (x) B.push({ M: surEntretien(e, x.mots), perdus: x.perdus }); }
+  const V = voixDe(e, B.flatMap(b => b.M)); let k = 0;
+  return B.flatMap(b => enSegments(e, b.M, V && V.slice(k, k += b.M.length), b.perdus));
 }
 
 /* ---------- la boucle ---------- */

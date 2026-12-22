@@ -52,7 +52,7 @@ jobs:
           MSYS_NO_PATHCONV=1 "$D" /dependents sortie/whisper-cli.exe | tee dep.txt; ! grep -iE 'vcruntime|msvcp|vcomp|ggml|whisper\.dll' dep.txt
           sortie/whisper-cli.exe --help > /dev/null
       - uses: actions/upload-artifact@v4
-        with: { name: moteur-${{ matrix.plat }}, path: sortie }
+        with: { name: 'moteur-${{ matrix.plat }}', path: sortie }
   voix-de-synthese:
     # un entretien inventé, dit par une voix de synthèse du Mac : aucun son réel dans le dépôt
     runs-on: macos-latest
@@ -105,7 +105,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - uses: actions/download-artifact@v4
-        with: { pattern: moteur-*, path: recus }
+        with: { pattern: 'moteur-*', path: recus }
       - name: Rassembler
         run: |
           mkdir -p entree/moteur entree/large entree/turbo
