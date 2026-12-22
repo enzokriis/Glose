@@ -9,7 +9,7 @@ on:
         description: Machine macOS pour les tests (macos-15-intel si les Mac Apple Silicon de GitHub sont saturés)
         default: macos-latest
       repeter:
-        description: Un seul essai, rejoué 12 fois sous Windows pour trouver un échec intermittent (par exemple e2e56)
+        description: Un ou plusieurs essais, rejoués 12 fois à la suite sous Windows pour trouver un échec intermittent (par exemple e2e55 e2e56)
         default: ''
 jobs:
   repeter:
@@ -37,7 +37,7 @@ jobs:
         working-directory: e2e
         shell: bash
         run: |
-          k=0; for i in $(seq 1 12); do echo "== passage $i"; node "$ESSAI.js" > passage.txt 2>&1 || { k=$((k+1)); cat passage.txt; taskkill //F //IM electron.exe || true; }; done; echo "$k échec(s) sur 12"; [ $k = 0 ]
+          k=0; for i in $(seq 1 12); do for t in $ESSAI; do echo "== passage $i, $t"; node "$t.js" > passage.txt 2>&1 || { k=$((k+1)); cat passage.txt; taskkill //F //IM electron.exe || true; }; done; done; echo "$k échec(s) "; [ $k = 0 ]
         env: { GLOSE_APP: '${{ github.workspace }}/desktop', GLOSE_SHOTS: '${{ github.workspace }}/captures' }
   unitaires:
     name: Tests unitaires et construction
