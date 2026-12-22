@@ -24,7 +24,7 @@ function wav(sec, hz = 16000, muet) { const n = Math.round(hz * sec), b = Buffer
   const refus = await tr('ajouter', { id: 'x0', nom: 'x', parties: [{ chemin: '/etc/hostname' }] }); T(refus.refus && !(await tr('file')).length, 'un fichier hors des dossiers ouverts est refusé', refus);
   await app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); }, TMP); await w.evaluate(() => gloseNative.pickDir({}));
   // 1. installation
-  let e = await tr('etat'); T(e.phase === 'absent' && !e.modele && e.modeles.large.octets > 1e9 && !e.voix, 'au départ, aucun modèle', e);
+  let e = await tr('etat'); T(e.phase === 'absent' && !e.modele && e.modeles.large.octets > 1e9 && !e.voix, 'au départ, aucun modèle', e); T(['large', 'turbo'].includes(e.conseil?.modele) && e.conseil.raison && e.conseil.memoire > 0, 'un modèle est conseillé pour cet ordinateur', e.conseil);
   await tr('ajouter', { id: 'sans', nom: 'Sans modèle', parties: [{ chemin: TMP + '/suite.wav' }] }); let t = await jusqua('sans', 'erreur'); T(t.code === 'modele-absent' && /Installez/.test(t.message), 'sans modèle, la tâche le dit', t); await tr('oublier', 'sans');
   await w.evaluate(() => { MOT.installer('turbo'); }); await w.waitForFunction(() => ET.some(x => x.recu > 1e6), null, { polling: 30 }); await tr('annulerInstallation');
   e = await tr('etat'); const part = UD + '/transcription/transcription-1/turbo/modele.bin.part', deja = fs.existsSync(part) ? fs.statSync(part).size : 0; T(e.phase === 'absent' && deja > 5e5 && deja < 6e6, 'installation interrompue : ce qui est reçu reste', { e, deja });

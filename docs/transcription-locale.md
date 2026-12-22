@@ -27,6 +27,11 @@ Tout est écrit au fur et à mesure dans `transcription/taches/<id>` (données d
 Phases : `attente`, `preparation`, `voix`, `transcription`, `pause`, `fini`, `erreur`.
 Codes d'erreur : `modele-absent`, `son-introuvable`, `son-illisible`, `son-vide`, `disque-plein`, `memoire`, `moteur-arrete`, `reseau`, `fichier-altere`.
 
+## Modèle conseillé
+
+`etat().conseil` = `{ modele, raison, puce, memoire, place }` (Go), d'après la puce, la mémoire et la place libre (`conseil.js`). `raison` est une phrase à afficher telle quelle. L'utilisateur garde le choix.
+Seuils provisoires : précis sur Mac à partir de 16 Go de mémoire, rapide ailleurs.
+
 ## Fichiers à télécharger
 
 La version GitHub `transcription-1` porte le moteur, les modèles et `manifeste.json`. L'empreinte de ce manifeste est inscrite dans `modeles.js` (`FICHE`) : une version publiée ne se modifie pas, on publie `transcription-2`.
