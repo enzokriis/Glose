@@ -266,14 +266,12 @@ function askUpdateConsent() {
    À la première ouverture après une mise à jour : la version, une phrase, les nouveautés principales en cartes (avec un
    bouton qui y mène), les améliorations plus petites, et — si l'on a sauté des versions — ce qu'elles apportaient. */
 const NEWS = {
-  // image : fichier de app/img (voir annonce.css). Invisible tant que APP_RELEASE < 4.3
-  '4.3': { nom: 'Verbatim', image: 'verbatim', credit: ['Gerard ter Borch', 'Officier dictant une lettre', 'vers 1655-1658. National Gallery, Londres'],
+  // image : fichier de app/img (origine et droits : design/annonce/LISEZ-MOI.md). Invisible tant que APP_RELEASE < 4.3
+  '4.3': { nom: 'Verbatim', image: 'verbatim',
     title: 'Écouter, et noter mot pour mot', lead: 'Un entretien vaut par les mots de la personne. Glose transcrit vos enregistrements sur votre ordinateur, signale ce dont il doute, et ne remplace jamais un mot sans vous.',
     cards: [
       { ic: 'voix', t: 'Les voix séparées', d: 'Donnez un nom à chacune. À vérifier quand on se coupe la parole ou à quatre et plus.' },
       { ic: 'suivi', t: 'Le texte suit l’écoute', d: 'La phrase entendue se souligne, et la page avance avec elle.' },
-      { ic: 'nom', t: 'Un nom corrigé partout', d: 'Glose montre où il est mal écrit et le corrige dans tous les entretiens.' },
-      { ic: 'casque', t: 'Une relecture guidée', d: 'Les passages douteux sont signalés. Claude peut proposer des corrections ; le texte lui est alors envoyé.' },
     ] },
   '4.2': { title: 'Vos projets à l’abri, une page pour lire', lead: 'Glose protège mieux vos projets, se lit comme une page annotée et se met à jour en sûreté. Vos projets et vos codages ne changent pas.',
     cards: [
@@ -326,8 +324,6 @@ const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = Strin
 const GI_NEWS = {
   voix: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
   suivi: '<path d="M4 6h16M4 12h10M4 20h16"/><path d="M4 16h7" stroke-width="2.6"/>',
-  nom: '<path d="M12 20h9"/><path d="M16.4 3.6a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
-  casque: '<path d="M3 14v-3a9 9 0 0 1 18 0v3"/><path d="M3 14h3a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2zM21 14h-3a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h1a2 2 0 0 0 2-2z"/>',
   '⤓': '<path d="M12 4.5v11M7.5 11l4.5 4.5 4.5-4.5M5 19.5h14"/>',
   lire: '<path d="M12 5v16"/><path d="M16 13h2"/><path d="M16 9h2"/><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/><path d="M6 13h2"/><path d="M6 9h2"/>',
   verre: '<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/>',
@@ -361,7 +357,7 @@ function showNews(vs) {
     ${H.cards && H.items ? `<div class="nw-sec"><h5>Aussi dans la ${esc(hero)}</h5>${list(H.items)}</div>` : ''}
     ${newer.map(v => `<div class="nw-sec"><h5>Et dans la ${esc(v)}${NEWS[v].title ? ' · ' + esc(NEWS[v].title.toLowerCase()) : ''}</h5>${list(NEWS[v].items || [])}</div>`).join('')}
     ${older.length ? `<details class="nw-sec nw-past"><summary>Depuis votre dernière ouverture, ${older.length > 1 ? `les versions ${esc(older[older.length - 1])} à ${esc(older[0])} ont` : `la version ${esc(older[0])} a`} aussi apporté…</summary>${older.map(v => `<h5>${esc(v)}${NEWS[v].title ? ' · ' + esc(NEWS[v].title) : ''}</h5>${list([...(NEWS[v].cards || []).map(c => c.t + ' — ' + c.d), ...(NEWS[v].items || [])])}`).join('')}</details>` : ''}
-    <div class="nw-foot"><div class="nw-pied">${NATIVE ? '<button class="lnk txt" data-act="manual">Tout le détail dans le mode d’emploi</button>' : '<span class="muted small">Tout le détail dans le mode d’emploi.</span>'}${H.credit ? `<div class="nw-credit">Image : ${esc(H.credit[0])}, <i>${esc(H.credit[1])}</i>, ${esc(H.credit[2])}</div>` : ''}</div><button class="btn primary" data-mclose>Continuer</button></div>
+    <div class="nw-foot">${NATIVE ? '<button class="lnk txt" data-act="manual">Tout le détail dans le mode d’emploi</button>' : '<span class="muted small">Tout le détail dans le mode d’emploi.</span>'}<button class="btn primary" data-mclose>Continuer</button></div>
   </div>`;
   openModal(`Nouveautés de Glose ${shown}`, html, M => {
     M.querySelector('.mbox').classList.add('news');
