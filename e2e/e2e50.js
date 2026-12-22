@@ -57,6 +57,11 @@ function wav(sec, hz = 16000, muet) { const n = Math.round(hz * sec), b = Buffer
   for (const [f, c] of [['muet.wav', 'son-vide'], ['abime.mp3', 'son-illisible'], ['absent.m4a', 'son-introuvable']]) { const id = 'e' + c.slice(4, 7) + f.length; await tr('ajouter', { id, nom: f, parties: [{ chemin: TMP + '/' + f }] }); t = await jusqua(id, ['erreur', 'fini']); T(t.code === c && t.message, `${f} : ${c}`, t); }
   // 5. voix demandées mais non installées : la transcription se fait quand même
   await tr('ajouter', { id: 'v', nom: 'v', parties: [{ chemin: TMP + '/suite.wav' }], voix: 'auto' }); t = await jusqua('v', ['fini', 'erreur']); T(t.phase === 'fini', 'voix absentes : la transcription n’en dépend pas', t);
+  // 6. quitter pendant la lecture d'un long son : Glose se ferme tout de suite, et le son n'est pas déclaré illisible
+  fs.writeFileSync(TMP + '/tres-long.wav', wav(1500, 44100)); const proc = app.process(), sortie = new Promise(r => proc.once('exit', () => r(true)));
+  await tr('ajouter', { id: 'q', nom: 'q', parties: [{ chemin: TMP + '/tres-long.wav' }] }); await jusqua('q', 'preparation'); const z = Date.now(); await app.evaluate(({ app }) => { app.quit(); }).catch(() => { });
+  const ferme = await Promise.race([sortie, new Promise(r => setTimeout(() => r(false), 6000))]), tq = JSON.parse(fs.readFileSync(UD + '/transcription/taches/q/tache.json', 'utf8')); T(ferme && ['attente', 'preparation'].includes(tq.phase), 'quitter pendant la lecture du son : fermeture immédiate, tâche intacte', { ferme, ms: Date.now() - z, tq });
+  if (!ferme) proc.kill('SIGKILL'); await ouvrir(); t = await jusqua('q', ['transcription', 'erreur'], 60000); T(t.phase === 'transcription', 'et la transcription reprend à la réouverture', t); await tr('oublier', 'q');
   T(!errs.length, 'aucune erreur dans la page', errs); await app.close();
   console.log(`${ok} vérifications, ${ko} échec(s)`); process.exit(ko ? 1 : 0);
 })().catch(e => { console.error('ÉCHEC', e); process.exit(1); });

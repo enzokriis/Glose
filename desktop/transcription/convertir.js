@@ -20,10 +20,12 @@ async function chromium(src, dest, signal) {
   if (!ses) { ses = session.fromPartition('glose-son'); await RESEAU.couperInterface(ses, u => /\/transcription\/decodeur\.html$/.test(new URL(u).pathname)); }
   const { size } = await fsp.stat(src); if (size > 2 ** 31 - 1) throw new Error('fichier trop gros');
   const w = new BrowserWindow({ show: false, width: 200, height: 100, webPreferences: { session: ses, preload: path.join(__dirname, 'decodeur-preload.js'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false } });
+  w.on('close', e => e.preventDefault());        // quitter demande d'abord d'enregistrer, et on peut y renoncer : la lecture du son continue jusque-là
   const o = await fsp.open(dest, 'w'); let n = 0; await o.write(SON.enteteWav(0));
   try {
     await w.loadFile(path.join(__dirname, 'decodeur.html'));
     await new Promise((ok, non) => {
+      if (signal?.aborted) return non(new Error('arrêt'));
       signal?.addEventListener('abort', () => non(new Error('arrêt')), { once: true });
       w.webContents.on('render-process-gone', () => non(Object.assign(new Error('mémoire'), { code: 'memoire' })));
       w.webContents.ipc.handle('son-bloc', async (_e, d) => { await o.write(d); n += d.length; });
