@@ -3,7 +3,7 @@
 'use strict';
 
 const APP_VERSION = '4.2';
-const APP_RELEASE = '4.2.4';   // numéro complet (les nouveautés d'une version corrective s'affichent aussi)
+const APP_RELEASE = '4.2.5';   // numéro complet (les nouveautés d'une version corrective s'affichent aussi)
 const SCHEMA = 4;
 const PROJECT_FILE = 'projet-glose.json';
 const BACKUP_DIR = 'sauvegardes-glose';
@@ -806,15 +806,24 @@ function reanchor(list, docId, old, text) {
   }
   return { kept, lost };
 }
+/* mémos de la marge : même recalage ; si leur passage a disparu, ils restent à peu près au même endroit du texte plutôt que de se perdre */
+function reanchorMemos(docId, old, text) {
+  for (const m of P.memos || []) for (const l of m.links || []) {
+    if (l.t !== 'pos' || l.id !== docId) continue;
+    const frag = old.slice(l.start, l.end), debut = frag.slice(0, 40), i = nearestIndexOf(text, frag, l.start), j = i < 0 ? nearestIndexOf(text, debut, l.start) : i;
+    const n = i < 0 && j >= 0 ? debut.length : frag.length; l.start = j >= 0 ? j : Math.min(text.length, Math.round(l.start * text.length / Math.max(1, old.length))); l.end = Math.min(text.length, l.start + n);
+  }
+}
 async function reimportDoc(doc, opts = {}) {
   const fh = await fileHandleAt(doc.path); if (!fh) { toast('Fichier source introuvable dans le dossier du projet', 'err'); return; }
   if (doc.edited && !opts.force && !(await askConfirm('Le texte a été modifié dans Glose', `Vous avez modifié le texte de « ${doc.name} » dans Glose (${pl(doc.edited.n, 'modification(s)')}, la dernière le ${fmtDate(doc.edited.last)}). Relire le fichier source remplacera ces modifications par le texte du fichier. Une sauvegarde est faite avant.`, { ok: 'Relire quand même', danger: true }))) return;
   const file = await fh.getFile(); const r = opts.ocr ? await ocrPdf(file, m => toast(m, '', 60000)) : await extractText(file);
   if (r.ocr) doc.ocr = { date: Date.now(), confidence: r.confidence };
   await backup('avant-relecture');
-  pushUndo();
+  pushUndo([doc.id]);
   const old = doc.text;
   const a = reanchor(P.refs, doc.id, old, r.text); const b = reanchor(P.caseLinks, doc.id, old, r.text); reanchor(P.restricted, doc.id, old, r.text); reanchor(P.xends || [], doc.id, old, r.text);
+  reanchorMemos(doc.id, old, r.text);
   Object.assign(doc, { text: r.text, kind: r.kind, marks: r.marks || [], ptypes: r.ptypes || {}, sourceModified: file.lastModified }); delete doc.edited; resetDocCaches(doc);
   if (r.pageStarts) doc.pageStarts = r.pageStarts; else delete doc.pageStarts;
   doc.speakers = detectSpeakers(doc, doc.speakers || {});
@@ -1000,6 +1009,7 @@ function applyTextEdit(doc, s, e, ins, label) {
       if (b <= a || (e > s && x.start >= s && x.end <= e)) { x.orphan = true; x.orphanText = doc.text.slice(x.start, x.end); } else { x.start = a; x.end = b; }
     }
   }
+  for (const m of P.memos || []) for (const l of m.links || []) if (l.t === 'pos' && l.id === doc.id) { const a = map(l.start, 'start'); l.end = Math.max(a, map(l.end, 'end')); l.start = a; }      // mémos de la marge
   doc.marks = (doc.marks || []).map(m => ({ ...m, ...markMap(m, s, e, ins.length, map) })).filter(m => m.e > m.s);
   if (doc.pageStarts) doc.pageStarts = doc.pageStarts.map(p => map(p, 'start'));
   // types de paragraphes : recalés sur l'index du paragraphe
