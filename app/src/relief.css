@@ -132,7 +132,7 @@
 :root .renvoi{position:absolute;height:0;border-top:1.5px dotted;pointer-events:none;user-select:none}
 :root .trace .renvoi{animation:renvoi 190ms var(--e-out) backwards} @keyframes renvoi{from{clip-path:inset(-2px 100% -2px 0)}to{clip-path:inset(-2px 0 -2px 0)}}
 :root.nomotion .renvoi{animation:none} @media (prefers-reduced-motion:reduce){:root .renvoi{animation:none}}
-:root .parsrc.exemple .ref{border-top:0;padding:4px 0 10px} :root .parsrc .rcom{margin:6px 0 0;padding:0;background:none;color:var(--ink2);font-size:12.5px}
+:root .parsrc.exemple .ref{border-top:0;padding:4px 0 10px} :root .parsrc .rcom{margin:6px 0 0;padding:0;background:none;color:var(--ink2);font-size:12px}
 
 /* ---------- fenêtres : une feuille opaque posée au-dessus, un titre, une question à la fois ---------- */
 :root .mbox{border-radius:18px;background:var(--pan-haut);box-shadow:var(--h3)}
@@ -171,7 +171,7 @@
 
 /* attente : la page encore vide dit l'étape et ce qui reste */
 :root .trpied.vide{box-sizing:border-box;width:min(440px,calc(100% - 48px));margin:clamp(48px,20vh,200px) auto 40px!important}
-:root .trtete{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:14px} :root .trtete h2{margin:0;font:600 22px/1.2 var(--serif);letter-spacing:-.012em;color:var(--ink)}
+:root .trtete{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:14px} :root .trtete h2{margin:0;font:600 21px/1.2 var(--serif);letter-spacing:-.012em;color:var(--ink)}
 :root .trreste{font:500 15px/1.2 var(--sans);font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink)}
 :root .tretapes{display:flex;gap:18px;list-style:none;margin:0 0 14px;padding:0;color:var(--mute)} :root .tretapes li{position:relative} :root .tretapes li.fait::before{content:"✓ "} :root .tretapes [aria-current]{color:var(--ink);font-weight:600}
 
@@ -192,3 +192,27 @@
 :root #start .srow{padding:0} /* les commandes s'alignent sur le texte */
 :root .docscroll>.hint{margin:22px 160px 40px 56px;max-width:var(--trw,760px);padding:0;text-align:left;font:400 var(--t-ui)/1.5 var(--sans);text-wrap:pretty} @media (max-width:1150px){:root .docscroll>.hint{margin-left:46px;margin-right:40px}}
 :root.dark .mbox{--seg-on:#5a554f} /* plus haut, donc plus clair */
+
+/* ---------- Analyses : une figure d'abord, les outils ensuite ---------- */
+:root .afig{all:unset;box-sizing:border-box;display:grid;grid-template-columns:220px minmax(0,1fr);gap:28px;width:100%;margin:4px 0 26px;padding:20px 0 24px;border-top:1px solid var(--rule-strong)}
+:root .afig:focus-visible{outline:2px solid var(--acc);outline-offset:4px;border-radius:6px}
+:root .afl{display:flex;flex-direction:column;gap:8px} :root .afl b{font:600 21px/1.2 var(--serif);letter-spacing:-.01em;color:var(--ink)} :root .afl span{font:400 var(--t-ui)/1.5 var(--sans);color:var(--ink2);text-wrap:pretty}
+:root .afig:hover .afl b{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
+:root .afm{display:flex;flex-direction:column;gap:3px} :root .afr{display:grid;grid-template-columns:200px repeat(var(--n),minmax(0,1fr)) 30px;gap:3px;align-items:center}
+:root .afr em{font:500 var(--t-ui)/22px var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)} :root .afr em i{display:inline-block;width:9px;height:9px;margin-right:9px;border-radius:50%;background:var(--c)}
+:root .afr u{height:22px;border-radius:3px;background:var(--fill)} :root .afr u[style]{background:color-mix(in srgb,var(--c) var(--v),var(--paper))} :root.hc .afr u{box-shadow:inset 0 0 0 1px var(--line2)}
+:root .afr s{text-decoration:none;text-align:right;font:600 var(--t-meta) var(--sans);font-variant-numeric:tabular-nums;color:var(--ink2)}
+:root .afr.afh u,:root.hc .afr.afh u{height:auto;min-width:0;background:none;box-shadow:none;text-decoration:none;font:400 var(--t-meta)/1.3 var(--sans);color:var(--ink2);padding-bottom:4px} :root .afh u span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:root .afh{align-items:end} :root .droit .afh u span{writing-mode:vertical-rl;transform:rotate(180deg);max-height:120px;margin:0 auto}
+@media (max-width:1040px){:root .afig{grid-template-columns:1fr;gap:16px}}
+:root #center .method2 .card h2{font-family:var(--serif)!important} :root #center .method2 .card h2 .lnk{font:600 17px/1.3 var(--serif)!important}
+:root .stpane>h2{font-size:21px!important} :root .mhead h2{font-size:17px!important}
+
+/* ---------- accueil : la phrase de présentation est elle-même glosée ---------- */
+:root #start .sbox{border-radius:18px;background:var(--pan-haut);box-shadow:var(--h3)}
+:root #start .tagline.glosee{display:grid;grid-template-columns:minmax(0,17.5em) auto;gap:6px 18px;align-items:start;justify-content:start;max-width:none;font:400 17px/1.6 var(--serif);color:var(--ink)}
+:root .glosee mark{color:inherit;padding-bottom:1px;background:color-mix(in srgb,var(--g) 14%,transparent);box-shadow:inset 0 -2px 0 var(--g);-webkit-box-decoration-break:clone;box-decoration-break:clone}
+:root .glosee :is(span,i){--g:#c99a35} :root .glosee i~:is(span,i){--g:var(--rub)}
+:root .glosee i{margin-top:3px;padding-left:9px;border-left:2.5px solid var(--g);font:italic 400 15px/1.45 var(--serif);color:var(--ink2);white-space:nowrap}
+:root #start .recents{background:var(--fill)}
+@media (max-width:620px){:root .glosee i{display:none}}

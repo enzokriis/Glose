@@ -46,7 +46,7 @@ async function showStart() {
   if (NATIVE) NATIVE.setRecentMenu(recents);
   S.innerHTML = `<div class="sbox">
     <div class="brand-big">Glose<span>.</span></div>
-    <p class="tagline">Lisez, codez et comparez vos entretiens, archives et notes. Tout reste sur votre ordinateur.</p>
+    <p class="tagline glosee"><span><mark>Lisez, codez et comparez</mark> vos entretiens, archives et notes.</span><i aria-hidden="true">Analyse</i> <span><mark>Tout reste sur votre ordinateur.</mark></span><i aria-hidden="true">Confidentialité</i></p>
     ${NATIVE ? `
       ${recents.length ? `<div class="recents"><h4>Récents</h4>${recents.slice(0, 6).map((r, i) => `<button class="recent" data-recent="${i}" title="${esc(r.path)}">${recentThumb(r)}<b>${esc(r.name)}</b><span>${esc(fmtRel(r.t))} · ${esc(String(r.path).replace(/^(\/Users\/|\/home\/)[^/]+/, '~'))}</span><em>${fmtDate(r.t)}</em></button>`).join('')}</div>` : ''}
       <div class="srow"><button class="btn primary big" id="newNative" title="Un projet est un dossier : celui de vos sources, par exemple. Glose y enregistre en continu ${PROJECT_FILE} et des sauvegardes horodatées.">Nouveau projet…</button><button class="btn big" id="openNative">Ouvrir un projet…</button></div>`

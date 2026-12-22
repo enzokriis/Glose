@@ -94,7 +94,7 @@ function migrate(o) {
   o.schema = o.schema || 1;
   if (o.schema > SCHEMA) { const e = new Error(`ce projet a été enregistré par une version plus récente de Glose (format ${o.schema}). Mettez Glose à jour pour l’ouvrir : l’ouvrir avec cette version risquerait d’abîmer des données.`); e.name = 'VersionError'; throw e; }
   o.id = o.id || uuid();
-  o.settings = Object.assign({ citeTpl: '{document}, § {§}', noteTpl: 'Entretien avec {Enquêté / auteur}, {Fonction}, {Date:long}.', readSize: 16.5, readWidth: 860, justify: true, speakers: true, backupMin: 15, pseudoTable: [], ai: false }, o.settings || {});
+  o.settings = Object.assign({ citeTpl: '{document}, § {§}', noteTpl: 'Entretien avec {Enquêté / auteur}, {Fonction}, {Date:long}.', readSize: 16.5, readWidth: 860, justify: false, speakers: true, backupMin: 15, pseudoTable: [], ai: false }, o.settings || {});
   if (!o.settings.pseudoTable) o.settings.pseudoTable = [];
   for (const k of ['attributes', 'documents', 'codes', 'refs', 'caseLinks', 'restricted', 'memos', 'journal', 'periods', 'events', 'reliability', 'snapshots', 'folders', 'xlinks', 'xends', 'noms']) o[k] = o[k] || [];
   o.cases = o.cases || { types: [], items: [] };
