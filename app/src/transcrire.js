@@ -176,7 +176,7 @@ async function trFinir(d, o = {}) {
     trPoserParties(d, res?.parties); const r = res && trExtrait(d, res, o);
     if (!r) { TR.taches.set(id, { ...(TR.taches.get(id) || { id }), phase: 'erreur', code: 'son-vide', message: 'Aucune parole reconnue dans cet enregistrement.' }); trMaj(d); return; }
     if (d.tr.garde && d.text && d.text !== r.text) {
-      await backup('avant-retranscription'); if (P !== projet || !d.tr) return; const old = d.text; for (const k of ['refs', 'caseLinks', 'restricted', 'xends']) reanchor(P[k] || [], d.id, old, r.text); d.text = r.text; resetDocCaches(d);
+      await backup('avant-retranscription'); if (P !== projet || !d.tr) return; const old = d.text; for (const k of ['refs', 'caseLinks', 'restricted', 'xends']) reanchor(P[k] || [], d.id, old, r.text); reanchorMemos(d.id, old, r.text); d.text = r.text; resetDocCaches(d);
     }
     trPoser(d, r); const perdu = r.transcript.perdu;
     d.transcript = { ...r.transcript, relue: false, glose: res.modele || d.tr.modele, ...(res.language ? { langue: res.language } : {}) }; delete d.tr; trHistorique(d);
