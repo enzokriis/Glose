@@ -36,7 +36,7 @@ async function deleteProjectDialog(path, name) {
           await idbDel('lastDir');
         }
         if (id) await mirOublier(id, native ? folder : FS.dir);
-        if (typeof aiForget === 'function') await aiForget(id);
+        if (typeof aiForget === 'function' && !(await mirAilleurs(id, folder))) await aiForget(id);
         toast(native ? 'Projet placé dans la Corbeille' : 'Projet supprimé', '', 5000);
         showStart();
       } catch (e) { toast('Suppression impossible : ' + e.message, 'err', 7000); }

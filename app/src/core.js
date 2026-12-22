@@ -2,8 +2,8 @@
 /* ===================== Glose — noyau (v2) ===================== */
 'use strict';
 
-const APP_VERSION = '4.2';
-const APP_RELEASE = '4.2.95';   // numéro complet (les nouveautés d'une version corrective s'affichent aussi)
+const APP_VERSION = '4.3';
+const APP_RELEASE = '4.3.0';   // numéro complet (les nouveautés d'une version corrective s'affichent aussi)
 const SCHEMA = 4;
 const PROJECT_FILE = 'projet-glose.json';
 const BACKUP_DIR = 'sauvegardes-glose';
@@ -545,6 +545,12 @@ const mirNorm = p => { let s = String(p || '').normalize('NFC').replace(/\\/g, '
 const mirCle = (id, dir) => 'mirror:' + id + (dir ? ':' + mirNorm(mirLieu(dir)) : '');
 const mirEcrit = cle => cle.replace(/^mirror:/, 'ecrit:');
 async function mirOublier(id, dir) { for (const c of new Set([mirCle(id), mirCle(id, dir)])) { await idbDel(c); await idbDel(mirEcrit(c)); } }
+/* le même projet existe-t-il encore dans un autre dossier (dossier dupliqué) ? Ce qui est rangé par projet sert alors toujours */
+async function mirAilleurs(id, dir) {
+  if (!NATIVE) return false; const ici = mirCle(id, dir);
+  for (const k of await idbKeys()) if (typeof k === 'string' && k !== ici && k.startsWith(mirCle(id) + ':')) { const x = await idbGet(k); if (x?.dossier && await NATIVE.stat(pjoin(x.dossier, PROJECT_FILE)).catch(() => null)) return true; }
+  return false;
+}
 /* copie de secours plus récente que le projet qu'on ouvre : { mir, cle, origine }, ou null.
    origine : 'ici' (ce dossier), 'deplace' (un dossier qui n'existe plus, dont le dernier travail n'avait pas pu être enregistré),
    'inconnue' (version 4.2.5 ou antérieure). Celle d'un autre dossier toujours en place n'est jamais proposée. */

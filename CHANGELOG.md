@@ -1,8 +1,8 @@
 # Journal des versions
 
-## 4.2.95
+## 4.3.0 · Verbatim
 
-Préversion d’essai de la version de mars, avec la transcription. Version complète (enveloppe au niveau 9). À essayer sur un projet créé pour l’occasion, pas sur votre thèse.
+Glose transcrit vos enregistrements sur votre ordinateur. Version complète, à télécharger (enveloppe au niveau 10).
 
 ### Pour vous
 
@@ -17,6 +17,9 @@ Préversion d’essai de la version de mars, avec la transcription. Version comp
 - Relecture : passages à réécouter signalés, corrections proposées par Claude à accepter une par une ou en lot
 - Un passage tiré d’une transcription que vous n’avez pas encore relue le dit dans les exports, et l’annexe de méthode propose un paragraphe sur la transcription, à adapter
 - Corriger un nom partout (clic droit sur le nom) : Glose montre chaque occurrence, propose les écritures voisines, corrige tous les entretiens d’un coup et retient l’orthographe pour les prochaines transcriptions ; tout s’annule en une fois
+
+- Nouvelle interface, plus nette autour du texte, accordée à macOS ; nouvelle icône
+- Projets plus sûrs : un dossier de projet dupliqué n’est plus confondu avec l’original, et la liste des sauvegardes d’un projet dans iCloud s’ouvre sans tout retélécharger
 
 ### Détail
 
