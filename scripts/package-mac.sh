@@ -6,10 +6,13 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; cd "$ROOT"
 V=$(node -p "require('./desktop/package.json').version")
 EXTRA=${ELECTRON_ZIP_DIR:+--electron-zip-dir=$ELECTRON_ZIP_DIR}
-rm -rf build/Glose-darwin-* build/stage && mkdir -p build release
+rm -rf build/Glose-darwin-* build/stage && mkdir -p build/icone release
+# icône classique copiée seule : à côté de Glose.icon, l'outil d'empaquetage prendrait les calques et exigerait macOS 26
+# et Xcode 26 ; c'est icone-mac.sh qui les pose, quand la machine le permet
+cp desktop/icons/Glose.icns build/icone/Glose.icns
 for ARCH in ${ARCHS:-arm64}; do
   (cd desktop && npx --no-install electron-packager . Glose --platform=darwin --arch=$ARCH $EXTRA \
-    --icon=icons/Glose.icns --out="$ROOT/build" --app-bundle-id=fr.glose.app --app-version=$V --build-version=$V \
+    --icon="$ROOT/build/icone/Glose.icns" --out="$ROOT/build" --app-bundle-id=fr.glose.app --app-version=$V --build-version=$V \
     --app-copyright="Enzo Jadot" --app-category-type=public.app-category.education --no-asar --overwrite --quiet \
     --ignore='^/node_modules/electron($|/)' --ignore='^/node_modules/@electron' --ignore='^/node_modules/\.bin' \
     --ignore='^/node_modules/@tesseract\.js-data' --ignore='^/build($|/)' --ignore='\.map$' \
