@@ -268,7 +268,7 @@ function askUpdateConsent() {
 const NEWS = {
   // image : fichier de app/img (voir annonce.css). Invisible tant que APP_RELEASE < 4.3
   '4.3': { nom: 'Verbatim', image: 'verbatim', credit: ['Gerard ter Borch', 'Officier dictant une lettre', 'vers 1655-1658. National Gallery, Londres'],
-    title: 'Écouter, et noter mot pour mot', lead: 'Un entretien vaut par les mots de la personne. Glose écrit ce qu’il entend, signale ce dont il doute, et ne remplace jamais un mot sans vous.',
+    title: 'Écouter, et noter mot pour mot', lead: 'Un entretien vaut par les mots de la personne. Glose transcrit vos enregistrements sur votre ordinateur, signale ce dont il doute, et ne remplace jamais un mot sans vous.',
     cards: [
       { ic: 'voix', t: 'Les voix séparées', d: 'Donnez un nom à chacune. À vérifier quand on se coupe la parole ou à quatre et plus.' },
       { ic: 'suivi', t: 'Le texte suit l’écoute', d: 'La phrase entendue se souligne, et la page avance avec elle.' },
