@@ -38,7 +38,7 @@ visible sans défiler. Règle complète : `design/annonce/LISEZ-MOI.md`.
   règle nouvelle est une erreur, sauf dans un jeton.
 - Rôles de couleur : brique `--rub` (#b04a33) pour l'identité, l'onglet actif, les icônes des cartes
   d'outils, le bouton principal (un seul bouton plein par vue) ; bleu pour les liens et l'information ;
-  ocre pour la marque de recherche et l'attente. Le rouge du logo (#C8553D) ne sert pas au texte.
+  ocre pour la marque de recherche et l’attente ; ce qui avance (transcription) est en rouge brique. Le rouge du logo (#C8553D) ne sert pas au texte.
 - Les quantités (matrices, frise, lexique, réseau) sont à l'encre (`--q-ink`, de `--q-min` à `--q-max`),
   jamais en brique.
 
