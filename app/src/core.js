@@ -498,7 +498,12 @@ async function writeFile(dir, name, data) {
 }
 async function save(force) {
   if (!P || FS.mode === 'demo') return true;
-  if (SAVE.saving) { saveSoon(); return false; }
+  if (SAVE.saving) {
+    if (!force) { saveSoon(); return false; }
+    // on ferme ou on change de projet pendant un enregistrement automatique : attendre sa fin, puis écrire ce qui a changé depuis
+    const Pj = P; while (SAVE.saving) await new Promise(r => setTimeout(r, 40));
+    if (P !== Pj) return true;
+  }
   if (!SAVE.dirty && !force) return true;
   SAVE.saving = true; SAVE.dirty = false; const Pj = P;
   const data = serialize(); const bytes = new TextEncoder().encode(data); const size = bytes.length;

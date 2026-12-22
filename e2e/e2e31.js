@@ -313,6 +313,12 @@ const tool = (name, args = {}) => ({ method: 'tools/call', params: { name, argum
   assert(nTabs === 6 && dark && size, 'réglages : six rubriques, thème, taille du texte avec aperçu');
   assert(hc, 'réglages : contraste augmenté désactivé par défaut, activable puis retiré');
 
+  // fermer pendant un enregistrement automatique : le dernier changement est écrit aussi, sans fausse alerte
+  const fermeture = await win.evaluate(async () => {
+    SAVE.dirty = true; const p1 = save(); await Promise.resolve(); const enCours = SAVE.saving; P.descriptionEssai = 'dernier mot'; const ok = await save(true); await p1; return { enCours, ok }; });
+  const ecrit = JSON.parse(fs.readFileSync(PROJ + '/projet-glose.json', 'utf8')).descriptionEssai;
+  assert(fermeture.enCours && fermeture.ok && ecrit === 'dernier mot', 'fermer pendant un enregistrement : rien n’est perdu, pas de fausse alerte');
+  await win.evaluate(() => { delete P.descriptionEssai; });
   // garde de version
   mk(ROOT + '/futur'); fs.writeFileSync(ROOT + '/futur/projet-glose.json', JSON.stringify({ app: 'glose', schema: 99, id: 'zz', name: 'Futur', documents: [], codes: [], refs: [] }));
   await win.evaluate(() => closeProject()); await win.waitForTimeout(400);
