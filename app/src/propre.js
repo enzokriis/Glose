@@ -23,13 +23,14 @@ const PRO_QUESTION = /(^|[\s'’])(est-ce que|pourquoi|comment|quels?|quelles?|s
 const proNouvelle = d => !!d.transcript && !d.tr && !d.transcript.propre && !d.transcript.glose && d.transcript.relue === false;
 const proPossible = d => !!d.transcript && !d.tr && !d.props?.length && (!d.transcript.propre || d.transcript.propre.brut || (!!d.transcript.propre.manque && PRO.etat.phase !== 'indisponible'));
 
-/* mots du texte, hors nom du locuteur, horodatage et passages non transcrits : { s, e, t, p (paragraphe), tete } */
+/* mots du texte, hors nom du locuteur, horodatage et passages non transcrits : { s, e, t, p (paragraphe), nom (le paragraphe porte un nom), qui (locuteur) } */
 function proMots(d) {
-  const out = [];
+  const out = []; let qui = null;
   paras(d).forEach((p, i) => {
     const t = d.text.slice(p.start, p.end), l = speakerLabelOf(t), nom = l && d.speakers?.[l.label] ? l.len : 0, h = /^\s*\[\d[\d:.,]*\]\s*/.exec(t.slice(nom)), deb = nom + (h ? h[0].length : 0);
+    if (nom) qui = l.label;
     if (/^\s*\[passage non transcrit/.test(t.slice(deb))) { out.push({ trou: true, p: i }); return; }
-    for (const m of t.slice(deb).matchAll(/\S+/g)) out.push({ s: p.start + deb + m.index, e: p.start + deb + m.index + m[0].length, t: m[0], p: i, nom: nom > 0 });
+    for (const m of t.slice(deb).matchAll(/\S+/g)) out.push({ s: p.start + deb + m.index, e: p.start + deb + m.index + m[0].length, t: m[0], p: i, nom: nom > 0, qui });
   });
   return out;
 }
@@ -73,10 +74,11 @@ function proReprises(d) {
   return { E, h, r };
 }
 /* passages sans ponctuation : rangs [premier, dernier] dans proMots(d) */
+const proAutre = (w, v) => w.nom && v.p !== w.p && w.qui !== v.qui;      // une autre personne prend la parole
 function proManques(M, sans = PRO_SANS) {
   const Z = []; let a = 0;
   const clore = b => { if (b - a >= sans) Z.push([a, b - 1]); };
-  M.forEach((w, i) => { if (w.trou || (i && w.nom && M[i - 1].p !== w.p)) { clore(i); a = w.trou ? i + 1 : i; } if (!w.trou && PRO_FIN.test(w.t) && !PRO_ABREGE.test(w.t)) { clore(i + 1); a = i + 1; } });
+  M.forEach((w, i) => { if (w.trou || (i && proAutre(w, M[i - 1]))) { clore(i); a = w.trou ? i + 1 : i; } if (!w.trou && PRO_FIN.test(w.t) && !PRO_ABREGE.test(w.t)) { clore(i + 1); a = i + 1; } });
   clore(M.length); return Z;
 }
 const proDuree = (d, M, Z) => Math.round(Z.reduce((n, [a, b]) => { const x = relSec(d, M[a].s), y = relSec(d, M[b].e); return n + (x != null && y > x ? y - x : 0); }, 0));
@@ -102,8 +104,11 @@ function proPhrases(d, M, Z, signes) {
   const noms = Object.keys(d.speakers || {}).length > 0; let long = 0;
   for (let i = 1; i < M.length; i++) {
     const w = M[i], v = M[i - 1]; if (w.trou || v.trou) { long = 0; continue; }
-    long += w.s - v.s; const coupe = v.p !== w.p; if (coupe && w.nom) { long = 0; continue; }
-    const phrase = fin(i - 1), q = !noms && phrase && question.has(i) !== question.has(i - 1), libre = dans.has(i) || dans.has(i - 1);
+    long += w.s - v.s; const coupe = v.p !== w.p; if (coupe && proAutre(w, v)) { long = 0; continue; }
+    const phrase = fin(i - 1);
+    // la même personne, au milieu de sa phrase : le paragraphe continue (Enzo, 22 décembre 2026)
+    if (coupe && w.nom) { if (phrase) long = 0; else E.push([v.e, w.s, ' ']); continue; }
+    const q = !noms && phrase && question.has(i) !== question.has(i - 1), libre = dans.has(i) || dans.has(i - 1);
     const veut = phrase && (q || (libre ? long > PRO_PARA : coupe));
     if (veut || (coupe && !libre)) long = 0;
     if (veut && !coupe) { const t = d.transcript.timed ? relSec(d, w.s) : null; E.push([v.e, w.s, '\n' + (t != null ? `[${fmtTs(t)}] ` : '')]); }
