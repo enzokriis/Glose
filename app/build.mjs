@@ -7,7 +7,7 @@ const app = ['core', 'native', 'ui', 'viewer', 'panels', 'scope', 'search', 'ana
   // modules issus des couches 3.1 à 3.6 (anciens v31.js…v38.js), dans l'ordre d'origine : chacun complète ou
   // enveloppe des fonctions définies plus haut, l'ordre de chargement compte
   'menus', 'editing', 'speakers', 'cite', 'projects', 'reading', 'ai', 'prefs', 'tour', 'updates',
-  'sources', 'bars', 'folders', 'links', 'ico', 'legend', 'media', 'lecture', 'memos', 'recode', 'icons', 'assist', 'copie', 'settings', 'finition', 'attentions', 'main'].map(f => lib(`src/${f}.js`)).join('\n');
+  'sources', 'bars', 'folders', 'links', 'ico', 'legend', 'media', 'relecture', 'lecture', 'memos', 'recode', 'icons', 'assist', 'copie', 'settings', 'finition', 'attentions', 'main'].map(f => lib(`src/${f}.js`)).join('\n');
 // garde-fou : une erreur de syntaxe dans un module bloque la construction (au lieu d'une page blanche)
 try { new Function(app); } catch (e) { console.error('Erreur de syntaxe dans le code de Glose : ' + e.message); process.exit(1); }
 const worker = lib('node_modules/pdfjs-dist/build/pdf.worker.min.js');
@@ -23,10 +23,17 @@ const loader = `(function () {
       return window[g];
     } });
 })();`;
+// extension pour Claude Desktop, embarquée : un correctif d'interface peut en livrer une nouvelle (icône réduite, dates fixes pour une construction reproductible)
+const { default: JSZip } = await import('jszip');
+const ext = new JSZip(), EXT = '../claude-extension/', when = { date: new Date('2026-01-01T00:00:00Z') };
+const { icons, ...manif } = JSON.parse(lib(EXT + 'manifest.json'));
+ext.file('manifest.json', JSON.stringify(manif, null, 2), when).file('icon.png', fs.readFileSync(EXT + 'icons/glose-256.png'), when).file('README.md', lib(EXT + 'README.md'), when).file('server/index.js', lib(EXT + 'server/index.js'), { ...when, createFolders: false });
+const extB64 = await ext.generateAsync({ type: 'base64', compression: 'DEFLATE', compressionOptions: { level: 9 } });
 const scripts = LAZY.map(([g, t]) => `<script type="text/x-glose-lib" id="lib-${g}">${safe(t)}</script>`).concat([
   lib('node_modules/jszip/dist/jszip.min.js'),
   'window.__PDFW=' + JSON.stringify(worker) + ';',
   loader,
+  `window.__GLOSE_EXT=${JSON.stringify({ v: manif.version, b64: extB64 })};`,
   app,
 ].map(s => `<script>${safe(s)}</script>`)).join('\n');
 // couche de style de Glose 4 (src/theme.css), ajoutée après les styles historiques ; ses polices (OFL, dossier fonts/) sont embarquées

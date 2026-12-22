@@ -839,3 +839,39 @@
 :root.dark{--mute:#a8a29a;--danger:#ea9580;--warn:#d9a441} /* --warn hérité du clair (#a86a1c) : 2,9:1 sur le papier sombre */
 :root.dark .ditem.on .cnt,:root.dark :is(.dstf,.ltabs,.tabs2,.seg3) button span{color:var(--ink2)!important}
 :root.dark .mpill{color:var(--warn)}
+
+/* ───────── relecture d'une transcription (relecture.js) : l'ocre dit ce qui attend une décision ───────── */
+:root .relst{display:inline-flex;align-items:center;gap:7px;height:26px;padding:0 8px;margin-left:2px;border:0;border-radius:99px;background:transparent;font:500 var(--t-meta) var(--sans);color:var(--mute);white-space:nowrap;flex:none;cursor:pointer}
+:root .relst:hover{background:var(--hover);color:var(--ink)}
+:root .relst span{white-space:pre;margin-left:-7px}
+:root .relst i{width:6px;height:6px;border-radius:50%;background:var(--warn);flex:none}
+:root .ptext .pr-c{color:var(--mute);text-decoration:line-through;text-decoration-color:var(--warn);text-decoration-thickness:1px;cursor:pointer}
+:root .ptext .pr-fin::after{content:"\202F" attr(data-neu);display:inline;color:var(--warn);text-decoration:none}
+:root .ptext .pr-c.pr-fin::after{display:inline-block;white-space:pre-wrap;text-indent:0;border-bottom:1px solid var(--warn);line-height:1.25;margin-left:.2em}
+:root .ptext .pr-f{text-decoration-color:var(--mute)} :root .ptext .pr-c.pr-f.pr-fin::after{color:var(--ink2);border-bottom-color:var(--mute)}
+:root .ptext .pr-on,:root .ptext .pr-ton::before{background:var(--warnbg)!important;border-radius:4px;box-shadow:0 0 0 2px var(--warnbg)}
+:root .ptext .pr-t::before{content:attr(data-lab) "\2002";white-space:pre;font:650 11.5px/1 var(--sans);text-transform:uppercase;letter-spacing:.075em;color:var(--warn);vertical-align:1px;text-decoration:none;cursor:pointer}
+:root .ptext .pr-t.pr-mid::before{content:"\A" attr(data-lab) "\2002"}
+:root .ptext .pr-old{text-decoration:line-through;opacity:.6}
+:root .ptext .pr-w{text-decoration:underline dotted var(--warn);text-decoration-thickness:1.5px;text-underline-offset:4px;cursor:pointer}
+:root .relbar{flex:none;display:flex;align-items:center;gap:6px;min-height:44px;padding:7px 14px 7px 18px;border-top:.5px solid var(--line);font:400 var(--t-ui) var(--sans);color:var(--ink);z-index:6}
+:root .relbar b{font-weight:600;margin-right:4px;white-space:nowrap}
+:root .relbar .btn{flex:none;white-space:nowrap}
+:root .relbar .icon{width:26px;height:26px;padding:0;border-radius:99px;color:var(--ink2);display:inline-flex;align-items:center;justify-content:center;flex:none}
+:root .relbar .icon svg{width:16px;height:16px}
+:root .relbar .relnav{display:inline-flex;align-items:center;gap:2px;margin-right:4px}
+:root .relbar .reln{min-width:64px;text-align:center;color:var(--ink2);font-variant-numeric:tabular-nums;white-space:nowrap}
+:root .relbar .relw{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute);margin-left:6px}
+:root .relbar .relin{height:28px;width:min(260px,28%);min-width:90px;padding:0 10px;border:0;border-radius:8px;background:var(--fill);font:400 15px var(--serif);color:var(--ink)}
+:root .relask{display:flex;align-items:center;gap:12px;padding:10px 10px 10px 14px;border-radius:8px;background:var(--fill)}
+:root .relask span{flex:1;font:400 15px var(--serif);user-select:text;-webkit-user-select:text}
+:root .relask .btn{min-width:72px;justify-content:center}
+/* volet étroit (deux sources côte à côte, petite fenêtre) : le nom de la source et les décisions passent avant le détail */
+:root .pane-doc{container:volet/inline-size}
+@container volet (max-width:660px){
+  :root .relst span,:root .relbar .relw,:root .relbar>b{display:none}
+  :root .relbar{padding:7px 10px;gap:4px} :root .relbar .reln{min-width:52px} :root .relbar .btn{padding:0 10px}
+  :root .relbar .btn.ghost,:root .relbar .relin~.btn.primary{margin-left:auto} :root .relbar .relin{flex:1;width:0}
+}
+@container volet (max-width:480px){:root .relbar{flex-wrap:wrap}}
+@media print{:root .relbar,:root .relst{display:none}}

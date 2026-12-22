@@ -199,7 +199,8 @@ async function importDialog() {
   let found = [];
   if (FS.mode === 'fs') { try { found = await scanFolder(); } catch (e) { console.warn(e); } }
   const have = new Set(P.documents.map(d => d.path).filter(Boolean));
-  const fresh = found.filter(f => !have.has(f.path));
+  const deja = new Set([...have].map(p => p.replace(/\.[^.]+$/, '')));
+  const fresh = found.filter(f => !have.has(f.path) && !(/\.json$/i.test(f.path) && deja.has(f.path.slice(0, -5))));   // le .json d'une transcription déjà importée (.srt…) n'est pas reproposé
   openModal('Importer des sources', `
     ${FS.mode === 'fs' ? `<h4>Dans le dossier du projet</h4>
       ${fresh.length ? `<p class="muted"><button class="lnk txt" id="iall">tout cocher</button> / <button class="lnk txt" id="inone">rien</button></p>
@@ -208,7 +209,7 @@ async function importDialog() {
       <h4>D’ailleurs</h4>` : ''}
     <p class="muted">Fichiers situés hors du dossier du projet (par exemple des notes d’un coffre Obsidian) : ils sont copiés dans le projet${FS.mode === 'fs' ? ' et ne seront pas suivis s’ils changent' : ''}.</p>
     <label class="btn">Choisir des fichiers…<input type="file" id="ifiles" multiple accept=".docx,.pdf,.md,.txt,.srt,.vtt,.json,.tsv" hidden></label>
-    <p class="muted small">Word (.docx, mise en forme et notes conservées), PDF (.pdf${NATIVE ? ', les PDF scannés sont lus par reconnaissance de caractères' : ''}), Markdown (.md), texte (.txt). Transcriptions Whisper (Huma-Num ShareDocs ou autre) : .txt, .srt, .vtt, .json, .tsv — l’enregistrement de même nom placé à côté est associé automatiquement. Projet NVivo/ATLAS.ti/MAXQDA : <button class="lnk txt" data-act="importQdpx">importer un fichier REFI-QDA (.qdpx)</button>.</p>
+    <p class="muted small">Word (.docx, mise en forme et notes conservées), PDF (.pdf${NATIVE ? ', les PDF scannés sont lus par reconnaissance de caractères' : ''}), Markdown (.md), texte (.txt). Transcriptions Whisper (Huma-Num ShareDocs ou autre) : <b>préférez le .json</b>, qui garde aussi la confiance de Whisper et permet à Glose de signaler les passages à réécouter ; .srt, .vtt, .tsv et .txt conviennent. L’enregistrement de même nom placé à côté est associé automatiquement. Projet NVivo/ATLAS.ti/MAXQDA : <button class="lnk txt" data-act="importQdpx">importer un fichier REFI-QDA (.qdpx)</button>.</p>
     <div id="iprog" class="muted"></div>`, m => {
     const run = async (items, btn) => {
       if (m._importing) return; if (!items.length) { toast('Cochez au moins une source à importer'); return; } m._importing = true;

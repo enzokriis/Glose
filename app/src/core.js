@@ -374,16 +374,17 @@ function pseudoRegex(froms) {
   const wl = new RegExp('^' + PSEUDO_W, 'u'), wr = new RegExp(PSEUDO_W + '$', 'u');
   return new RegExp(froms.map(f => `${wl.test(f) ? `(?<!${PSEUDO_W})` : ''}${lit(f)}${wr.test(f) ? `(?!${PSEUDO_W})` : ''}`).join('|'), 'giu');
 }
-function pseudoApply(text, pairs) {
+/* trace (facultatif) : reçoit chaque remplacement { at, len, to }, pour revenir d'une position du texte pseudonymisé au texte d'origine */
+function pseudoApply(text, pairs, trace) {
   if (!text) return text;
   const map = new Map();
   for (const { from, to } of pairs) { const f = String(from || '').trim(); if (f && !map.has(pseudoKey(f))) map.set(pseudoKey(f), { f, to: String(to ?? '') }); }
   if (!map.size) return text;
   const froms = [...map.values()].map(x => x.f).sort((a, b) => b.length - a.length);
-  return text.normalize('NFC').replace(pseudoRegex(froms), m => {
+  return text.normalize('NFC').replace(pseudoRegex(froms), (m, at) => {
     const hit = map.get(pseudoKey(m)); if (!hit) return m;
     const caps = x => x.length > 1 && x === x.toLocaleUpperCase('fr') && x !== x.toLocaleLowerCase('fr'), up = caps(m) && !caps(hit.f);
-    return up ? hit.to.toLocaleUpperCase('fr') : hit.to;
+    const to = up ? hit.to.toLocaleUpperCase('fr') : hit.to; trace?.push({ at, len: m.length, to }); return to;
   });
 }
 /* paires d'une source : la table du projet, les pseudonymes des locuteurs ; pour une source pseudonymisée, aussi le nom de
@@ -412,7 +413,7 @@ function log(text, kind = 'auto') { if (!P) return; P.journal.push({ t: Date.now
 
 /* ---------- annulation ---------- */
 const UNDO_KEYS = ['codes', 'refs', 'caseLinks', 'restricted', 'cases', 'memos', 'folders', 'xlinks', 'xends'];
-const UNDO_DOC_KEYS = ['text', 'marks', 'ptypes', 'speakers', 'edited', 'pageStarts', 'noSpeakers', 'caseIds', 'spkIgnore'];
+const UNDO_DOC_KEYS = ['text', 'marks', 'ptypes', 'speakers', 'edited', 'pageStarts', 'noSpeakers', 'caseIds', 'spkIgnore', 'transcript', 'temps', 'douteux', 'props'];
 const UNDO_BUDGET = 25e6;   // ~25 millions de caractères au total pour l'historique d'annulation
 /* un instantané = l'état des collections + le texte des sources modifiées (édition du texte) */
 function undoSnap(docIds) {
@@ -788,7 +789,7 @@ async function importFile(file, path, progress) {
   };
   if (r.pageStarts) doc.pageStarts = r.pageStarts;
   if (r.ocr) { doc.ocr = { date: Date.now(), confidence: r.confidence }; }
-  if (r.transcript) { doc.transcript = r.transcript; if (!doc.attrs.a_type) doc.attrs.a_type = guessType('entretien', 'txt'); }
+  if (r.transcript) { doc.transcript = { ...r.transcript, relue: false }; for (const k of ['temps', 'douteux']) if (r[k]?.length) doc[k] = r[k]; if (!doc.attrs.a_type) doc.attrs.a_type = guessType('entretien', 'txt'); }
   if (path && FS.mode === 'fs') await findSiblingAudio(doc, path);
   doc.speakers = detectSpeakers(doc, {});
   P.documents.push(doc);
@@ -816,6 +817,8 @@ async function reimportDoc(doc, opts = {}) {
   const old = doc.text;
   const a = reanchor(P.refs, doc.id, old, r.text); const b = reanchor(P.caseLinks, doc.id, old, r.text); reanchor(P.restricted, doc.id, old, r.text); reanchor(P.xends || [], doc.id, old, r.text);
   Object.assign(doc, { text: r.text, kind: r.kind, marks: r.marks || [], ptypes: r.ptypes || {}, sourceModified: file.lastModified }); delete doc.edited; resetDocCaches(doc);
+  for (const k of ['temps', 'douteux', 'props']) { if (r[k]?.length) doc[k] = r[k]; else delete doc[k]; }
+  if (r.transcript) doc.transcript = { ...r.transcript, relue: false };
   if (r.pageStarts) doc.pageStarts = r.pageStarts; else delete doc.pageStarts;
   doc.speakers = detectSpeakers(doc, doc.speakers || {});
   changedDocs.delete(doc.id);
@@ -837,10 +840,12 @@ async function fileHandleAt(path) {
   } catch { return null; }
 }
 async function scanFolder(dir = FS.dir, prefix = '', out = []) {
-  for await (const [name, h] of dir.entries()) {
+  // un .json n'est proposé que s'il accompagne un enregistrement ou une transcription de même nom : c'est alors une sortie de Whisper
+  const L = [], noms = new Set(); for await (const x of dir.entries()) { L.push(x); const m = /^(.+)\.([^.]+)$/.exec(x[0]); if (m && (AUDIO_EXT.includes(m[2].toLowerCase()) || /^(srt|vtt)$/i.test(m[2]))) noms.add(norm(m[1])); }
+  for (const [name, h] of L) {
     if (name.startsWith('.') || name.startsWith('~$') || name === BACKUP_DIR || name === MEDIA_DIR || name === 'node_modules') continue;
     if (h.kind === 'directory') { if (prefix.split('/').length < 6) await scanFolder(h, prefix + name + '/', out); }
-    else { const ext = name.split('.').pop().toLowerCase(); if (SUPPORTED.includes(ext) && !['json', 'tsv'].includes(ext) && name !== PROJECT_FILE) out.push({ path: prefix + name, handle: h }); }
+    else { const ext = name.split('.').pop().toLowerCase(); if (SUPPORTED.includes(ext) && ext !== 'tsv' && (ext !== 'json' || noms.has(norm(name.slice(0, -5)))) && name !== PROJECT_FILE) out.push({ path: prefix + name, handle: h }); }
   }
   return out.sort((a, b) => collator.compare(a.path, b.path));
 }
@@ -921,19 +926,80 @@ function parseCues(src) {
   }
   return segs;
 }
+/* mots d'un segment et confiance de Whisper : « words » (Whisper avec word_timestamps, WhisperX, faster-whisper) ou « tokens » (whisper.cpp -ojf),
+   où un mot peut être coupé en plusieurs morceaux (la confiance retenue est la plus basse) */
+function segWords(s) {
+  if (Array.isArray(s.words)) return s.words.map(w => ({ t: String(w.word ?? w.text ?? '').trim(), p: w.probability ?? w.score ?? w.p ?? null })).filter(w => w.t);
+  if (!Array.isArray(s.tokens) || typeof s.tokens[0]?.text !== 'string') return null;
+  const out = [];
+  for (const k of s.tokens) {
+    if (/^\[_|^<\|/.test(k.text)) continue;
+    const l = out[out.length - 1];
+    if (!l || /^\s/.test(k.text)) out.push({ t: k.text.trim(), p: k.p ?? null }); else { l.t += k.text; if (k.p != null) l.p = l.p == null ? k.p : Math.min(l.p, k.p); }
+  }
+  return out.filter(w => w.t);
+}
+const DOUTE_P = .35;   // en dessous, Whisper hésitait : le mot est à réécouter
+/* passages douteux d'un segment : mots peu sûrs, étendus aux mots entiers ; les voisins sont réunis */
+function segDoutes(text, words) {
+  const out = []; let pos = 0;
+  for (const w of words || []) {
+    const at = text.indexOf(w.t, pos); if (at < 0) continue; pos = at + w.t.length;
+    if (w.p == null || w.p >= DOUTE_P || !/[\p{L}\p{N}]/u.test(w.t)) continue;
+    let a = at, b = pos; while (a > 0 && !/\s/.test(text[a - 1])) a--; while (b < text.length && !/\s/.test(text[b])) b++;
+    while (a < b && !/[\p{L}\p{N}]/u.test(text[a])) a++; while (b > a && !/[\p{L}\p{N}]/u.test(text[b - 1])) b--;
+    const l = out[out.length - 1];
+    if (l && a - l[1] <= 1) l[1] = Math.max(l[1], b); else out.push([a, b]);
+  }
+  return out;
+}
+/* Whisper décroche parfois : il répète la même phrase en boucle, ou écrit n'importe quoi, pendant que les gens parlent encore.
+   La boucle est repliée : la première occurrence reste, le temps perdu devient un repère à réécouter, et rien ne laisse croire que le passage est complet.
+   Un tour écrit sans aucune certitude (seuil de Whisper lui-même : -1) est gardé, et marqué en entier. */
+const BOUCLE_N = 4, PERTE_S = 5, CONF_MIN = -1;
+const dureeMots = s => { s = Math.round(s); const m = Math.floor(s / 60); return m ? `${m} min${s % 60 ? ' ' + String(s % 60).padStart(2, '0') : ''}` : `${s} s`; };
+function segPertes(segs) {
+  const out = [], cle = s => norm(s.text).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  for (let i = 0; i < segs.length;) {
+    const c = cle(segs[i]); let j = i + 1; while (c && j < segs.length && cle(segs[j]) === c && segs[j].speaker === segs[i].speaker) j++;
+    if (j - i < BOUCLE_N) { out.push(segs[i++]); continue; }
+    const a = segs[i].end, b = segs[j - 1].end; out.push(segs[i]);
+    if (a != null && b - a >= PERTE_S) out.push({ start: a, end: b, speaker: null, perte: b - a, text: `[passage non transcrit par Whisper : ${dureeMots(b - a)}]` });
+    i = j;
+  }
+  return out;
+}
+/* secondes d'enregistrement sans transcription fiable */
+const segPerdu = segs => Math.round(segPertes(segs).reduce((n, s) => n + (s.perte || (s.conf < CONF_MIN && s.end > s.start ? s.end - s.start : 0)), 0));
+/* segments → paragraphes. o.ancres reçoit { temps: [[position, secondes]…], douteux: [{ s, e }…] } dans le texte rendu */
 function groupSegments(segs, o = {}) {
-  const pause = o.pause ?? 2.0, minLen = 140, maxLen = 700; const paras = []; let cur = null;
+  const pause = o.pause ?? 2.0, minLen = 140, maxLen = 700, sansPoint = 1000; const paras = []; let cur = null;   // sansPoint : Whisper perd parfois la ponctuation, un paragraphe ne doit pas durer vingt minutes
+  segs = segPertes(segs);
   const flush = () => { if (cur && cur.text.trim()) paras.push(cur); cur = null; };
   for (const s of segs) {
-    if (!s.text) continue;
+    const t = String(s.text || '').replace(/\s+/g, ' ').trim(); if (!t) continue;
     const gap = cur && s.start != null && cur.end != null ? s.start - cur.end : 0;
-    const brk = !cur || (s.speaker && s.speaker !== cur.speaker) || (gap > pause && cur.text.length > minLen) || (cur.text.length > maxLen && /[.!?…]["»]?$/.test(cur.text));
-    if (brk) { flush(); cur = { speaker: s.speaker || cur?.speaker || null, start: s.start, end: s.end, text: s.text.trim() }; }
-    else { cur.text += (/^[,.;:!?)]/.test(s.text) ? '' : ' ') + s.text.trim(); cur.end = s.end; }
+    const brk = !cur || (s.speaker && s.speaker !== cur.speaker) || (gap > pause && cur.text.length > minLen) || (cur.text.length > maxLen && /[.!?…]["»]?$/.test(cur.text)) || cur.text.length > sansPoint || s.perte || cur.perte;
+    if (brk) { flush(); cur = { speaker: s.speaker || cur?.speaker || null, start: s.start, end: s.end, text: '', seg: [], perte: !!s.perte }; }
+    else cur.end = s.end;
+    if (cur.text && !/^[,.;:!?)]/.test(t)) cur.text += ' ';
+    cur.seg.push([cur.text.length, s, t]); cur.text += t;
   }
   flush();
-  const timed = segs.some(s => s.start != null);
-  return paras.map(p => (p.speaker ? p.speaker + ' : ' : '') + (timed && p.start != null ? `[${fmtTs(p.start)}] ` : '') + p.text.replace(/\s+/g, ' ')).join('\n');
+  const timed = segs.some(s => s.start != null); let off = 0;
+  return paras.map(p => {
+    const tete = (p.speaker ? p.speaker.replace(/\s+/g, ' ') + ' : ' : '') + (timed && p.start != null ? `[${fmtTs(p.start)}] ` : '');
+    if (o.ancres) for (const [at, s, t] of p.seg) {
+      const q = off + tete.length + at;
+      if (s.start != null) o.ancres.temps.push([q, Math.round(s.start * 100) / 100]);
+      if (s.perte || s.conf < CONF_MIN) {
+        const note = s.perte ? 'Whisper a répété la même phrase en boucle' : 'Whisper n’était sûr de rien ici', l = o.ancres.douteux[o.ancres.douteux.length - 1];
+        if (l && l.note === note && q - l.e <= 1) l.e = q + t.length; else o.ancres.douteux.push({ s: q, e: q + t.length, note });      // phrases voisines : un seul passage à réécouter
+      }
+      else for (const [a, b] of segDoutes(t, s.words)) o.ancres.douteux.push({ s: q + a, e: q + b });
+    }
+    off += tete.length + p.text.length + 1; return tete + p.text;
+  }).join('\n');
 }
 function transcriptExtract(src, ext) {
   let segs = [];
@@ -942,15 +1008,16 @@ function transcriptExtract(src, ext) {
     let o; try { o = JSON.parse(src); } catch { throw new Error('fichier JSON illisible'); }
     const arr = Array.isArray(o) ? o : o.segments || o.transcription || o.results;
     if (!Array.isArray(arr) || !arr.length || typeof (arr[0].text ?? arr[0].transcript) !== 'string') throw new Error('ce fichier JSON n’est pas une transcription Whisper reconnue');
-    segs = arr.map(s => { const [spk, t] = splitSpeaker(String(s.text ?? s.transcript)); return { start: s.start ?? (s.offsets ? s.offsets.from / 1000 : null), end: s.end ?? (s.offsets ? s.offsets.to / 1000 : null), text: t.trim(), speaker: s.speaker ? speakerName(String(s.speaker)) : spk }; });
+    segs = arr.map(s => { const [spk, t] = splitSpeaker(String(s.text ?? s.transcript)); return { start: s.start ?? (s.offsets ? s.offsets.from / 1000 : null), end: s.end ?? (s.offsets ? s.offsets.to / 1000 : null), text: t.trim(), speaker: s.speaker ? speakerName(String(s.speaker)) : spk, words: segWords(s), conf: s.avg_logprob }; });
   } else if (ext === 'tsv') {
     const rows = src.replace(/\r/g, '').split('\n').filter(Boolean); const head = rows[0].split('\t').map(h => h.trim().toLowerCase());
     const iS = head.indexOf('start'), iE = head.indexOf('end'), iT = head.indexOf('text'); if (iT < 0) throw new Error('fichier TSV non reconnu (colonne « text » absente)');
     segs = rows.slice(1).map(r => { const c = r.split('\t'); const ms = v => v == null ? null : (+v > 1000 ? +v / 1000 : +v); const [spk, t] = splitSpeaker(c[iT] || ''); return { start: ms(c[iS]), end: ms(c[iE]), text: t.trim(), speaker: spk }; });
   }
   if (!segs.length) throw new Error('aucun segment de transcription trouvé');
-  const text = cleanLines(groupSegments(segs));
-  return { kind: 'txt', text, marks: [], ptypes: {}, transcript: { format: ext, segments: segs.length, timed: segs.some(s => s.start != null) } };
+  const ancres = { temps: [], douteux: [] };
+  const text = cleanLines(groupSegments(segs, { ancres })), perdu = segPerdu(segs);
+  return { kind: 'txt', text, marks: [], ptypes: {}, ...ancres, ...(perdu ? { warn: `Whisper n’a pas transcrit ${dureeMots(perdu)} de cet enregistrement, le texte est incomplet. Les passages sont signalés « à réécouter ».` } : {}), transcript: { ...(perdu ? { perdu } : {}), format: ext, segments: segs.length, timed: segs.some(s => s.start != null) } };
 }
 function txtExtract(src) {
   const raw = src.replace(/\r\n?/g, '\n');
@@ -959,7 +1026,8 @@ function txtExtract(src) {
   const tsLine = /^\s*\[?\s*((?:\d+:)?\d{1,2}:\d{2}(?:[.,]\d+)?)\s*-->\s*((?:\d+:)?\d{1,2}:\d{2}(?:[.,]\d+)?)\s*\]?\s*(.*)$/;
   if (tl.length > 3 && tl.filter(l => tsLine.test(l)).length / tl.length > 0.6) {
     const segs = tl.map(l => tsLine.exec(l)).filter(Boolean).map(m => { const [spk, t] = splitSpeaker(m[3]); return { start: tsSec(m[1]), end: tsSec(m[2]), text: t.trim(), speaker: spk }; });
-    return { kind: 'txt', text: cleanLines(groupSegments(segs)), marks: [], ptypes: {}, transcript: { format: 'txt', segments: segs.length, timed: true } };
+    const ancres = { temps: [], douteux: [] };
+    return { kind: 'txt', text: cleanLines(groupSegments(segs, { ancres })), marks: [], ptypes: {}, ...ancres, transcript: { format: 'txt', segments: segs.length, timed: true } };
   }
   // transcription « brute » : beaucoup de lignes courtes sans ligne vide → regroupement en paragraphes
   const lens = tl.map(l => l.trim().length).sort((a, b) => a - b); const med = lens[Math.floor(lens.length / 2)] || 0;
@@ -1002,6 +1070,9 @@ function applyTextEdit(doc, s, e, ins, label) {
   }
   doc.marks = (doc.marks || []).map(m => ({ ...m, ...markMap(m, s, e, ins.length, map) })).filter(m => m.e > m.s);
   if (doc.pageStarts) doc.pageStarts = doc.pageStarts.map(p => map(p, 'start'));
+  // transcription : repères de temps, passages à réécouter et propositions en attente. Ce qui touche au passage modifié tombe : la main du chercheur l'emporte.
+  if (doc.temps) doc.temps = doc.temps.filter(x => x[0] <= s || x[0] >= e).map(x => [map(x[0], 'start'), x[1]]);
+  for (const k of ['douteux', 'props']) if (doc[k]) doc[k] = doc[k].filter(x => x.k === 't' ? x.s <= s || x.s >= e : x.e <= s || x.s >= e).map(x => ({ ...x, s: x.s >= e ? x.s + delta : x.s, e: x.s >= e ? x.e + delta : x.e }));
   // types de paragraphes : recalés sur l'index du paragraphe
   const oldParas = paras(doc).map(p => p.start);
   doc.text = doc.text.slice(0, s) + ins + doc.text.slice(e);
