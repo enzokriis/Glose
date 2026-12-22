@@ -496,7 +496,16 @@ const idbKeys = (s = 'kv') => idbOp(s, 'readonly', st => st.getAllKeys()).catch(
 
 /* ---------- enregistrement fiable ---------- */
 const SAVE = { saving: false, dirty: false, fileMod: 0, lastBackup: 0, lastOk: 0, release: null, failures: 0, lastMirror: 0 };
-function setStatus(txt, cls = '') { const s = $('#status'); if (!s) return; const [short, long] = String(txt).split(' — '); const [mot, ...reste] = short.split(' · '); (s.querySelector?.('.st-w') || s).innerHTML = `<span class="st-m">${esc(mot)}</span>${reste.length ? `<span class="st-t"> · ${esc(reste.join(' · '))}</span>` : ''}`; s.className = cls; s.title = long ? txt : `${txt}. Cliquer pour voir les sauvegardes`; }
+/* Rien ne s'affiche quand tout va bien : le G rouge n'apparaît que si l'enregistrement a échoué (err) ou n'est toujours pas fait
+   dix secondes après une modification (tard). Un enregistrement ordinaire prend environ une seconde. */
+const TARD = { t: 0, on: false, delai: 10000 };
+function setStatus(txt, cls = '') {
+  const s = $('#status'); if (!s) return;
+  if (cls !== 'pending') { clearTimeout(TARD.t); TARD.t = 0; TARD.on = false; }
+  else if (!TARD.t) TARD.t = setTimeout(() => { TARD.on = true; setStatus('Modifications pas encore enregistrées', 'pending'); }, TARD.delai);
+  if (cls === 'pending' && (TARD.on || SAVE.failures)) { cls = 'pending tard'; txt = 'Modifications pas encore enregistrées'; }
+  const [short, long] = String(txt).split(' — '); const [mot, ...reste] = short.split(' · '); (s.querySelector?.('.st-w') || s).innerHTML = `<span class="st-m">${esc(mot)}</span>${reste.length ? `<span class="st-t"> · ${esc(reste.join(' · '))}</span>` : ''}`; s.className = cls; s.title = long ? txt : `${txt}. Cliquer pour voir les sauvegardes`;
+}
 /* petit bus d'événements : 'change' (projet modifié), 'open', 'close' */
 const EVT = {}; function on(ev, fn) { (EVT[ev] ||= []).push(fn); }
 function emit(ev, ...a) { for (const fn of EVT[ev] || []) { try { fn(...a); } catch (e) { console.error(ev, e); } } }

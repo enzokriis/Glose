@@ -58,15 +58,14 @@
 :root .projet{display:flex;align-items:center;gap:2px;min-width:0;flex:0 1 auto}
 :root .projet #pname{display:block;box-sizing:border-box;max-width:230px;padding:0 6px;border-radius:var(--r-xs);font:600 var(--t-ui)/26px var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 :root header [data-act=projmenu]{width:26px;height:26px;color:var(--mute)}
-/* l'état de l'enregistrement, à sa place habituelle : un petit G de Glose, vert, jaune ou rouge, sans texte (choix d'Enzo).
-   Les mots restent au survol et pour les lecteurs d'écran ; un échec ouvre en plus une notification qui dit quoi faire. */
+/* l'état de l'enregistrement : rien quand tout va bien ; un petit G rouge si l'enregistrement a échoué ou tarde (choix d'Enzo, 22 déc. 2026).
+   Les mots sont au survol et pour les lecteurs d'écran ; un échec ouvre en plus une notification qui dit quoi faire. */
 :root #status{display:grid;place-items:center;width:34px;height:34px;min-width:0;max-width:none!important;padding:0!important;border:0;border-radius:99px;background:none;flex:none}
 :root #status::before{content:none!important}
-:root #status .gmarque{width:16px;height:16px;color:var(--mute);transition:color var(--d-3) var(--e-out)}
-:root #status.ok .gmarque{color:var(--ok)} :root #status.pending .gmarque{color:var(--cours)} :root #status.err .gmarque{color:var(--danger)}
+:root #status:not(.err,.tard){display:none}
+:root #status .gmarque{width:16px;height:16px;color:var(--danger)}
 :root #status .st-w{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-:root #status:hover{background:var(--hover)}
-:root #status.err{background:var(--rub2)} /* le disque pâle distingue l'échec même pour qui confond le vert et le rouge */
+:root #status,:root #status:hover{background:var(--rub2)} :root #status:hover{filter:brightness(.97)}
 
 /* ───────── colonnes ───────── */
 :root #left .lhead{padding:12px 10px 8px 16px} :root #left .lhead h3{flex:1;font:600 var(--t-head) var(--serif)}
@@ -269,6 +268,14 @@
 /* lecteur : la lecture porte la couleur de Glose, le bouton comme la part déjà entendue */
 :root .mb-play,:root .mb-play:hover{background:var(--rub);color:#fffaf6} :root.dark .mb-play,:root.dark .mb-play:hover{background:#b9573a} :root.hc .mb-play,:root.hc .mb-play:hover{background:var(--rub);color:var(--paper)}
 :root .mb-fill,:root .mb-knob{background:var(--rub)}
+/* sélection de passages : dans un panneau étroit, les commandes passent sous le compte, toutes atteignables */
+:root .plbar{flex-wrap:wrap;row-gap:4px;container-type:inline-size} :root .plbar .btn{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+@container (max-width:320px){:root .plbtns .btn[data-plb=del] span{display:none}}
+:root .dchoices .btn{justify-content:center}
+/* passage de la pastille à la barre (mbPlier) : les deux contenus superposés dans une seule boîte qui change de taille */
+:root .mbar.anim{position:absolute;right:auto;bottom:auto;box-sizing:border-box;overflow:hidden;border:1px solid var(--line2);box-shadow:0 6px 24px rgba(30,28,25,.16)}
+:root .mbar.anim .mb-full{display:flex;position:absolute;inset:0;min-height:0;padding-block:0;box-sizing:border-box} :root .mbar.anim .mb-full>*{flex-shrink:0} :root .mbar.anim .mb-track{flex-shrink:1}
+:root .mbar.anim .mb-pill{display:flex;position:absolute;left:0;top:50%;transform:translateY(-50%);pointer-events:none} :root .mbar.anim .mb-pill .mb-play{visibility:hidden}
 /* le bouton cède sous le doigt ; ce qui s'efface reste un instant à sa place (trFantome) */
 :root .mb-play{transition:transform var(--d-2) var(--e-out)} :root .mb-play:hover{transform:none;filter:brightness(1.07)} :root .mb-play:active{transform:scale(.93)} :root.nomotion .mb-play{transition:none}
 :root .trfant{position:fixed;z-index:5;margin:0!important;pointer-events:none;box-sizing:border-box}

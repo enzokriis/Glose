@@ -25,6 +25,9 @@ Préversion d’essai de la version de mars, avec la transcription. Version comp
 - Moins de mémoire : le modèle de l’assistance locale est rendu après une minute sans calcul, et l’analyse du projet attend la fin d’une transcription
 - Gros projets : enregistrer ne fige presque plus la fenêtre, la fiche d’un code très employé s’ouvre plus vite et garde sa place ; le moteur de lecture des scans est rendu lui aussi au repos
 - Dépôt de fichiers n’importe où dans la fenêtre ; panneau de droite plus calme, colonnes égales ; étiquettes de marge décollées du bord ; barres de progression
+- Enregistrement : rien ne s’affiche quand tout va bien ; un G rouge apparaît si un enregistrement échoue ou tarde. Les sauvegardes s’ouvrent par le menu du projet
+- Lecteur : il se déplie et se replie d’un seul geste, et quitte la barre des menus du Mac trente secondes après la fin de l’écoute
+- « Arrêter » une transcription : un vrai bouton, et une question qui dit ce que devient le texte
 - Notifications : macOS demande l’autorisation à la première transcription lancée, pas à la fin ; Réglages › Transcription ouvre les réglages du système
 - Paragraphes, attribution des mots, seuils des voix, découpe du son et conseil du modèle se corrigent sans retélécharger Glose
 - Un nom corrigé reste pseudonymisé sous toutes ses orthographes ; les mémos de la marge suivent leur passage quand le texte est modifié

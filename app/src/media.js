@@ -89,9 +89,17 @@ function shownMediaDoc() { for (const id of [UI.docId, UI.docId2]) { const d = i
 /* ---------- commandes de son du système : barre des menus, centre de contrôle, écran verrouillé, touches du clavier, écouteurs ----------
    Le logo de Glose et un titre neutre, posés d'avance : sans eux le système affiche le titre de la fenêtre, donc le nom du projet.
    Ni source ni projet n'y sont jamais nommés : l'écran verrouillé se lit sans mot de passe. */
-const SON = { id: null };                     // la dernière source écoutée
+const SON = { id: null, repos: 0, delai: 30000 };      // la dernière source écoutée
+/* Le lecteur ne reste dans la barre des menus du Mac que si un son joue (demande d'Enzo). Une courte pause le garde 30 s, le temps de
+   reprendre avec la touche lecture du clavier ; ensuite Glose le rend au système, sans toucher à la position de lecture. */
+const sonJoue = () => [...MEDIA.values()].some(m => !m.paused);
+function sonRepos() {
+  clearTimeout(SON.repos); if (typeof NATIVE === 'undefined' || !NATIVE?.sonRendre || sonJoue()) return;
+  SON.repos = setTimeout(() => { if (!sonJoue()) NATIVE.sonRendre().catch(() => { }); }, SON.delai);
+}
 function sonMedia() { const d = SON.id && mbarFor(SON.id).length ? docById(SON.id) : shownMediaDoc(); return d ? [d.id, MEDIA.get(d.id)] : []; }
 function sonEtat(docId, m) {
+  sonRepos();
   if (!m.paused) SON.id = docId; if (!navigator.mediaSession || SON.id !== docId) return;
   navigator.mediaSession.playbackState = m.paused ? 'paused' : 'playing';
   // la durée et la position de l'entretien entier, même en plusieurs enregistrements
@@ -106,6 +114,24 @@ if (navigator.mediaSession) {
   sur('seekto', (id, m, x) => { m.currentTime = x.seekTime; });
 }
 
+/* La pastille s'étire en barre, et la barre se replie en pastille : même objet, même bouton rouge qui voyage avec le bord gauche.
+   Le temps du geste, la barre flotte au-dessus du texte : rien d'autre ne bouge. */
+function mbPlier(bar, min) {
+  if (bar.classList.contains('min') === min) return;
+  const pose = () => { bar.classList.toggle('min', min); };
+  if (!motionOK() || !bar.offsetWidth) return pose();
+  const zone = bar.parentElement.getBoundingClientRect(), boite = () => { const r = bar.getBoundingClientRect(); return { left: r.left - zone.left + 'px', top: r.top - zone.top + 'px', width: r.width + 'px', height: r.height + 'px' }; }, rond = parseFloat(getComputedStyle(bar).borderTopLeftRadius);
+  const bouton = () => { const b = bar.getBoundingClientRect(), p = $(bar.classList.contains('anim') || !bar.classList.contains('min') ? '.mb-full .mb-play' : '.mb-pill .mb-play', bar).getBoundingClientRect(); return { x: p.left - b.left, y: p.top - b.top + p.height / 2 - b.height / 2, w: p.width }; };
+  const a = boite(), pa = bouton(); for (const x of bar._pli || []) x.cancel(); bar.classList.remove('anim');
+  pose(); const z = boite(), pz = bouton(); bar.classList.add('anim');
+  const o = { duration: 320, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'both' }, jeu = $('.mb-full .mb-play', bar), base = bouton();
+  const place = p => ({ transform: `translate(${p.x - base.x - (base.w - p.w) / 2}px,${p.y}px) scale(${p.w / base.w})` });
+  const r = parseFloat((min ? z : a).height) / 2 + 'px', r0 = Math.min(rond, parseFloat(a.height) / 2) + 'px';        // les coins : ronds presque tout le long, droits seulement contre les bords
+  const L = bar._pli = [bar.animate([a, z], o), bar.animate(min ? [{ borderRadius: r0 }, { borderRadius: r, offset: .3 }, { borderRadius: r }] : [{ borderRadius: r0 }, { borderRadius: r, offset: .5 }, { borderRadius: '0px' }], { ...o, easing: 'linear' }), jeu.animate([place(pa), place(pz)], o)];
+  for (const e of $('.mb-full', bar).children) if (e !== jeu) L.push(e.animate(min ? [{ opacity: 1 }, { opacity: 0, offset: .45 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 0, offset: .3 }, { opacity: 1 }], o));
+  L.push($('.mb-open', bar).animate(min ? [{ opacity: 0 }, { opacity: 0, offset: .5 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0, offset: .3 }, { opacity: 0 }], o));
+  L[0].onfinish = () => { bar.classList.remove('anim'); for (const x of L) x.cancel(); bar._pli = null; };
+}
 function mountPlayers() {
   for (const pane of $$('.pane-doc')) {
     const slot = +pane.dataset.slot; const d = docById(slot === 2 ? UI.docId2 : UI.docId);
@@ -126,7 +152,7 @@ on('close', () => { for (const [, m] of MEDIA) { try { m.pause(); m.removeAttrib
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-mb]'); if (b) {
     const bar = b.closest('.mbar'); const id = bar.dataset.doc; const m = MEDIA.get(id); const k = b.dataset.mb;
-    if (k === 'min' || k === 'max') { MP.min = k === 'min'; mpSave(); $$('.mbar').forEach(x => x.classList.toggle('min', MP.min)); return; }
+    if (k === 'min' || k === 'max') { MP.min = k === 'min'; mpSave(); $$('.mbar').forEach(x => mbPlier(x, MP.min)); return; }
     if (k === 'follow') { MP.follow = !MP.follow; mpSave(); $$('[data-mb="follow"]').forEach(x => { x.classList.toggle('on', MP.follow); x.setAttribute('aria-pressed', MP.follow); }); suiviBasculer(); toast(MP.follow ? 'Le texte suit la lecture' : 'Le texte ne suit plus la lecture'); return; }
     if (k === 'vid') { MP.vid = !MP.vid; mpSave(); $$('.mvid').forEach(x => x.classList.toggle('hide', !MP.vid)); $$('[data-mb="vid"]').forEach(x => { x.classList.toggle('on', MP.vid); x.setAttribute('aria-pressed', MP.vid); }); return; }
     if (!m) return toast('Le média n’est pas encore chargé');
