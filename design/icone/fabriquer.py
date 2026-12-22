@@ -200,14 +200,11 @@ def ecrire_icns(chemin, images):
 
 
 def pochette():
-    """Image pleine page, sans marge ni coins : le système arrondit lui-même. Plate, car elle est vue à 16 points dans la barre des menus."""
-    transfo, tranches = passages(0, 0, 1024)
-    d, m = tranches_svg(transfo, tranches)
-    d += (f'<linearGradient id="fond" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{CREME_HAUT}"/>'
-          f'<stop offset="1" stop-color="{CREME_BAS}"/></linearGradient>')
-    f = os.path.join(tempfile.mkdtemp(), 'pochette.svg'); open(f, 'w').write(svg('<rect width="1024" height="1024" fill="url(#fond)"/>' + m, d))
+    """La plaque de l'app, sans marge ni ombre, coins transparents : le système montre l'image telle quelle et n'arrondit que très peu.
+    Plate, car elle est vue à 16 points dans la barre des menus."""
+    f = os.path.join(tempfile.mkdtemp(), 'pochette.svg'); open(f, 'w').write(icone(relief=False, petit=True, boite=(8, 8, 1008), ombre_plaque=False))
     sortie = os.path.join(ICI, 'glose-pochette.png'); rasteriser([[f, 512, sortie]])
-    Image.open(sortie).convert('RGB').save(sortie, optimize=True)
+    Image.open(sortie).convert('RGBA').save(sortie, optimize=True)
 
 
 def main():
