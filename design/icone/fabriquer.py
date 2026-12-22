@@ -8,7 +8,7 @@ passages ; celui du milieu est codé (rouge) et sort légèrement du texte vers 
   - desktop/icons/Glose.icns             l'icône Mac (macOS 11 à 15, et repli sur 26 et suivants)
   - desktop/icons/Glose.ico              l'icône Windows (plaque plus grande, sans les marges propres au Mac)
   - desktop/icons/Glose.icon/            l'icône en calques pour Icon Composer (macOS 26 Tahoe, 27 Golden Gate) :
-                                         le système y dessine lui-même le verre, les reflets et les variantes
+                                         calques mats ; le système y dessine lui-même les ombres et les variantes
                                          sombre, transparente et teintée
   - design/icone/glose-pochette.png      l'image de Glose dans les commandes de son du système (512 px, plate)
   - claude-extension/icon.png et icons/glose-16…512.png (extension pour Claude, sans marges du Dock), docs/manual/img/icon.png
@@ -123,7 +123,7 @@ def icone(relief=True, petit=False, boite=(100, 100, 824), ombre_plaque=True, gr
 def calques_icon_composer(dossier):
     """Glose.icon (Icon Composer, macOS 26 Tahoe et 27 Golden Gate) : fond papier uni, et deux groupes à deux
     profondeurs : le texte (tranches noires du G) et, au-dessus, le passage codé (tranche rouge, décalée). Le système
-    pose lui-même le verre, les reflets et les ombres, et sépare les deux profondeurs : le passage « sort » du texte.
+    pose lui-même les ombres (calques mats : ni verre ni biseau, comme l'interface) et sépare les deux profondeurs : le passage « sort » du texte.
     Coordonnées pleine page (1024 points, sans marge : le système découpe la forme). Calques en PNG 1024 : les
     découpes (clipPath) ne sont pas garanties dans les SVG qu'accepte Icon Composer."""
     transfo, tranches = passages(0, 0, 1024)
@@ -138,9 +138,9 @@ def calques_icon_composer(dossier):
     rasteriser(travaux)
     srgb = lambda h: 'srgb:' + ','.join(f'{int(h[i:i+2], 16)/255:.5f}' for i in (1, 3, 5)) + ',1.00000'
     groupe = lambda nom, ombre, sombre=None: {
-        'name': nom, 'layers': [dict({'name': nom, 'image-name': nom + '.png', 'glass': True, 'hidden': False, 'opacity': 1},
+        'name': nom, 'layers': [dict({'name': nom, 'image-name': nom + '.png', 'glass': False, 'hidden': False, 'opacity': 1},
                                      **({'fill-specializations': [{'appearance': 'dark', 'value': {'solid': srgb(sombre)}}]} if sombre else {}))],
-        'shadow': {'kind': ombre, 'opacity': 0.5}, 'specular': True, 'lighting': 'individual',
+        'shadow': {'kind': ombre, 'opacity': 0.5}, 'specular': False, 'lighting': 'individual',
         'translucency': {'enabled': False, 'value': 0.5}}
     doc = {
         'fill-specializations': [

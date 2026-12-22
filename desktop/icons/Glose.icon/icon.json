@@ -19,7 +19,7 @@
         {
           "name": "passage",
           "image-name": "passage.png",
-          "glass": true,
+          "glass": false,
           "hidden": false,
           "opacity": 1
         }
@@ -28,7 +28,7 @@
         "kind": "layer-color",
         "opacity": 0.5
       },
-      "specular": true,
+      "specular": false,
       "lighting": "individual",
       "translucency": {
         "enabled": false,
@@ -41,7 +41,7 @@
         {
           "name": "texte",
           "image-name": "texte.png",
-          "glass": true,
+          "glass": false,
           "hidden": false,
           "opacity": 1,
           "fill-specializations": [
@@ -58,7 +58,7 @@
         "kind": "neutral",
         "opacity": 0.5
       },
-      "specular": true,
+      "specular": false,
       "lighting": "individual",
       "translucency": {
         "enabled": false,
