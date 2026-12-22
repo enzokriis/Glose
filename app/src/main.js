@@ -221,21 +221,24 @@ async function importDialog() {
       m._importing = true; try { await importer(items, btn, groupes); } finally { m._importing = false; }
     };
     const importer = async (items, btn, groupes) => {
-      const pr = $('#iprog', m); let n = 0, ok = 0, last = null;
+      const pr = $('#iprog', m); let n = 0, ok = 0, last = null; const rates = [];
       // le bouton qui a lancé l'import devient sa barre de progression ; l'autre ne peut plus relancer
       $$('#idoit, label.btn:has(#ifiles)', m).forEach(b => b !== btn && b.classList.add('wait'));
       const bp = btnProgress(btn, `Import… 0/${items.length}`);
       const faits = new Map();
       for (const it of items) {
         pr.textContent = `Lecture de ${it.name}… (${++n}/${items.length})`; bp.set((n - 1) / items.length, `Import… ${n}/${items.length}`);
-        try { last = await importFile(await it.get(), it.path, msg => pr.textContent = `${it.name} — ${msg}`); ok++; faits.set(it, last); } catch (e) { toast(`${it.name} : ${e.message}`, 'err', 6000); }
+        try { last = await importFile(await it.get(), it.path, msg => pr.textContent = `${it.name} — ${msg}`); ok++; faits.set(it, last); } catch (e) { console.warn('import', it.name, e); rates.push(`${it.name} : ${e.message}`); }
       }
       for (const g of groupes || []) {
         const L = g.map(k => faits.get(items[k])).filter(Boolean); if (L.length < 2 || !L.every(joignable)) continue; pr.textContent = 'Mise bout à bout…';
-        const nom = nomEntretien(L[0].name); try { for (const b of L.slice(1)) { await joindre(L[0], b, { muet: true }); ok--; } L[0].name = nom; last = L[0]; } catch (e) { console.error(e); toast(`${nom} : les parties n’ont pas pu être réunies (${e.message})`, 'err', 6000); }
+        const nom = nomEntretien(L[0].name); try { for (const b of L.slice(1)) { await joindre(L[0], b, { muet: true }); ok--; } L[0].name = nom; last = L[0]; } catch (e) { console.error(e); rates.push(`${nom} : les parties n’ont pas pu être réunies (${e.message})`); }
       }
       bp.set(1); touch(); await progFin(); closeModal(); if (last) { UI.docId = last.id; UI.insp = { type: 'doc', id: last.id }; UI.view = 'code'; }
-      renderAll(); toast(`${pl(ok, 'source(s) importée(s)')}`);
+      renderAll();
+      // un fichier refusé est toujours dit : le compte des réussites n'efface plus le message d'erreur
+      if (rates.length) toast((ok ? pl(ok, 'source(s) importée(s)') + '. ' : '') + rates.slice(0, 3).join('. ') + (rates.length > 3 ? `. Et ${rates.length - 3} de plus.` : ''), 'err');
+      else toast(`${pl(ok, 'source(s) importée(s)')}`);
     };
     if ($('#iall', m)) { $('#iall', m).onclick = () => $$('[data-fi]', m).forEach(c => { c.checked = true; coche.add(+c.dataset.fi); }); $('#inone', m).onclick = () => $$('[data-fi]', m).forEach(c => { c.checked = false; coche.delete(+c.dataset.fi); }); }
     const coche = new Set(fresh.map((f, i) => dupOf(f, fresh) ? -1 : i));

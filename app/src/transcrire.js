@@ -390,14 +390,6 @@ async function trLancer(items, S, nom, bp) {
   if (!trInstalle(S.modele) && TR.etat.phase !== 'telechargement') trModele(S.modele);
   await trEnvoyerTout();
 }
-/* fichiers glissés depuis le Finder ou l'Explorateur : sons à transcrire, textes à importer */
-{
-  const fichiers = e => P && FS.mode === 'fs' && e.dataTransfer?.types.includes('Files') && $('#start').style.display === 'none', voile = v => document.body.classList.toggle('trdepot', v); let t;
-  document.addEventListener('dragover', e => { if (!fichiers(e)) return; e.preventDefault(); const ok = $('#modal').style.display !== 'flex'; e.dataTransfer.dropEffect = ok ? 'copy' : 'none'; voile(ok); clearTimeout(t); t = setTimeout(() => voile(false), 200); });
-  document.addEventListener('drop', e => {
-    if (!fichiers(e)) return; e.preventDefault(); voile(false); if ($('#modal').style.display === 'flex') return; const L = [...e.dataTransfer.files]; if (L.length) trRecevoir(L);
-  });
-}
 /* un lot de fichiers : les sons sans transcription de même nom partent à la transcription, le reste à l'import habituel */
 async function trRecevoir(L, importer) {
   const textes = L.filter(f => SUPPORTED.includes(f.name.split('.').pop().toLowerCase())), noms = new Set(textes.map(f => norm(trSansExt(f.name)))), sons = L.filter(f => trEstSon(f.name) && !noms.has(norm(trSansExt(f.name))));
