@@ -85,7 +85,7 @@ jobs:
           - { os: macos-26, plat: darwin-arm64, modele: large, fichier: ggml-large-v3-q5_0.bin }
           - { os: windows-latest, plat: win32-x64, modele: turbo, fichier: ggml-large-v3-turbo-q5_0.bin }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
