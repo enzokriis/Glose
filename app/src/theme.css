@@ -858,8 +858,9 @@
 :root #right .isec:hover .spk-redetect,:root #right .spk-redetect:focus-visible{opacity:1}
 :root:not(.hc) #right :is(.attrs,.spk-g) select:not(:hover):not(:focus){padding-right:8px!important}
 :root #right .attrs label{grid-template-columns:84px minmax(0,1fr)}
-:root #right .spk-g{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr)}
+:root #right .spk-g{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(max-content,1fr)}     /* la colonne « Pseudonyme » n'est jamais plus étroite que son étiquette */
+:root #right .spk-g input{width:0;min-width:100%}
 :root #right .spk-g label{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 :root #right .spk-g :is(select,input){text-overflow:ellipsis}
 :root:not(.hc) #right .attrs :is(input:not([type=checkbox]):not([type=radio]),select){padding-left:8px!important}
-:root.hc #right .spk-g{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) minmax(0,1fr)}
+:root.hc #right .spk-g{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) minmax(max-content,1fr)}
