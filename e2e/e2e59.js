@@ -36,7 +36,7 @@ const SIGNES = { alors: ',', mur: ',', balaie: ',', caisse: ',', grille: '.', le
   const id = await w.evaluate(() => P.documents[0].tr.id), va = (x, s) => w.evaluate(([i, x, s]) => SIM.va(i, x, s), [id, x, s]);
   await va({ phase: 'voix', total: 1500, fait: 0 }); await va({ fait: 600, reste: 240 }); await w.waitForTimeout(400);
   let v = await w.evaluate(() => ({ t: $('.trt').textContent, l: $('.ditem .trc').textContent, b: $('.trbar').getAttribute('aria-valuenow'), n: $('.trbar').getAttribute('aria-label'), w: [$('.trbar i').style.width, $('.ditem .trb b').style.width].join(), a: iaAttend() }));
-  T(/^Repérage des voix : encore environ 4\smin\. Le texte arrive ensuite\./.test(v.t) && /branchez-le/.test(v.t) && /^voix, 4\smin$/.test(v.l) && v.b === '40' && v.w === '40%,40%' && v.n === 'Repérage des voix', 'repérage des voix : barre et temps restant', v); await w.screenshot({ path: SHOTS + '/2-voix.png' });
+  T(/^Le texte arrive ensuite\./.test(v.t) && /^environ 4\smin$/.test(await w.textContent('.trreste')) && await w.textContent('.trtete h2') === 'Repérage des voix' && /branchez-le/.test(v.t) && /^voix, 4\smin$/.test(v.l) && v.b === '40' && v.w === '40%,40%' && v.n === 'Repérage des voix', 'repérage des voix : barre et temps restant', v); await w.screenshot({ path: SHOTS + '/2-voix.png' });
   T(v.a, 'l’analyse de l’assistance locale attend'); await w.evaluate(() => { trSurBatterie = false; trMajTout(); }); T(!/batterie/.test(await w.textContent('.trt')), 'ordinateur branché : le conseil disparaît');
   await va({ phase: 'transcription', fait: 0, reste: null }); T(await w.getAttribute('.trbar', 'aria-valuenow') === '0', 'la barre du texte repart de zéro');
   // 3. fin

@@ -27,7 +27,7 @@ const C = [{ start: 40, end: 58, perte: 18, text: '[passage non transcrit : 18 s
   T(await w.evaluate(() => !$('#itr') && !/wav/.test($('#ifiles').accept)), 'sans moteur, l’import ne parle pas de transcription'); await w.evaluate(() => closeModal());
   await w.evaluate(simule); await W(200);
   // 0 bis. modèle conseillé selon l'ordinateur : présélectionné, expliqué, jamais imposé ; sans conseil, le précis
-  await w.evaluate(async () => { SIM.S.conseil = { modele: 'turbo', raison: 'Avec 8 Go de mémoire, le modèle précis ralentirait vos autres logiciels.' }; await trLire(); trDialogue([{ nom: 'essai.wav', path: 'entretien-08.wav' }]); }); await w.waitForSelector('#trMd'); await W(500); await shot('15-conseil');
+  await w.evaluate(async () => { SIM.S.conseil = { modele: 'turbo', raison: 'Avec 8 Go de mémoire, le modèle précis ralentirait vos autres logiciels.' }; await trLire(); trDialogue([{ nom: 'essai.wav', path: 'entretien-08.wav' }]); }); await w.waitForSelector('#trMd', { state: 'attached' }); await w.click('.trplus summary'); await W(500); await shot('15-conseil');
   T(await w.evaluate(() => $('#trMd .on').dataset.v) === 'turbo' && /^Conseillé pour .+ : rapide\. Avec 8 Go/.test(await w.textContent('#trCs')) && /874\sMo avec la ponctuation/.test(await w.textContent('#trd')), 'le modèle conseillé est choisi d’office, avec sa raison', await w.textContent('#trCs')); await w.click('#trMd [data-v=large]'); T(/1,4\sGo/.test(await w.textContent('#trd')), 'et le choix reste libre');
   await w.evaluate(async () => { closeModal(); showSettings('transcription'); }); await shot('16-conseil-reglages'); await w.evaluate(async () => { closeModal(); delete SIM.S.conseil; await trLire(); });
   // 1. choisir

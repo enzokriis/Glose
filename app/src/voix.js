@@ -229,6 +229,7 @@ function vxSection(R, d) {
   const sec = $$(':scope > .isec', R).find(s => /^Locuteurs/.test($('h4', s)?.textContent || '')); if (!sec) return;
   const L = vxANommer(d), t = VX.taches.get(vxTacheId(d));
   if (L.length && !t) {
+    const un = $(':scope > .isec', R); if (un && un !== sec) un.before(sec);   // nommer les voix est le premier geste après une transcription
     const reste = $$('.spk-b', sec).filter(b => !VX_NOM.test($('[data-spkrole]', b)?.dataset.spkrole || ''));
     sec.innerHTML = `<h4>Locuteurs <span class="muted">${L.length} voix à nommer</span></h4><div class="vxs">${L.map(l => vxLigne(d, l)).join('')}</div>
       <p class="muted small">Rôles proposés d’après les questions posées. ${d.media ? 'Écoutez pour vérifier. ' : ''}Sans nom, la voix prend celui de son rôle.</p>
