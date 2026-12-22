@@ -14,10 +14,10 @@ function renderLeft() {
   const tab = UI.leftTab;
   let body = '';
   if (tab === 'codes') {
-    const qc = quickCodes(); const cf = norm(UI.codeFilter || '');
+    const qc = quickCodes(), stats = codeCompteur(); const cf = norm(UI.codeFilter || '');
     const keep = new Set(); if (cf) for (const c of P.codes) if (norm(c.name).includes(cf)) { let x = c; while (x) { keep.add(x.id); x = x.parentId ? codeById(x.parentId) : null; } }
     const tree = (pid, depth) => childrenOf(pid).filter(c => !cf || keep.has(c.id)).map(c => {
-      const kids = childrenOf(c.id).length; const st = codeStats(c.id, false); const sta = kids ? codeStats(c.id, true) : st;
+      const kids = childrenOf(c.id).length; const st = stats(c.id, false); const sta = kids ? stats(c.id, true) : st;
       const col = UI.collapsed.has(c.id) && !cf; const qn = qc.indexOf(c.id);
       return `<div class="cnode${c.id === UI.codeId ? ' on' : ''}${cf && norm(c.name).includes(cf) ? ' match' : ''}" data-code="${c.id}" draggable="true" style="--d:${depth}" tabindex="-1">
         <span class="car">${kids ? (col ? '▸' : '▾') : ''}</span><i style="background:${c.color}"></i>
@@ -284,6 +284,8 @@ function renderCodeInspector(R, c) {
   const F = UI.fiche?.id === c.id ? UI.fiche : (UI.fiche = { id: c.id });
   const crit = (id, titre, aide, v) => v || F.crit ? `<h4 class="sub">${titre}</h4><textarea id="${id}" rows="1" placeholder="${aide}">${esc(v || '')}</textarea>` : '';
   const parSource = new Map(); for (const r of rs) parSource.set(r.docId, (parSource.get(r.docId) || 0) + 1);
+  // les passages hors de l'écran ne sont pas mis en page (relief.css) ; redessinée, la fiche garde les hauteurs connues et ne saute pas
+  const hauteurs = new Map(R._fiche === c.id ? $$('.fpass .ref', R).map(e => [e.dataset.open, e.getBoundingClientRect().height]) : []), defile = hauteurs.size ? R.scrollTop : 0; R._fiche = c.id;
   let src = null;
   const cartes = rs.map(r => { const tete = r.docId !== src ? `<div class="rsrc"><span>${esc(docById(r.docId)?.name || '')}</span><b>${parSource.get(r.docId)}</b></div>` : ''; src = r.docId; return tete + refCard(r, { showCode: r.codeId !== c.id, sansSource: true, pin: true, pinned: r.id === c.exampleRefId }); }).join('');
   R.innerHTML = `
@@ -308,7 +310,11 @@ function renderCodeInspector(R, c) {
       <div class="inline-opts">${childrenOf(c.id).length ? `<label class="chk"><input type="checkbox" id="inclSub"${agg ? ' checked' : ''}> Avec les sous-codes</label>` : ''}
       <label class="fparole">Parole <select id="codeRole">${optList([['', 'toutes'], ['enquete', 'enquêtés'], ['enqueteur', 'enquêteur'], ['autre', 'autres']], role)}</select></label></div>
       <div class="reflist parsrc">${cartes || '<p class="muted">Aucun passage codé.</p>'}</div></div>`;
+  // jamais affiché : hauteur estimée d'après la longueur du passage (une trentaine de signes par ligne), pour que la barre de défilement dise vrai
+  const fiches = $$('.fpass .ref', R), cs = fiches[0] && getComputedStyle(fiches[0]), bords = cs ? ['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth'].reduce((n, k) => n + (parseFloat(cs[k]) || 0), 0) : 0;   // la hauteur déclarée est celle du contenu
+  fiches.forEach((e, i) => { const r = rs[i], n = Math.min(900, r.end - r.start), h = hauteurs.get(r.id); e.style.containIntrinsicSize = `auto ${h ? h - bords : Math.ceil(n / 31) * 22.5 + (r.codeId !== c.id ? 44 : 25)}px`; });
   $$('.fdef textarea', R).forEach(t => { const h = () => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }; h(); t.addEventListener('input', h); });
+  if (defile) R.scrollTop = defile;
   $('#codePast').onclick = () => { F.sw = !F.sw; $('.fcoul', R).hidden = !F.sw; $('#codePast').setAttribute('aria-expanded', F.sw); };
   if ($('#codeCrit')) $('#codeCrit').onclick = () => { F.crit = true; renderInspector(); $('#codeIncl')?.focus(); };
   const tx = (id, key, label) => { if (!$(id)) return; $(id).oninput = debounce(e => { c[key] = e.target.value; touch(); }, 400); $(id).onchange = () => log(`${label} modifiée : « ${c.name} »`); };

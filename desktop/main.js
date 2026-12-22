@@ -438,9 +438,12 @@ ipcMain.handle('ocrImage', safe(async (png, lang = 'fra') => {
     ocrLang = lang;
   }
   const buf = Buffer.from(String(png).replace(/^data:image\/\w+;base64,/, ''), 'base64');
-  const { data } = await ocrWorker.recognize(buf);
-  return { text: data.text, confidence: data.confidence };
+  // le moteur garde environ 90 Mo : rendu après une minute sans page à lire (jamais pendant une lecture), relancé à la suivante
+  clearTimeout(ocrRepos); ocrPages++;
+  try { const { data } = await ocrWorker.recognize(buf); return { text: data.text, confidence: data.confidence }; }
+  finally { if (!--ocrPages) ocrRepos = setTimeout(() => { const w = ocrWorker; ocrWorker = null; w?.terminate().catch(() => { }); }, OCR_REPOS); }
 }));
+let ocrRepos = null, ocrPages = 0; const OCR_REPOS = (!app.isPackaged && +process.env.GLOSE_OCR_REPOS) || 60e3;   // plus court pour les essais
 
 /* ---------- menus ---------- */
 const send = (cmd, arg) => () => { if (!win) createWindow(); win.webContents.send('menu', cmd, arg); };

@@ -96,8 +96,10 @@ async function aiPoll() {
   if (!aiOn()) return;
   try {
     const dir = await aiBridge();
-    const f = await NATIVE.readFile(pjoin(dir, 'acces.jsonl'));
-    if (f) {
+    // le journal n'est relu que s'il a changé depuis la dernière lecture pour ce projet
+    const jp = pjoin(dir, 'acces.jsonl'), js = await NATIVE.stat(jp), sceau = js ? `${P.id}:${js.size}:${js.mtime}` : null;
+    const f = sceau && sceau !== AI.sceau ? await NATIVE.readFile(jp) : null;
+    if (f) { AI.sceau = sceau;
       const txt = new TextDecoder().decode(f.data); const key = 'glose:aiLogPos:' + P.id;
       let pos = +(localStorage.getItem(key) || 0); if (pos > txt.length) pos = 0;
       const fresh = txt.slice(pos).split('\n').filter(Boolean);

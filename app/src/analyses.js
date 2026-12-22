@@ -140,7 +140,7 @@ function coCodes() {
 function coPairs(Aa, B) {
   const out = [];
   if (A.coMode === 'overlap') {
-    const byDoc = new Map(); for (const b of B.refs) { if (!byDoc.has(b.docId)) byDoc.set(b.docId, []); byDoc.get(b.docId).push(b); }
+    const byDoc = B.parDoc ||= Map.groupBy(B.refs, b => b.docId);
     for (const a of Aa.refs) for (const b of byDoc.get(a.docId) || []) if (a.id !== b.id && a.start < b.end && b.start < a.end) out.push({ docId: a.docId, start: Math.min(a.start, b.start), end: Math.max(a.end, b.end) });
   } else {
     const unit = (r) => { const d = docById(r.docId); if (A.coMode === 'turn') { const t = turnRange(d, r.start); return { docId: r.docId, start: t[0], end: t[1] }; } const p = paras(d)[paraIndexAt(d, r.start)]; return { docId: r.docId, start: p.start, end: p.end }; };
@@ -157,7 +157,7 @@ function coControls() {
 function coocView() {
   const cs = coCodes(); A._co = cs;
   if (cs.length < 2) return ctlRow(coControls()) + '<p class="muted pad">Il faut au moins deux codes utilisés dans la portée choisie.</p>';
-  const M = cs.map(a => cs.map(b => a === b ? null : coPairs(a, b).length)); A._coM = M;
+  const M = cs.map(() => new Array(cs.length).fill(null)); cs.forEach((a, i) => { for (let j = 0; j < i; j++) M[i][j] = M[j][i] = coPairs(a, cs[j]).length; }); A._coM = M;   // A avec B = B avec A
   const max = Math.max(1, ...M.flat().filter(v => v != null));
   return ctlRow(coControls() + figBtns()) + `<div class="qwrap"><table class="matrix cooc"><thead><tr><th class="rh">Code</th>${cs.map((c, j) => `<th title="${esc(codePath(c.code.id))}"><div class="cn">${j + 1}</div></th>`).join('')}</tr></thead><tbody>
   ${cs.map((a, i) => `<tr>${rowHead(a.code, a.depth || 0, i + 1)}${cs.map((b, j) => j > i ? '<td class="up"></td>' : i === j ? '<td class="diag"></td>' : `<td data-co="${i}|${j}"${heatAttr(M[i][j], max, a.code.color)} title="${esc(a.code.name)} ∩ ${esc(b.code.name)}">${M[i][j] || ''}</td>`).join('')}</tr>`).join('')}
