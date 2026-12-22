@@ -108,7 +108,7 @@
     },
     {
       "name": "glose_a_nettoyer",
-      "description": "Transcriptions automatiques pas encore relues, avec les règles de nettoyage à suivre."
+      "description": "Transcriptions automatiques pas encore relues, et guide de nettoyage étape par étape (voix, corrections, contrôle)."
     },
     {
       "name": "glose_proposer_corrections",
@@ -132,7 +132,7 @@
       "name": "nettoyer-entretiens",
       "description": "Nettoyer les transcriptions Whisper qui n’ont pas encore été relues",
       "arguments": [],
-      "text": "Nettoie les nouveaux entretiens dans Glose. Commence par glose_a_nettoyer : il donne la liste et les règles. Pour chacun, lis tout le texte, propose les tours de parole s'ils manquent, puis les corrections. Finis par un bilan court."
+      "text": "Nettoie les nouveaux entretiens dans Glose, un par un. Commence par glose_a_nettoyer : il donne la liste, les principes et le déroulé. Suis ensuite ses étapes dans l'ordre (voix, corrections, contrôle), en demandant chacune au moment de la faire, puis donne-moi le bilan."
     },
     {
       "name": "analyser-selection",

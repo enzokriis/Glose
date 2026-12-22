@@ -27,7 +27,8 @@ const loader = `(function () {
 const { default: JSZip } = await import('jszip');
 const ext = new JSZip(), EXT = '../claude-extension/', when = { date: new Date('2026-01-01T00:00:00Z') };
 const { icons, ...manif } = JSON.parse(lib(EXT + 'manifest.json'));
-ext.file('manifest.json', JSON.stringify(manif, null, 2), when).file('icon.png', fs.readFileSync(EXT + 'icons/glose-256.png'), when).file('README.md', lib(EXT + 'README.md'), when).file('server/index.js', lib(EXT + 'server/index.js'), { ...when, createFolders: false });
+ext.file('manifest.json', JSON.stringify(manif, null, 2), when).file('icon.png', fs.readFileSync(EXT + 'icons/glose-256.png'), when).file('README.md', lib(EXT + 'README.md'), when).file('server/index.js', lib(EXT + 'server/index.js'), { ...when, createFolders: false })
+for (const f of fs.readdirSync(EXT + 'server')) if (f !== 'index.js') ext.file('server/' + f, lib(EXT + 'server/' + f), { ...when, createFolders: false });
 const extB64 = await ext.generateAsync({ type: 'base64', compression: 'DEFLATE', compressionOptions: { level: 9 } });
 const scripts = LAZY.map(([g, t]) => `<script type="text/x-glose-lib" id="lib-${g}">${safe(t)}</script>`).concat([
   lib('node_modules/jszip/dist/jszip.min.js'),

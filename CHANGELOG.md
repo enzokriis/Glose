@@ -15,6 +15,7 @@ Glose transcrit vos enregistrements sur votre ordinateur. Version complète, à 
 - Plusieurs enregistrements pour un même entretien, avec un minutage continu
 - Transcriptions importées (.json de ShareDocs, .srt…) : hésitations et reprises retirées dès l’import, ponctuation et paragraphes rétablis sur votre ordinateur, sans changer les mots ; le texte brut reste à un clic
 - Relecture : passages à réécouter signalés, corrections proposées par Claude à accepter une par une ou en lot
+- Nettoyage par Claude guidé pas à pas (lecture, voix, corrections, contrôle) : il vérifie les tours de parole là où l’on se coupe, garde la façon de parler et finit par un bilan des passages à réécouter
 - Un passage tiré d’une transcription que vous n’avez pas encore relue le dit dans les exports, et l’annexe de méthode propose un paragraphe sur la transcription, à adapter
 - Corriger un nom partout (clic droit sur le nom) : Glose montre chaque occurrence, propose les écritures voisines, corrige tous les entretiens d’un coup et retient l’orthographe pour les prochaines transcriptions ; tout s’annule en une fois
 

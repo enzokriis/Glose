@@ -87,7 +87,7 @@ const json = JSON.stringify({ language: 'fr', segments: SEG.map(([t, x], i) => (
   T(conf.same && conf.in === null && conf.av === 'reste', 'passage confidentiel : intouchable, positions justes autour', conf);
   // 7. extension embarquée dans l'interface
   const ext = await w.evaluate(async () => { const z = await JSZip.loadAsync(__GLOSE_EXT.b64, { base64: true }); return { v: __GLOSE_EXT.v, f: Object.keys(z.files), m: JSON.parse(await z.file('manifest.json').async('string')).version }; });
-  T(ext.v === ext.m && ext.f.includes('server/index.js') && ext.f.includes('icon.png'), 'extension embarquée complète', ext);
+  T(ext.v === ext.m && ext.f.includes('server/index.js') && ext.f.includes('server/nettoyage.js') && ext.f.includes('icon.png'), 'extension embarquée complète', ext);
   T(errs.length === 0, 'aucune erreur de page', errs);
   await app.close(); console.log(`\n${ok} réussis, ${ko} échoués`); process.exit(ko ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
