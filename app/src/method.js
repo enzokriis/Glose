@@ -57,7 +57,7 @@ function bindJournal() {
 function memosView() {
   const ms = [...P.memos].sort((a, b) => b.modified - a.modified);
   return `<div class="qctl"><button class="btn sm primary" data-act="newmemo">＋ Nouveau mémo</button><span class="muted small">L’export vers Obsidian (onglet Exports) écrit chaque mémo comme une note liée.</span></div>
-    <div class="memogrid">${ms.map(m => `<div class="memocard" data-memo="${m.id}"><h3>${esc(m.title)}</h3><p>${esc(m.text.slice(0, 320))}${m.text.length > 320 ? '…' : ''}</p><div class="chips">${m.links.map(linkLabel).filter(Boolean).map(l => `<span class="lpill">${esc(l)}</span>`).join('')}</div><span class="muted small">${fmtDate(m.modified)}</span></div>`).join('') || '<p class="muted pad">Aucun mémo.</p>'}</div>`;
+    <div class="memogrid">${ms.map(m => `<div class="memocard" data-memo="${m.id}"><h3>${esc(m.title)}</h3><p>${esc(m.text.slice(0, 320))}${m.text.length > 320 ? '…' : ''}</p><div class="chips">${m.links.map(l => [linkLabel(l), l.t === 'code' && codeById(l.id)?.color]).filter(x => x[0]).map(([l, c]) => c ? `<span class="lpill lcode" style="--c:${c}">${esc(l.replace(/^●\s*/, ''))}</span>` : `<span class="lpill">${esc(l)}</span>`).join('')}</div><span class="muted small">${fmtDate(m.modified)}</span></div>`).join('') || '<p class="muted pad">Aucun mémo.</p>'}</div>`;
 }
 function bindMemos() { }
 

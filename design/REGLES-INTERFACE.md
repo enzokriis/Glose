@@ -11,6 +11,23 @@ s'effacer devant lui, répondre tout de suite et ne jamais distraire pendant le 
 **Ni bouton ni fonction inutile** (règle d'Enzo, 22 décembre 2026). Avant d'en ajouter un, dire quel geste du
 chercheur il sert et pourquoi l'existant n'y suffit pas ; sans réponse nette, on ne l'ajoute pas.
 
+## 0. Relief sans flou (choix d'Enzo, 22 décembre 2026)
+
+Glose se fond dans macOS : la page occupe la fenêtre, les colonnes flottent dessus. Tout est dans `app/src/relief.css`.
+
+- **Ni flou, ni dégradé, ni halo.** Les surfaces sont opaques ; la profondeur vient d'un filet et d'une ombre, sous une seule
+  lumière. Trois hauteurs, pas plus : `--h1` commande, `--h2` colonne, `--h3` menu, fenêtre, dialogue. Fonds : `--paper` la page,
+  `--pan` ce qui flotte, `--pan-haut` ce qui passe au-dessus.
+- Le défilement reste à 60 images par seconde : lire toutes les mesures avant d'écrire, ne rien redessiner pendant le défilement.
+- Les deux colonnes commencent **à la même hauteur** ; les outils se posent en haut de celle de droite.
+- **État de l'enregistrement : le petit G de Glose, seul**, vert, jaune ou rouge, sans texte à côté. Les mots sont au survol et pour
+  les lecteurs d'écran ; un échec a en plus un disque pâle et une notification.
+- À partir de 1200 px, la fenêtre de codage s'ouvre dans la marge, à la hauteur du passage : elle ne cache pas le texte.
+- Un choix se lit au relief et à l'encre ; dans un sélecteur à icônes, le rouge reste à l'icône.
+- **Pied d'une fenêtre** : les commandes annexes à gauche ; à droite, « Annuler » puis l'action principale (`.btnrow`, automatique).
+- Une fenêtre pose une question à la fois. Ce qui a une bonne réponse d'office tient sur une ligne, avec « Modifier » (`details`).
+- Une attente longue dit l'étape, le temps restant et la suite (`.trpied.vide`).
+
 ## 1. Jetons, jamais de valeurs en dur
 
 - Couleurs, rayons, tailles de texte, durées : toujours par les variables de `app/src/theme.css`
@@ -36,7 +53,7 @@ chercheur il sert et pourquoi l'existant n'y suffit pas ; sans réponse nette, o
 
 ## 3. Texte et icônes
 
-- Tailles : 11,5 / 12 / 13 / 15 / 17 px, 26 px pour un titre de page. Titres en Source Serif 4 ;
+- Tailles : 11,5 / 12 / 13 / 15 / 17 / 21 px, 26 px pour un titre de page. Icônes : 14 px dans une ligne, 17 px pour une commande, 20 px pour un outil. Titres en Source Serif 4 ;
   Fraunces seulement pour le nom « Glose. ». Chiffres alignés (`tabular-nums`) dans les tableaux.
 - **Graisse des icônes accordée au texte** : le trait d'une icône linéaire vaut environ la graisse du
   texte voisin (≈ 0,092 em, entre 1,15 et 1,6 px), quelle que soit la taille du dessin. `theme.css`
@@ -46,7 +63,7 @@ chercheur il sert et pourquoi l'existant n'y suffit pas ; sans réponse nette, o
 ## 4. Mode sombre
 
 - **Plus une surface est haute, plus elle est claire** : fenêtre < page et panneaux < dialogue
-  (`--solid`) < menu et fenêtre de codage (`--glasspop`). En sombre, l'ombre ne se voit presque pas :
+  (`--pan-haut`), menu et fenêtre de codage. En sombre, l'ombre ne se voit presque pas :
   c'est la clarté qui dit ce qui est au-dessus.
 
 ## 5. Mouvement : « le texte ne bouge pas, l'encre bouge »

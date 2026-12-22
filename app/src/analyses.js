@@ -405,7 +405,7 @@ function frameView() {
     ctlRow(`<label>Lignes <select id="fwRows">${optList([['docs', 'sources'], ...P.cases.types.map(t => [t.id, 'cas · ' + t.name])], F.rows)}</select></label>
       <label>Colonnes <select id="fwAdd">${codeOptions('', '＋ ajouter un code…')}</select></label>
       <button class="btn sm" id="fwDocx">Exporter (Word)</button>`) +
-    `<div class="chips">${F.codeIds.map(id => `<span class="lpill" style="--c:${codeById(id).color}">${esc(codeById(id).name)} <button class="x" data-fwdel="${id}">×</button></span>`).join('')}</div>
+    `<div class="chips">${F.codeIds.map(id => `<span class="lpill lcode" style="--c:${codeById(id).color}">${esc(codeById(id).name)} <button class="x" data-fwdel="${id}">×</button></span>`).join('')}</div>
     <div class="qwrap fw"><table class="frame"><thead><tr><th class="rh"></th>${F.codeIds.map(id => `<th><i style="background:${codeById(id).color}"></i>${esc(codeById(id).name)}</th>`).join('')}</tr></thead><tbody>
     ${rows.map(r => `<tr><th class="rh">${esc(r.label)}</th>${F.codeIds.map(cid => { const rs = refsFor(descendants(cid), r.match); const k = r.id + '|' + cid; return `<td><div class="fwc"><button class="fwn${rs.length ? '' : ' z'}" data-fwref="${k}">${rs.length}</button><textarea data-fw="${k}" rows="3" placeholder="synthèse…">${esc(F.cells[k] || '')}</textarea></div></td>`; }).join('')}</tr>`).join('') || `<tr><td class="muted pad">Aucune ligne.</td></tr>`}
     </tbody></table></div>`;
