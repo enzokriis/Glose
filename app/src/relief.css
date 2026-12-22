@@ -271,4 +271,4 @@
 /* le bouton cède sous le doigt ; ce qui s'efface reste un instant à sa place (trFantome) */
 :root .mb-play{transition:transform var(--d-2) var(--e-out)} :root .mb-play:hover{transform:none;filter:brightness(1.07)} :root .mb-play:active{transform:scale(.93)} :root.nomotion .mb-play{transition:none}
 :root .trfant{position:fixed;z-index:5;margin:0!important;pointer-events:none;box-sizing:border-box}
-:root .trfant.trbar{border-radius:99px;overflow:hidden} :root .trfant.trbar i{background:var(--rub)}
+:root .trfant.trbar{border-radius:99px;overflow:hidden} :root .trfant.trbar[data-vif] i{background:var(--rub);transition:width .3s ease-out!important}

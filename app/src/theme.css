@@ -954,16 +954,16 @@ html.nomotion .btn.prog::before{transition:transform .24s linear!important}
 :root .ditem .trc{white-space:nowrap;font-weight:400}
 :root .ditem .trb{position:absolute;left:31px;right:10px;bottom:2px;height:2px;border-radius:99px;background:var(--fill2);overflow:hidden}
 :root .ditem .trb.vide{display:none}
-:root .ditem .trb b{display:block;height:100%;border-radius:99px;background:var(--warn);transition:width .24s linear}
+:root .ditem .trb b{display:block;height:100%;border-radius:99px;background:var(--warn)}
 :root .ditem.trko .trc{color:var(--danger)} :root .ditem.trko .trb b{background:var(--mute)}
 :root .trst{cursor:default} :root .trst:hover{background:transparent;color:var(--mute)}
 :root .trpied{margin:22px 160px 40px 56px;max-width:var(--trw,760px);font:400 var(--t-ui) var(--sans);color:var(--ink2)}
 :root .docview:empty{padding:0;min-height:0}
 @media (max-width:1150px){:root .trpied{margin-left:46px;margin-right:120px}} :root .panes.split .trpied{margin-left:44px;margin-right:24px}
 :root .trbar{height:4px;border-radius:99px;background:var(--fill2);overflow:hidden;margin-bottom:10px}
-:root .trbar i{display:block;height:100%;border-radius:99px;background:var(--warn);transition:width .24s linear}
+:root .trbar i{display:block;height:100%;border-radius:99px;background:var(--warn);transition:width .24s linear} :root .trbar[data-vif] i{transition:none!important} /* avancée par trTic */
 :root .trpied:is(.repos,.ko) .trbar i{background:var(--mute)}
-html.nomotion .trbar i,html.nomotion .ditem .trb b{transition:width .24s linear!important}
+html.nomotion .trbar i{transition:width .24s linear!important}
 :root .trt{margin:0 0 12px;line-height:1.5;font-variant-numeric:tabular-nums;text-wrap:pretty}
 :root .trbt{display:flex;flex-wrap:wrap;gap:6px} :root .trbt:empty{display:none}
 :root.hc .trbar,:root.hc .ditem .trb{box-shadow:inset 0 0 0 1px var(--ctl)}

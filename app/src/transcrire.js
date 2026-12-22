@@ -47,7 +47,36 @@ function trCourt(d) {
 }
 function trCntHtml(d) { return `<span class="cnt trc" title="${esc(trTexte(d))}">${esc(trCourt(d))}</span><i class="trb${trAvance(trTache(d)) ? '' : ' vide'}" aria-hidden="true"><b style="width:${trLarg(d)}"></b></i>`; }
 /* deux passages sur l'enregistrement, les voix puis le texte : chacun a sa barre, fidèle à l'avancement réel dès cinq minutes de son */
-const trLarg = d => { const t = trTache(d), f = trAvance(t); return f ? progPc((t.phase === 'voix' ? 'trv:' : 'tr:') + d.tr.id, f, t.total >= 300) : '0%'; };
+/* la barre couvre tout le travail (les voix, environ un cinquième du temps, puis le texte) : elle ne repart jamais de zéro.
+   Le moteur n'annonce l'avancement qu'à chaque bloc transcrit, toutes les dix ou vingt secondes : la barre rejoint la dernière mesure
+   à vitesse régulière, pendant le temps que met d'ordinaire la suivante. Elle ne dépasse jamais ce qui est fait, et s'arrête si le moteur s'arrête. */
+const TR_PAS = new Map(); let trMinuteur = 0, trVu = 0, trMontre = () => performance.now();
+const trLarg = d => { const x = trPas(d).x; return x ? (100 * progAff('tr:' + d.tr.id, x, trTache(d)?.total >= 300)).toFixed(3) + '%' : '0%'; };
+function trTout(d, e) {
+  const t = trTache(d), a = trAvance(t), v = d.tr.voix ? .2 : 0, p = t?.phase; if (p === 'fini') return 1;
+  if (p === 'voix' || p === 'transcription') e.etape = p;
+  const etape = e.etape || (d.text || !v ? 'transcription' : 'voix');
+  return etape === 'voix' ? v * a : t?.total > 0 ? v + (1 - v) * a : 0;
+}
+function trPas(d) {
+  const n = trMontre(); let e = TR_PAS.get(d.tr.id);
+  if (!e) { TR_PAS.set(d.tr.id, e = { x: 0, but: 0, v: 0, t: n, T: 0 }); e.x = e.but = trTout(d, e); return e; }
+  const f = trTout(d, e); if (f <= e.but + 1e-6) return e;
+  const g = Math.min(40000, Math.max(300, n - e.t)); e.T = e.T ? .5 * e.T + .5 * g : Math.min(g, 1500);
+  e.but = f; e.t = n; e.v = (f - e.x) / (e.T * 1.25);
+  if (!trMinuteur) { trVu = n; trMinuteur = setTimeout(trTic, 16); }
+  return e;
+}
+/* un demi-pixel à la fois : presque rien à redessiner sur un long entretien, image par image sur un court */
+function trTic() {
+  const n = trMontre(), dt = n - trVu; trVu = n; trMinuteur = 0; let v = 0;
+  for (const d of trDocs()) {
+    const e = TR_PAS.get(d.tr.id); if (!e || e.x >= e.but) continue;
+    e.x = Math.min(e.but, e.x + e.v * dt); if (e.x < e.but) v = Math.max(v, e.v);
+    const l = trLarg(d); for (const b of $$(`.ditem[data-doc="${d.id}"] .trb b,.trpied[data-doc="${d.id}"] .trbar[data-vif] i`)) b.style.width = l;
+  }
+  if (v) trMinuteur = setTimeout(trTic, document.hidden ? 2000 : Math.min(1000, Math.max(16, .5 / (800 * v))));
+}
 /* « tete » : le titre et le temps restant sont déjà écrits au-dessus, la phrase ne les répète pas */
 function trTexte(d, tete) {
   const p = trPhase(d), t = trTache(d);
@@ -122,7 +151,7 @@ function trBoutons(d) {
 }
 const trBarre = p => ['modele', 'voix', 'transcription', 'pause', 'erreur', 'fini'].includes(p);
 const trBarreLarg = (d, p) => p === 'modele' ? progPc('trmodele', TR.etat.total ? TR.etat.recu / TR.etat.total : 0) : trLarg(d);
-const trBarreVraie = (d, p) => Math.round(100 * (p === 'modele' ? (TR.etat.total ? TR.etat.recu / TR.etat.total : 0) : trAvance(trTache(d))));
+const trBarreVraie = (d, p) => Math.round(100 * (p === 'modele' ? (TR.etat.total ? TR.etat.recu / TR.etat.total : 0) : trTout(d, trPas(d))));
 /* tant qu'aucun mot n'est arrivé, la page vide dit où l'on en est : l'étape, ce qui reste, puis la suite */
 const TR_ETAPES = [['preparation', 'Son'], ['voix', 'Voix'], ['transcription', 'Texte']];
 const trTitre = p => ({ modele: 'Téléchargement du modèle', attente: 'En attente', preparation: 'Préparation du son', voix: 'Repérage des voix', transcription: 'Transcription', fini: 'Dernière mise en place', pause: 'En pause', 'modele-absent': 'Modèle à télécharger' }[p] || 'Transcription arrêtée');
@@ -192,7 +221,7 @@ function trPiedHtml(d) {
   if (!d.tr) return ''; const p = trPhase(d), ko = /erreur|perdue|sans/.test(p);
   const vide = trVide(d);
   return `<div class="trpied${vide ? ' vide' : ''}${ko ? ' ko' : ''}${p === 'pause' ? ' repos' : ''}" data-doc="${d.id}" data-phase="${p}" role="group" aria-label="Transcription">${vide ? trTeteHtml(d, p) : ''}
-    ${trBarre(p) && !(p === 'erreur' && !trAvance(trTache(d))) ? `<div class="trbar" role="progressbar" aria-label="${p === 'modele' ? 'Téléchargement du modèle' : p === 'voix' ? 'Repérage des voix' : 'Avancement de la transcription'}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${trBarreVraie(d, p)}"><i style="width:${trBarreLarg(d, p)}"></i></div>` : ''}
+    ${trBarre(p) && !(p === 'erreur' && !trAvance(trTache(d))) ? `<div class="trbar"${p === 'modele' ? '' : ' data-vif'} role="progressbar" aria-label="${p === 'modele' ? 'Téléchargement du modèle' : 'Avancement de la transcription'}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${trBarreVraie(d, p)}"><i style="width:${trBarreLarg(d, p)}"></i></div>` : ''}
     <p class="trt"${ko ? ' role="alert"' : ''}>${esc(trTexte(d, vide))}</p><div class="trbt">${trBoutons(d)}</div></div>`;
 }
 function trStatutHtml(d) {
@@ -313,7 +342,7 @@ async function trFinir(d, o = {}) {
   } catch (err) { console.error(err); toast(`« ${d.name} » : le texte n’a pas pu être mis en place (${trMsg(err)}). Il est conservé, Glose réessaiera à la prochaine ouverture.`, 'err'); }
   finally { TR.fin.delete(d.id); pretBilan(); }
 }
-async function trOublier(id) { TR.taches.delete(id); TR_TOURS.delete(id); await trPont.oublier(id).catch(() => { }); }
+async function trOublier(id) { TR.taches.delete(id); TR_TOURS.delete(id); TR_PAS.delete(id); await trPont.oublier(id).catch(() => { }); }
 /* annuler une action faite pendant la transcription ne doit pas ramener le texte incomplet de ce moment-là.
    avant : l'ancien texte, quand la transcription est repartie de zéro ; les codages gardés dans l'historique passent alors, eux aussi, sur le nouveau */
 function trHistorique(d, avant) {
