@@ -48,10 +48,10 @@ async function energie(w) {
   return E;
 }
 /* une trame parle si elle dépasse le bruit de fond de l'enregistrement. Le seuil suit le son : dictaphone posé loin, pièce bruyante… */
-function parole(E) {
+function parole(E, part = .3) {
   if (!E.length) return new Uint8Array(0);
   const t = Float32Array.from(E).sort(), q = p => t[Math.min(t.length - 1, Math.floor(p * t.length))];
-  const fond = q(.1), voix = q(.9), seuil = Math.max(-62, Math.min(fond + Math.max(6, (voix - fond) * .3), voix - 6));
+  const fond = q(.1), voix = q(.9), seuil = Math.max(-62, Math.min(fond + Math.max(6, (voix - fond) * part), voix - 6));
   const V = new Uint8Array(E.length); for (let i = 0; i < E.length; i++) V[i] = E[i] > seuil ? 1 : 0;
   return V;
 }

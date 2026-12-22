@@ -17,16 +17,9 @@ const FEN = 160000;            // 10 s : la durée attendue par le modèle de se
 const TRAME = 270, CENTRE = 495;   // une trame du modèle : 270 échantillons (16,9 ms), centrée 495 échantillons après son début
 const PAS = 148 * TRAME;       // 2,5 s : chaque instant est vu par quatre fenêtres
 const LOCAUX = [[], [0], [1], [2], [0, 1], [0, 2], [1, 2]];   // les sept réponses du modèle : silence, une personne, deux à la fois
-const MIN_EMP = 0.8;           // s de parole seule pour une empreinte utilisable
 const MAX_AHC = 2500;          // au-delà, les empreintes les plus courtes rejoignent les groupes formés par les plus longues
-const SUR = 0.5;                // distance (1 − cosinus) moyenne au-dessous de laquelle deux empreintes sont à coup sûr de la même personne
-const SEUIL = 0.45;             // distance entre les centres de deux groupes au-dessous de laquelle c'est la même personne, si l'un des deux pèse 1,5 % de la parole au plus
-const SEUIL_GRAND = 0.32;       // la même, si les deux pèsent au moins 5 %
-const SECONDE = 0.25;           // la même, quand il ne resterait qu'une personne et que le second groupe pèse au moins 10 %
 const FIN_PAS = 0.5, FIN_LONG = 1.5;   // seconde écoute : une empreinte de 1,5 s tous les 0,5 s
-const FIN_GARDE = 0.05;         // avantage laissé à la première écoute
-const FIN_CHANGE = 0.05;        // coût d'un changement de voix, moitié moins là où le premier modèle entend quelqu'un commencer ou finir
-const MIN_VOIX = 40;            // durée cumulée des empreintes pour compter une personne (chaque instant est vu quatre fois : environ 10 s de parole)
+const { valider } = require('./reglages.js');   // les seuils : leur sens et leurs bornes y sont écrits
 const arret = signal => { if (signal?.aborted) { const e = new Error('séparation des voix arrêtée'); e.name = 'AbortError'; throw e; } };
 
 /* ---------- son : WAV 16 bits mono 16 kHz, lu par morceaux ---------- */
@@ -118,15 +111,15 @@ function coupe(F, n, k, dur, min) {
   return [...G.values()].filter(g => g.s >= min).sort((a, b) => b.s - a.s);
 }
 /* empreintes → centres des personnes. nombre null : décidé par la distance entre les groupes */
-function personnes(L, nombre) {
+function personnes(L, nombre, Z) {
   const T = [...L].sort((a, b) => b.dur - a.dur).slice(0, MAX_AHC), E = T.map(x => x.emp), dur = T.map(x => x.dur), n = T.length;
   if (!n) return [];
-  const total = dur.reduce((a, b) => a + b, 0), min = Math.min(MIN_VOIX, total * .03), F = arbre(E);
+  const total = dur.reduce((a, b) => a + b, 0), min = Math.min(Z.voixMin, total * .03), F = arbre(E);
   const centre = ids => { const c = new Float64Array(E[0].length); for (const i of ids) for (let d = 0; d < c.length; d++) c[d] += E[i][d] * dur[i]; return unite(c); };
   /* D'abord des groupes sûrs, quitte à couper une personne en plusieurs. Puis les groupes se rejoignent selon la distance de leurs centres :
      moyennés sur beaucoup d'empreintes, ils ne portent plus le bruit du moment, et l'écart entre « même personne » et « deux personnes » devient net.
      Un petit groupe reste bruité : il rejoint les autres de plus loin. m = 1 : à la limite entre une et deux personnes. */
-  const limite = s => { const p = Math.max(0, Math.min(1, (s / total - .015) / .035)); return SEUIL + p * (SEUIL_GRAND - SEUIL); };
+  const limite = s => { const p = Math.max(0, Math.min(1, (s / total - .015) / .035)); return Z.voixSeuil + p * (Z.voixSeuilGrand - Z.voixSeuil); };
   const groupes = (s, m) => { let k = 0; while (k < F.length && F[k][2] < s) k++; return coupe(F, n, k, dur, m); };
   const joindre = (G, fini) => {
     G = G.map(g => ({ ...g, c: centre(g.ids) }));
@@ -139,13 +132,13 @@ function personnes(L, nombre) {
   };
   let G;
   if (nombre) {
-    for (const [s, m] of [[SUR, min], [SUR * .8, min], [SUR * .6, min / 2], [0, 0]]) { G = groupes(s, m); if (G.length >= nombre) break; }
+    for (const [s, m] of [[Z.voixSur, min], [Z.voixSur * .8, min], [Z.voixSur * .6, min / 2], [0, 0]]) { G = groupes(s, m); if (G.length >= nombre) break; }
     G = joindre(G, G => G.length <= nombre);
   } else {
-    const D = groupes(SUR, min / 4); G = joindre(D, (G, m) => m >= 1).filter(g => g.s >= min);
+    const D = groupes(Z.voixSur, min / 4); G = joindre(D, (G, m) => m >= 1).filter(g => g.s >= min);
     // une seule voix : dans un échange très rapide, les empreintes se mélangent et se rapprochent. Un second groupe bien fourni reste une personne.
-    if (G.length === 1) { const H = joindre(D.filter(g => g.s >= min), G => G.length <= 2); if (H.length === 2 && 1 - cosi(H[0].c, H[1].c) >= SECONDE && H[1].s >= total * .1) G = H; }
-    if (!G.length) G = joindre(groupes(SUR, 0), (G, m) => m >= 1).slice(0, 1);
+    if (G.length === 1) { const H = joindre(D.filter(g => g.s >= min), G => G.length <= 2); if (H.length === 2 && 1 - cosi(H[0].c, H[1].c) >= Z.voixSeconde && H[1].s >= total * .1) G = H; }
+    if (!G.length) G = joindre(groupes(Z.voixSur, 0), (G, m) => m >= 1).slice(0, 1);
   }
   let C = G.map(g => centre(g.ids));
   for (let it = 0; it < 4; it++) {      // chaque empreinte rejoint la personne la plus proche, puis les centres sont recalculés
@@ -206,7 +199,7 @@ async function analyser({ son, modeles, fils = 2, signal, avancer = () => { }, o
   } finally { w.fermer(); await seg?.release?.(); await emp?.release?.(); }
 }
 /* seconde écoute : la suite de voix la plus vraisemblable d'après les empreintes fines. La parole et les silences restent ceux de la première. */
-function affiner(R, { fen, fines, duree }, K) {
+function affiner(R, { fen, fines, duree }, K, Z) {
   if (K < 2 || !fines?.length || !R.length) return R;
   const D = fines.find(Boolean)?.length || 0, C = Array.from({ length: K }, () => new Float64Array(D)); let p = 0;
   fines.forEach((e, i) => {      // la voix de chacun, écoutée de la même façon, au cœur de ses longs tours
@@ -221,9 +214,9 @@ function affiner(R, { fen, fines, duree }, K) {
   for (let g = 0; g < N; g++) {
     const x = g * G / FIN_PAS, i = Math.floor(x + 1e-9), a = S[i], b = S[i + 1] || a, y = x - i, Q = new Float64Array(K), d = new Uint8Array(K);
     let m = 0; for (let k = 1; k < K; k++) if (P[k] > P[m]) m = k;
-    const saut = FIN_CHANGE * (ici[g] < 0 || bord[g] ? .5 : 1);
+    const saut = Z.voixChange * (ici[g] < 0 || bord[g] ? .5 : 1);
     for (let k = 0; k < K; k++) {
-      const v = ici[g] < 0 ? 0 : (a ? a[k] * (1 - y) + b[k] * y : b ? b[k] : 0) + (ici[g] === k ? FIN_GARDE : 0), change = P[m] - saut > P[k];
+      const v = ici[g] < 0 ? 0 : (a ? a[k] * (1 - y) + b[k] * y : b ? b[k] : 0) + (ici[g] === k ? Z.voixGarde : 0), change = P[m] - saut > P[k];
       d[k] = change ? m : k; Q[k] = (change ? P[m] - saut : P[k]) + v * G;
     }
     P = Q; choix.push(d);
@@ -238,8 +231,9 @@ function affiner(R, { fen, fines, duree }, K) {
   }
   return L;
 }
-function assembler({ fen, fines, duree }, nombre) {
-  const C = personnes(fen.flat().filter(l => l.emp && l.dur >= MIN_EMP), nombre); if (!C.length) return [];
+function assembler({ fen, fines, duree }, nombre, reglages) {
+  const Z = valider(reglages);
+  const C = personnes(fen.flat().filter(l => l.emp && l.dur >= Z.voixEmpreinte), nombre, Z); if (!C.length) return [];
   const K = C.length, N = Math.ceil(duree * HZ / TRAME) + 1, S = new Float32Array(N * K), W = new Float32Array(N), pas = PAS / TRAME;
   fen.forEach((loc, f) => {
     const q = repartir(loc, C), T = 589;
@@ -258,11 +252,11 @@ function assembler({ fen, fines, duree }, nombre) {
   if (cur) R.push(cur);
   const joint = L => { const J = []; for (const r of L) { const p = J[J.length - 1]; if (p && p.voix === r.voix && r.start - p.end < .5) p.end = r.end; else J.push({ ...r }); } return J; };
   const net = L => joint(joint(L).filter(r => r.end - r.start >= .2)).filter(r => r.end > r.start);
-  R = net(affiner(net(R), { fen, fines, duree }, K));
+  R = net(affiner(net(R), { fen, fines, duree }, K, Z));
   // les voix sont numérotées dans l'ordre où on les entend
   const ordre = new Map(); for (const r of R) if (!ordre.has(r.voix)) ordre.set(r.voix, ordre.size);
   return R.map(r => ({ start: +r.start.toFixed(2), end: +r.end.toFixed(2), voix: ordre.get(r.voix) }));
 }
-async function tours(o) { const a = await analyser(o); arret(o.signal); return assembler(a, o.nombre || null); }
+async function tours(o) { const a = await analyser(o); arret(o.signal); return assembler(a, o.nombre || null, o.reglages); }
 
 module.exports = { tours, analyser, assembler, attribuer: require('./attribuer.js').attribuer };

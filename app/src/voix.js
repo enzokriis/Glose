@@ -160,7 +160,7 @@ async function vxLancer(d, nombre) {
   try {
     if (!VX.etat.voix) { await tr.installer('voix'); VX.etat = await tr.etat(); if (!VX.etat.voix) throw new Error(VX.etat.message || 'le modèle des voix n’a pas pu être installé'); }
     if (!VX.taches.has(id)) return;                               // annulé pendant l'installation
-    await tr.oublier(id).catch(() => { }); await tr.ajouter({ id, nom: d.name, parties, langue: 'fr', voix: nombre || 'auto', seulement: 'voix' });
+    await tr.oublier(id).catch(() => { }); await tr.ajouter({ id, nom: d.name, parties, langue: 'fr', voix: nombre || 'auto', reglages: TR_REGLAGES, seulement: 'voix' });
   } catch (e) { VX.taches.delete(id); renderInspector(); toast('Impossible de séparer les voix : ' + e.message, 'err'); }
 }
 async function vxAnnuler(d) { const id = vxTacheId(d), tr = vxTr(); VX.taches.delete(id); renderInspector(); if (VX.etat?.phase === 'telechargement') await tr.annulerInstallation().catch(() => { }); await tr.annuler(id).catch(() => { }); await tr.oublier(id).catch(() => { }); }

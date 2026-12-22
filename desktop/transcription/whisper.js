@@ -8,10 +8,11 @@ const { erreur } = require('./modeles.js');
 const lireJson = async p => { try { return JSON.parse(await fsp.readFile(p, 'utf8')); } catch { return null; } };
 
 /* noms : fichiers WAV de rep, dans l'ordre ; surBloc(nom, json) à chaque résultat. Rend { faits, code, gpu } */
-function lancer({ moteur, modele, dtw, rep, noms, langue, fils, vocabulaire, sansGpu, signal, surBloc }) {
+function lancer({ moteur, modele, dtw, rep, noms, langue, fils, vocabulaire, sansGpu, reglages = {}, signal, surBloc }) {
   return new Promise((res, rej) => {
+    const opt = Object.entries({ faisceau: '-bs', essais: '-bo', entropie: '-et', confiance: '-lpt', silence: '-nth' }).flatMap(([n, o]) => Number.isFinite(reglages[n]) ? [o, String(reglages[n])] : []);
     const args = ['-m', modele, '-l', langue || 'fr', '-t', String(fils), '-ojf', '-dtw', dtw, '-nfa', '-np',
-      ...(vocabulaire ? ['-mc', '224', '--carry-initial-prompt', '--prompt', vocabulaire] : ['-mc', '0']), ...(sansGpu ? ['-ng'] : []), ...noms];
+      ...(vocabulaire ? ['-mc', '224', '--carry-initial-prompt', '--prompt', vocabulaire] : ['-mc', '0']), ...(sansGpu ? ['-ng'] : []), ...opt, ...noms];
     let p; try { p = spawn(moteur, args, { cwd: rep, stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true }); } catch (e) { return rej(erreur('moteur-arrete', 'Le moteur de transcription n’a pas pu démarrer.')); }
     let k = 0, occupe = null, err = '', inerte = 0, tic = Date.now(), fini = false;
     p.stderr.on('data', d => { err = (err + d).slice(-4000); });

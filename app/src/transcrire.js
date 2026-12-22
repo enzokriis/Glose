@@ -17,8 +17,11 @@ const TR_LANGUES = [['en', 'Anglais'], ['ar', 'Arabe'], ['de', 'Allemand'], ['es
 const trDispo = () => !!trPont && FS.mode === 'fs' && !['inconnu', 'indisponible'].includes(TR.etat.phase);
 const trDocs = () => P ? P.documents.filter(d => d.tr) : [];
 const trInstalle = m => !!TR.etat.modeles?.[m]?.installe;
+/* Réglages du moteur que cette version de l'interface change, par exemple { voixSeuil: .42 } : des nombres, sous les noms et entre les bornes de
+   desktop/transcription/reglages.js. Vide = les valeurs de l'enveloppe. Ils sont figés au lancement et gardés avec la transcription. */
+const TR_REGLAGES = {};
 /* conseil du moteur d'après l'ordinateur : { modele, raison } ; raison = phrase prête à lire. Un conseil, jamais une contrainte */
-const trConseil = () => { const c = TR.etat.conseil; return c && TR.etat.modeles?.[c.modele] ? c : null; };
+const trConseil = () => { const c = TR.etat.machine ? CONSEIL.conseiller(TR.etat.machine) : TR.etat.conseil; return c && TR.etat.modeles?.[c.modele] ? c : null; };
 const trMo = o => o >= 1e9 ? (o / 1e9).toFixed(1).replace('.', ',') + '\u00a0Go' : Math.round((o || 0) / 1e6) + '\u00a0Mo';
 const trPrefixe = () => 'g' + String(P.id).replace(/[^A-Za-z0-9_-]/g, '') + '-';
 const trChemin = m => pjoin(FS.dir.path, m.path);
@@ -223,7 +226,7 @@ async function trFinir(d, o = {}) {
       await backup('avant-retranscription'); if (P !== projet || !d.tr) return; const old = avant = d.text; for (const k of ['refs', 'caseLinks', 'restricted', 'xends']) reanchor(P[k] || [], d.id, old, r.text); reanchorMemos(d.id, old, r.text); d.text = r.text; resetDocCaches(d);
     }
     trPoser(d, r); const perdu = r.transcript.perdu;
-    d.transcript = { ...r.transcript, relue: false, glose: res.modele || d.tr.modele, ...(d.tr.voix ? { voix: d.tr.voix } : {}), ...(res.language ? { langue: res.language } : {}) }; delete d.tr; trHistorique(d, avant);
+    d.transcript = { ...r.transcript, relue: false, glose: res.modele || d.tr.modele, ...(d.tr.voix ? { voix: d.tr.voix } : {}), ...(res.language ? { langue: res.language } : {}), ...(Object.keys(res.reglages || {}).length ? { reglages: Object.entries(res.reglages).map(x => x.join('=')).join(' ') } : {}) }; delete d.tr; trHistorique(d, avant);
     // une transcription faite ici passe par la même mise au propre qu'un fichier importé ; ⌘Z rend le texte de Whisper
     const devine = d.rolesDevines && TR.auto.get(d.id) === JSON.stringify(d.speakers);
     if (o.manque === undefined) { pushUndo([d.id]); const u = undoStack.at(-1), moi = !PRO.cours; if (moi) PRO.cours = d.id;
@@ -279,7 +282,7 @@ async function trEnvoyer(d) {
   if (d.tr.envoye || TR.envoi === d.id) return; TR.envoi = d.id; const x = d.tr; (TR.connues ||= new Set()).add(x.id);
   try {
     const L = multi(d) ? d.parties : [{ media: d.media, debut: 0 }], sur = L.every((p, k) => !k || p.duree != null && L[k - 1].duree);
-    const t = await trPont.ajouter({ id: x.id, nom: d.name, parties: L.map(p => ({ chemin: trChemin(p.media), ...(sur ? { debut: p.debut } : {}) })), modele: x.modele, langue: x.langue, voix: x.voix ?? null, ...(x.vocabulaire ? { vocabulaire: x.vocabulaire } : {}) });
+    const t = await trPont.ajouter({ id: x.id, nom: d.name, parties: L.map(p => ({ chemin: trChemin(p.media), ...(sur ? { debut: p.debut } : {}) })), modele: x.modele, langue: x.langue, voix: x.voix ?? null, reglages: TR_REGLAGES, ...(x.vocabulaire ? { vocabulaire: x.vocabulaire } : {}) });
     x.envoye = true; if (t?.id && !TR.taches.has(t.id)) TR.taches.set(t.id, t); touch();
   } catch (e) { x.envoye = true; TR.taches.set(x.id, { id: x.id, nom: d.name, phase: 'erreur', code: e.code || '', message: trMsg(e), jamais: true }); }
   finally { TR.envoi = null; }
