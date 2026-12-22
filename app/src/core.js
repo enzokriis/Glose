@@ -980,7 +980,7 @@ function groupSegments(segs, o = {}) {
   for (const s of segs) {
     const t = String(s.text || '').replace(/\s+/g, ' ').trim(); if (!t) continue;
     const gap = cur && s.start != null && cur.end != null ? s.start - cur.end : 0;
-    const brk = !cur || (s.speaker && s.speaker !== cur.speaker) || (gap > pause && cur.text.length > minLen) || (cur.text.length > maxLen && /[.!?…]["»]?$/.test(cur.text)) || cur.text.length > sansPoint || s.perte || cur.perte;
+    const brk = !cur || (s.speaker && s.speaker !== cur.speaker) || (gap > pause && cur.text.length > minLen) || (cur.text.length > maxLen && /[.!?…]["»]?$/.test(cur.text)) || cur.text.length > sansPoint || s.perte || cur.perte || s.coupe;
     if (brk) { flush(); cur = { speaker: s.speaker || cur?.speaker || null, start: s.start, end: s.end, text: '', seg: [], perte: !!s.perte }; }
     else cur.end = s.end;
     if (cur.text && !/^[,.;:!?)]/.test(t)) cur.text += ' ';
@@ -1009,7 +1009,7 @@ function transcriptExtract(src, ext) {
     let o; try { o = JSON.parse(src); } catch { throw new Error('fichier JSON illisible'); }
     const arr = Array.isArray(o) ? o : o.segments || o.transcription || o.results;
     if (!Array.isArray(arr) || !arr.length || typeof (arr[0].text ?? arr[0].transcript) !== 'string') throw new Error('ce fichier JSON n’est pas une transcription Whisper reconnue');
-    segs = arr.map(s => { const [spk, t] = splitSpeaker(String(s.text ?? s.transcript)); return { start: s.start ?? (s.offsets ? s.offsets.from / 1000 : null), end: s.end ?? (s.offsets ? s.offsets.to / 1000 : null), text: t.trim(), speaker: s.speaker ? speakerName(String(s.speaker)) : spk, words: segWords(s), conf: s.avg_logprob }; });
+    segs = arr.map(s => { const [spk, t] = splitSpeaker(String(s.text ?? s.transcript)); return { start: s.start ?? (s.offsets ? s.offsets.from / 1000 : null), end: s.end ?? (s.offsets ? s.offsets.to / 1000 : null), text: t.trim(), speaker: s.speaker ? speakerName(String(s.speaker)) : spk, words: segWords(s), conf: s.avg_logprob, ...(s.perte ? { perte: s.perte } : {}), ...(s.coupe ? { coupe: true } : {}) }; });
   } else if (ext === 'tsv') {
     const rows = src.replace(/\r/g, '').split('\n').filter(Boolean); const head = rows[0].split('\t').map(h => h.trim().toLowerCase());
     const iS = head.indexOf('start'), iE = head.indexOf('end'), iT = head.indexOf('text'); if (iT < 0) throw new Error('fichier TSV non reconnu (colonne « text » absente)');

@@ -10,10 +10,11 @@ const ST_ICO = {
   lecture: '<path d="M4 5.5h6.5a2 2 0 0 1 2 2V19a2 2 0 0 0-2-2H4z"/><path d="M20 5.5h-6.5a2 2 0 0 0-2 2V19a2 2 0 0 1 2-2H20z"/>',
   codage: '<path d="M5 18.5l1-4L15.5 5a2 2 0 0 1 2.8 0l.7.7a2 2 0 0 1 0 2.8L9.5 18l-4.5.5z"/><path d="M13.5 7l3.5 3.5"/>',
   ia: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/>',
+  transcription: '<path d="M4 10v4M8 7v10M12 4.5v15M16 8v8M20 10.5v3"/>',
   claude: '<path d="M5 6.5h14a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 3v-3H5A1.5 1.5 0 0 1 3.5 16V8A1.5 1.5 0 0 1 5 6.5z"/><path d="M8 11h8M8 14h5"/>',
   projet: '<path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
 };
-const ST_TABS = [['general', 'Général'], ['lecture', 'Lecture'], ['codage', 'Codage'], ['ia', 'Assistance locale'], ['claude', 'Claude'], ['projet', 'Projet']];
+const ST_TABS = [['general', 'Général'], ['lecture', 'Lecture'], ['codage', 'Codage'], ['ia', 'Assistance locale'], ['transcription', 'Transcription'], ['claude', 'Claude'], ['projet', 'Projet']];
 const stIco = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ST_ICO[k]}</svg>`;
 const stScope = w => `<span class="stscope ${w}">${w === 'pc' ? 'Sur ' + THIS_PC : 'Dans ce projet'}</span>`;
 // 4.2 : le contrôle de la ligne prend son titre comme nom accessible (lecteurs d'écran), s'il n'en a pas déjà un
@@ -48,6 +49,7 @@ function stPane(k) {
         stRow('Reconnaissance de texte (OCR)', 'Langue des documents scannés.', `<select id="stOcr">${optList([['fra', 'Français'], ['eng', 'Anglais'], ['fra+eng', 'Français et anglais']], s.ocrLang || 'fra')}</select>`) +
         stRow('Attributs des sources', 'Type, date, fonction… : ce qui décrit chaque source.', `<button class="btn sm" data-stgo="attrs">Gérer…</button>`)) : '');
     case 'ia': return iaSettingsPane();
+    case 'transcription': return trReglages();
     case 'claude': return P ? stGroup('Claude', 'projet',
         stRow('Claude peut lire ce projet', 'Avec Claude Desktop. Désactivé, Claude n’a accès à rien.', stSwitch('stAiOn', !!s.ai, !NATIVE)) +
         stRow('Confidentialité', 'Sources partagées, pseudonymisation, mémos, cas.', `<button class="btn sm" data-stgo="aiset">Régler…</button>`) +

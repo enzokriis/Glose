@@ -9,7 +9,7 @@
    Le texte proposé est affiché par le CSS (attr()) : il n'est ni sélectionnable ni codable, et les positions restent celles du texte. */
 const REL = { cur: null, mode: 'props', ferme: new Set(), busy: false };
 const relVisibles = d => d.props || [];
-const relDoutes = d => d.transcript?.relue ? [] : d.douteux || [];
+const relDoutes = d => d.tr || d.transcript?.relue ? [] : d.douteux || [];
 const relDocs = () => P ? P.documents.filter(d => d.props?.length) : [];
 const relNouvelle = d => d.transcript?.relue === false;      // les transcriptions importées avant cette version n'ont pas d'état
 const relEtat = d => ({ relue: d.transcript.relue !== false, ...(d.props?.length ? { propositions: d.props.length } : {}), ...(d.transcript.nettoyee ? { nettoyee: true } : {}) });
@@ -198,6 +198,7 @@ function relSpan(pP, dP, a, e, p, spkEnd, cls) {
   return at;
 }
 function relStatutHtml(d) {
+  if (d.tr) return trStatutHtml(d);
   const n = d.props?.length, w = relDoutes(d).length; if (!n && !relNouvelle(d)) return '';
   return `<button class="relst" data-rel="statut" title="Relecture de la transcription"><i></i>${relNouvelle(d) ? 'Non relue' : 'Propositions de Claude'}<span>${n ? ` · ${relNb(d)}` : w ? ` · ${w} ${w > 1 ? 'passages' : 'passage'} à réécouter` : ''}</span></button>`;
 }

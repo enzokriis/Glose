@@ -11,7 +11,7 @@
 const AI = { dir: null, timer: null, logPos: 0, sugs: [], lastCtx: '', selTimer: null };
 const AI_REDACT = '[passage non communiqué]';
 const aiOn = () => !!(P && P.settings.ai && NATIVE && FS.mode !== 'demo');
-const aiDocAllowed = d => d.privacy !== 'nocite' && !d.aiExclude;
+const aiDocAllowed = d => d.privacy !== 'nocite' && !d.aiExclude && !d.tr;      // une transcription en cours n'est lue qu'une fois finie
 function aiPairs(d) { return pseudoPairs(d).filter(p => p.from); }
 function aiPseudo(t, d) {
   if (P.settings.aiPseudo === false && d?.privacy !== 'pseudo') return t;

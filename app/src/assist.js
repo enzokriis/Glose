@@ -42,6 +42,7 @@ function iaJunk(body) {
 }
 const IAC = new Map();
 function iaChunks(d) {
+  if (d.tr) return [];                                          // transcription en cours : analysée à la fin
   const c = IAC.get(d.id); if (c && c.text === d.text) return c.chunks;
   const out = []; const ps = paras(d), turns = speakerTurns(d);
   ps.forEach((p, i) => {
