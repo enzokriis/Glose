@@ -48,3 +48,21 @@ test('attribuer : le premier mot d’une phrase, sans point avant lui, part avec
   const M = phrase('sur la procédure Il est venu ensuite', .3);
   assert.equal(attribuer(M, [{ start: 0, end: 1.2, voix: 0 }, { start: 1.2, end: 9, voix: 1 }]).join(''), '0001111');
 });
+/* seconde écoute : une empreinte tous les 0,5 s, 1,5 s de large ; dit = qui parle vraiment, réplique courte comprise */
+function fines(dit, duree, melange = 0) {
+  return Array.from({ length: Math.ceil(duree * 2) }, (_, i) => {
+    const v = new Float32Array(32); let parle = 0;
+    for (let d = -.7; d <= .7; d += .1) { const x = dit.find(([a, b]) => i / 2 + d >= a && i / 2 + d < b); if (x) { parle++; for (let j = 0; j < 32; j++) v[j] += (j % 4 === x[2] ? 1 : melange); } }
+    if (parle < 8) return null; const n = Math.hypot(...v); return v.map(x => x / n);
+  });
+}
+test('assembler : une question d’une seconde et demie, noyée dans une longue réponse, revient à qui la pose', () => {
+  const vu = [[0, 30, 0], [30.5, 90, 1], [90.5, 118, 0]], dit = [vu[0], [30.5, 60, 1], [60, 61.5, 0], [61.5, 90, 1], vu[2]], a = fenetres(vu, 118);
+  assert.deepEqual(assembler(a, null).map(r => r.voix), [0, 1, 0]);      // la première écoute ne l'entend pas
+  const R = assembler({ ...a, fines: fines(dit, 118, .3) }, null); assert.deepEqual(R.map(r => r.voix), [0, 1, 0, 1, 0]);
+  assert.ok(Math.abs(R[2].start - 60) < .4 && Math.abs(R[2].end - 61.5) < .4, JSON.stringify(R[2])); R.forEach((r, i) => { if (i) assert.ok(r.start >= R[i - 1].end); });
+});
+test('assembler : la seconde écoute ne coupe rien quand elle n’entend personne d’autre, ou n’a pas de quoi comparer', () => {
+  const vu = [[0, 30, 0], [30.5, 90, 1], [90.5, 118, 0]], a = fenetres(vu, 118), voix = R => R.map(r => [r.voix, +r.start.toFixed(1), +r.end.toFixed(1)]);
+  for (const f of [fines(vu, 118, .3), fines(vu, 118, 1), fines([vu[0]], 118), []]) assert.deepEqual(voix(assembler({ ...a, fines: f }, null)), voix(assembler(a, null)));
+});
