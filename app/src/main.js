@@ -387,7 +387,11 @@ NATIVE?.onMenu(async (cmd, arg) => {
 });
 NATIVE?.onCloseRequest(async () => {
   let ok = true;
-  try { if (P && FS.mode !== 'demo') ok = await save(true); await releaseFolderLock(); await aiShutdown(); } catch { ok = false; }
+  try {
+    // un enregistrement automatique est peut-être en cours : save() répondrait « non » sans avoir échoué
+    for (let i = 0; SAVE.saving && i < 150; i++) await new Promise(r => setTimeout(r, 50));
+    if (P && FS.mode !== 'demo') ok = await save(true); await releaseFolderLock(); await aiShutdown();
+  } catch { ok = false; }
   NATIVE.closeReply(ok);
 });
 

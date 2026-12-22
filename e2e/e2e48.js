@@ -86,5 +86,11 @@ const json = (L, spk) => JSON.stringify({ language: 'fr', segments: L.map(([a, b
   // enveloppe sans moteur : nommer reste possible, séparer disparaît
   T(await w.evaluate(() => { vxTr = () => null; renderInspector(); return !$('[data-vx="separer"]'); }), 'sans moteur dans l’enveloppe, rien n’est proposé');
   await ouvrir('A'); for (const c of ['dark', 'hc']) { await w.evaluate(c => { while (!Object.keys(docById(UI.docId).speakers).some(l => /^Loc/.test(l))) undo(); document.documentElement.classList.add(c); renderAll(); $('.vxv')?.scrollIntoView({ block: 'start' }); }, c); await w.waitForTimeout(300); await w.screenshot({ path: `${SHOTS}/7-${c}.png` }); await w.evaluate(c => document.documentElement.classList.remove(c), c); }
-  T(!errs.length, 'aucune erreur', errs.slice(0, 3)); console.log(`${ok} réussis, ${ko} échoués`); await app.close(); process.exit(ko ? 1 : 0);
+  T(!errs.length, 'aucune erreur', errs.slice(0, 3)); 
+  // quitter pendant un enregistrement : Glose attend qu'il finisse, sans annoncer à tort que le projet n'a pas pu être enregistré
+  await app.evaluate(({ dialog }) => { globalThis.__dit = []; dialog.showMessageBox = async (_w, o) => { globalThis.__dit.push(o.message); return { response: 1 }; }; });
+  await w.evaluate(() => { const f = FS.dir.getFileHandle.bind(FS.dir); FS.dir.getFileHandle = async (...a) => { await new Promise(r => setTimeout(r, 1200)); return f(...a); }; save(true); });
+  await app.evaluate(({ BrowserWindow, app }) => { const w = BrowserWindow.getAllWindows()[0]; globalThis.__ferme = new Promise(r => w.on('closed', r)); app.removeAllListeners('window-all-closed'); app.on('window-all-closed', () => { }); w.close(); });
+  const dit = await app.evaluate(async () => { await globalThis.__ferme; return globalThis.__dit; }); T(!dit.length, 'quitter pendant un enregistrement : rien d’alarmant', dit);
+  console.log(`${ok} réussis, ${ko} échoués`); await app.close(); process.exit(ko ? 1 : 0);
 })().catch(e => { console.error('✗', e); process.exit(1); });
