@@ -68,6 +68,7 @@ Ensuite :
 3. **Défendable devant un jury ou des pairs** : traçabilité (journal, jalons, définitions, fiabilité) et citations exactes avant les effets.
 4. **Apprendre en faisant** : un chercheur sans formation doit pouvoir coder son premier entretien sans lire le manuel.
 5. **Améliorer l'existant** : on consolide l'application actuelle plutôt que d'ajouter de nouveaux pans.
+6. **Rien d'inutile** : une fonction ou un bouton n'entre dans Glose que s'il sert un geste réel du chercheur que l'existant ne couvre pas.
 
 ## Accessibility & Inclusion
 

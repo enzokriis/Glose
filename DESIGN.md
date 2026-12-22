@@ -287,4 +287,5 @@ Focus visible : contour 2 px rouge de rubrique, décalé de 2 px (bleu #0b4fb3 e
 - **Don't** introduire une nouvelle taille de texte, un nouveau rayon ou une couleur en dur hors des échelles ci-dessus.
 - **Don't** mettre du verre sur la page de lecture ou l'inspecteur.
 - **Don't** utiliser Glose Marque ailleurs que dans le nom « Glose. ».
+- **Don't** ajouter un bouton ou une fonction inutile : chaque contrôle doit servir un geste réel du chercheur que l'existant ne couvre pas.
 - **Don't** affadir la DA en retirant la couleur : on retire des cadres, pas le contraste ni les touches de rouge.
