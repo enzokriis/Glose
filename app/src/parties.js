@@ -82,9 +82,9 @@ async function joindre(a, b, o = {}) {
   const A = await partiesDe(a), B = await partiesDe(b);
   const der = A[A.length - 1], base = Math.ceil(der.debut + (der.duree || 0));
   if (!o.muet) { pushUndo([a.id, b.id], true); backup('avant-reunion'); }
-  // les libellés donnés par la machine (« Locuteur 1 ») recommencent à chaque fichier : rien ne dit que c'est la même personne
+  // les libellés donnés par la machine (« Voix 1 », « Locuteur 1 ») recommencent à chaque fichier : rien ne dit que c'est la même personne
   const labels = d => paras(d).map(p => speakerLabelOf(d.text.slice(p.start, p.end))?.label), dans = new Set(labels(a)), neuf = l => `${l} (partie ${A.length + 1})`;
-  const gen = new Set(labels(b).filter(l => l && /^Locuteur \d+$/.test(l) && dans.has(l)));
+  const gen = new Set(labels(b).filter(l => l && /^(?:Voix|Locuteur) \d+$/.test(l) && dans.has(l)));
   if (gen.size) {
     const connu = b.speakers || {}; b.speakers = Object.fromEntries(Object.entries(connu).map(([l, s]) => [gen.has(l) ? neuf(l) : l, s]));
     for (const l of gen) b.speakers[neuf(l)] ||= { role: 'enquete', caseId: '', pseudonym: '' };

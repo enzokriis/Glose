@@ -1,0 +1,40 @@
+// Tests unitaires de la séparation des voix (desktop/transcription), sans les modèles : empreintes et tours fabriqués
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+const { assembler, attribuer } = createRequire(import.meta.url)('../../desktop/transcription/voix.js');
+const phrase = (t, d, deb = 0) => t.split(' ').map((word, i) => ({ word, start: +(deb + i * d).toFixed(2), end: +(deb + (i + 1) * d).toFixed(2) }));
+
+test('attribuer : une limite entendue deux mots trop tôt revient à la fin de la question', () => {
+  const M = phrase('Et qu’est-ce qui a changé ? Beaucoup de choses, je crois.', .4);
+  assert.equal(attribuer(M, [{ start: 0, end: 1.9, voix: 0 }, { start: 1.9, end: 9, voix: 1 }]).join(''), '00000011111');
+});
+test('attribuer : un « oui » glissé entre deux phrases reste à celui qui le dit', () => {
+  const M = phrase('C’est filmé. Oui. Toujours filmé.', .5);
+  assert.deepEqual(attribuer(M, [{ start: 0, end: 1, voix: 0 }, { start: 1, end: 1.5, voix: 1 }, { start: 1.5, end: 3, voix: 0 }]), [0, 0, 1, 0, 0]);
+});
+test('attribuer : mots dans un silence, aucun tour, une seule voix', () => {
+  assert.deepEqual(attribuer(phrase('un deux', .2, 5), [{ start: 0, end: 1, voix: 0 }, { start: 5.6, end: 8, voix: 1 }]), [1, 1]);
+  assert.deepEqual(attribuer(phrase('un deux', .2), []), [null, null]); assert.deepEqual(attribuer([], [{ start: 0, end: 1, voix: 3 }]), []);
+  assert.deepEqual(attribuer(phrase('un deux', .2), [{ start: 0, end: 1, voix: 3 }]), [3, 3]);
+});
+
+/* fenêtres de 10 s décalées de 2,5 s, comme les rend le modèle ; plan = [[début, fin, personne]…] */
+const PAS = 148 * 270 / 16000, TR = 270 / 16000; let g = 7; const alea = () => (g = g * 16807 % 2147483647) / 2147483647 - .5;
+function fenetres(plan, duree, bruit = .5) {
+  const base = [0, 1, 2, 3].map(k => Float32Array.from({ length: 32 }, (_, i) => i % 4 === k ? 1 : 0)), fen = [];
+  for (let f = 0; f <= Math.ceil((duree - 10) / PAS); f++) {
+    const loc = new Map(); for (let t = 0; t < 589; t++) { const s = f * PAS + (t * 270 + 495) / 16000; for (const [a, b, k] of plan) if (s >= a && s < b) { if (!loc.has(k)) loc.set(k, { act: new Float32Array(589), dur: 0 }); const l = loc.get(k); l.act[t] = .95; l.dur += TR; } }
+    fen.push([...loc].slice(0, 3).map(([k, l]) => { const e = base[k].map(x => x + bruit * alea()); const n = Math.hypot(...e); return { ...l, emp: e.map(x => x / n) }; }));
+  }
+  return { fen, duree };
+}
+const PLAN = [[0, 8, 0], [8.5, 30, 1], [30.5, 36, 0], [37, 60, 1], [60.5, 75, 2], [75.5, 80, 0], [80, 118, 1]];
+test('assembler : trouve seul le nombre de voix, dans l’ordre où on les entend, au dixième de seconde', () => {
+  const R = assembler(fenetres(PLAN, 118), null);
+  assert.deepEqual(R.map(r => r.voix), [0, 1, 0, 1, 2, 0, 1]); R.forEach((r, i) => { assert.ok(Math.abs(r.start - PLAN[i][0]) < .1 && Math.abs(r.end - PLAN[i][1]) < .1, JSON.stringify([r, PLAN[i]])); if (i) assert.ok(r.start >= R[i - 1].end); });
+});
+test('assembler : nombre imposé, silence, son vide', () => {
+  assert.equal(new Set(assembler(fenetres(PLAN, 118), 2).map(r => r.voix)).size, 2);
+  assert.deepEqual(assembler({ fen: [[], []], duree: 12 }, null), []); assert.deepEqual(assembler({ fen: [[]], duree: 0 }, 2), []);
+});

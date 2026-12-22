@@ -892,3 +892,20 @@
 :root .igh{display:flex;align-items:center;gap:8px;min-height:30px;font:400 var(--t-ui) var(--sans)} :root .igh b{font-weight:600} :root .igh .btn{margin-left:auto}
 :root .partb{display:flex;flex-wrap:wrap;gap:6px}
 :root #reuOk:disabled{opacity:.4;pointer-events:none}
+
+/* ───────── les voix d'un entretien (voix.js) ───────── */
+:root .ptext .spk{cursor:pointer}
+:root .vxv{padding:12px 0;border-top:.5px solid var(--rule)} :root .vxv:first-child{padding-top:4px;border-top:0}
+:root .vxt{display:flex;align-items:center;gap:8px;min-height:28px}
+:root .vxlab{font:600 var(--t-body,15px)/1 var(--serif);font-variant-caps:all-small-caps;letter-spacing:.045em;color:var(--ink)}
+:root .vxt .icon{width:28px;height:28px;padding:0;border-radius:99px;display:inline-flex;align-items:center;justify-content:center;flex:none;color:var(--ink2)}
+:root .vxt .vxp{background:var(--fill);color:var(--ink)} :root .vxt .vxp:hover{background:var(--hover)} :root .vxt .vxp.on{color:var(--rub)} :root .vxt .vxp svg{width:16px;height:16px}
+:root .vxt .vxm{margin-left:auto}
+:root .vxq{margin:6px 0 8px;font:400 13px/1.45 var(--serif);color:var(--ink2);overflow-wrap:anywhere}
+:root .vxf{display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:6px} :root .vxf :is(input,select){width:100%;min-width:0}
+:root .vxa{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+:root .vxn{margin:6px 0 10px} :root .vxn button{flex:1 1 0} :root .vxn button:first-child{flex:0 0 auto;padding:0 14px}
+:root .vxh{display:flex;justify-content:space-between;gap:8px;font:400 var(--t-meta) var(--sans);color:var(--ink)} :root .vxr{color:var(--mute);font-variant-numeric:tabular-nums}
+:root .vxbar{height:4px;margin:8px 0 10px;border-radius:99px;background:var(--fill);overflow:hidden} :root .vxbar i{display:block;height:100%;border-radius:99px;background:var(--rub);transition:width 240ms linear}
+:root.hc .vxbar{box-shadow:inset 0 0 0 1px var(--line)}
+@media print{:root .ptext .spk{cursor:auto}}
