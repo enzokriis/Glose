@@ -268,9 +268,9 @@ function askUpdateConsent() {
 const NEWS = {
   // image : fichier de app/img (origine et droits : design/annonce/LISEZ-MOI.md). Invisible tant que APP_RELEASE < 4.3
   '4.3': { nom: 'Verbatim', image: 'verbatim',
-    title: 'Écouter, et noter mot pour mot', lead: 'Un entretien vaut par les mots de la personne. Glose transcrit vos enregistrements sur votre ordinateur, signale ce dont il doute, et ne remplace jamais un mot sans vous.',
+    title: 'Écouter, et noter mot pour mot', lead: 'Un entretien vaut par les mots de la personne. Glose les écrit sur votre ordinateur, signale ce dont il doute, et ne remplace jamais un mot sans vous.',
     cards: [
-      { ic: 'voix', t: 'Les voix séparées', d: 'Donnez un nom à chacune. À vérifier quand on se coupe la parole ou à quatre et plus.' },
+      { ic: 'voix', t: 'La transcription par locuteur', d: 'Glose écrit tout seul qui dit quoi. À vérifier si l’on se coupe la parole ou à quatre et plus.' },
       { ic: 'suivi', t: 'Le texte suit l’écoute', d: 'La phrase entendue se souligne, et la page avance avec elle.' },
     ] },
   '4.2': { title: 'Vos projets à l’abri, une page pour lire', lead: 'Glose protège mieux vos projets, se lit comme une page annotée et se met à jour en sûreté. Vos projets et vos codages ne changent pas.',
