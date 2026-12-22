@@ -254,6 +254,18 @@ jobs:
         timeout-minutes: 6
         run: node e2e64.js
         env: { GLOSE_APP: '${{ github.workspace }}/desktop' }
+      - name: Bout-en-bout (dossier de projet dupliqué, déplacé, plantage)
+        if: always()
+        working-directory: e2e
+        timeout-minutes: 6
+        run: node e2e65.js
+        env: { GLOSE_APP: '${{ github.workspace }}/desktop' }
+      - name: Bout-en-bout (fichiers restés en ligne : sauvegardes, enregistrement)
+        if: always()
+        working-directory: e2e
+        timeout-minutes: 6
+        run: node e2e66.js
+        env: { GLOSE_APP: '${{ github.workspace }}/desktop' }
       - name: Tests de bout en bout (assistance locale, vrai modèle)
         if: always()
         working-directory: e2e

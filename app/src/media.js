@@ -47,6 +47,7 @@ function mediaOublier(d) {
 async function mediaEl(d) {
   if (!d?.media) { mediaOublier(d); return null; }
   if (MEDIA.get(d.id) && MEDIA.get(d.id)._cle !== mediaCle(d)) mediaOublier(d);   // enregistrement remplacé, ajouté ou retiré
+  if (MEDIA.get(d.id)?._err) mediaOublier(d);   // illisible tout à l'heure (pas encore téléchargé, disque débranché) : on réessaie
   if (MEDIA.has(d.id)) return MEDIA.get(d.id);
   const cle = mediaCle(d), us = multi(d) ? await Promise.all(d.parties.map((p, k) => p.media ? mediaURL(partieDoc(d, k)) : null)) : [await mediaURL(d)]; if (!us.some(Boolean)) return null;
   if (MEDIA.has(d.id)) return MEDIA.get(d.id);
@@ -56,7 +57,14 @@ async function mediaEl(d) {
   m._doc = d.id; MEDIA.set(d.id, m);
   for (const ev of ['timeupdate', 'play', 'pause', 'loadedmetadata', 'durationchange', 'progress', 'ratechange', 'ended']) m.addEventListener(ev, () => updateBars(d.id));
   for (const ev of ['play', 'pause', 'durationchange', 'ratechange', 'seeked']) m.addEventListener(ev, () => sonEtat(d.id, m));
-  m.addEventListener('error', () => { for (const b of $$(`.mbar[data-doc="${d.id}"]`)) { $('.mb-name', b).textContent = 'fichier média introuvable'; b.classList.add('err'); } });
+  m.addEventListener('error', async () => {
+    m._err = true; const p = (multi(d) ? d.parties.map(x => x.media?.path) : [d.media?.path]).find(Boolean);
+    const la = NATIVE && p && FS.dir?.native && await NATIVE.stat(pjoin(FS.dir.path, p)).catch(() => null); if (MEDIA.get(d.id) !== m) return;
+    for (const b of $$(`.mbar[data-doc="${d.id}"]`)) {
+      const e = $('.mb-name', b); e.textContent = la ? 'enregistrement illisible pour l’instant' : 'fichier média introuvable'; b.classList.add('err');
+      if (la) e.title = `Le fichier est bien dans le dossier. S’il est resté en ligne (iCloud, par exemple), téléchargez-le dans ${FINDER}, puis rouvrez la source.`;
+    }
+  });
   if (m.tagName === 'VIDEO') m.addEventListener('click', () => mpToggle(d.id));
   return m;
 }
@@ -114,7 +122,7 @@ function mountPlayers() {
     if (isVideo(d)) pane.insertAdjacentHTML('beforeend', mvidHtml(slot));
     const place = m => { if (!m) { const b = $(`.mbar[data-slot="${slot}"]`, pane); if (b) { $('.mb-name', b).textContent = 'fichier média introuvable'; b.classList.add('err'); } return; }
       m.dataset.slot = slot; const host = $('.mvid .mv-host', pane); if (host && m.tagName === 'VIDEO') host.appendChild(m); updateBars(d.id); };
-    if (MEDIA.has(d.id) && MEDIA.get(d.id)._cle === mediaCle(d)) place(MEDIA.get(d.id)); else mediaEl(d).then(place);   // synchrone si déjà chargée : la lecture continue
+    if (MEDIA.has(d.id) && !MEDIA.get(d.id)._err && MEDIA.get(d.id)._cle === mediaCle(d)) place(MEDIA.get(d.id)); else mediaEl(d).then(place);   // synchrone si déjà chargée : la lecture continue
   }
   // une source qui n'est plus affichée cesse de jouer
   const shown = new Set([UI.docId, UI.docId2].filter(Boolean));

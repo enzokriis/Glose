@@ -24,6 +24,8 @@ Préversion d’essai de la version de mars, avec la transcription. Version comp
 - Modèle précis conseillé sur les Mac à puce Apple dès 8 Go de mémoire, sauf le M1 de 8 Go
 - Moins de mémoire : le modèle de l’assistance locale est rendu après une minute sans calcul, et l’analyse du projet attend la fin d’une transcription
 - Gros projets : enregistrer ne fige presque plus la fenêtre, la fiche d’un code très employé s’ouvre plus vite et garde sa place ; le moteur de lecture des scans est rendu lui aussi au repos
+- Dossier de projet dupliqué : la copie de secours et la sauvegarde hors du projet de l’un ne sont plus prises pour celles de l’autre
+- Projet dans iCloud ou un autre dossier synchronisé : ouvrir la liste des sauvegardes ne les retélécharge plus toutes ; un enregistrement resté en ligne est signalé comme tel et se relit une fois arrivé
 - Dépôt de fichiers n’importe où dans la fenêtre ; panneau de droite plus calme, colonnes égales ; étiquettes de marge décollées du bord ; barres de progression
 - Notifications : macOS demande l’autorisation à la première transcription lancée, pas à la fin ; Réglages › Transcription ouvre les réglages du système
 - Paragraphes, attribution des mots, seuils des voix, découpe du son et conseil du modèle se corrigent sans retélécharger Glose

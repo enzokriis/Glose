@@ -126,6 +126,13 @@ async function copyOut(o = {}) {
     await askConfirm('Vous travaillez dans la copie', 'Le projet ouvert est cette copie de sauvegarde elle-même. Rouvrez le projet d’origine pour mettre sa copie à jour.', { ok: 'Compris' });
     return false;
   }
+  // dossier de projet dupliqué : même identifiant, mais cette sauvegarde est celle de l'autre dossier, toujours en place
+  const m = await copyReadManifest(target);
+  if (m && m.projectId === P.id && m.from && cpNorm(m.from) !== cpNorm(FS.dir.path) && await NATIVE.stat(pjoin(m.from, PROJECT_FILE)).catch(() => null)) {
+    const c = await askChoice('Cette sauvegarde est celle d’un autre dossier', `Elle a été faite depuis « ${m.from} ». Le projet ouvert est dans « ${FS.dir.path} ». La mettre à jour remplacerait la sauvegarde de l’autre.`, ['Choisir un autre dossier…', 'La remplacer']);
+    if (c === 0) return copyOut({ pick: true });
+    if (c !== 1) return false;
+  }
   COPY.busy = true; COPY.cancel = false;
   const t0 = Date.now(); let done = 0, bytes = 0, copied = 0, total = 0, missing = [];
   copyProgressOpen();
