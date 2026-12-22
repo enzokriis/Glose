@@ -78,7 +78,7 @@ function vxNoms(d) {
   return Object.fromEntries(L.map(x => [x.l, { nom: x.nom, role: x.role }]));
 }
 function vxValider(d) {
-  const N = vxNoms(d); pushUndo([d.id]); backup('avant-noms-des-voix'); vxRenommer(d, N);
+  const N = vxNoms(d); pushUndo([d.id]); backup('avant-noms-des-voix'); vxRenommer(d, N); delete d.rolesDevines;
   for (const l of Object.keys(N)) VX.saisie.delete(vxCle(d, l)); vxStop();
   vxFin(d, `Voix nommées (${Object.entries(N).map(([l, v]) => `${l} : ${v.nom}`).join(', ')})`, `Voix nommées : ${[...new Set(Object.values(N).map(v => v.nom))].join(', ')}`);
 }
@@ -111,7 +111,7 @@ function vxAPartirDIci(d, i, w, lab) {                             // la suite d
 }
 /* lignes du menu contextuel du texte (menus.js) */
 function vxMenu(d, off, i) {
-  const c = off != null && i != null ? vxCouper(d, off, i) : null; if (!c) return [];
+  const c = off != null && i != null && !d.tr ? vxCouper(d, off, i) : null; if (!c) return [];
   return [
     c.av ? { label: `${c.av} parle jusqu’ici`, icon: '⇤', run: () => vxJusquIci(d, i, c.w) } : null,
     ...[c.ap, ...c.autres].filter(Boolean).slice(0, 4).map(l => ({ label: `${l} parle à partir d’ici`, icon: '⇥', run: () => vxAPartirDIci(d, i, c.w, l) })),
@@ -119,7 +119,7 @@ function vxMenu(d, off, i) {
 }
 /* clic sur un nom dans le texte : changer la voix de ce tour */
 function vxMenuTour(d, i, x, y) {
-  const t = vxTete(d, paras(d)[i]); if (!t.lab) return; const L = Object.keys(d.speakers).filter(l => l !== t.lab), s = d.media ? vxSec(d, t.corps) : null;
+  const t = vxTete(d, paras(d)[i]); if (!t.lab || d.tr) return; const L = Object.keys(d.speakers).filter(l => l !== t.lab), s = d.media ? vxSec(d, t.corps) : null;
   const ps = paras(d); let f = i; while (f + 1 < ps.length && !vxTete(d, ps[f + 1]).lab) f++;
   ctxMenu(x, y, [{ head: t.lab },
     s != null ? { label: 'Écouter ce tour', icon: '♪', run: () => vxJouer(d, s, Math.max(s + 1, vxSec(d, ps[f].end) ?? s + 8)) } : null,
@@ -222,6 +222,7 @@ function vxLigne(d, l) {
 }
 /* remplace le contenu de la section « Locuteurs » tant qu'il reste des voix à nommer, et y ajoute la séparation */
 function vxSection(R, d) {
+  if (d.tr) return;                                               // le texte s'écrit encore : on nomme les voix quand il est complet
   const sec = $$(':scope > .isec', R).find(s => /^Locuteurs/.test($('h4', s)?.textContent || '')); if (!sec) return;
   const L = vxANommer(d), t = VX.taches.get(vxTacheId(d));
   if (L.length && !t) {
