@@ -122,6 +122,18 @@ function parle(n, mots = true) {
   // 9. sans l'heure des mots : rien
   await E(async () => { const d = P.documents.find(x => /08/.test(x.name)); openDoc(d.id); const m = await mediaEl(d); m.currentTime = 20; await m.play(); }); await w.waitForTimeout(1200);
   T(await E(() => !$('.suivi') && !$('.para.playing') && !$('[data-mb="follow"]') && $('#docscroll').scrollTop === 0), 'sans l’heure des mots, rien ne s’affiche et la page ne défile pas'); await w.screenshot({ path: SHOTS + '/9-sans-heures.png' });
+  // 10. commandes de son du système : le logo, un titre neutre, et les touches agissent sur le lecteur affiché
+  const son = await E(async () => {
+    const x = navigator.mediaSession.metadata, art = await new Promise(r => { const i = new Image(); i.onload = () => r(i.naturalWidth); i.onerror = () => r(0); i.src = x.artwork[0].src; }), dit = JSON.stringify([x.title, x.artist, x.album]);
+    return { dit, art, etat: navigator.mediaSession.playbackState, fuite: [P.name, ...P.documents.map(d => d.name)].filter(n => dit.includes(n)) };
+  });
+  T(son.dit === '["Entretien","Glose",""]' && son.art === 512 && son.etat === 'playing' && !son.fuite.length, 'commandes de son du système : logo de Glose, ni nom de source ni nom de projet', son);
+  const touches = await E(async () => {
+    const pause = r => new Promise(f => setTimeout(f, r)), d = P.documents.find(x => /08/.test(x.name)), autre = MEDIA.get(d.id), vu = [sonMedia()[1] === autre];
+    openDoc(D.id); await pause(500); vu.push(autre.paused && sonMedia()[1] === M); M.currentTime = D.parties[1].debut + 1; await M.play(); await pause(400);
+    const t = M.currentTime; mpSkip(sonMedia()[0], -5); vu.push(M.currentTime < t - 4 && M.currentTime < D.parties[1].debut, navigator.mediaSession.playbackState); M.pause(); await pause(100); return [...vu, navigator.mediaSession.playbackState];
+  });
+  T(JSON.stringify(touches) === '[true,true,true,"playing","paused"]', 'elles suivent la source affichée, et passent d’un enregistrement à l’autre', touches);
   T(!errs.length, 'aucune erreur JavaScript', errs); await app.close();
   console.log(`\n${ok} réussis, ${ko} échoués`); process.exit(ko ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

@@ -55,6 +55,7 @@ async function mediaEl(d) {
   m._cle = cle; m.className = 'media'; m.playbackRate = UI.rate || 1; m.playsInline = true;
   m._doc = d.id; MEDIA.set(d.id, m);
   for (const ev of ['timeupdate', 'play', 'pause', 'loadedmetadata', 'durationchange', 'progress', 'ratechange', 'ended']) m.addEventListener(ev, () => updateBars(d.id));
+  for (const ev of ['play', 'pause', 'durationchange', 'ratechange', 'seeked']) m.addEventListener(ev, () => sonEtat(d.id, m));
   m.addEventListener('error', () => { for (const b of $$(`.mbar[data-doc="${d.id}"]`)) { $('.mb-name', b).textContent = 'fichier média introuvable'; b.classList.add('err'); } });
   if (m.tagName === 'VIDEO') m.addEventListener('click', () => mpToggle(d.id));
   return m;
@@ -83,6 +84,26 @@ function mpSkip(docId, s) { const m = MEDIA.get(docId); if (!m) return; m.curren
 /* la source affichée qui a un média (le volet gauche d'abord) */
 function shownMediaDoc() { for (const id of [UI.docId, UI.docId2]) { const d = id && docById(id); if (d?.media && $(`.mbar[data-doc="${id}"]`)) return d; } return null; }
 
+
+/* ---------- commandes de son du système : barre des menus, centre de contrôle, écran verrouillé, touches du clavier, écouteurs ----------
+   Le logo de Glose et un titre neutre, posés d'avance : sans eux le système affiche le titre de la fenêtre, donc le nom du projet.
+   Ni source ni projet n'y sont jamais nommés : l'écran verrouillé se lit sans mot de passe. */
+const SON = { id: null };                     // la dernière source écoutée
+function sonMedia() { const d = SON.id && mbarFor(SON.id).length ? docById(SON.id) : shownMediaDoc(); return d ? [d.id, MEDIA.get(d.id)] : []; }
+function sonEtat(docId, m) {
+  if (!m.paused) SON.id = docId; if (!navigator.mediaSession || SON.id !== docId) return;
+  navigator.mediaSession.playbackState = m.paused ? 'paused' : 'playing';
+  // la durée et la position de l'entretien entier, même en plusieurs enregistrements
+  const D = m.duration; if (isFinite(D) && D > 0) navigator.mediaSession.setPositionState({ duration: D, position: Math.max(0, Math.min(D, m.currentTime)), playbackRate: m.playbackRate || 1 });
+}
+if (navigator.mediaSession) {
+  navigator.mediaSession.metadata = new MediaMetadata({ title: 'Entretien', artist: 'Glose', artwork: [{ src: window.__POCHETTE, sizes: '512x512', type: 'image/png' }] });
+  const sur = (a, f) => { try { navigator.mediaSession.setActionHandler(a, x => { const [id, m] = sonMedia(); if (m) f(id, m, x); }); } catch { } };      // action inconnue du système : on s'en passe
+  sur('play', (id, m) => { if (m.paused) mpToggle(id); }); sur('pause', (id, m) => m.pause());
+  for (const a of ['seekbackward', 'previoustrack']) sur(a, id => mpSkip(id, -5));          // « piste précédente » (F7, écouteurs) : 5 s, comme dans Glose
+  for (const a of ['seekforward', 'nexttrack']) sur(a, id => mpSkip(id, 5));
+  sur('seekto', (id, m, x) => { m.currentTime = x.seekTime; });
+}
 
 function mountPlayers() {
   for (const pane of $$('.pane-doc')) {

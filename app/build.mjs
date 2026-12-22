@@ -33,6 +33,8 @@ const scripts = LAZY.map(([g, t]) => `<script type="text/x-glose-lib" id="lib-${
   lib('node_modules/jszip/dist/jszip.min.js'),
   'window.__PDFW=' + JSON.stringify(worker) + ';',
   loader,
+  // le logo dans les commandes de son du système (media.js)
+  `window.__POCHETTE="data:image/png;base64,${fs.readFileSync('../design/icone/glose-pochette.png').toString('base64')}";`,
   `window.__GLOSE_EXT=${JSON.stringify({ v: manif.version, b64: extB64 })};`,
   app,
 ].map(s => `<script>${safe(s)}</script>`)).join('\n');
