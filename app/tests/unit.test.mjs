@@ -11,7 +11,7 @@ g.window = g; g.localStorage = { getItem: () => null, setItem() { }, removeItem(
 const el = () => ({ style: {}, setAttribute() { }, appendChild() { }, classList: { add() { }, remove() { }, toggle() { } }, set textContent(v) { }, set className(v) { }, appendChild() { }, remove() { } });
 g.document = { addEventListener() { }, getElementById: () => el(), querySelector: () => el(), querySelectorAll: () => [], createElement: () => ({ style: {} }), body: { classList: { toggle() { } } } };
 const code = ['core', 'search'].map(n => fs.readFileSync(path.join(SRC, n + '.js'), 'utf8')).join('\n');
-(0, eval)(code + `\n;globalThis.G = { pseudonymize, pseudoPairs, txtExtract, transcriptExtract, applyTextEdit, replaceRangeMinimal, paras, citeRef, migrate, newProject, foldedText, foldStr, pushUndo, undo, setP: v => { P = v; }, getP: () => P, SCHEMA, FS, undoLen: () => undoStack.length, nuance, PALETTE, PALETTE_ORDER, bkKeep, trimTimestamps, pseudonymize, attrConf, confText, docDisplayName, speakerOut, motsDe, motsPoser, motA, motsEnLot, motsPlacer, redo };`);
+(0, eval)(code + `\n;globalThis.G = { reanchorMemos, pseudonymize, pseudoPairs, txtExtract, transcriptExtract, applyTextEdit, replaceRangeMinimal, paras, citeRef, migrate, newProject, foldedText, foldStr, pushUndo, undo, setP: v => { P = v; }, getP: () => P, SCHEMA, FS, undoLen: () => undoStack.length, nuance, PALETTE, PALETTE_ORDER, bkKeep, trimTimestamps, pseudonymize, attrConf, confText, docDisplayName, speakerOut, motsDe, motsPoser, motA, motsEnLot, motsPlacer, redo };`);
 
 const G = g.G; function G0() { }
 G.FS.mode = 'demo';
@@ -322,4 +322,10 @@ test('nom corrigé partout : pseudonymisé sous toutes ses orthographes', () => 
 test('modifier le texte recale aussi les mémos de la marge', () => {
   const { P, d } = project('un deux trois'); P.memos = [{ id: 'm', title: '', text: '', links: [{ t: 'pos', id: 'd1', start: 8, end: 13 }] }];
   G.applyTextEdit(d, 0, 2, 'quatre', false); const l = P.memos[0].links[0]; assert.equal(d.text.slice(l.start, l.end), 'trois');
+});
+test('relire le fichier source recale les mémos de la marge, sans en perdre', () => {
+  const { P } = project(''); const lien = (start, end, id = 'd1') => ({ links: [{ t: 'pos', id, start, end }] }), old = 'un deux trois quatre';
+  P.memos = [lien(8, 13), lien(14, 20), lien(8, 13, 'd2')]; const neu = 'zéro un deux trois cinq'; G.reanchorMemos('d1', old, neu);
+  const [a, b, c] = P.memos.map(m => m.links[0]); assert.equal(neu.slice(a.start, a.end), 'trois');
+  assert.ok(b.start >= 0 && b.end <= neu.length && b.start <= b.end); assert.deepEqual([c.start, c.end], [8, 13]);
 });
