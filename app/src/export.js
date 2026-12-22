@@ -116,6 +116,7 @@ function excludedCount() { if (!EX.conf) return 0; const s = scopePred(EX.scope)
 function exportQuotesMd() {
   const secs = quoteSections(); if (!secs.length) return toast('Sélectionnez au moins un code');
   let md = `---\ntitre: "Banque de citations — ${P.name}"\ngénéré: ${new Date().toISOString().slice(0, 10)}\nsource: Glose\n---\n\n# Banque de citations — ${P.name}\n\n`;
+  const nr = bilanRelue(secs.flatMap(s => s.rs)); if (nr) md += `_${nr}_\n\n`;
   for (const s of secs) {
     md += `${'#'.repeat(Math.min(6, s.depth + 2))} ${s.code.name}\n\n`;
     if (EX.memos && s.code.memo) md += `> [!note] Définition\n> ${s.code.memo.replace(/\n/g, '\n> ')}\n\n`;
@@ -125,7 +126,7 @@ function exportQuotesMd() {
       if (EX.group === 'doc') md += `**${EX.links ? `[[${dn}]]` : dn}**\n\n`;
       for (const r of rs) {
         let cite = citeRef(r, null, EX.conf); if (EX.links) cite = cite.replace(dn, `[[${dn}]]`);
-        md += `> « ${segsMd(quoteSegs(r))} »\n> — ${cite}${r.codeId !== s.code.id ? ` · _${codeById(r.codeId).name}_` : ''}\n`;
+        md += `> « ${segsMd(quoteSegs(r))} »\n> — ${cite}${mentionRelue(r)}${r.codeId !== s.code.id ? ` · _${codeById(r.codeId).name}_` : ''}\n`;
         if (EX.comments && r.comment) md += `\n✎ ${r.comment.replace(/\n/g, ' ')}\n`;
         md += '\n';
       }
@@ -159,6 +160,7 @@ async function exportQuotesDocx() {
   const H = [HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3, HeadingLevel.HEADING_3, HeadingLevel.HEADING_3, HeadingLevel.HEADING_3];
   const ch = [new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun(`Banque de citations — ${P.name}`)] }),
   new Paragraph({ children: [new TextRun({ text: `Exporté de Glose le ${new Date().toLocaleDateString('fr-FR')} · ${new Set(secs.flatMap(x => x.rs.map(r => r.id))).size} passages${EX.conf ? ' · confidentialité appliquée' : ''}`, italics: true, color: '666666', size: 20 })] })];
+  const nr = bilanRelue(secs.flatMap(s => s.rs)); if (nr) ch.push(new Paragraph({ children: [new TextRun({ text: nr, italics: true, color: '666666', size: 20 })] }));
   for (const s of secs) {
     ch.push(new Paragraph({ heading: H[Math.min(5, s.depth)], children: [new TextRun(`${s.code.name} (${s.rs.length})`)] }));
     if (EX.memos && s.code.memo) ch.push(new Paragraph({ children: [new TextRun({ text: s.code.memo, italics: true, color: '444444' })] }));
@@ -167,7 +169,7 @@ async function exportQuotesDocx() {
       if (EX.group === 'doc') ch.push(new Paragraph({ children: [new TextRun({ text: docDisplayName(d, EX.conf), bold: true, size: 22 })], spacing: { before: 160 } }));
       for (const r of rs) {
         ch.push(new Paragraph({ style: 'Quote', children: [new TextRun('« '), ...quoteSegs(r).map(s => new TextRun({ text: s.t, italics: s.i, bold: s.b })), new TextRun(' »')] }));
-        const src = [new TextRun(`— ${citeRef(r, null, EX.conf)}`)];
+        const src = [new TextRun(`— ${citeRef(r, null, EX.conf)}${mentionRelue(r)}`)];
         if (r.codeId !== s.code.id) src.push(new TextRun({ text: ` [${codeById(r.codeId).name}]`, color: '888888' }));
         ch.push(new Paragraph({ style: 'Source', children: src }));
         if (EX.comments && r.comment) ch.push(new Paragraph({ indent: { left: 567 }, children: [new TextRun({ text: '✎ ' + r.comment, size: 20, color: '2F486E' })] }));
@@ -182,7 +184,7 @@ function exampleOut(code, max = Infinity) {
   const ex = code.exampleRefId && P.refs.find(r => r.id === code.exampleRefId && !r.orphan); if (!ex) return null;
   if (EX.conf && isRestricted(ex.docId, ex.start, ex.end)) return null;
   let t = refText(ex).replace(/\s*\n\s*/g, ' / '); if (EX.conf) t = pseudonymize(t, docById(ex.docId));
-  return { t: t.length > max ? t.slice(0, max) + '…' : t, cite: citeRef(ex, null, EX.conf) };
+  return { t: t.length > max ? t.slice(0, max) + '…' : t, cite: citeRef(ex, null, EX.conf) + mentionRelue(ex) };
 }
 const journalMd = () => `# Journal de codage — ${P.name}\n\n` + P.journal.map(j => `- **${fmtDate(j.t)}** ${j.kind === 'note' ? '✎ ' : ''}${(EX.conf ? confText(j.text) : j.text).replace(/\n/g, ' ')}`).join('\n') + '\n';
 function exportCodebookMd() {
@@ -222,7 +224,7 @@ async function exportFrameworkDocx(rows) {
 }
 function exportRefsCsv() {
   const q = s => `"${String(s ?? '').replace(/"/g, '""')}"`;
-  const head = ['Code', 'Chemin du code', 'Source', ...P.attributes.map(a => a.name), 'Citekey', 'Paragraphe', 'Page', 'Locuteur', 'Rôle', 'Cas', 'Non citable', 'Passage', 'Mots', 'Annotation', 'Codé le'];
+  const head = ['Code', 'Chemin du code', 'Source', ...P.attributes.map(a => a.name), 'Citekey', 'Paragraphe', 'Page', 'Locuteur', 'Rôle', 'Cas', 'Non citable', 'Passage', 'Mots', 'Annotation', 'Codé le', 'Transcription'];
   const lines = [head.map(q).join(';')]; let skipped = 0;
   for (const r of refsFor(P.codes.map(c => c.id))) {
     const d = docById(r.docId); let t = refText(r); const lab = speakerAt(d, r.start); const nc = isRestricted(r.docId, r.start, r.end);
@@ -230,7 +232,7 @@ function exportRefsCsv() {
     const words_ = words(t); if (EX.conf) t = pseudonymize(t, d);
     const spk = speakerOut(d, lab, EX.conf);
     const av = a => { const c = attrConf(a, d, EX.conf); return c != null ? c : d.attrs?.[a.id] || ''; };
-    lines.push([codeById(r.codeId).name, codePath(r.codeId), docDisplayName(d, EX.conf), ...P.attributes.map(av), d.citekey || '', paraIndexAt(d, r.start) + 1, pageAt(d, r.start), spk, lab ? ROLES[d.speakers[lab]?.role || ''] : '', casesOfRange(r.docId, r.start, r.end).map(id => EX.conf ? pseudonymize(caseById(id).name, d) : caseById(id).name).join(' | '), nc ? 'oui' : '', t.replace(/\s*\n\s*/g, ' / '), words_, EX.conf ? confText(r.comment) : r.comment, fmtDate(r.created)].map(q).join(';'));
+    lines.push([codeById(r.codeId).name, codePath(r.codeId), docDisplayName(d, EX.conf), ...P.attributes.map(av), d.citekey || '', paraIndexAt(d, r.start) + 1, pageAt(d, r.start), spk, lab ? ROLES[d.speakers[lab]?.role || ''] : '', casesOfRange(r.docId, r.start, r.end).map(id => EX.conf ? pseudonymize(caseById(id).name, d) : caseById(id).name).join(' | '), nc ? 'oui' : '', t.replace(/\s*\n\s*/g, ' / '), words_, EX.conf ? confText(r.comment) : r.comment, fmtDate(r.created), etatRelue(d)].map(q).join(';'));
   }
   if (skipped) toast(`${pl(skipped, 'passage(s) non citable(s) exclu(s)')} du tableau`);
   downloadBlob(new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }), `passages-codes-${safeName(P.name)}.csv`);
@@ -253,7 +255,7 @@ function obsidianFiles() {
     if (kids.length) md += `**Sous-codes :** ${kids.map(k => `[[${codeNote.get(k.id)}]]`).join(', ')}\n\n`;
     const ms = memosLinkedTo('code', code.id); if (ms.length) md += `**Mémos :** ${ms.map(m => `[[${memoNote(m)}]]`).join(', ')}\n\n`;
     md += `## Passages (${rs.length})\n\n`;
-    for (const r of rs) { const d = docById(r.docId); md += `> « ${quoteText(r)} »\n> — [[${docNote(d)}]], § ${paraIndexAt(d, r.start) + 1}${r.codeId !== code.id ? ` · [[${codeNote.get(r.codeId)}]]` : ''}\n${r.comment ? `\n✎ ${free(r.comment).replace(/\n/g, ' ')}\n` : ''}\n`; }
+    for (const r of rs) { const d = docById(r.docId); md += `> « ${quoteText(r)} »\n> — [[${docNote(d)}]], § ${paraIndexAt(d, r.start) + 1}${mentionRelue(r)}${r.codeId !== code.id ? ` · [[${codeNote.get(r.codeId)}]]` : ''}\n${r.comment ? `\n✎ ${free(r.comment).replace(/\n/g, ' ')}\n` : ''}\n`; }
     files.set(`Codes/${codeNote.get(code.id)}.md`, md);
   }
   for (const d of P.documents) {
@@ -357,9 +359,9 @@ td.n{text-align:center}blockquote{margin:10px 0 4px 18px;padding-left:12px;borde
 <h2>Sources</h2><table><tr><th>Source</th>${P.attributes.map(a => `<th>${e(a.name)}</th>`).join('')}</tr>${docs.map(d => `<tr><td>${e(docDisplayName(d, EX.conf))}</td>${P.attributes.map(a => `<td>${e(attrConf(a, d, EX.conf) ?? attrDisplay(a, d.attrs?.[a.id]))}</td>`).join('')}</tr>`).join('')}</table>
 <h2>Codes × sources</h2><table><tr><th>Code</th>${docs.map(d => `<th>${e(docDisplayName(d, EX.conf))}</th>`).join('')}</tr>${mat.map(r => `<tr><td style="padding-left:${7 + r.depth * 16}px"><span class="dot" style="background:${r.code.color}"></span>${e(r.code.name)}</td>${r.v.map(v => `<td class="n" style="${v ? `background:rgba(47,72,110,${(.07 + .6 * v / max).toFixed(2)});${v / max > .55 ? 'color:#fff' : ''}` : 'color:#ccc'}">${v || '·'}</td>`).join('')}</tr>`).join('')}</table>
 <h2>Codes et citations</h2>
-${secs.map(s => `<h3 id="c-${s.code.id}" style="margin-left:${s.depth * 14}px"><span class="dot" style="background:${s.code.color}"></span>${e(codePath(s.code.id))} <span class="meta">${pl(s.rs.length, 'passage(s)')}</span></h3>
+${(x => x ? `<p class="meta">${e(x)}</p>\n` : '')(bilanRelue(secs.flatMap(s => s.rs)))}${secs.map(s => `<h3 id="c-${s.code.id}" style="margin-left:${s.depth * 14}px"><span class="dot" style="background:${s.code.color}"></span>${e(codePath(s.code.id))} <span class="meta">${pl(s.rs.length, 'passage(s)')}</span></h3>
 ${s.code.memo ? `<p class="def">${e(s.code.memo)}</p>` : ''}${s.code.incl ? `<p class="def"><b>Inclusion.</b> ${e(s.code.incl)}</p>` : ''}${s.code.excl ? `<p class="def"><b>Exclusion.</b> ${e(s.code.excl)}</p>` : ''}
-${s.rs.map(r => `<blockquote>« ${quoteSegs(r).map(x => (x.i ? '<i>' : '') + (x.b ? '<b>' : '') + e(x.t) + (x.b ? '</b>' : '') + (x.i ? '</i>' : '')).join('')} »</blockquote><p class="src">— ${e(citeRef(r, null, EX.conf))}${EX.comments && r.comment ? ` · ✎ ${e(r.comment)}` : ''}</p>`).join('')}`).join('')}
+${s.rs.map(r => `<blockquote>« ${quoteSegs(r).map(x => (x.i ? '<i>' : '') + (x.b ? '<b>' : '') + e(x.t) + (x.b ? '</b>' : '') + (x.i ? '</i>' : '')).join('')} »</blockquote><p class="src">— ${e(citeRef(r, null, EX.conf))}${mentionRelue(r)}${EX.comments && r.comment ? ` · ✎ ${e(r.comment)}` : ''}</p>`).join('')}`).join('')}
 </body></html>`;
   await saveBlob(new Blob([html], { type: 'text/html' }), `Rapport — ${safeName(P.name)}.html`, 'Page HTML', { 'text/html': ['.html'] });
   log('Rapport HTML exporté'); touch();
@@ -371,7 +373,7 @@ const XP = { cur: null };
 const X_INFO = [
   ['quotes', 'Banque de citations', 'Les passages codés, classés par code, avec leur référence : à citer dans la thèse.', 'Word · Markdown', '<path d="M10 7.5c-2.8.6-4.5 2.6-4.5 5.6V17h4.3v-4.3H7.2"/><path d="M18.5 7.5c-2.8.6-4.5 2.6-4.5 5.6V17h4.3v-4.3h-2.6"/>'],
   ['obsidian', 'Coffre Obsidian', 'Une note par code, source, cas et mémo, reliées entre elles.', 'Dossier Markdown', '<path d="M12 3l6.5 4.5-1.5 10L12 21l-5-3.5-1.5-10z"/><path d="M12 3v18M5.5 7.5L12 12l6.5-4.5" opacity=".5"/>'],
-  ['method', 'Annexes de méthode', 'Livre de codes, journal de codage, tableau de synthèse.', 'Word · Markdown', '<path d="M5 4.5h11a2 2 0 0 1 2 2V20H7a2 2 0 0 1-2-2z"/><path d="M5 18a2 2 0 0 1 2-2h11M9 8.5h6M9 11.5h4"/>'],
+  ['method', 'Annexes de méthode', 'Livre de codes, journal de codage, tableau de synthèse, transcription des entretiens.', 'Word · Markdown', '<path d="M5 4.5h11a2 2 0 0 1 2 2V20H7a2 2 0 0 1-2-2z"/><path d="M5 18a2 2 0 0 1 2-2h11M9 8.5h6M9 11.5h4"/>'],
   ['data', 'Données et autres logiciels', 'Tous les passages pour un tableur ou R ; échange avec NVivo, ATLAS.ti, MAXQDA.', 'CSV · REFI-QDA', '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9.5h16M4 14.5h16M9.5 4v16"/>'],
   ['report', 'Rapport à partager', 'Une page autonome, lisible dans un navigateur : pour le directeur de thèse.', 'HTML', '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M3.5 9h17M7 13h6M7 16h9"/>'],
   ['pseudo', 'Pseudonymes et enquêtés', 'Les remplacements appliqués aux exports, et la table confidentielle des enquêtés.', 'Réglages · Excel', '<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.8-3.2 3-5 5.5-5s4.7 1.8 5.5 5"/><path d="M15.5 9.5h5M15.5 13h4" opacity=".6"/>'],

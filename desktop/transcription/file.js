@@ -62,7 +62,8 @@ async function resultat(id) {
   const t = (await charger()).get(id); if (!t) return null;
   const e = await lireJson(path.join(rep(id), 'travail.json')) || {}, fini = t.phase === 'fini', parties = e.parties?.map(p => ({ chemin: p.chemin, debut: p.debut, duree: p.duree })) || null;
   if (t.seulement === 'voix') return { complet: fini, duree: e.duree || 0, parties, tours: fini ? toursAbs(e) : [] };
-  return { complet: fini, language: t.langue, modele: t.modele, duree: e.duree || 0, parties, segments: await assembler(t, e), ...(e.tours ? { tours: toursAbs(e) } : {}) };
+  const blocs = await blocsDe(t, e), tours = toursAbs(e);      // blocs et tours : l'interface refait l'assemblage avec sa propre règle, qu'un correctif peut améliorer
+  return { complet: fini, language: t.langue, modele: t.modele, duree: e.duree || 0, parties, blocs, segments: TEXTE.assembler(blocs, tours, attribuer), ...(e.tours ? { tours } : {}) };
 }
 
 /* le son des parties est mis bout à bout (temps « du son ») ; le minutage de l'entretien peut, lui, avoir des trous entre les parties */
@@ -182,14 +183,12 @@ async function transcrire(t, e, signal) {
 }
 const conf = M => M.length ? M.reduce((s, m) => s + Math.log(Math.max(1e-4, m.probability)), 0) / M.length : -9;
 const surEntretien = (e, mots) => mots.map(m => ({ ...m, start: abs(e, m.start), end: abs(e, m.start) + m.end - m.start }));
-const voixDe = (e, M) => e.tours?.length && M.length ? require('./voix.js').attribuer(M, toursAbs(e)) : null;
-const enSegments = (e, M, V, perdus = []) => [...TEXTE.segments(M, V), ...perdus.filter(([a, b]) => b - a >= 2).map(([a, b]) => TEXTE.perte(abs(e, a), abs(e, a) + b - a))].sort((x, y) => x.start - y.start);
+const { attribuer } = require('./attribuer.js'), blocAbs = (e, { mots, perdus }) => ({ mots: surEntretien(e, mots), perdus: (perdus || []).map(([a, b]) => [abs(e, a), abs(e, a) + b - a]) });
 /* au fil de l'eau : le bloc seul. Le résultat, lui, attribue les voix sur tout l'entretien, d'un bloc à l'autre */
-const segmentsDe = (e, { mots, perdus }) => { const M = surEntretien(e, mots); return enSegments(e, M, voixDe(e, M), perdus); };
-async function assembler(t, e) {
-  const B = []; for (const b of e.blocs || []) { const x = await lireJson(path.join(rep(t.id), 'mots', b.n + '.json')); if (x) B.push({ M: surEntretien(e, x.mots), perdus: x.perdus }); }
-  const V = voixDe(e, B.flatMap(b => b.M)); let k = 0;
-  return B.flatMap(b => enSegments(e, b.M, V && V.slice(k, k += b.M.length), b.perdus));
+const segmentsDe = (e, x) => TEXTE.assembler([blocAbs(e, x)], toursAbs(e), attribuer);
+async function blocsDe(t, e) {
+  const B = []; for (const b of e.blocs || []) { const x = await lireJson(path.join(rep(t.id), 'mots', b.n + '.json')); if (x) B.push(blocAbs(e, x)); }
+  return B;
 }
 
 /* ---------- la boucle ---------- */

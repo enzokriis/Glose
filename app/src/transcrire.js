@@ -146,8 +146,10 @@ function trBloque(d) { if (!d?.tr) return false; toast('Le texte se corrige à l
 
 /* ---------- le texte arrive ---------- */
 /* résultat du moteur → même chemin qu'un fichier Whisper importé ; une nouvelle partie commence toujours un paragraphe */
+/* les segments d'un résultat, assemblés ici plutôt que par l'enveloppe : paragraphes et voix se corrigent sans téléchargement complet */
+const trSegments = res => res?.blocs ? ASSEMBLAGE.assembler(res.blocs, res.tours, attribuer) : (res?.segments || []).map(s => ({ ...s }));
 function trExtrait(d, res, o = {}) {
-  const segs = (res.segments || []).map(s => ({ ...s })); if (o.manque) segs.push(o.manque); if (!segs.length) return null;
+  const segs = trSegments(res); if (o.manque) segs.push(o.manque); if (!segs.length) return null;
   if (multi(d)) for (const p of d.parties.slice(1)) { const s = segs.find(x => x.start >= p.debut - .01); if (s) s.coupe = true; }
   return transcriptExtract(JSON.stringify({ segments: segs }), 'json');
 }
@@ -221,7 +223,7 @@ async function trFinir(d, o = {}) {
       await backup('avant-retranscription'); if (P !== projet || !d.tr) return; const old = avant = d.text; for (const k of ['refs', 'caseLinks', 'restricted', 'xends']) reanchor(P[k] || [], d.id, old, r.text); reanchorMemos(d.id, old, r.text); d.text = r.text; resetDocCaches(d);
     }
     trPoser(d, r); const perdu = r.transcript.perdu;
-    d.transcript = { ...r.transcript, relue: false, glose: res.modele || d.tr.modele, ...(res.language ? { langue: res.language } : {}) }; delete d.tr; trHistorique(d, avant);
+    d.transcript = { ...r.transcript, relue: false, glose: res.modele || d.tr.modele, ...(d.tr.voix ? { voix: d.tr.voix } : {}), ...(res.language ? { langue: res.language } : {}) }; delete d.tr; trHistorique(d, avant);
     // une transcription faite ici passe par la même mise au propre qu'un fichier importé ; ⌘Z rend le texte de Whisper
     const devine = d.rolesDevines && TR.auto.get(d.id) === JSON.stringify(d.speakers);
     if (o.manque === undefined) { pushUndo([d.id]); const u = undoStack.at(-1), moi = !PRO.cours; if (moi) PRO.cours = d.id;
@@ -452,7 +454,7 @@ async function trLancer(items, S, nom, bp) {
   bp.set(1); await progFin(); if (P !== projet) return; if (!faits.length) { bp.done(); return; }
   closeModal(); touch(); UI.docId = faits[0].id; UI.view = 'code'; UI.insp = { type: 'doc', id: faits[0].id }; renderAll();
   if (!trInstalle(S.modele) && TR.etat.phase !== 'telechargement') trModele(S.modele); else if (trPonct()) { localStorage.setItem('glose:trVeut', S.modele); trPreparer(); }
-  await trEnvoyerTout();
+  await trEnvoyerTout(); pretAutoriser();
 }
 /* un lot de fichiers : les sons sans transcription de même nom partent à la transcription, le reste à l'import habituel */
 async function trRecevoir(L, importer) {
