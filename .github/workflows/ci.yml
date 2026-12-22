@@ -8,9 +8,40 @@ on:
       machine:
         description: Machine macOS pour les tests (macos-15-intel si les Mac Apple Silicon de GitHub sont saturés)
         default: macos-latest
+      repeter:
+        description: Un seul essai, rejoué 12 fois sous Windows pour trouver un échec intermittent (par exemple e2e56)
+        default: ''
 jobs:
+  repeter:
+    name: Un essai rejoué sous Windows
+    if: inputs.repeter
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env: { ESSAI: '${{ inputs.repeter }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: npm ci && npm run build
+        working-directory: app
+      - run: npm ci
+        working-directory: desktop
+      - run: node scripts/prepare-desktop.mjs
+      - run: python -m pip install openpyxl
+      - run: npm install
+        working-directory: e2e
+        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' }
+      - name: Essai rejoué
+        working-directory: e2e
+        shell: bash
+        run: |
+          k=0; for i in $(seq 1 12); do echo "== passage $i"; node "$ESSAI.js" > passage.txt 2>&1 || { k=$((k+1)); cat passage.txt; taskkill //F //IM electron.exe || true; }; done; echo "$k échec(s) sur 12"; [ $k = 0 ]
+        env: { GLOSE_APP: '${{ github.workspace }}/desktop', GLOSE_SHOTS: '${{ github.workspace }}/captures' }
   unitaires:
     name: Tests unitaires et construction
+    if: ${{ !inputs.repeter }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -54,6 +85,7 @@ jobs:
         with: { name: ecarts-interface, path: '${{ runner.temp }}/ecarts', if-no-files-found: ignore }
   appli:
     name: Application sur ${{ matrix.nom }} (tests de bout en bout)
+    if: ${{ !inputs.repeter }}
     strategy:
       fail-fast: false
       matrix:

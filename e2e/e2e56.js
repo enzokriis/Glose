@@ -31,6 +31,8 @@ const json = JSON.stringify({ language: 'fr', segments: [...DEBUT, ...seg].map((
   await w.click('#newNative'); await w.waitForSelector('#npGo'); await w.fill('#npName', 'Propre'); await w.click('#npGo'); await w.waitForTimeout(1200);
   await w.evaluate(() => { closeModal(); startTour(TOUR.length); });
   const importer = async nom => { await w.evaluate(() => importDialog()); await w.waitForSelector('#ifiles', { state: 'attached' }); await w.setInputFiles('#ifiles', { name: nom + '.json', mimeType: 'application/json', buffer: Buffer.from(json) }); await w.waitForFunction(n => P.documents.some(d => d.name === n && d.transcript.propre) && document.querySelector('#modal').style.display !== 'flex', nom); await w.waitForTimeout(400); };
+  // en cas de clic impossible : ce qui cache le bouton (un échec rare sous Windows n'a pas dit pourquoi)
+  const cliquer = sel => w.click(sel).catch(async e => { console.log('ÉTAT', JSON.stringify(await Promise.race([w.evaluate(s => { const L = []; for (let x = document.querySelector(s); x; x = x.parentElement) { const c = getComputedStyle(x), r = x.getBoundingClientRect(); L.push([x.tagName + '.' + x.className + '#' + x.id, c.display, c.visibility, Math.round(r.width) + 'x' + Math.round(r.height)]); } return { L, vue: UI.view, html: document.documentElement.className, corps: document.body.className, accueil: document.querySelector('#start').style.display, projet: !!P, fen: [innerWidth, innerHeight, document.visibilityState], cours: PRO.cours, etat: PRO.etat }; }, sel), new Promise(r => setTimeout(() => r('la page ne répond plus'), 5000))]))); await w.screenshot({ path: SHOTS + '/echec.png', timeout: 5000 }).catch(() => { }); throw e; });
   // 1. à l'import, sans modèle : hésitations et reprises
   await importer('Entretien 1');
   const a = await w.evaluate(() => { const d = P.documents[0]; return { t: d.text, x: d.transcript.propre, dt: d.douteux.map(y => d.text.slice(y.s, y.e)), bar: document.querySelector('.relbar')?.textContent, toast: document.querySelector('#toast').textContent, temps: d.temps.every(([o]) => o <= d.text.length) }; });
@@ -43,14 +45,14 @@ const json = JSON.stringify({ language: 'fr', segments: [...DEBUT, ...seg].map((
   T(/reprise/.test(a.toast) && /brut/.test(a.toast), 'l’import dit ce qui a été retiré et propose de garder le brut', a.toast);
   await w.screenshot({ path: SHOTS + '/1-import.png' });
   // 2. téléchargement qui échoue, puis réussit
-  await w.click('[data-pro="go"]'); await w.waitForSelector('.relbar.pro .stbar'); await w.waitForTimeout(300); await w.screenshot({ path: SHOTS + '/2-telechargement.png' });
+  await cliquer('[data-pro="go"]'); await w.waitForSelector('.relbar.pro .stbar'); await w.waitForTimeout(300); await w.screenshot({ path: SHOTS + '/2-telechargement.png' });
   await w.waitForFunction(() => /interrompu/.test(document.querySelector('.relbar')?.textContent)); T(await w.evaluate(t => P.documents[0].text === t, a.t), 'téléchargement interrompu : message clair, texte intact');
-  await w.click('[data-pro="go"]'); await w.waitForFunction(() => P.documents[0].transcript.propre.ponct); await w.waitForTimeout(400);
+  await cliquer('[data-pro="go"]'); await w.waitForFunction(() => P.documents[0].transcript.propre.ponct); await w.waitForTimeout(400);
   const b = await w.evaluate(() => { const d = P.documents[0]; return { t: d.text, ps: paras(d).map(p => d.text.slice(p.start, p.end)), bar: !!document.querySelector('.relbar.pro'), temps: d.temps.filter(([o]) => o && !/\s/.test(d.text[o - 1])).length, insp: document.querySelector('#inspector, #right')?.textContent || document.body.textContent }; });
   const nus = t => t.replace(/\[[\d:]+\]/g, '').toLowerCase().match(/[\p{L}\p{N}’]+/gu).join(' ');
   T(nus(a.t) === nus(b.t), 'la ponctuation n’a changé aucun mot');
-  T(/quartier\. Les lecteurs|quartier\./.test(b.t) && /Comment vous choisissez/.test(b.t) && /étage\u00A0\?/.test(b.t), 'points, majuscules et points d’interrogation rétablis', b.t);
-  T(b.ps.some(p => /^\[[\d:]+\] Comment vous choisissez.*étage\u00A0\?$/.test(p)), 'la question posée a son propre paragraphe, horodaté', b.ps);
+  T(/quartier\. Les lecteurs|quartier\./.test(b.t) && /Comment vous choisissez/.test(b.t) && /étage \?/.test(b.t), 'points, majuscules et points d’interrogation rétablis', b.t);
+  T(b.ps.some(p => /^\[[\d:]+\] Comment vous choisissez.*étage \?$/.test(p)), 'la question posée a son propre paragraphe, horodaté', b.ps);
   T(!b.bar && b.temps === 0 && /ponctuation rétablie/.test(b.insp), 'bandeau parti, repères de temps en place, trace dans la fiche', { bar: b.bar, temps: b.temps });
   await w.screenshot({ path: SHOTS + '/3-ponctue.png' });
   await w.evaluate(() => undo()); T(await w.evaluate(t => P.documents[0].text === t, a.t), 'annuler rend le texte d’avant la ponctuation');
