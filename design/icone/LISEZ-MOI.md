@@ -15,7 +15,7 @@ Tout part d'un seul dessin vectoriel, refait d'un coup par `python3 design/icone
 | `../../desktop/icons/Glose.icns` | icône Mac classique, lue par macOS 11 à 15 |
 | `../../desktop/icons/Glose.icon/` | icône en calques (format Icon Composer) pour macOS 26 Tahoe et 27 Golden Gate : deux calques à deux profondeurs, le texte (tranches noires, `texte.png`) et au-dessus le passage codé (`passage.png`) ; le système dessine lui-même le verre, les reflets, les ombres et les variantes sombre, transparente et teintée. Elle s'ouvre et se retouche dans Icon Composer (gratuit, sur le site développeur d'Apple). `scripts/icone-mac.sh` la compile avec actool d'Xcode 26 au moment d'empaqueter |
 | `../../desktop/icons/Glose.ico` | icône Windows (16 à 256 px) |
-| `glose-pochette.png` | image de Glose dans les commandes de son du système (barre des menus, centre de contrôle), pleine page et plate, embarquée dans l'interface |
+| `glose-pochette.png` | image de Glose dans les commandes de son du système (barre des menus, centre de contrôle), à la forme de l'app, plate et sans marge, embarquée dans l'interface |
 | `glyphe-G-fraunces.json` | contour du G (Fraunces Italic, wght 900, opsz 72, SOFT 50, WONK 1) |
 | `apercu.swift` | aperçu de l'icône telle que macOS l'affiche (utilisé par le flux « Icône Mac ») |
 
