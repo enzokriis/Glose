@@ -10,7 +10,7 @@ const { pipeline } = require('stream/promises');
 const os = require('os'), { conseiller } = require('./conseil.js');
 
 const TAG = 'transcription-1';
-const FICHE = { url: `https://github.com/enzokriis/Glose/releases/download/${TAG}/manifeste.json`, sha256: '' };   // rempli par scripts/transcription-fiche.mjs
+const FICHE = { url: `https://github.com/enzokriis/Glose/releases/download/${TAG}/manifeste.json`, sha256: '13cc84c18e34a51145b2b9188c89c135411ad296e2a6474b9200d6577ceb3fa2' };   // rempli par scripts/transcription-fiche.mjs
 const VOIX = true;                                        // la séparation des voix arrive avec le modèle ; false la retire de cette version (l'écran ne la propose plus)
 const SOURCE = () => app.isPackaged ? null : process.env.GLOSE_TR_SOURCE || null;                                    // essais : dossier local à la place de GitHub
 const base = () => path.join(app.getPath('userData'), 'transcription');
