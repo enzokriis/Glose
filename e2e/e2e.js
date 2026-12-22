@@ -31,6 +31,11 @@ const dlgOk = async win => { await win.waitForSelector('#dlg [data-dok], #dlg [d
   await dlgOk(win); // OCR du PDF scanné
   await win.waitForFunction(() => P && P.documents.length >= 5, null, { timeout: 120000 });
   await win.waitForTimeout(1500);
+  // un deuxième import dans la même session (4.2.0 à 4.2.3 : il ne faisait rien, sans message)
+  const nAvant = await win.evaluate(() => P.documents.length); fs.writeFileSync(ROOT + '/deuxieme import.txt', 'Un deuxième import.');
+  await win.evaluate(() => { if (document.getElementById('modal').style.display === 'flex') closeModal(); return importDialog(); }); await win.setInputFiles('#ifiles', ROOT + '/deuxieme import.txt'); await win.waitForTimeout(1500);
+  assert(await win.evaluate(n => P.documents.length === n + 1 && P.documents.at(-1).name === 'deuxieme import', nAvant), 'deuxième import dans la même session');
+  await win.evaluate(() => { P.documents.pop(); UI.docId = P.documents.at(-1).id; UI.insp = { type: 'doc', id: UI.docId }; touch(); renderAll(); });
   await win.evaluate(() => startTour(TOUR.length));
   const docs = await win.evaluate(() => P.documents.map(d => ({ n: d.name, k: d.kind, ocr: !!d.ocr, t: d.text.slice(0, 80) })));
   log(JSON.stringify(docs));
@@ -204,17 +209,19 @@ const dlgOk = async win => { await win.waitForSelector('#dlg [data-dok], #dlg [d
   const nw1 = await news('3.8', null, '70-nouveautes'); log('depuis la 3.8 : ' + JSON.stringify(nw1));
   assert(nw1.shown && nw1.news && nw1.title.includes('4.2') && nw1.cards === 4 && nw1.past && nw1.again === false, 'nouveautés depuis la 3.8 : la 4.2 en cartes, les versions précédentes repliées');
   const nw2 = await news('3.9', '3.9.1', '72-nouveautes-corrective'); log('depuis la 3.9.1 : ' + JSON.stringify(nw2));
-  assert(nw2.shown && nw2.cards === 4 && nw2.items === 62 && nw2.h5[0] === 'Aussi dans la 4.2' && nw2.h5.includes('4.0 · Une nouvelle allure') && nw2.past, 'nouveautés depuis la 3.9.1 : la 4.2 en cartes et sa liste, de la 4.1.5 à la 4.0 repliées');
+  assert(nw2.shown && nw2.cards === 4 && nw2.items === 63 && nw2.h5[0] === 'Aussi dans la 4.2' && nw2.h5.includes('4.0 · Une nouvelle allure') && nw2.past, 'nouveautés depuis la 3.9.1 : la 4.2 en cartes et sa liste, de la 4.1.5 à la 4.0 repliées');
   const nw2b = await news('4.0', '4.0.0', '73-nouveautes-401'); log('depuis la 4.0.0 : ' + JSON.stringify(nw2b));
-  assert(nw2b.shown && nw2b.cards === 4 && nw2b.items === 52 && nw2b.title.includes('4.2') && nw2b.h5.some(h => h.startsWith('4.0.1')) && !nw2b.h5.some(h => h.startsWith('4.0 ')), 'nouveautés depuis la 4.0.0 : la 4.2 en cartes, puis les 4.1.5 à 4.0.1');
+  assert(nw2b.shown && nw2b.cards === 4 && nw2b.items === 53 && nw2b.title.includes('4.2') && nw2b.h5.some(h => h.startsWith('4.0.1')) && !nw2b.h5.some(h => h.startsWith('4.0 ')), 'nouveautés depuis la 4.0.0 : la 4.2 en cartes, puis les 4.1.5 à 4.0.1');
   const nw2c = await news('4.1', '4.1.5'); log('depuis la 4.1.5 : ' + JSON.stringify(nw2c));
-  assert(nw2c.shown && nw2c.cards === 4 && nw2c.items === 17 && nw2c.h5.length === 4 && nw2c.h5[1].startsWith('Et dans la 4.2.3') && nw2c.h5[2].startsWith('Et dans la 4.2.2') && nw2c.h5[3].startsWith('Et dans la 4.2.1') && !nw2c.past && nw2c.go === 1, 'nouveautés depuis la 4.1.5 (version publiée) : la 4.2 en cartes et sa liste, puis les 4.2.3, 4.2.2 et 4.2.1');
+  assert(nw2c.shown && nw2c.cards === 4 && nw2c.items === 18 && nw2c.h5.length === 5 && ['4.2.4', '4.2.3', '4.2.2', '4.2.1'].every((v, i) => nw2c.h5[i + 1].startsWith('Et dans la ' + v)) && !nw2c.past && nw2c.go === 1, 'nouveautés depuis la 4.1.5 (version publiée) : la 4.2 en cartes et sa liste, puis les 4.2.4 à 4.2.1');
   const nw2e = await news('4.2', '4.2.0'); log('depuis la 4.2.0 : ' + JSON.stringify(nw2e));
-  assert(nw2e.shown && nw2e.title.includes('4.2.3') && nw2e.items === 8 && nw2e.h5.length === 2 && nw2e.h5[0].startsWith('4.2.2') && nw2e.h5[1].startsWith('4.2.1') && nw2e.past, 'nouveautés depuis la 4.2.0 : les retouches 4.2.3, les 4.2.2 et 4.2.1 repliées');
+  assert(nw2e.shown && nw2e.title.includes('4.2.4') && nw2e.items === 9 && nw2e.h5.length === 3 && ['4.2.3', '4.2.2', '4.2.1'].every((v, i) => nw2e.h5[i].startsWith(v)) && nw2e.past, 'nouveautés depuis la 4.2.0 : la 4.2.4, les 4.2.3 à 4.2.1 repliées');
   const nw2f = await news('4.2', '4.2.1'); log('depuis la 4.2.1 : ' + JSON.stringify(nw2f));
-  assert(nw2f.shown && nw2f.title.includes('4.2.3') && nw2f.items === 7 && nw2f.h5.length === 1 && nw2f.h5[0].startsWith('4.2.2') && nw2f.past, 'nouveautés depuis la 4.2.1 : les retouches 4.2.3, la 4.2.2 repliée');
+  assert(nw2f.shown && nw2f.title.includes('4.2.4') && nw2f.items === 8 && nw2f.h5.length === 2 && nw2f.h5[0].startsWith('4.2.3') && nw2f.h5[1].startsWith('4.2.2') && nw2f.past, 'nouveautés depuis la 4.2.1 : la 4.2.4, les 4.2.3 et 4.2.2 repliées');
   const nw2g = await news('4.2', '4.2.2'); log('depuis la 4.2.2 : ' + JSON.stringify(nw2g));
-  assert(nw2g.shown && nw2g.title.includes('4.2.3') && nw2g.items === 3 && !nw2g.past, 'nouveautés depuis la 4.2.2 : les retouches 4.2.3 seules');
+  assert(nw2g.shown && nw2g.title.includes('4.2.4') && nw2g.items === 4 && nw2g.h5.length === 1 && nw2g.h5[0].startsWith('4.2.3') && nw2g.past, 'nouveautés depuis la 4.2.2 : la 4.2.4, la 4.2.3 repliée');
+  const nw2h = await news('4.2', '4.2.3'); log('depuis la 4.2.3 : ' + JSON.stringify(nw2h));
+  assert(nw2h.shown && nw2h.title.includes('4.2.4') && nw2h.items === 1 && !nw2h.past, 'nouveautés depuis la 4.2.3 : la 4.2.4 seule');
   const nw2d = await news('4.1', '4.1.95'); log('depuis la préversion 4.1.95 : ' + JSON.stringify(nw2d));
   assert(nw2d.shown && nw2d.cards === 4 && nw2d.title.includes('4.2'), 'nouveautés depuis la préversion 4.1.95 : la 4.2 aussi');
   const nw3 = await news('3.6', null, '71-nouveautes-sautees'); log('depuis la 3.6 : ' + JSON.stringify(nw3));

@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 4.2.4
+
+Correctif d’interface, installé dans Glose sans rien retélécharger.
+
+- Important : après un premier import, les suivants ne faisaient plus rien, sans message, jusqu’à ce qu’on relance Glose ; ils fonctionnent de nouveau
+
 ## 4.2.3
 
 Correctif d’interface, installé dans Glose sans rien retélécharger.

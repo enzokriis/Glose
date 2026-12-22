@@ -216,7 +216,11 @@ async function importDialog() {
     <p class="muted small">Word (.docx, mise en forme et notes conservées), PDF (.pdf${NATIVE ? ', les PDF scannés sont lus par reconnaissance de caractères' : ''}), Markdown (.md), texte (.txt). Un entretien en plusieurs fichiers (07a, 07b) devient une seule source. Transcriptions Whisper (Huma-Num ShareDocs ou autre) : <b>préférez le .json</b>, qui garde aussi la confiance de Whisper et permet à Glose de signaler les passages à réécouter ; .srt, .vtt, .tsv et .txt conviennent. L’enregistrement de même nom placé à côté est associé automatiquement.${trDispo() ? ' Un enregistrement seul (.mp3, .m4a, .wav…) est transcrit sur ' + THIS_PC + '.' : ''} Projet NVivo/ATLAS.ti/MAXQDA : <button class="lnk txt" data-act="importQdpx">importer un fichier REFI-QDA (.qdpx)</button>.</p>
     <div id="iprog" class="muted"></div>`, m => {
     const run = async (items, btn, groupes) => {
-      if (m._importing) return; if (!items.length) { toast('Cochez au moins une source à importer'); return; } m._importing = true;
+      if (m._importing) { toast('Un import est déjà en cours'); return; } if (!items.length) { toast('Cochez au moins une source à importer'); return; }
+      // #modal sert à toutes les fenêtres : sans cette remise à zéro, plus aucun import ne partirait ensuite
+      m._importing = true; try { await importer(items, btn, groupes); } finally { m._importing = false; }
+    };
+    const importer = async (items, btn, groupes) => {
       const pr = $('#iprog', m); let n = 0, ok = 0, last = null;
       // le bouton qui a lancé l'import devient sa barre de progression ; l'autre ne peut plus relancer
       $$('#idoit, label.btn:has(#ifiles)', m).forEach(b => b !== btn && b.classList.add('wait'));
