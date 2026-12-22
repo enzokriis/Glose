@@ -17,6 +17,8 @@ const TR_LANGUES = [['en', 'Anglais'], ['ar', 'Arabe'], ['de', 'Allemand'], ['es
 const trDispo = () => !!trPont && FS.mode === 'fs' && !['inconnu', 'indisponible'].includes(TR.etat.phase);
 const trDocs = () => P ? P.documents.filter(d => d.tr) : [];
 const trInstalle = m => !!TR.etat.modeles?.[m]?.installe;
+/* conseil du moteur d'après l'ordinateur : { modele, raison } ; raison = phrase prête à lire. Un conseil, jamais une contrainte */
+const trConseil = () => { const c = TR.etat.conseil; return c && TR.etat.modeles?.[c.modele] ? c : null; };
 const trMo = o => o >= 1e9 ? (o / 1e9).toFixed(1).replace('.', ',') + '\u00a0Go' : Math.round((o || 0) / 1e6) + '\u00a0Mo';
 const trPrefixe = () => 'g' + String(P.id).replace(/[^A-Za-z0-9_-]/g, '') + '-';
 const trChemin = m => pjoin(FS.dir.path, m.path);
@@ -310,7 +312,7 @@ function trDialogue(items) {
   if (!items.length) return;
   const vues = groupesSuite(items.map(x => x.path || x.nom)), dans = new Set(vues.flat());
   const pret = m => trInstalle(m), M = TR.etat.modeles || {}, choix = ['large', 'turbo'].filter(m => M[m]);
-  const S = { G: items.map((x, i) => dans.has(i) ? vues.find(g => g[0] === i) : [i]).filter(Boolean).map(g => [...g]), langue: 'fr', voix: TR.etat.voix ? 'auto' : null, modele: TR.etat.modele || (pret('large') || !pret('turbo') ? 'large' : 'turbo') };
+  const S = { G: items.map((x, i) => dans.has(i) ? vues.find(g => g[0] === i) : [i]).filter(Boolean).map(g => [...g]), langue: 'fr', voix: TR.etat.voix ? 'auto' : null, modele: TR.etat.modele || (!pret('large') && !pret('turbo') && trConseil()?.modele) || (pret('large') || !pret('turbo') ? 'large' : 'turbo') };
   if (!choix.includes(S.modele)) S.modele = choix[0] || 'large';
   const nom = g => g.length > 1 ? nomEntretien(trSansExt(items[g[0]].nom)) : trSansExt(items[g[0]].nom), tot = g => g.every(i => items[i].duree) ? g.reduce((s, i) => s + items[i].duree, 0) : null;
   const seg = (id, L, v) => `<div class="seg trseg" id="${id}" role="radiogroup">${L.map(([k, l]) => `<button type="button" role="radio" data-v="${k}" aria-checked="${k === String(v)}" class="${k === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
@@ -320,7 +322,7 @@ function trDialogue(items) {
     <div class="trf"><span>Langue parlée</span><div class="trlg">${seg('trLg', [['fr', 'Français'], ['autre', 'Autre…']], 'fr')}<select id="trLs" aria-label="Autre langue" hidden>${optList(TR_LANGUES, 'en')}</select></div></div>
     ${TR.etat.voix ? `<div class="trf"><span>Personnes qui parlent</span>${seg('trVx', [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5'], ['auto', 'Je ne sais pas']], 'auto')}<small class="muted trnb">Si vous connaissez le nombre, indiquez-le : les voix seront mieux séparées.</small></div>` : ''}
     <label class="trf"><span>Noms propres <em class="muted">facultatif</em></span><input id="trVo" maxlength="400" value="${esc(P.settings.trNoms || '')}" placeholder="Noms de lieux, de personnes, sigles…" spellcheck="false"></label>
-    ${choix.length > 1 && !choix.some(pret) ? `<div class="trf"><span>Modèle</span>${seg('trMd', [['large', `Précis · ${trMo(M.large.octets)}`], ['turbo', `Rapide · ${trMo(M.turbo.octets)}`]], S.modele)}</div>` : ''}
+    ${choix.length > 1 && !choix.some(pret) ? `<div class="trf"><span>Modèle</span>${seg('trMd', [['large', `Précis · ${trMo(M.large.octets)}`], ['turbo', `Rapide · ${trMo(M.turbo.octets)}`]], S.modele)}${trConseil() ? `<small class="muted trnb" id="trCs">Conseillé pour ${THIS_PC} : ${trConseil().modele === 'turbo' ? 'rapide' : 'précis'}. ${esc(trConseil().raison || '')}</small>` : ''}</div>` : ''}
     <p class="muted small" id="trd"></p>
     <div class="btnrow trok"><button class="btn ghost" data-mclose>Annuler</button><button class="btn primary" id="trGo"></button></div>`, m => {
     $('.mbox', m).classList.add('trbox');
@@ -405,10 +407,10 @@ async function trRecevoir(L, importer) {
 /* ---------- Réglages › Transcription ---------- */
 function trReglages() {
   const E = TR.etat; if (!trPont || ['inconnu', 'indisponible'].includes(E.phase)) return stGroup('Transcription', 'pc', stRow('Transcrire les enregistrements', esc(trPont && E.message || 'Disponible avec la version complète la plus récente de Glose.'), ''));
-  const L = { large: ['Modèle précis', 'Whisper large. Le plus fidèle, conseillé pour des entretiens.'], turbo: ['Modèle rapide', 'Whisper turbo. Deux fois plus léger, pour un ordinateur ancien ou un premier jet.'] }, dl = E.phase === 'telechargement';
+  const L = { large: ['Modèle précis', 'Whisper large. Le plus fidèle, mais plus lent et plus lourd.'], turbo: ['Modèle rapide', 'Whisper turbo. Deux fois plus léger, un peu moins fidèle.'] }, dl = E.phase === 'telechargement';
   const T = [...TR.taches.values()].filter(t => !t.plage && t.phase !== 'fini');
   return `<div class="sbanner"><div><b>Les entretiens ne quittent pas votre ordinateur.</b><span>Le modèle se télécharge une fois. Ensuite, la transcription se fait ici, même sans connexion.</span></div></div>` +
-    stGroup('Modèles', 'pc', Object.entries(L).filter(([k]) => E.modeles?.[k]).map(([k, [t, x]]) => stRow(t, `${x} ${trMo(E.modeles[k].octets)}.`, E.modeles[k].installe ? `<button class="btn sm danger" data-trm="sup:${k}">Supprimer</button>` : `<button class="btn sm" data-trm="ins:${k}"${dl ? ' disabled' : ''}>Télécharger</button>`)).join('') +
+    stGroup('Modèles', 'pc', Object.entries(L).filter(([k]) => E.modeles?.[k]).map(([k, [t, x]]) => stRow(t, `${x} ${trMo(E.modeles[k].octets)}.${trConseil()?.modele === k ? ` <b>Conseillé pour ${THIS_PC}.</b> ${esc(trConseil().raison || '')}` : ''}`, E.modeles[k].installe ? `<button class="btn sm danger" data-trm="sup:${k}">Supprimer</button>` : `<button class="btn sm" data-trm="ins:${k}"${dl ? ' disabled' : ''}>Télécharger</button>`)).join('') +
       (dl ? `<div class="srow sstate"><div class="stx"><b>Téléchargement</b><span id="trRt">${trMo(E.recu)} sur ${trMo(E.total)}</span></div><div class="sct"><div class="stbar" role="progressbar" aria-label="Téléchargement du modèle" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${E.total ? Math.round(100 * E.recu / E.total) : 0}"><i id="trRb" style="width:${progPc('trmodele', E.total ? E.recu / E.total : 0)}"></i></div><button class="btn sm ghost" data-trm="stop">Arrêter</button></div></div>` : E.phase === 'erreur' ? stRow('Téléchargement interrompu', esc(E.message || ''), '') : '')) +
     (T.length ? stGroup('File d’attente', 'pc', T.map(t => stRow(esc(t.nom || 'Entretien'), esc({ attente: 'En attente', pause: 'En pause', erreur: t.message || 'Arrêtée' }[t.phase] || 'En cours') + (P?.documents.some(d => d.tr?.id === t.id) ? '' : ' · autre projet'), P?.documents.some(d => d.tr?.id === t.id) ? '' : `<button class="btn sm" data-trm="abandon:${esc(t.id)}">Abandonner…</button>`)).join('')) : '');
 }
