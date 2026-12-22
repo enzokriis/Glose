@@ -26,7 +26,10 @@ Glose se fond dans macOS : la page occupe la fenêtre, les colonnes flottent des
 - Un choix se lit au relief et à l'encre ; dans un sélecteur à icônes, le rouge reste à l'icône.
 - **Pied d'une fenêtre** : les commandes annexes à gauche ; à droite, « Annuler » puis l'action principale (`.btnrow`, automatique).
 - Une fenêtre pose une question à la fois. Ce qui a une bonne réponse d'office tient sur une ligne, avec « Modifier » (`details`).
-- Une attente longue dit l'étape, le temps restant et la suite (`.trpied.vide`).
+- Une attente longue dit l'étape, le temps restant et la suite (`.trpied.vide`) : le temps en grand, une ligne fine, les commandes, rien d'autre.
+- Transcription, « la page se remplit » (Enzo, 22 décembre 2026) : l'avancement tient sur une ligne fixe au-dessus de la page ; les prochains
+  tours de parole attendent en gris à leur vraie place (`.trsuite` : voix, heure, longueur d'après la durée réelle). Sans voix trouvées, pas de gris :
+  on n'invente rien. Ce gris est caché aux lecteurs d'écran et n'entre jamais dans le texte.
 
 **Annonce d'une grande version** : une œuvre classique très granuleuse, liée au thème de la version, et tout le contenu
 visible sans défiler. Règle complète : `design/annonce/LISEZ-MOI.md`.
@@ -38,7 +41,7 @@ visible sans défiler. Règle complète : `design/annonce/LISEZ-MOI.md`.
   règle nouvelle est une erreur, sauf dans un jeton.
 - Rôles de couleur : brique `--rub` (#b04a33) pour l'identité, l'onglet actif, les icônes des cartes
   d'outils, le bouton principal (un seul bouton plein par vue) ; bleu pour les liens et l'information ;
-  ocre pour la marque de recherche et l’attente ; ce qui avance (transcription) est en rouge brique. Le rouge du logo (#C8553D) ne sert pas au texte.
+  ocre pour la marque de recherche et l’attente ; ce qui avance (transcription, écoute) et le bouton de lecture sont en rouge brique (Enzo, 22 décembre 2026). Le rouge du logo (#C8553D) ne sert pas au texte.
 - Les quantités (matrices, frise, lexique, réseau) sont à l'encre (`--q-ink`, de `--q-min` à `--q-max`),
   jamais en brique.
 

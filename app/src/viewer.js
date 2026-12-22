@@ -111,7 +111,7 @@ function paneHtml(doc, slot) {
       </div>
     </div>
     ${slot === 1 && FIND.open ? findBarHtml() : ''}
-    <div class="docscroll" id="${slot === 1 ? 'docscroll' : 'docscroll2'}"><article class="docview ${doc.kind}${P.settings.justify ? ' just' : ''}" lang="fr" id="${slot === 1 ? 'doc' : 'doc2'}" data-doc="${doc.id}" style="--rs:${P.settings.readSize}px;--rw:${P.settings.readWidth}px"${doc.tr ? ' aria-busy="true"' : ''}>${doc.tr && !doc.text ? '' : body}</article>${trPiedHtml(doc)}
+    ${trPiedHtml(doc)}<div class="docscroll" id="${slot === 1 ? 'docscroll' : 'docscroll2'}"><article class="docview ${doc.kind}${P.settings.justify ? ' just' : ''}" lang="fr" id="${slot === 1 ? 'doc' : 'doc2'}" data-doc="${doc.id}" style="--rs:${P.settings.readSize}px;--rw:${P.settings.readWidth}px"${doc.tr ? ' aria-busy="true"' : ''}>${doc.tr && !doc.text ? '' : body}</article>${doc.tr ? trSuiteHtml(doc) : ''}
     ${slot === 1 && !P.refs.length && !doc.tr ? '<div class="hint">Sélectionnez un passage pour le coder (touches 1–9 : favoris, R : répéter) · glissez une sélection sur un code · cliquez un passage surligné pour le modifier</div>' : ''}</div></div>`;
 }
 function renderViewer() {

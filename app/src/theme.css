@@ -958,7 +958,7 @@ html.nomotion .btn.prog::before{transition:transform .24s linear!important}
 :root .ditem.trko .trc{color:var(--danger)} :root .ditem.trko .trb b{background:var(--mute)}
 :root .trst{cursor:default} :root .trst:hover{background:transparent;color:var(--mute)}
 :root .trpied{margin:22px 160px 40px 56px;max-width:var(--trw,760px);font:400 var(--t-ui) var(--sans);color:var(--ink2)}
-:root .docview:empty+.trpied{margin-top:44px} :root .docview:empty{padding:0;min-height:0}
+:root .docview:empty{padding:0;min-height:0}
 @media (max-width:1150px){:root .trpied{margin-left:46px;margin-right:120px}} :root .panes.split .trpied{margin-left:44px;margin-right:24px}
 :root .trbar{height:4px;border-radius:99px;background:var(--fill2);overflow:hidden;margin-bottom:10px}
 :root .trbar i{display:block;height:100%;border-radius:99px;background:var(--warn);transition:width .24s linear}
