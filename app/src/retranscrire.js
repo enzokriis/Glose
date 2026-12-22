@@ -39,7 +39,7 @@ async function retFinir(d, x, id) {
   if (TR.fin.has(id)) return; TR.fin.add(id); const projet = P;
   try {
     const res = await trPont.resultat(id); if (P !== projet || !d.douteux?.includes(x)) return;
-    const segs = (res?.segments || []).filter(s => !s.perte && String(s.text || '').trim()).map(({ speaker, ...s }) => s), plage = retPlage(d, x), cur = REL.cur === relCle(x);
+    const segs = trSegments(res).filter(s => !s.perte && String(s.text || '').trim()).map(({ speaker, ...s }) => s), plage = retPlage(d, x), cur = REL.cur === relCle(x);
     if (!segs.length) { delete x.tr; x.note = 'Aucune parole reconnue ici'; touch(); if (cur) relMonter(); toast(`« ${d.name} » : aucune parole reconnue dans ce passage`); }
     else {
       const p = paras(d)[paraIndexAt(d, x.s)], tete = d.text.slice(p.start, x.s), lab = speakerLabelOf(tete), seul = x.e === p.end && !tete.slice(lab && d.speakers?.[lab.label] ? lab.len : 0).replace(TS_RE, '').trim();

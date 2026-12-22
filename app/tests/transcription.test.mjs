@@ -41,6 +41,12 @@ test('blocs ratés : boucles, vide, trou, doute ; une répétition ordinaire n�
   assert.equal(X.defaut(M('non non non je ne crois pas'.split(' ')), 4), null); assert.equal(X.defaut([], 10)?.cause, 'vide'); assert.equal(X.defaut([], 1), null);
   assert.equal(X.defaut(M(['oui', 'voilà']), 20)?.cause, 'troue'); assert.equal(X.defaut(M('un deux trois quatre'.split(' ')).map(x => ({ ...x, probability: .1 })), 3)?.cause, 'incertain');
 });
+test('assemblage : blocs, voix et passages perdus, mêmes segments dans l’enveloppe et dans l’interface', () => {
+  const B = [{ mots: M(['Vous', 'venez', '?']) }, { mots: M(['Oui.', 'Souvent.']).map(m => ({ ...m, start: m.start + 10, end: m.end + 10 })), perdus: [[20, 26], [30, 31]] }], qui = L => L.map(m => m.start < 5 ? 0 : 1);
+  const s = X.assembler(B, [{ start: 0, end: 5, voix: 0 }, { start: 10, end: 12, voix: 1 }], qui);
+  assert.deepEqual(s.map(x => [x.speaker, x.text]), [['Voix 1', 'Vous venez ?'], ['Voix 2', 'Oui.'], ['Voix 2', 'Souvent.'], [undefined, '[passage non transcrit par Whisper : 6 s]']]);
+  assert.equal(X.assembler(B, [], qui)[0].speaker, undefined); assert.deepEqual(X.assembler([], [], qui), []);
+});
 test('segments : phrases, voix, phrases inventées sur du silence', () => {
   const s = X.segments(M(['Bonjour.', 'Merci', 'à', 'vous.']), [0, 0, 1, 1]); assert.deepEqual(s.map(x => [x.text, x.speaker]), [['Bonjour.', 'Voix 1'], ['Merci', 'Voix 1'], ['à vous.', 'Voix 2']]);
   assert.equal(X.segments(M("Sous-titrage Société Radio-Canada".split(' '))).length, 0); assert.equal(X.segments(M("J'ai regardé la vidéo hier".split(' '))).length, 1);
