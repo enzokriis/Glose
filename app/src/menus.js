@@ -74,6 +74,7 @@ function docMenu(d, x, y, inFolder) {
     NATIVE ? (d.privacy === 'nocite' ? { label: 'Jamais transmise à Claude (non citable)', icon: '⊘', disabled: true } : d.aiExclude ? { label: 'Autoriser Claude à lire cette source', icon: '✳', run: () => setAiExclude(d, false) } : { label: 'Exclure de Claude', icon: '⊘', run: () => setAiExclude(d, true) }) : null,
     native ? { label: 'Afficher dans ' + FINDER, icon: '↗', run: () => NATIVE.showItem(pjoin(FS.dir.path, d.path)) } : null,
     '-',
+    { label: 'Corriger un nom partout…', icon: '⇢', run: () => nomDialogue() },
     { label: 'Modifier le texte…', icon: '✎', run: () => editWholeText(d) },
     { label: 'Retirer du projet…', icon: '✕', danger: true, run: () => { UI.docId = d.id; doAct('deldoc'); } },
   ]);
@@ -102,6 +103,7 @@ function textMenu(e) {
     para ? { label: 'Attribuer les tours de parole…', icon: '☰', run: () => assignSpeakers(d, pi) } : null,
     para ? '-' : null,
     para ? { label: 'Modifier ce paragraphe…', icon: '✎', run: () => editParagraph(d, pi) } : null,
+    nomMenu(d, sel, off),
   ]);
   return true;
 }

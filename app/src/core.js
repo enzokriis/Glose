@@ -96,7 +96,7 @@ function migrate(o) {
   o.id = o.id || uuid();
   o.settings = Object.assign({ citeTpl: '{document}, § {§}', noteTpl: 'Entretien avec {Enquêté / auteur}, {Fonction}, {Date:long}.', readSize: 16.5, readWidth: 860, justify: true, speakers: true, backupMin: 15, pseudoTable: [], ai: false }, o.settings || {});
   if (!o.settings.pseudoTable) o.settings.pseudoTable = [];
-  for (const k of ['attributes', 'documents', 'codes', 'refs', 'caseLinks', 'restricted', 'memos', 'journal', 'periods', 'events', 'reliability', 'snapshots', 'folders', 'xlinks', 'xends']) o[k] = o[k] || [];
+  for (const k of ['attributes', 'documents', 'codes', 'refs', 'caseLinks', 'restricted', 'memos', 'journal', 'periods', 'events', 'reliability', 'snapshots', 'folders', 'xlinks', 'xends', 'noms']) o[k] = o[k] || [];
   o.cases = o.cases || { types: [], items: [] };
   o.framework = o.framework || { rows: 'docs', codeIds: [], cells: {} };
   if (!o.attributes.find(a => a.id === 'a_type')) o.attributes.unshift({ id: 'a_type', name: 'Type', type: 'choice', options: [] });
@@ -397,7 +397,23 @@ function pseudoPairs(d) {
     for (const a of P.attributes) if (isNameAttr(a) && d.attrs?.[a.id]) pairs.push({ from: String(d.attrs[a.id]), to: alias });
     for (const [lab, s] of Object.entries(d.speakers || {})) if (!s.pseudonym && s.role === 'enquete') pairs.push({ from: lab, to: alias });
   }
-  return pairs;
+  return nomPaires(pairs);
+}
+/* un nom corrigé partout (noms.js) reste pseudonymisé sous toutes ses orthographes, dans un sens comme dans l'autre.
+   alias : une mauvaise écriture, qui ne sert qu'à masquer (jamais à revenir du pseudonyme au nom) */
+const nomRe = formes => new RegExp(pseudoRegex([...formes].sort((a, b) => b.length - a.length)).source, 'gu');
+function nomPaires(pairs) {
+  const out = [], vu = new Set(pairs.map(p => pseudoKey(String(p.from || '').trim()))), plus = (from, to, alias) => { const k = pseudoKey(from); if (vu.has(k)) return; vu.add(k); out.push({ from, to, ...(alias ? { alias: 1 } : {}) }); };
+  for (const p of pairs) {
+    let faux = false; const f = String(p.from || '');
+    if (f.trim()) for (const r of P.noms || []) {
+      const L = [r.vers, ...r.formes], x = L.find(y => nomRe([y]).test(f)); if (!x) continue;
+      for (const y of L) if (y !== x) plus(f.replace(nomRe([x]), () => y), p.to, y !== r.vers);
+      if (x !== r.vers) faux = true;
+    }
+    out.push(faux ? { ...p, alias: 1 } : p);
+  }
+  return out;
 }
 function pseudonymize(text, d) { return pseudoApply(text, pseudoPairs(d)); }
 /* nom d'un locuteur tel qu'il peut sortir */
@@ -412,7 +428,7 @@ function attrValue(doc, attrId) {
 function log(text, kind = 'auto') { if (!P) return; P.journal.push({ t: Date.now(), kind, text }); }
 
 /* ---------- annulation ---------- */
-const UNDO_KEYS = ['codes', 'refs', 'caseLinks', 'restricted', 'cases', 'memos', 'folders', 'xlinks', 'xends'];
+const UNDO_KEYS = ['codes', 'refs', 'caseLinks', 'restricted', 'cases', 'memos', 'folders', 'xlinks', 'xends', 'noms'];
 const UNDO_DOC_KEYS = ['text', 'marks', 'ptypes', 'speakers', 'edited', 'pageStarts', 'noSpeakers', 'caseIds', 'spkIgnore', 'transcript', 'temps', 'mots', 'douteux', 'props', 'media', 'parties', 'attrs', 'memo', 'privacy', 'pseudonym', 'aiExclude'];
 const UNDO_BUDGET = 25e6;   // ~25 millions de caractères au total pour l'historique d'annulation
 /* un instantané = l'état des collections + le texte des sources modifiées (édition du texte) ; « liste » : aussi la liste des
@@ -1169,6 +1185,7 @@ function applyTextEdit(doc, s, e, ins, label) {
       if (b <= a || (e > s && x.start >= s && x.end <= e)) { x.orphan = true; x.orphanText = doc.text.slice(x.start, x.end); } else { x.start = a; x.end = b; }
     }
   }
+  for (const m of P.memos || []) for (const l of m.links || []) if (l.t === 'pos' && l.id === doc.id) { const a = map(l.start, 'start'); l.end = Math.max(a, map(l.end, 'end')); l.start = a; }      // mémos de la marge
   doc.marks = (doc.marks || []).map(m => ({ ...m, ...markMap(m, s, e, ins.length, map) })).filter(m => m.e > m.s);
   if (doc.pageStarts) doc.pageStarts = doc.pageStarts.map(p => map(p, 'start'));
   if (doc.parties) doc.parties = doc.parties.map(p => ({ ...p, pos: p.pos <= s ? p.pos : map(p.pos, 'start') }));

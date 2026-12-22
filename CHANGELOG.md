@@ -12,10 +12,12 @@ Préversion d’essai de la version de mars, avec la transcription. Version comp
 - Plusieurs enregistrements pour un même entretien, avec un minutage continu
 - Transcriptions importées (.json de ShareDocs, .srt…) : hésitations et reprises retirées dès l’import, ponctuation et paragraphes rétablis sur votre ordinateur, sans changer les mots ; le texte brut reste à un clic
 - Relecture : passages à réécouter signalés, corrections proposées par Claude à accepter une par une ou en lot
+- Corriger un nom partout (clic droit sur le nom) : Glose montre chaque occurrence, propose les écritures voisines, corrige tous les entretiens d’un coup et retient l’orthographe pour les prochaines transcriptions ; tout s’annule en une fois
 
 ### Détail
 
 - Dépôt de fichiers n’importe où dans la fenêtre ; panneau de droite plus calme, colonnes égales ; étiquettes de marge décollées du bord ; barres de progression
+- Un nom corrigé reste pseudonymisé sous toutes ses orthographes ; les mémos de la marge suivent leur passage quand le texte est modifié
 - Quitter pendant un enregistrement automatique : la dernière modification est toujours écrite, sans fausse alerte
 
 ## 4.2.4
