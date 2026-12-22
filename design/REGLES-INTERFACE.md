@@ -69,7 +69,7 @@ s'effacer devant lui, répondre tout de suite et ne jamais distraire pendant le 
     désactive, se remplit et ne peut plus être cliqué deux fois.
 - L'application doit **faire ressentir sa fluidité** : un changement d'état visible (choix, ouverture, apparition)
   passe par un mouvement court plutôt que par un saut, dans les limites ci-dessus (rien sur le texte des sources).
-- **Suivi de lecture** (`suivi.js`) : pendant l'écoute, seule l'encre avance (un trait couleur du texte sous la phrase entendue, car les traits de couleur sont ceux des codes) et la
+- **Suivi de lecture** (`suivi.js`) : pendant l'écoute, seule l'encre avance (un trait rouge Glose, `--rub`, sous la phrase entendue ; un code peut avoir la même couleur, donc le trait se distingue par sa forme : 3 px contre 2, contre les lettres, sans toucher le trait du code, et fondu sous l'encre pour laisser lire jambages et cédilles) et la
   page garde la ligne lue à hauteur constante. Ni fond coloré, ni repère en marge, ni numéro coloré (choix d'Enzo, 21 décembre
   2026). Sans l'heure de chaque mot, rien ne s'affiche. La page ne bouge jamais quand l'utilisateur a la main : molette,
   sélection, fenêtre de codage.

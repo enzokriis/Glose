@@ -91,8 +91,13 @@ function parle(n, mots = true) {
   await E(async () => { const c = { id: 'c1', name: 'Discipline', color: '#b04a33', parentId: null }, c2 = { id: 'c2', name: 'Regard', color: '#2f7f79', parentId: null }; P.codes.push(c, c2); const p = paras(D)[3], i = D.text.indexOf('il faisait', p.start); P.refs.push({ id: 'r1', docId: D.id, codeId: 'c1', start: i, end: i + 32 }, { id: 'r2', docId: D.id, codeId: 'c2', start: i, end: i + 20 }); rerenderViewerKeep(); });
   for (const [n, k] of [['5-code', ''], ['6-sombre', 'dark'], ['7-contraste', 'hc']]) { await w.evaluate(k => { document.documentElement.classList.remove('dark', 'hc'); if (k) document.documentElement.classList.add(k); }, k); await w.waitForTimeout(450); await w.screenshot({ path: `${SHOTS}/${n}.png` }); }
   await E(() => document.documentElement.classList.remove('dark', 'hc'));
-  const teinte = await E(() => ({ trait: getComputedStyle($('.suivi i')).backgroundColor, encre: (x => { x.style.color = 'var(--ink)'; document.body.append(x); const c = getComputedStyle(x).color; x.remove(); return c; })(document.createElement('b')), codes: $$('.ptext .hl').map(x => getComputedStyle(x).boxShadow) }));
-  T(teinte.trait === teinte.encre && teinte.codes.length && !teinte.codes.some(x => x.includes(teinte.trait)), 'le trait a la couleur du texte, il ne se confond pas avec celui d’un code', teinte);
+  // le trait est rouge Glose, comme peut l'être un code : il s'en distingue par l'épaisseur et l'écart, sans rien cacher
+  const teinte = await E(() => {
+    const x = document.createElement('b'); x.style.color = 'var(--rub)'; document.body.append(x); const rouge = getComputedStyle(x).color; x.remove(); const i = $('.suivi:not(.fini) i'), r = i.getBoundingClientRect(), S = SUIVI.get(D.id);
+    const ecarts = $$('.ptext .hl', S.para).flatMap(h => [...h.getClientRects()].map(c => [c.bottom - 2 * Math.min(4, (h.style.boxShadow.match(/inset/g) || []).length), c.top])).flatMap(([bas, haut]) => $$('i', S.el).map(t => t.getBoundingClientRect()).filter(t => t.top > haut && t.top < bas + 6).map(t => bas - t.bottom));
+    return { trait: getComputedStyle(i).backgroundColor, rouge, h: r.height, fondu: getComputedStyle(S.el).mixBlendMode, ecarts };
+  });
+  T(teinte.trait === teinte.rouge && teinte.h === 3 && teinte.fondu === 'multiply' && teinte.ecarts.length && teinte.ecarts.every(x => x >= .5), 'le trait est rouge Glose, plus épais que celui d’un code, et ne le touche pas', teinte);
   // phrases : entières, hésitations comprises ; une phrase longue est partagée près de son milieu, jamais un petit bout seul
   const ph = await E(() => {
     const f = (text, trous = {}) => { let t = 0; const W = [...text.matchAll(/\S+/g)].map((m, i) => { const t0 = t + (trous[i] || 0); t = t0 + .3; return { s: m.index, e: m.index + m[0].length, t0, t1: t }; }); const r = suiviPhrases({ text }, W); return r.L.map(([a, b], k) => r.de[a] === k && r.de[b] === k ? text.slice(W[a].s, W[b].e) : 'index faux'); };

@@ -894,15 +894,17 @@
 :root #reuOk:disabled{opacity:.4;pointer-events:none}
 
 /* ---------- suivi de lecture (suivi.js) : la phrase entendue se souligne au rythme de la voix ----------
-   À l'encre, pas en brique : les traits de couleur sous le texte sont ceux des codes. */
-:root .suivi{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;user-select:none;transition:opacity var(--d-3) var(--e-out)}
+   Rouge Glose (choix d'Enzo). Un code peut avoir la même couleur : le trait est plus épais que celui d'un code (3 px contre 2),
+   plus près des lettres, et ne le touche pas. Il se fond sous l'encre : jambages, cédilles et virgules restent lisibles. */
+:root .suivi{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;user-select:none;mix-blend-mode:multiply;transition:opacity var(--d-3) var(--e-out)}
+:root.dark .suivi{mix-blend-mode:lighten}
 :root .suivi.fini{opacity:0}
-:root .suivi i{position:absolute;height:2px;background:var(--ink);transform:scaleX(0);transform-origin:0 50%}
+:root .suivi i{position:absolute;height:3px;margin-top:-2px;background:var(--rub);transform:scaleX(0);transform-origin:0 50%}
 :root .suiret{position:relative;height:0;flex:none;z-index:5}
 :root .suiret button{position:absolute;left:50%;bottom:12px;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 14px 0 10px;border:0;border-radius:99px;background:var(--solid);color:var(--ink);box-shadow:var(--hair),0 6px 20px -6px rgba(36,32,28,.28);font:500 var(--t-ui) var(--sans);white-space:nowrap;cursor:pointer;opacity:0;visibility:hidden;transform:translate(-50%,6px);transition:opacity var(--d-2) var(--e-out),transform var(--d-2) var(--e-out),visibility 0s var(--d-2)}
 :root .suiret.vu button{opacity:1;visibility:visible;transform:translate(-50%,0);transition-delay:0s}
 :root .suiret button:hover{background:var(--paper)}
 :root.hc .suiret button{box-shadow:0 0 0 1px var(--ink)}
 :root .suiret svg{width:16px;height:16px;color:var(--rub)} :root .suiret.haut svg{transform:rotate(180deg)}
-@media (forced-colors:active){:root .suivi i{background:Highlight}}
+@media (forced-colors:active){:root .suivi{mix-blend-mode:normal} :root .suivi i{height:2px;margin-top:0;background:Highlight}}
 @media print{:root .suivi,:root .suiret{display:none}}
