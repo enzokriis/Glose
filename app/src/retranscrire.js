@@ -15,7 +15,11 @@ function retBouton(d, x) {
   if (t && t.phase !== 'erreur') { const f = trAvance(t); return `<button class="btn prog retb" disabled aria-busy="true" style="--p:${progAff('tr:' + t.id, f)}"><span class="progt">${t.phase === 'attente' ? 'En attente…' : 'Retranscription…'}</span></button>`; }
   return `<button class="btn retb" data-ret="1" title="Glose réécoute seulement ce passage, sur ${THIS_PC}">Retranscrire ce passage</button>`;
 }
-{ const b = relBarHtml; relBarHtml = function (d) { const h = b.apply(this, arguments), x = h && relCourante(d); return x && retPossible(d, x) ? h.replace(/<button class="btn" data-rel="juste">.*?<\/button>/, m => retBouton(d, x) + (/^\[passage non transcrit/.test(d.text.slice(x.s, x.e)) ? '' : m)) : h; }; }
+/* le bouton suit le champ ; pour un trou, c'est l'action attendue : « Marquer comme relue » lui laisse le rouge */
+{ const b = relBarHtml; relBarHtml = function (d) {
+  const h = b.apply(this, arguments), x = h && relCourante(d); if (!x || !retPossible(d, x)) return h; const trou = relTrou(d, x), r = retBouton(d, x);
+  return (trou ? h.replace('class="btn primary" data-rel="relue"', 'class="btn" data-rel="relue"') : h).replace('<button class="btn" data-rel="juste"', m => (trou ? r.replace('class="btn retb"', 'class="btn primary retb"') : r) + m);
+}; }
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-ret]'); if (!b || !P) return; const pane = b.closest('.pane-doc'), d = docById(+pane.dataset.slot === 2 ? UI.docId2 : UI.docId), x = d && relCourante(d), plage = x && retPlage(d, x); if (!plage) return;
   const m = trInstalle(TR.etat.modele) ? TR.etat.modele : ['large', 'turbo'].find(trInstalle);

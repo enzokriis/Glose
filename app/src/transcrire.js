@@ -9,6 +9,9 @@
    TR.taches : dernier état connu de chaque tâche. TR.etat : le modèle (absent, en téléchargement, prêt…). */
 let trPont = NATIVE?.tr || null;                     // « let » : les tests posent un moteur simulé à la place
 const TR = { etat: { phase: 'inconnu' }, taches: new Map(), lu: false, sync: new Map(), auto: new Map(), fin: new Set(), orphelines: new Set() };
+/* rôles posés d'après les questions entendues : dits comme tels dans le panneau, jusqu'à ce que le chercheur les confirme ou en change un */
+function trRolesVus(d) { delete d.rolesDevines; TR.auto.delete(d.id); }
+document.addEventListener('click', e => { if (!e.target.closest('[data-spkok]')) return; const d = docById(UI.insp?.id); if (!d) return; trRolesVus(d); touch(); renderInspector(); });
 const TR_ACTIF = new Set(['attente', 'preparation', 'voix', 'transcription']);
 const TR_LANGUES = [['en', 'Anglais'], ['ar', 'Arabe'], ['de', 'Allemand'], ['es', 'Espagnol'], ['it', 'Italien'], ['nl', 'Néerlandais'], ['pl', 'Polonais'], ['pt', 'Portugais'], ['ro', 'Roumain'], ['ru', 'Russe'], ['tr', 'Turc'], ['uk', 'Ukrainien'], ['zh', 'Chinois']];
 const trDispo = () => !!trPont && FS.mode === 'fs' && !['inconnu', 'indisponible'].includes(TR.etat.phase);
@@ -96,7 +99,7 @@ function trMaj(d) {
 }
 const trMajTout = () => trDocs().forEach(trMaj);
 /* gestes qui changent le texte : ils attendent la fin */
-function trBloque(d) { if (!d?.tr) return false; toast('Le texte se modifie une fois la transcription terminée. Vous pouvez déjà le lire et le coder.', '', 5000); return true; }
+function trBloque(d) { if (!d?.tr) return false; toast('Le texte se corrige à la fin de la transcription', '', 4000); return true; }
 
 /* ---------- le texte arrive ---------- */
 /* résultat du moteur → même chemin qu'un fichier Whisper importé ; une nouvelle partie commence toujours un paragraphe */
@@ -119,7 +122,7 @@ function trPoser(d, r) {
   if (multi(d)) d.parties = d.parties.map((p, k) => { if (!k) return p; const x = (r.temps || []).find(y => y[1] >= p.debut - .01); return { ...p, pos: x ? paras(d)[paraIndexAt(d, x[0])].start : d.text.length }; });
   // rôles devinés d'après les questions : recalculés à mesure, sauf si le chercheur les a déjà réglés
   const libre = !Object.keys(d.speakers || {}).length || JSON.stringify(d.speakers) === TR.auto.get(d.id);
-  d.speakers = detectSpeakers(d, libre ? {} : d.speakers); if (libre) TR.auto.set(d.id, JSON.stringify(d.speakers));
+  d.speakers = detectSpeakers(d, libre ? {} : d.speakers); if (libre) { TR.auto.set(d.id, JSON.stringify(d.speakers)); if (Object.keys(d.speakers).length) d.rolesDevines = true; }
   return i0;
 }
 /* un choix en cours (souris ou fenêtre de codage) dans les paragraphes qui changent, à partir du n-ième : on attend qu'il soit fini.
@@ -307,7 +310,7 @@ function trDialogue(items) {
   if (!items.length) return;
   const vues = groupesSuite(items.map(x => x.path || x.nom)), dans = new Set(vues.flat());
   const pret = m => trInstalle(m), M = TR.etat.modeles || {}, choix = ['large', 'turbo'].filter(m => M[m]);
-  const S = { G: items.map((x, i) => dans.has(i) ? vues.find(g => g[0] === i) : [i]).filter(Boolean).map(g => [...g]), langue: 'fr', voix: TR.etat.voix ? 2 : null, modele: TR.etat.modele || (pret('large') || !pret('turbo') ? 'large' : 'turbo') };
+  const S = { G: items.map((x, i) => dans.has(i) ? vues.find(g => g[0] === i) : [i]).filter(Boolean).map(g => [...g]), langue: 'fr', voix: TR.etat.voix ? 'auto' : null, modele: TR.etat.modele || (pret('large') || !pret('turbo') ? 'large' : 'turbo') };
   if (!choix.includes(S.modele)) S.modele = choix[0] || 'large';
   const nom = g => g.length > 1 ? nomEntretien(trSansExt(items[g[0]].nom)) : trSansExt(items[g[0]].nom), tot = g => g.every(i => items[i].duree) ? g.reduce((s, i) => s + items[i].duree, 0) : null;
   const seg = (id, L, v) => `<div class="seg trseg" id="${id}" role="radiogroup">${L.map(([k, l]) => `<button type="button" role="radio" data-v="${k}" aria-checked="${k === String(v)}" class="${k === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
@@ -315,7 +318,7 @@ function trDialogue(items) {
     <p class="muted trintro">Rien n’est envoyé : la transcription se fait ici. Vous pouvez continuer à travailler pendant ce temps.</p>
     <div class="trl" id="trl"></div><p class="muted small" id="trg" hidden>Les fichiers dont le nom se suit forment un seul entretien. Glissez un fichier sur un autre pour corriger.</p>
     <div class="trf"><span>Langue parlée</span><div class="trlg">${seg('trLg', [['fr', 'Français'], ['autre', 'Autre…']], 'fr')}<select id="trLs" aria-label="Autre langue" hidden>${optList(TR_LANGUES, 'en')}</select></div></div>
-    ${TR.etat.voix ? `<div class="trf"><span>Personnes qui parlent</span>${seg('trVx', [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5'], ['auto', 'Je ne sais pas']], '2')}</div>` : ''}
+    ${TR.etat.voix ? `<div class="trf"><span>Personnes qui parlent</span>${seg('trVx', [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5'], ['auto', 'Je ne sais pas']], 'auto')}<small class="muted trnb">Si vous connaissez le nombre, indiquez-le : les voix seront mieux séparées.</small></div>` : ''}
     <label class="trf"><span>Noms propres <em class="muted">facultatif</em></span><input id="trVo" maxlength="400" value="${esc(P.settings.trNoms || '')}" placeholder="Noms de lieux, de personnes, sigles…" spellcheck="false"></label>
     ${choix.length > 1 && !choix.some(pret) ? `<div class="trf"><span>Modèle</span>${seg('trMd', [['large', `Précis · ${trMo(M.large.octets)}`], ['turbo', `Rapide · ${trMo(M.turbo.octets)}`]], S.modele)}</div>` : ''}
     <p class="muted small" id="trd"></p>

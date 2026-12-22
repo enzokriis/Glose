@@ -205,13 +205,15 @@ function relStatutHtml(d) {
 const relListe = d => REL.mode === 'doutes' && !d.props?.length ? relDoutes(d) : relTri(relVisibles(d).some(x => !x.f) ? relVisibles(d).filter(x => !x.f) : relVisibles(d));
 const relCourante = d => relListe(d).find(x => relCle(x) === REL.cur) || (REL.mode === 'doutes' ? null : d.props?.find(x => x.id === REL.cur));      // une retouche choisie à la souris n'est pas dans la liste
 const relCle = x => x.id ?? x.s;
+/* un trou de la transcription : il n'y a pas de texte à vérifier, mais un passage à écrire (ou à retranscrire) */
+const relTrou = (d, x) => /^\[passage non transcrit/.test(d.text.slice(x.s, x.e));
 function relBarHtml(d) {
   const L = relListe(d); if (!L.length || REL.ferme.has(d.id) || (REL.mode !== 'doutes' && !d.props?.length)) return '';
   const k = L.findIndex(x => relCle(x) === REL.cur), x = relCourante(d), doute = !d.props?.length, son = d.media && d.temps?.length;
   const nav = `<span class="relnav"><button class="icon" data-rel="prec" title="Précédent" aria-label="Précédent">${ICO.gauche}</button><span class="reln">${k < 0 ? (x ? 'Retouche' : L.length) : `${k + 1} sur ${L.length}`}</span><button class="icon" data-rel="suiv" title="Suivant" aria-label="Suivant">${ICO.droite}</button></span>`;
   const ecoute = x && son ? `<button class="icon" data-rel="ecoute" title="Réécouter ce passage" aria-label="Réécouter ce passage">${ICO.ecoute}</button>` : '';
   if (doute) return `<div class="relbar" data-doc="${d.id}" role="region" aria-label="Passages à réécouter"><b>À réécouter</b>${nav}${ecoute}
-    ${x ? `<input class="relin" value="${esc(d.text.slice(x.s, x.e))}" aria-label="Texte du passage" spellcheck="true" lang="fr"><button class="btn" data-rel="juste">C’est juste</button><span class="relw">${esc(x.note || '')}</span>` : '<span class="relw">Whisper hésitait sur ces mots.</span>'}
+    ${x && relTrou(d, x) ? '<input class="relin trou" value="" placeholder="Écrire ce que vous entendez" aria-label="Texte du passage manquant" spellcheck="true" lang="fr"><button class="btn" data-rel="juste" hidden>Valider</button><span class="relw"></span>' : x ? `<input class="relin" value="${esc(d.text.slice(x.s, x.e))}" aria-label="Texte du passage" spellcheck="true" lang="fr"><button class="btn" data-rel="juste">C’est juste</button><span class="relw">${esc(x.note || '')}</span>` : '<span class="relw">Whisper hésitait sur ces mots.</span>'}
     <button class="btn primary" data-rel="relue">Marquer comme relue</button><button class="icon" data-rel="fermer" title="Fermer" aria-label="Fermer">${ICO.close}</button></div>`;
   return `<div class="relbar" data-doc="${d.id}" role="region" aria-label="Propositions de Claude"><b>Claude</b>${nav}${ecoute}
     ${x ? `<button class="btn" data-rel="non">Refuser</button><button class="btn" data-rel="oui" title="Accepter (Entrée)">Accepter</button>` : ''}<span class="relw">${x ? esc(x.k === 't' ? `${x.lab} prend la parole` : x.raison || (x.f ? 'Mêmes mots, plus lisible' : x.neu ? '' : 'Passage supprimé')) : esc(relNb(d))}</span>
@@ -255,7 +257,7 @@ function relFini(d) {
 function relVerifier(d) { REL.mode = 'doutes'; REL.ferme.delete(d.id); REL.cur = null; relPas(d, 0); }
 function relOuvrir(d) { REL.mode = 'props'; REL.ferme.delete(d.id); REL.cur = null; if (UI.view !== 'code' || UI.docId !== d.id) openDoc(d.id); setTimeout(() => { const x = relListe(d)[0]; if (x) relAller(d, x); }, 60); }
 function relJuste(d, x, v) {
-  v = v.replace(/\s+/g, ' ').trim(); const pos = x.s;
+  v = v.replace(/\s+/g, ' ').trim(); const pos = x.s; if (!v && relTrou(d, x)) return;
   if (v !== d.text.slice(x.s, x.e)) {
     if (!v) { toast('Pour supprimer ce passage, modifiez le paragraphe (clic droit)'); return; }
     pushUndo([d.id]); d.douteux = d.douteux.filter(y => y !== x); replaceRangeMinimal(d, x.s, x.e, v); afterTextEdit(d);
@@ -314,6 +316,7 @@ document.addEventListener('click', e => {
   else if (a === 'relue') relMarquer(d);
   else if (a === 'fermer') { REL.ferme.add(d.id); REL.mode = 'props'; relAller(d, null); $$('.pr-on').forEach(y => y.classList.remove('pr-on')); }
 });
+document.addEventListener('input', e => { if (e.target.matches?.('.relin.trou')) $('[data-rel="juste"]', e.target.closest('.relbar')).hidden = !e.target.value.trim(); });
 document.addEventListener('keydown', e => {
   if (e.key !== 'Enter' || !P || e.metaKey || e.ctrlKey || e.altKey || $('#modal').style.display === 'flex' || $('#dlg').style.display === 'flex' || $('#pop').style.display === 'block' || $('.ctxmenu')) return;
   const champ = e.target.closest('.relin'), bar = champ?.closest('.relbar') || $('.relbar'); if (!bar || REL.cur == null) return;
