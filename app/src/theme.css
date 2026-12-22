@@ -954,7 +954,7 @@ html.nomotion .trbar i,html.nomotion .ditem .trb b{transition:width .24s linear!
 :root .relbar .retb{margin:0} :root .relbar [hidden]{display:none}
 :root .relbar .relin.trou{width:min(300px,34%)}
 :root .spkdev{display:flex;align-items:center;gap:10px;margin:0 0 8px} :root .spkdev span{flex:1}
-:root .trf:has(.trnb){padding-top:6px} :root .trnb{grid-column:2;margin:-6px 0 6px}
+:root .trf:has(.trnb){padding-top:6px} :root .trnb{grid-column:2;margin:-6px 0 6px} #trVa{min-height:2lh}
 :root .trimp{display:flex;align-items:center;gap:12px;margin:12px 0 4px;padding:10px 10px 10px 14px;border-radius:8px;background:var(--fill)} :root .trimp span{flex:1}
 :root .partb[hidden]{display:none}
 /* fichiers glissés sur la fenêtre */

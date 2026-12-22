@@ -196,8 +196,9 @@ function trHistorique(d) {
 }
 
 /* ---------- événements du moteur ---------- */
+const trAutre = id => String(id).startsWith('voix-');      // séparation des voix seule : suivie par sa propre fenêtre
 function trRecu(t) {
-  if (!t?.id) return; const av = TR.taches.get(t.id);
+  if (!t?.id || trAutre(t.id)) return; const av = TR.taches.get(t.id);
   const { segments, ...x } = t; TR.taches.set(t.id, x);
   if (x.phase === 'transcription' && x.reste > 0 && x.fait > 120) { try { localStorage.setItem('glose:trVit', ((x.total - x.fait) / x.reste).toFixed(2)); } catch { } }      // vitesse réelle, pour la prochaine estimation
   if (x.plage) { if (typeof retRecu === 'function') retRecu(x); return; }
@@ -222,7 +223,7 @@ async function trEnvoyer(d) {
   finally { TR.envoi = null; }
   trMaj(d);
 }
-async function trLire() { try { const [e, L] = await Promise.all([trPont.etat(), trPont.file()]); TR.etat = { ...e }; TR.taches = new Map((L || []).map(t => [t.id, t])); TR.lu = true; } catch (e) { console.warn('moteur de transcription', e); } }
+async function trLire() { try { const [e, L] = await Promise.all([trPont.etat(), trPont.file()]); TR.etat = { ...e }; TR.taches = new Map((L || []).filter(t => !trAutre(t.id)).map(t => [t.id, t])); TR.lu = true; } catch (e) { console.warn('moteur de transcription', e); } }
 async function trOuvrir() {
   TR.orphelines.clear(); TR.sync.clear(); TR.auto.clear(); if (!trPont) return; const projet = P; await trLire(); if (P !== projet) return;
   for (const d of trDocs()) { const t = trTache(d); if (t?.phase === 'fini') trFinir(d); else if (t?.fait) trSync(d); }
@@ -306,6 +307,8 @@ async function trDuree(x) {
   finally { URL.revokeObjectURL(u); }
 }
 /* items : [{ nom, path }] (dossier du projet) ou [{ nom, file }] (choisis ou glissés) */
+/* Mesuré sur 34 enregistrements français : à deux ou trois, le nombre se devine bien ; à quatre ou plus, le résultat reste fragile, autant le dire avant. */
+const trAideVoix = v => v === 'auto' ? 'Glose trouve le nombre seul. Indiquez-le si vous êtes quatre ou plus, ou si quelqu’un parle très peu.' : +v >= 4 ? 'À quatre ou plus, surtout quand on se coupe la parole, une bonne partie des tours sera à corriger.' : +v > 1 ? 'Glose cherchera exactement ce nombre de voix.' : 'Une seule voix : le texte ne sera pas partagé en tours de parole.';
 function trDialogue(items) {
   if (FS.mode === 'demo') { toast('Le projet d’exemple ne permet pas de transcrire : créez votre propre projet'); return; }
   if (!trDispo()) { toast(trPont ? TR.etat.message || 'La transcription n’est pas disponible sur ' + THIS_PC : 'La transcription demande la version complète la plus récente de Glose', 'err'); return; }
@@ -320,7 +323,7 @@ function trDialogue(items) {
     <p class="muted trintro">Rien n’est envoyé : la transcription se fait ici. Vous pouvez continuer à travailler pendant ce temps.</p>
     <div class="trl" id="trl"></div><p class="muted small" id="trg" hidden>Les fichiers dont le nom se suit forment un seul entretien. Glissez un fichier sur un autre pour corriger.</p>
     <div class="trf"><span>Langue parlée</span><div class="trlg">${seg('trLg', [['fr', 'Français'], ['autre', 'Autre…']], 'fr')}<select id="trLs" aria-label="Autre langue" hidden>${optList(TR_LANGUES, 'en')}</select></div></div>
-    ${TR.etat.voix || TR.etat.voixPrevue ? `<div class="trf"><span>Personnes qui parlent</span>${seg('trVx', [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5'], ['auto', 'Je ne sais pas']], 'auto')}<small class="muted trnb">Si vous connaissez le nombre, indiquez-le : les voix seront mieux séparées.</small></div>` : ''}
+    ${TR.etat.voix || TR.etat.voixPrevue ? `<div class="trf"><span>Personnes qui parlent</span>${seg('trVx', [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5'], ['auto', 'Je ne sais pas']], 'auto')}<small class="muted trnb" id="trVa" aria-live="polite">${trAideVoix('auto')}</small></div>` : ''}
     <label class="trf"><span>Noms propres <em class="muted">facultatif</em></span><input id="trVo" maxlength="400" value="${esc(P.settings.trNoms || '')}" placeholder="Noms de lieux, de personnes, sigles…" spellcheck="false"></label>
     ${choix.length > 1 && !choix.some(pret) ? `<div class="trf"><span>Modèle</span>${seg('trMd', [['large', `Précis · ${trMo(M.large.octets)}`], ['turbo', `Rapide · ${trMo(M.turbo.octets)}`]], S.modele)}${trConseil() ? `<small class="muted trnb" id="trCs">Conseillé pour ${THIS_PC} : ${trConseil().modele === 'turbo' ? 'rapide' : 'précis'}. ${esc(trConseil().raison || '')}</small>` : ''}</div>` : ''}
     <p class="muted small" id="trd"></p>
@@ -357,7 +360,7 @@ function trDialogue(items) {
     };
     const choisir = (id, fn) => { const s = $('#' + id, m); if (s) s.onclick = e => { const b = e.target.closest('[data-v]'); if (!b || m._tr) return; $$('button', s).forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); }); fn(b.dataset.v); bas(); }; };
     choisir('trLg', v => { const s = $('#trLs', m); s.hidden = v === 'fr'; S.langue = v === 'fr' ? 'fr' : s.value; }); $('#trLs', m).onchange = e => { S.langue = e.target.value; };
-    choisir('trVx', v => { S.voix = v === 'auto' ? 'auto' : +v > 1 ? +v : null; }); choisir('trMd', v => { S.modele = v; });
+    choisir('trVx', v => { S.voix = v === 'auto' ? 'auto' : +v > 1 ? +v : null; $('#trVa', m).textContent = trAideVoix(v); }); choisir('trMd', v => { S.modele = v; });
     $('#trGo', m).onclick = async e => {
       if (m._tr) return; m._tr = true; box.inert = true; S.vocabulaire = $('#trVo', m).value.replace(/\s+/g, ' ').trim();
       const bp = btnProgress(e.currentTarget, 'Préparation…'); try { await trLancer(items, S, nom, bp); } finally { m._tr = false; }
