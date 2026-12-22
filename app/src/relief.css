@@ -271,6 +271,8 @@
 /* sélection de passages : dans un panneau étroit, les commandes passent sous le compte, toutes atteignables */
 :root .plbar{flex-wrap:wrap;row-gap:4px;container-type:inline-size} :root .plbar .btn{max-width:100%;overflow:hidden;text-overflow:ellipsis}
 @container (max-width:320px){:root .plbtns .btn[data-plb=del] span{display:none}}
+:root .plbar .btn,:root .plbar .chk{white-space:nowrap} :root .plbar>.btn{display:block} :root .plbar>.grow{flex:1 1 0} :root .plbar .chk{display:flex;align-items:center;gap:7px;margin:0}
+:root #right .reflist:has(>.simrow){padding-inline:16px} :root #right .iasec>h4{justify-content:flex-start;gap:6px} :root #right .iasec>h4 .spark{margin:0}
 :root .dchoices .btn{justify-content:center}
 /* passage de la pastille à la barre (mbPlier) : les deux contenus superposés dans une seule boîte qui change de taille */
 :root .mbar.anim{position:absolute;right:auto;bottom:auto;box-sizing:border-box;overflow:hidden;border:1px solid var(--line2);box-shadow:0 6px 24px rgba(30,28,25,.16)}
