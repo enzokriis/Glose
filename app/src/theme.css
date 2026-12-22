@@ -739,10 +739,16 @@
 
 /* bouton-progression : le bouton se remplit, reste lisible, ne se clique plus */
 :root .btn.prog{position:relative;overflow:hidden;cursor:progress;opacity:1!important;font-variant-numeric:tabular-nums}
-:root .btn.prog::before{content:"";position:absolute;inset:0;transform-origin:left;transform:scaleX(var(--p,0));background:color-mix(in srgb,currentColor 16%,transparent);transition:transform .3s var(--e-out)}
+:root .btn.prog::before{content:"";position:absolute;inset:0;transform-origin:left;transform:scaleX(var(--p,0));background:color-mix(in srgb,currentColor 16%,transparent);transition:transform .24s linear}
 :root .btn.prog .progt{position:relative}
 :root .btn.wait{opacity:.45;pointer-events:none}
-:root.nomotion .btn.prog::before{transition:none}
+/* barres de progression (finition.js, 4 bis) : la longueur suit la courbe commune ; le glissé entre deux mesures est
+   linéaire et court (une mesure arrive toutes les 200 ms environ : une courbe qui freine ferait avancer par à-coups) */
+:root .prog i,:root .stbar i{transition:width .24s linear}
+/* le remplissage glisse même en mouvement réduit (choix d'Enzo, 21 décembre 2026) : c'est une information qui avance
+   sur place, petite et sans rebond, pas une animation décorative ; l'éteindre ferait avancer par sauts */
+html.nomotion .prog i,html.nomotion .stbar i{transition:width .24s linear!important}
+html.nomotion .btn.prog::before{transition:transform .24s linear!important}
 
 /* rien ne saute : listes qui se réarrangent (finition.js, flipAvant) et sections qui se déplient (plier) */
 :root .flip-rel{position:relative}

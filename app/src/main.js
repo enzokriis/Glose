@@ -228,7 +228,7 @@ async function importDialog() {
         const L = g.map(k => faits.get(items[k])).filter(Boolean); if (L.length < 2 || !L.every(joignable)) continue; pr.textContent = 'Mise bout à bout…';
         const nom = nomEntretien(L[0].name); try { for (const b of L.slice(1)) { await joindre(L[0], b, { muet: true }); ok--; } L[0].name = nom; last = L[0]; } catch (e) { console.error(e); toast(`${nom} : les parties n’ont pas pu être réunies (${e.message})`, 'err', 6000); }
       }
-      bp.set(1); touch(); closeModal(); if (last) { UI.docId = last.id; UI.insp = { type: 'doc', id: last.id }; UI.view = 'code'; }
+      bp.set(1); touch(); await progFin(); closeModal(); if (last) { UI.docId = last.id; UI.insp = { type: 'doc', id: last.id }; UI.view = 'code'; }
       renderAll(); toast(`${pl(ok, 'source(s) importée(s)')}`);
     };
     if ($('#iall', m)) { $('#iall', m).onclick = () => $$('[data-fi]', m).forEach(c => { c.checked = true; coche.add(+c.dataset.fi); }); $('#inone', m).onclick = () => $$('[data-fi]', m).forEach(c => { c.checked = false; coche.delete(+c.dataset.fi); }); }

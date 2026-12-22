@@ -63,12 +63,11 @@ function stPane(k) {
   return '';
 }
 function iaSettingsPane() {
-  const e = IA.etat || {}; const busy = e.phase === 'telechargement';
-  const pct = busy && e.total ? Math.round(100 * e.recu / e.total) : (iaReady() && P ? Math.round(100 * (iaCounts(), IA.done) / Math.max(1, IA.todo)) : 0);
+  const g = iaProg();   // longueur à la courbe commune des barres (finition.js), chiffre vrai pour les lecteurs d'écran
   return `<div class="sbanner">${SPARK.replace('class="spark"', 'class="spark big"')}<div><b>Une assistance qui reste sur votre ordinateur.</b><span>Un modèle de langue met en avant le code qui correspond à un passage, retrouve les passages semblables et les échos d’un entretien à l’autre, et cherche par le sens. Aucun texte n’est envoyé, à personne ; rien n’est codé sans vous.</span></div></div>` +
     stGroup('Assistance', 'pc',
       stRow('Assistance locale', iaAvail() ? 'Le modèle (environ 470 Mo) se télécharge une fois.' : 'Disponible dans l’application pour Mac et Windows.', stSwitch('stIa', iaOn(), !iaAvail())) +
-      `<div class="srow sstate${iaOn() ? '' : ' off'}"><div class="stx"><b>État</b><span id="stIaState">${esc(iaStatusText())}</span></div><div class="sct"><div class="stbar"><i id="stIaBar" style="width:${pct}%"></i></div></div></div>` +
+      `<div class="srow sstate${iaOn() ? '' : ' off'}"><div class="stx"><b>État</b><span id="stIaState">${esc(iaStatusText())}</span></div><div class="sct"><div class="stbar" role="progressbar" aria-label="Avancée de l’assistance" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(100 * g.f)}"><i id="stIaBar" style="width:${progPc(g.cle, g.f)}"></i></div></div></div>` +
       (iaReady() && P ? `<div class="srow"><div class="stx"><b>Fiabilité sur ce projet</b><span id="stIaRel">${esc(iaReliabilityText())}</span></div><div class="sct"></div></div>` : '') +
       stRow('Propositions dans la marge', 'Signaler d’une bande en pointillés les paragraphes non codés qui ressemblent nettement à un code (plein = codé, pointillé = proposé).', stSwitch('stIaM', iaMarges(), !iaOn()))) +
     stGroup('Ce que l’assistance garde', '', stRow('Analyse de chaque projet', 'Des nombres, pas du texte, rangés dans le dossier du projet (sous-dossier caché « .glose-ia ») : rien n’est recalculé à la réouverture.', '') +
