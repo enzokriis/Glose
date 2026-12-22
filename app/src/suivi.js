@@ -7,21 +7,26 @@
    sélection, fenêtre de codage), la page ne bouge plus. Elle repart d'elle-même si la ligne lue est encore visible ;
    sinon « Revenir à la lecture » le propose. */
 const SUIVI = new Map();
-const SUI = { silence: 2.5, phrase: 90, virgule: 45, pause: .7, haut: .12, bas: .6, repos: .36, inertie: 70, glisse: 110, attente: 1200 };
+const SUI = { silence: 2.5, phrase: 140, bout: 40, pause: .7, haut: .12, bas: .6, repos: .36, inertie: 70, glisse: 110, attente: 1200, avance: .1 };       // avance : Whisper date les mots un peu tard (0,1 s, mesuré sur un entretien réel)
 
-/* ---------- phrases : ce qui se lit d'un souffle ---------- */
+/* ---------- phrases : ce qui se souligne d'un tenant ---------- */
+/* Une phrase reste entière, hésitations comprises. Seule une phrase longue est partagée, sur une virgule ou une pause, au plus
+   près de son milieu : jamais un petit bout tout seul. Sans aucune ponctuation, on partage au plus long silence. */
 const SUIVI_PH = new WeakMap();
 function suiviPhrases(d, W) {
   const c = SUIVI_PH.get(W); if (c) return c;
-  const L = [], de = new Int32Array(W.length); let a = 0;
+  const L = [], de = new Int32Array(W.length), entre = i => d.text.slice(W[i].e, W[i + 1].s), trou = i => W[i + 1].t0 - W[i].t1;
   const fin = k => /[.!?…]["»”)]*$/.test(k) && !/^(M|MM|Mme|Mlle|Dr|Me|St|Ste|art|cf|p|n)\.$/i.test(k);
-  W.forEach((w, i) => {
-    de[i] = L.length; const n = W[i + 1]; if (!n) { L.push([a, i]); return; }
-    const mot = d.text.slice(w.s, w.e), entre = d.text.slice(w.e, n.s), t = (mot + entre).trim(), long = w.e - W[a].s;
-    let coupe = entre.includes('\n') || n.t0 - w.t1 >= SUI.pause || fin(t) || /[;:]$/.test(t) || (/,$/.test(t) && long >= SUI.virgule);
-    if (!coupe && long >= SUI.phrase) { const m = /[.!?…;:,\n]/.exec(d.text.slice(w.e, w.e + 25)); coupe = !m; }       // la phrase finit tout de suite : on la laisse entière
-    if (coupe) { L.push([a, i]); a = i + 1; }
-  });
+  const poser = (a, b) => {
+    const s = W[a].s, e = W[b].e; let k = -1;
+    if (e - s > SUI.phrase) {
+      let mieux = Infinity; const R = []; for (let i = a; i < b; i++) if (W[i].e - s >= SUI.bout && e - W[i + 1].s >= SUI.bout) R.push(i);
+      for (const i of R) if (/[,;:]\s*$/.test(d.text.slice(W[i].s, W[i].e) + entre(i)) || trou(i) >= SUI.pause) { const x = Math.abs(W[i].e - s - (e - W[i + 1].s)); if (x < mieux) { mieux = x; k = i; } }
+      if (k < 0 && e - s > SUI.phrase * 1.5) for (const i of R) if (k < 0 || trou(i) > trou(k)) k = i;
+    }
+    if (k >= 0) { poser(a, k); poser(k + 1, b); } else { de.fill(L.length, a, b + 1); L.push([a, b]); }
+  };
+  let a = 0; W.forEach((w, i) => { if (i === W.length - 1 || entre(i).includes('\n') || fin((d.text.slice(w.s, w.e) + entre(i)).trim())) { poser(a, i); a = i + 1; } });
   const r = { L, de }; SUIVI_PH.set(W, r); return r;
 }
 
@@ -75,10 +80,11 @@ function suiviImage(S, m, now) {
   const t = m.currentTime, dt = S.now == null ? 16 : Math.min(200, now - S.now), attendu = S.t == null ? t : S.t + (S.joue ? (now - (S.now ?? now)) / 1000 * m.playbackRate : 0);
   const saut = S.t != null && Math.abs(t - attendu) > .35; S.t = t; S.now = now; S.joue = !m.paused; if (S.joue) S.ecoute = true;
   if (saut) suiviReprendre(S);
-  let i = motRang(W, t); const w = W[i];
-  if (!w || (m.paused && t < .3) || t > w.t1 + SUI.silence) { suiviOter(S); suiviBouton(S, null); return false; }        // rien avant la première écoute, ni dans un passage dont on n'a pas les heures
+  const v = t + SUI.avance + SUI.inertie / 1000 * m.playbackRate;                 // l'instant visé : ce que le trait doit montrer une fois lissé, à toute vitesse
+  let i = motRang(W, v); const w = W[i];
+  if (!w || (m.paused && t < .3) || v > w.t1 + SUI.silence) { suiviOter(S); suiviBouton(S, null); return false; }        // rien avant la première écoute, ni dans un passage dont on n'a pas les heures
   const ph = suiviPhrases(d, W), k = ph.de[i], a = ph.L[k][0]; if (!suiviPoser(S, d, art, W, k, ph)) return false;
-  const G = S.geo, [u0, u1] = G.U[i - a], p0 = i > a ? G.U[i - a - 1][1] : u0, f = Math.min(1, (t - w.t0) / Math.max(.01, Math.min(w.t1, W[i + 1]?.t0 ?? w.t1) - w.t0));
+  const G = S.geo, [u0, u1] = G.U[i - a], p0 = i > a ? G.U[i - a - 1][1] : u0, f = Math.min(1, (v - w.t0) / Math.max(.01, Math.min(w.t1, W[i + 1]?.t0 ?? w.t1) - w.t0));
   const total = G.U[G.U.length - 1][1], but = motionOK() ? p0 + (u1 - p0) * f : total;
   S.u = saut || !motionOK() || !S.u && i > a ? but : S.u + (but - S.u) * (1 - Math.exp(-dt / SUI.inertie)); if (Math.abs(but - S.u) < .3) S.u = but;
   S.traits.forEach((x, j) => { const l = G.L[j]; x.style.transform = `scaleX(${Math.max(0, Math.min(1, (S.u - l.u) / (l.w || 1))).toFixed(4)})`; });
