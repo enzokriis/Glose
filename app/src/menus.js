@@ -31,6 +31,8 @@ function ctxMenu(x, y, items) {
   setTimeout(() => document.addEventListener('mousedown', ctxOutside, true), 0);
   $('.ci:not([disabled])', m)?.focus({ preventScroll: true });
 }
+/* menu ouvert par un bouton : posé juste dessous, aligné sur lui */
+function menuSous(act, items) { const r = $(`[data-act="${act}"]`)?.getBoundingClientRect(); if (!r) return; typeof items === 'function' ? items(r.left, r.bottom + 4) : ctxMenu(r.left, r.bottom + 4, items); }
 window.addEventListener('blur', closeCtx);
 window.addEventListener('resize', closeCtx);
 document.addEventListener('scroll', e => { const m = $('#ctxmenu'); if (m && Date.now() - m._t > 250 && !m.contains(e.target)) closeCtx(); }, true);

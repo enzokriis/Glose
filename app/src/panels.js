@@ -26,7 +26,7 @@ function renderLeft() {
         <span class="cnt" title="${pl(st.refs, 'passage(s)')} dans ${pl(st.docs, 'source(s)')}${kids ? ` — avec sous-codes : ${sta.refs} / ${sta.docs}` : ''}">${(kids ? sta.refs : st.refs) || ''}</span>
       </div>${kids && !col ? tree(c.id, depth + 1) : ''}`;
     }).join('');
-    body = `<div class="ctools"><input class="filter" id="codeFilter" placeholder="Filtrer les codes…" value="${esc(UI.codeFilter || '')}"><button class="icon" data-act="foldall" title="Tout replier">⊟</button><button class="icon" data-act="unfoldall" title="Tout déplier">⊞</button></div>
+    body = `<div class="ctools"><input class="filter" id="codeFilter" placeholder="Filtrer les codes…" value="${esc(UI.codeFilter || '')}"><button class="icon" data-act="treemenu" title="Replier ou déplier les codes" aria-haspopup="menu">⋯</button></div>
       <div class="ctree" id="ctree" role="tree">${tree(null, 0) || (cf ? '<p class="muted pad">Aucun code ne correspond.</p>' : '<p class="muted pad">Pas encore de codes. Sélectionnez un passage dans une source pour créer le premier.</p>')}
       <div class="rootdrop" data-rootdrop="1">Déposer ici pour placer à la racine</div></div>`;
   } else if (tab === 'cases') {
@@ -42,8 +42,8 @@ function renderLeft() {
   }
   L.innerHTML = `
     <section class="lsec docs">
-      <div class="lhead"><h3>Sources <span class="muted">${P.documents.length}</span></h3><button class="icon" data-act="import" title="Importer des sources">＋</button></div>
-      ${P.documents.length > 6 ? `<input class="filter" id="docFilter" placeholder="Filtrer les sources…" value="${esc(UI.docFilter)}">` : ''}${statusFilterHtml()}${P.documents.length ? srcModeHtml() : ''}
+      <div class="lhead"><h3>Sources <span class="muted">${P.documents.length}</span></h3>${P.documents.length ? '<button class="icon" data-act="srcmenu" title="Ranger les sources" aria-haspopup="menu">⇅</button>' : ''}<button class="icon" data-act="import" title="Importer des sources">＋</button></div>
+      ${P.documents.length > 6 ? `<input class="filter" id="docFilter" placeholder="Filtrer les sources…" value="${esc(UI.docFilter)}">` : ''}${statusFilterHtml()}
       <div class="dlist">${docsHtml || '<p class="muted pad">Aucune source importée.</p>'}</div>
     </section>
     <section class="lsec codes">

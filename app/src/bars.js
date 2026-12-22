@@ -11,12 +11,14 @@ function rangeInPara(spans, s, e) {
 /* mode « étiquettes » : chaque code s'écrit dans la marge à la hauteur de la ligne où son passage commence */
 function fitGlose(para) {
   const box = para.querySelector('.mextra.glose'); if (!box || !box.children.length) return;
-  const spans = [...para.querySelectorAll('.ptext span[data-s]')]; const top0 = box.getBoundingClientRect().top; let y = 0;
+  // toutes les mesures, puis toutes les écritures : une seule mise en page par paragraphe (sinon le défilement perd des images)
+  const spans = [...para.querySelectorAll('.ptext span[data-s]')]; const top0 = box.getBoundingClientRect().top; let y = 0; const tops = [];
   for (const c of box.children) {
     let t = y; const s = c.dataset.s;
     if (s != null) { const r = rangeInPara(spans, +s, +s + 1); const x = r && [...r.getClientRects()].find(q => q.height); if (x) t = x.top - top0 + 4; }
-    t = Math.max(t, y); c.style.top = t + 'px'; y = t + c.offsetHeight + 5;
+    t = Math.max(t, y); tops.push(t); y = t + c.offsetHeight + 5;
   }
+  [...box.children].forEach((c, i) => { c.style.top = tops[i] + 'px'; });
   box.style.minHeight = y + 'px';
 }
 function fitStripes(para) {

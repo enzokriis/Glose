@@ -1,0 +1,96 @@
+/* ===================== Panneaux en relief (décembre 2026) =====================
+   Glose se fond dans macOS : la page occupe la fenêtre, les colonnes flottent dessus. Direction choisie par Enzo le
+   22 décembre 2026 : « relief sans flou ». La profondeur vient d'un filet et d'une ombre, jamais d'un flou ni d'un dégradé.
+   Une seule lumière, trois hauteurs :  --h1 commande · --h2 colonne · --h3 menu, fenêtre de codage.
+   En sombre l'ombre se voit à peine : plus une surface est haute, plus elle est claire. */
+:root{
+  --pan:#fbf9f6; --pan-haut:#fffdfa; --choix:rgba(36,32,28,.10); --choix-ink:#8f3620;
+  --ok:#2c7a4b; --cours:#d99c00;
+  --h1:0 0 0 .5px rgba(36,32,28,.14),0 1px 2px rgba(36,32,28,.06);
+  --h2:0 0 0 .5px rgba(36,32,28,.12),0 1px 2px rgba(36,32,28,.05),0 6px 18px -8px rgba(36,32,28,.16);
+  --h3:0 0 0 .5px rgba(36,32,28,.16),0 2px 6px rgba(36,32,28,.08),0 20px 48px -14px rgba(36,32,28,.30);
+}
+:root.dark{
+  --pan:#302d2a; --pan-haut:#3a3632; --choix:rgba(255,250,240,.13); --choix-ink:#f4ab94;
+  --ok:#6cc08c; --cours:#efbf45;
+  --h1:0 0 0 .5px rgba(0,0,0,.55),inset 0 .5px 0 rgba(255,250,240,.10);
+  --h2:0 0 0 .5px rgba(0,0,0,.6),inset 0 .5px 0 rgba(255,250,240,.10),0 6px 18px -8px rgba(0,0,0,.45);
+  --h3:0 0 0 .5px rgba(0,0,0,.7),inset 0 .5px 0 rgba(255,250,240,.14),0 20px 48px -14px rgba(0,0,0,.7);
+}
+/* contraste augmenté : l'ombre laisse la place à un vrai contour */
+:root.hc{--pan:var(--paper);--pan-haut:var(--solid);--choix:var(--fill2);--choix-ink:var(--rub);--h1:0 0 0 1px var(--ctl);--h2:0 0 0 1px var(--line2);--h3:0 0 0 1px var(--ctl)}
+
+/* ───────── la fenêtre ───────── */
+:root #app,:root #start,:root.vibrant #app,:root.vibrant #start,:root.opaque #app,:root.opaque #start{background:var(--paper)}
+:root #app{grid-template-rows:54px minmax(0,1fr)}
+:root main{--lcw:300px;--rcw:300px}
+/* la colonne de gauche monte jusqu'en haut : les trois boutons de la fenêtre et le nom « Glose. » s'y posent */
+:root #left,:root.dark #left,:root.opaque #left{margin:-44px 0 10px 10px;width:calc(var(--lcw) - 14px);padding-top:46px;border-radius:18px;background:var(--pan);box-shadow:var(--h2)}
+:root #right{margin:6px 10px 10px 0;width:calc(var(--rcw) - 14px);border-radius:18px;background:var(--pan);box-shadow:var(--h2)}
+:root #center{margin:0;border-radius:0;background:none;box-shadow:none}
+:root #left,:root #right{z-index:3} /* leur ombre passe au-dessus de la page */
+
+/* ───────── la barre ───────── */
+:root header{position:relative;z-index:6;display:flex;align-items:center;gap:8px;padding:1px 10px 0 26px;overflow:visible;pointer-events:none}
+:root.native.plat-darwin header{padding-left:96px}
+:root header>*{pointer-events:auto;flex:none}
+:root .hleft{container-type:normal;overflow:visible;width:calc(var(--lcw,300px) - 42px);justify-content:space-between;gap:0}
+:root.native.plat-darwin .hleft{width:calc(var(--lcw,300px) - 112px)}
+:root .brand{font-size:21px;margin:0}
+:root .navbtns,:root .tgroup,:root .pal,:root #nav,:root.opaque :is(.navbtns,.tgroup,.pal){background:var(--pan);box-shadow:var(--h1)}
+:root .hleft{margin-right:12px} /* le bord de la colonne passe entre les deux */
+:root .navbtns,:root .tgroup{height:34px;padding:0 3px;align-items:center;box-sizing:border-box}
+:root .pal{width:34px;height:34px}
+:root #nav{height:34px;box-sizing:border-box;padding:3px;margin-left:4px}
+:root #nav button.on{background:var(--choix);box-shadow:none;font-weight:600}
+:root .hright{flex:1 0 auto;gap:8px} /* s'il manque de la place, c'est le nom du projet qui se raccourcit, jamais l'état de l'enregistrement */
+:root header .aipill{height:34px;padding:0 12px;border:0;border-radius:99px;background:var(--pan);box-shadow:var(--h1);font:500 var(--t-meta) var(--sans)}
+
+/* le projet : son nom et son menu */
+:root .projet{display:flex;align-items:center;gap:2px;min-width:0;flex:0 1 auto}
+:root .projet #pname{display:block;box-sizing:border-box;max-width:230px;padding:0 6px;border-radius:var(--r-xs);font:600 var(--t-ui)/26px var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:root header [data-act=projmenu]{width:26px;height:26px;color:var(--mute)}
+/* l'état de l'enregistrement, à sa place habituelle : un petit G de Glose prend la couleur de l'état (vert, jaune, rouge).
+   Le mot dit toujours l'état : la couleur ne fait que le doubler. */
+:root #status{display:inline-flex;align-items:center;gap:6px;height:26px;max-width:none;padding:0 6px;border:0;border-radius:99px;background:none;font:500 var(--t-meta) var(--sans);color:var(--mute);font-variant-numeric:tabular-nums;flex:none}
+:root #status::before{content:none!important}
+:root #status .gmarque{flex:none;width:14px;height:14px;color:var(--mute);transition:color var(--d-3) var(--e-out)}
+:root #status.ok .gmarque{color:var(--ok)} :root #status.pending .gmarque{color:var(--cours)} :root #status.err .gmarque{color:var(--danger)}
+:root #status .st-w{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:root #status:hover{background:var(--hover);color:var(--ink)}
+:root #status.err{color:var(--danger);background:none;font-weight:600}
+:root #status.err .st-w::after{content:", cliquer ici"}
+
+/* ───────── colonnes ───────── */
+:root #left .lhead{padding:12px 10px 8px 16px} :root #left .lhead h3{flex:1;font:600 var(--t-head) var(--serif)}
+:root #left{--mute:#57524b;--faint:#57524b} :root.dark #left{--mute:#b0aaa2;--faint:#b0aaa2} :root.hc #left{--mute:var(--ink2);--faint:var(--ink2)}
+:root #left input.filter{border-radius:99px!important}
+:root #left .ctools{gap:4px}
+:root #left :is(.ditem.on,.cnode.on,.cnode.sel){background:var(--choix)}
+:root #left .ditem.on .dn,:root #left :is(.cnode.on,.cnode.sel) .cn{font-weight:600;color:var(--choix-ink)}
+:root #left .ditem.on .kind{background-color:var(--choix-ink)}
+:root #left :is(.cnode.on,.cnode.sel,.ditem.on) .cnt{color:var(--ink2)}
+:root.arriere #left .ditem.on .dn,:root.arriere #left :is(.cnode.on,.cnode.sel) .cn{color:var(--ink2)} /* fenêtre à l'arrière-plan, comme une liste du Mac */
+/* la flèche partout, comme dans une application du Mac ; la main reste aux vrais liens */
+:root :is(button,.btn,.ditem,.cnode,.kitem,.mitem,.fold,select,label,.acard,.chip,.pal){cursor:default}
+
+/* ───────── la page ───────── */
+:root .docbar{border:0;padding:4px 14px 8px 22px;min-height:46px}
+:root #center .docttl h1{font:600 var(--t-page)/1.15 var(--display)!important;font-variation-settings:"opsz" 48;letter-spacing:-.018em}
+:root .docttl .kind{display:none}
+:root .docgrp{background:none}
+:root .legpill{background:var(--pan);box-shadow:var(--h1)}
+
+/* ───────── ce qui passe au-dessus ───────── */
+:root :is(#pop,.legpop,.ctxmenu,.cmenu),:root.opaque :is(#pop,.legpop,.ctxmenu,.cmenu){background:var(--pan-haut);box-shadow:var(--h3);border:0;-webkit-backdrop-filter:none;backdrop-filter:none}
+
+/* ───────── icônes : 14 dans une ligne, 17 pour une commande, 20 pour un outil ───────── */
+:root :is(header,.docbar,#left .lhead,#left .ltabs,#left .ctools) :is(.icon,.pal) svg.hi,:root :is(.docbar,#left .lhead,#left .ltabs,#left .ctools) .icon svg.gi{width:17px;height:17px}
+:root header [data-act=projmenu] svg.hi,:root #left .car svg,:root .legpill svg.gi{width:14px;height:14px}
+:root .aico svg{width:20px;height:20px}
+
+/* ───────── fenêtre plus étroite ───────── */
+@media (max-width:1360px){ :root main{--lcw:280px;--rcw:280px} :root .hleft{width:238px} :root.native.plat-darwin .hleft{width:168px} :root .projet #pname{max-width:180px} :root #status{max-width:none!important} :root #status .st-t{display:none} :root #nav button{padding:0 11px} }
+@media (max-width:1200px){ :root main{--lcw:248px} :root .hleft{width:206px} :root.native.plat-darwin .hleft{width:136px} :root .navbtns{display:none} :root .projet #pname{max-width:130px} :root #status.err .st-w::after{content:none} :root #nav button{padding:0 9px} :root #left .ltabs>button:not(.icon){padding-inline:6px!important} }
+@media (max-width:1120px){ :root header{gap:6px} :root .hright{gap:6px} :root #nav{margin-left:0} :root #nav button{padding:0 7px} :root header .aipill{padding:0 9px;font-size:0;gap:4px} :root header .aipill b{font-size:var(--t-micro)} }
+@media (max-width:1040px){ :root .projet #pname{max-width:96px} }

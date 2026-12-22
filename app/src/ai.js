@@ -136,7 +136,7 @@ on('close', async () => { clearInterval(AI.timer); AI.timer = null; await aiShut
 /* ---------- interface ---------- */
 function aiRender() {
   let b = $('#aiBtn');
-  if (!b) { const st = $('#status'); if (!st) return; st.insertAdjacentHTML('beforebegin', '<button id="aiBtn" class="aipill" title="Claude"></button>'); b = $('#aiBtn'); b.onclick = aiMenu; }
+  if (!b) { const st = $('.hright'); if (!st) return; st.insertAdjacentHTML('afterbegin', '<button id="aiBtn" class="aipill" title="Claude"></button>'); b = $('#aiBtn'); b.onclick = aiMenu; }
   if (!P || FS.mode === 'demo') { b.style.display = 'none'; return; }
   b.style.display = '';
   const on = aiOn(); b.classList.toggle('on', on);

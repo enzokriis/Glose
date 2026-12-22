@@ -40,6 +40,7 @@ const GI_PATH = {
   '⛓': "<path d='M9 17H7A5 5 0 0 1 7 7h2'/> <path d='M15 7h2a5 5 0 1 1 0 10h-2'/> <line x1='8' x2='16' y1='12' y2='12'/>",
   '▦': "<path d='M12 3v18'/> <rect width='18' height='18' x='3' y='3' rx='2'/> <path d='M3 9h18'/> <path d='M3 15h18'/>",
   '↖': "<path d='M7 17V7h10'/> <path d='M17 17 7 7'/>",
+  '⋯': "<circle cx='5' cy='12' r='1'/> <circle cx='12' cy='12' r='1'/> <circle cx='19' cy='12' r='1'/>",
   '⇅': "<path d='m21 16-4 4-4-4'/> <path d='M17 20V4'/> <path d='m3 8 4-4 4 4'/> <path d='M7 4v16'/>",
   '⊞': "<rect width='18' height='18' x='3' y='3' rx='2'/> <path d='M8 12h8'/> <path d='M12 8v8'/>",
   '⊟': "<rect width='18' height='18' x='3' y='3' rx='2'/> <path d='M8 12h8'/>",

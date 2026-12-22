@@ -485,15 +485,15 @@ const idbKeys = (s = 'kv') => idbOp(s, 'readonly', st => st.getAllKeys()).catch(
 
 /* ---------- enregistrement fiable ---------- */
 const SAVE = { saving: false, dirty: false, fileMod: 0, lastBackup: 0, lastOk: 0, release: null, failures: 0, lastMirror: 0 };
-function setStatus(txt, cls = '') { const s = $('#status'); if (!s) return; const [short, long] = String(txt).split(' — '); const [mot, ...reste] = short.split(' · '); s.innerHTML = `<span class="st-m">${esc(mot)}</span>${reste.length ? `<span class="st-t"> · ${esc(reste.join(' · '))}</span>` : ''}`; s.className = cls; s.title = long ? txt : 'Enregistrement et sauvegardes'; }
+function setStatus(txt, cls = '') { const s = $('#status'); if (!s) return; const [short, long] = String(txt).split(' — '); const [mot, ...reste] = short.split(' · '); (s.querySelector?.('.st-w') || s).innerHTML = `<span class="st-m">${esc(mot)}</span>${reste.length ? `<span class="st-t"> · ${esc(reste.join(' · '))}</span>` : ''}`; s.className = cls; s.title = long ? txt : 'Enregistrement et sauvegardes'; }
 /* petit bus d'événements : 'change' (projet modifié), 'open', 'close' */
 const EVT = {}; function on(ev, fn) { (EVT[ev] ||= []).push(fn); }
 function emit(ev, ...a) { for (const fn of EVT[ev] || []) { try { fn(...a); } catch (e) { console.error(ev, e); } } }
 function touch() {
   if (!P) return; SAVE.dirty = true; P.modified = Date.now(); emit('change');
-  if (FS.mode === 'demo') { setStatus('Démonstration — rien n’est enregistré', 'pending'); return; }
+  if (FS.mode === 'demo') { setStatus('Démonstration — rien n’est enregistré'); return; }
   if (typeof NATIVE !== 'undefined' && NATIVE) NATIVE.setDirty(true);
-  setStatus('Modifications…', 'pending'); saveSoon();
+  setStatus('Enregistrement…', 'pending'); saveSoon();
 }
 const saveSoon = debounce(() => save(), 900);
 /* Sérialisation : le texte des sources (l'essentiel du volume) est mis en forme une fois et réutilisé tant qu'il ne

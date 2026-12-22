@@ -184,7 +184,7 @@ function afterOpen() {
   UI.docId = null; UI.docId2 = null; UI.codeId = null; UI.caseId = null; UI.insp = null; UI.view = 'code'; undoStack = []; redoStack = []; EX.sel = null; A.net = null;
   UI.search.results = []; mediaURLs.clear(); SAVE.lastBackup = Date.now(); HIST.back = []; HIST.fwd = [];
   document.title = P.name + ' — Glose'; NATIVE?.setTitle(P.name + ' — Glose');
-  setStatus(FS.mode === 'demo' ? 'Démonstration — rien n’est enregistré' : 'Ouvert', FS.mode === 'demo' ? 'pending' : 'ok');
+  setStatus(FS.mode === 'demo' ? 'Démonstration — rien n’est enregistré' : 'Ouvert', FS.mode === 'demo' ? '' : 'ok');
   emit('open');
 }
 async function closeProject(silent) {
@@ -350,6 +350,9 @@ function doAct(act, arg) {
     backup: () => saveBlob(new Blob([serialize()], { type: 'application/json' }), `${safeName(P.name)}-sauvegarde-${stamp()}.json`, 'Sauvegarde Glose', { 'application/json': ['.json'] }),
     close: () => closeProject(), toggleinsp: toggleInspector, toggleleft: () => toggleLeft(), split: pickSplit, unsplit: () => { UI.docId2 = null; renderViewer(); },
     margin: () => { P.settings.margin = marginMode() === 'labels' ? 'stripes' : 'labels'; touch(); rerenderViewerKeep(); },
+    projmenu: () => menuSous('projmenu', [{ label: 'Renommer le projet…', icon: '✎', run: () => $('#pname').click() }, { label: 'Sauvegardes…', icon: '⟳', run: showBackups }, '-', { label: 'Fermer le projet', icon: '✕', run: closeProject }]),
+    srcmenu: () => menuSous('srcmenu', srcMenu),
+    treemenu: () => menuSous('treemenu', [{ label: 'Tout replier', icon: '⊟', run: () => doAct('foldall') }, { label: 'Tout déplier', icon: '⊞', run: () => doAct('unfoldall') }]),
     foldall: () => { for (const c of P.codes) if (childrenOf(c.id).length) UI.collapsed.add(c.id); renderLeft(); },
     unfoldall: () => { UI.collapsed.clear(); renderLeft(); },
     reimport: () => d && reimportDoc(d).catch(err => toast(err.message, 'err')),

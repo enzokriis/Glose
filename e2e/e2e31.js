@@ -191,7 +191,7 @@ const tool = (name, args = {}) => ({ method: 'tools/call', params: { name, argum
   await win.evaluate(() => { setView('code'); openDoc(P.documents.find(x => x.name === 'Confidentiel').id); }); await win.waitForTimeout(300);
   await win.dblclick('.ditem.on .dn'); await win.waitForSelector('#dlgIn'); await win.fill('#dlgIn', 'Entretien 03'); await win.click('#dlg [data-dok]'); await win.waitForTimeout(200);
   assert(await win.evaluate(() => P.documents.some(d => d.name === 'Entretien 03') && !P.documents.some(d => d.name === 'Confidentiel')), 'renommer une source (double-clic)');
-  await win.click('[data-srcmode="folders"]'); await win.click('#newFolder'); await win.waitForSelector('#dlgIn'); await win.fill('#dlgIn', 'Assemblée'); await win.click('#dlg [data-dok]'); await win.waitForTimeout(200);
+  await win.click('[data-act="srcmenu"]'); await win.click('.ctxmenu .ci:has-text("Nouveau dossier")'); await win.waitForSelector('#dlgIn'); await win.fill('#dlgIn', 'Assemblée'); await win.click('#dlg [data-dok]'); await win.waitForTimeout(200);
   await win.evaluate(() => { const f = P.folders[0]; addDocToFolder(P.documents.find(d => d.name === 'Entretien 01').id, f.id); addDocToFolder(P.documents.find(d => d.name === 'Entretien 03').id, f.id); P.folders.push({ id: 'f_q', name: 'Questeurs', parentId: f.id, order: Date.now(), docIds: [] }); addDocToFolder(P.documents.find(d => d.name === 'Entretien 03').id, 'f_q'); renderLeft(); });
   await win.waitForTimeout(300);
   const tree = await win.$$eval('#left .fold .fn', e => e.map(x => x.textContent)); log(JSON.stringify(tree));
