@@ -67,6 +67,41 @@ function trTexte(d) {
 let trSurBatterie = false;
 navigator.getBattery?.().then(b => { const f = () => { trSurBatterie = !b.charging; if (P) trMajTout(); }; b.onchargingchange = f; f(); }).catch(() => { });
 const trBatterie = (d, t) => trSurBatterie && (t.total || 0) >= 1200 && (t.phase === 'voix' || (t.reste ?? 1e9) >= 600) ? ` ${THIS_PC === 'ce Mac' ? 'Votre Mac' : 'Votre ordinateur'} est sur batterie : branchez-le et laissez-le ouvert pour un entretien de cette longueur.` : '';
+/* ---------- préparer la transcription en un seul oui ----------
+   glose:trVeut = le modèle accepté, tant que tout n'est pas là (Whisper, les voix, puis la ponctuation). Un téléchargement coupé reprend seul,
+   à la prochaine ouverture ou au retour du réseau ; ce qui est déjà sur le disque n'est pas redemandé. */
+let trPonctCours = false;
+async function trPreparer(relance) {
+  const m = localStorage.getItem('glose:trVeut'), E = TR.etat; if (!m || !trPont || trPonctCours || ['inconnu', 'indisponible', 'telechargement'].includes(E.phase)) return;
+  if (!trInstalle(m)) { if (relance) trModele(m); return; }
+  if (NATIVE.ponct) PRO.etat = await NATIVE.ponct.etat().catch(() => PRO.etat);
+  if (trPonctCours) return;                                         // deux états reçus coup sur coup : un seul téléchargement
+  if (trPonct()) {
+    trPonctCours = true; trAccueil(); try { PRO.etat = await NATIVE.ponct.installer(); } catch { } finally { trPonctCours = false; }
+    if (PRO.etat.phase !== 'pret') { trAccueil(); return; }                          // coupure : la ponctuation sera redemandée à la prochaine ouverture
+  }
+  if (localStorage.getItem('glose:trVeut') === m) { localStorage.removeItem('glose:trVeut'); if (!P && $('#trAcc .tracc')) toast('La transcription est prête : déposez un enregistrement dans un projet', '', 6000); }
+  trAccueil();
+}
+async function trArret() { localStorage.removeItem('glose:trVeut'); await trPont.annulerInstallation(); }
+/* accueil : une proposition, une seule. « Plus tard » ne revient pas ici : Glose la refait au premier enregistrement déposé */
+function trAccueil() {
+  const z = $('#trAcc'); if (!z || P) return; const E = TR.etat, veut = localStorage.getItem('glose:trVeut'), rien = !Object.values(E.modeles || {}).some(m => m.installe), dl = E.phase === 'telechargement';
+  if (!trPont || ['inconnu', 'indisponible'].includes(E.phase) || !(veut && !trInstalle(veut) || dl || trPonctCours || rien && !localStorage.getItem('glose:trPlusTard'))) { z.innerHTML = ''; return; }
+  if (dl && $('.trbar i', z)) { $('.trbar i', z).style.width = progPc('trmodele', E.total ? E.recu / E.total : 0); $('.trbar', z).setAttribute('aria-valuenow', E.total ? Math.round(100 * E.recu / E.total) : 0); $('p', z).textContent = trAccueilDit(E); return; }
+  const m = trConseil()?.modele || 'large';
+  z.innerHTML = dl ? `<div class="tracc" role="group" aria-label="Transcription"><div class="trbar" role="progressbar" aria-label="Téléchargement du modèle" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i style="width:${progPc('trmodele', E.total ? E.recu / E.total : 0)}"></i></div><p>${esc(trAccueilDit(E))}</p><button class="btn ghost" data-tracc="stop">Arrêter</button></div>`
+    : trPonctCours ? `<div class="tracc"><p>La ponctuation se termine de télécharger.</p></div>`
+    : `<div class="tracc" role="group" aria-label="Transcription"><p><b>Transcrire vos enregistrements sur ${THIS_PC}</b>${E.phase === 'erreur' ? esc(E.message || 'Le téléchargement s’est interrompu.') : `Rien n’est envoyé. Il faut télécharger ${trMo((E.modeles?.[m]?.octets || 0) + trPonct())} une seule fois, pendant que vous travaillez.`}</p>
+      <div class="srow"><button class="btn" data-tracc="oui">${E.phase === 'erreur' ? 'Reprendre' : 'Télécharger'}</button><button class="btn ghost" data-tracc="non">Plus tard</button></div></div>`;
+}
+const trAccueilDit = E => `Transcription : ${trMo(E.recu)} sur ${trMo(E.total)}. Vous pouvez travailler, le téléchargement continue.`;
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-tracc]'); if (!b) return;
+  if (b.dataset.tracc === 'oui') { b.disabled = true; trModele(localStorage.getItem('glose:trVeut') || trConseil()?.modele || 'large'); }
+  else if (b.dataset.tracc === 'stop') trArret();
+  else { localStorage.setItem('glose:trPlusTard', '1'); localStorage.removeItem('glose:trVeut'); trAccueil(); }
+});
 /* bas du texte : avancement et commandes */
 const TR_FATAL = new Set(['son-illisible', 'son-vide', 'son-introuvable']);
 function trBoutons(d) {
@@ -231,8 +266,8 @@ function trRecu(t) {
 }
 function trEtatRecu(e) {
   const av = TR.etat; TR.etat = { ...e }; if (e.phase === 'telechargement' && av.phase !== 'telechargement') progOubli('trmodele');
-  if (e.phase === 'pret' && av.phase === 'telechargement' && trPonct()) NATIVE.ponct.installer().then(s => { PRO.etat = s; }).catch(() => { });
-  trEnvoyerTout(); trMajTout(); trReglagesMaj();
+  if (e.phase !== av.phase) trPreparer();
+  trEnvoyerTout(); trMajTout(); trReglagesMaj(); trAccueil();
 }
 /* les sources lancées avant l'arrivée du modèle partent dès qu'il est là */
 async function trEnvoyerTout() { for (const d of trDocs()) if (!d.tr.envoye && trInstalle(d.tr.modele)) await trEnvoyer(d); }
@@ -265,13 +300,14 @@ const trVeille = debounce(() => {
 on('open', () => { TR.connues = new Set(trDocs().map(d => d.tr.id)); trOuvrir(); });
 on('change', trVeille);
 on('close', async () => { if (!trPont) return; for (const id of TR.orphelines) { await trPont.annuler(id).catch(() => { }); await trOublier(id); } TR.orphelines.clear(); });
-function trBrancher() { if (!trPont) return; trPont.onEtat(trEtatRecu); trPont.onTache(trRecu); trLire(); }
+function trBrancher() { if (!trPont) return; trPont.onEtat(trEtatRecu); trPont.onTache(trRecu); trLire().then(() => { trAccueil(); trPreparer(true); }); }
+addEventListener('online', () => trPreparer(true));
 trBrancher();
 
 /* ---------- commandes ---------- */
 /* le modèle de ponctuation suit celui de Whisper : le texte arrive ponctué sans rien demander de plus */
 const trPonct = () => typeof NATIVE !== 'undefined' && NATIVE?.ponct && ['absent', 'erreur'].includes(PRO.etat.phase) ? 300e6 : 0;
-async function trModele(m) { progOubli('trmodele'); try { await trPont.installer(m); } catch (e) { toast('Le modèle n’a pas pu être téléchargé : ' + trMsg(e), 'err'); } }
+async function trModele(m) { progOubli('trmodele'); localStorage.setItem('glose:trVeut', m); try { await trPont.installer(m); } catch (e) { toast('Le modèle n’a pas pu être téléchargé : ' + trMsg(e), 'err'); } }
 async function trArreter(d) {
   const t = trTache(d), n = P.refs.filter(r => r.docId === d.id).length, fait = d.tr.garde ? 0 : t?.fait || (d.temps?.length ? d.temps[d.temps.length - 1][1] : 0);
   const garder = d.text ? 'Garder le texte obtenu' : null, retirer = 'Retirer la source';
@@ -303,7 +339,7 @@ document.addEventListener('click', async e => {
     if (a === 'pause') await trPont.pause(d.tr.id);
     else if (a === 'reprendre') { if (trTache(d)?.jamais) { d.tr.envoye = false; TR.taches.delete(d.tr.id); await trEnvoyer(d); } else await trPont.reprendre(d.tr.id); }
     else if (a === 'modele') { const t = trTache(d); if (t?.code === 'modele-absent') { TR.taches.delete(d.tr.id); await trPont.oublier(d.tr.id).catch(() => { }); d.tr.envoye = false; } trModele(d.tr.modele); }
-    else if (a === 'modele-stop') await trPont.annulerInstallation();
+    else if (a === 'modele-stop') await trArret();
     else if (a === 'refaire') await trRefaire(d);
   } catch (err) { toast(trMsg(err), 'err'); }
   finally { b.disabled = false; trMaj(d); }
@@ -357,7 +393,7 @@ function trDialogue(items) {
     const bas = () => {
       const n = S.G.length, T = S.G.map(tot), v = +localStorage.getItem('glose:trVit'), s = T.every(Boolean) ? T.reduce((a, b) => a + b, 0) : null;
       const faut = !pret(S.modele);
-      $('#trd', m).textContent = (faut ? `Le modèle (${trMo((M[S.modele]?.octets || 0) + trPonct())}${trPonct() ? ' avec la ponctuation' : ''}) se télécharge d’abord, une seule fois ; ensuite, Glose transcrit sans connexion. ` : '') + (v > 0 && s ? `Comptez ${trReste(s / v)}${n > 1 ? ' pour l’ensemble' : ''}. ` : 'La durée dépend de l’ordinateur : Glose l’estime dès les premières minutes. ') + 'Si vous fermez Glose, la transcription reprend à la prochaine ouverture.';
+      $('#trd', m).textContent = (faut ? `Le modèle (${trMo((M[S.modele]?.octets || 0) + trPonct())}${trPonct() ? ' avec la ponctuation' : ''}) se télécharge d’abord, une seule fois ; ensuite, Glose transcrit sans connexion. ` : trPonct() ? `La ponctuation (${trMo(trPonct())}) se télécharge en même temps, une seule fois. ` : '') + (v > 0 && s ? `Comptez ${trReste(s / v)}${n > 1 ? ' pour l’ensemble' : ''}. ` : 'La durée dépend de l’ordinateur : Glose l’estime dès les premières minutes. ') + 'Si vous fermez Glose, la transcription reprend à la prochaine ouverture.';
       const long = trSurBatterie && T.reduce((a, b) => a + (b || 0), 0) >= 1200, c = $('#trBr', m); c.hidden = !long; c.textContent = long ? `${THIS_PC === 'ce Mac' ? 'Votre Mac' : 'Votre ordinateur'} est sur batterie. Mieux vaut le brancher et le laisser ouvert jusqu’à la fin.` : '';
       const b = $('#trGo', m); if (!m._tr) { b.textContent = !n ? 'Transcrire' : (faut ? 'Télécharger et transcrire ' : 'Transcrire ') + (n > 1 ? `${n} entretiens` : 'l’entretien'); b.disabled = !n; }
     };
@@ -413,7 +449,7 @@ async function trLancer(items, S, nom, bp) {
   }
   bp.set(1); await progFin(); if (P !== projet) return; if (!faits.length) { bp.done(); return; }
   closeModal(); touch(); UI.docId = faits[0].id; UI.view = 'code'; UI.insp = { type: 'doc', id: faits[0].id }; renderAll();
-  if (!trInstalle(S.modele) && TR.etat.phase !== 'telechargement') trModele(S.modele);
+  if (!trInstalle(S.modele) && TR.etat.phase !== 'telechargement') trModele(S.modele); else if (trPonct()) { localStorage.setItem('glose:trVeut', S.modele); trPreparer(); }
   await trEnvoyerTout();
 }
 /* un lot de fichiers : les sons sans transcription de même nom partent à la transcription, le reste à l'import habituel */
@@ -443,8 +479,8 @@ function trReglagesMaj() {
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-trm]'); if (!b) return; const [a, k] = b.dataset.trm.split(/:(.*)/); b.disabled = true;
   try {
-    if (a === 'ins') { trModele(k); return; } if (a === 'stop') { await trPont.annulerInstallation(); return; }
-    if (a === 'sup' && await askConfirm('Supprimer ce modèle de ' + THIS_PC + ' ?', 'Vos transcriptions ne sont pas touchées. Il faudra le télécharger de nouveau pour transcrire avec lui.', { ok: 'Supprimer', danger: true })) { await trPont.supprimer(k); TR.etat = { ...(await trPont.etat()) }; }
+    if (a === 'ins') { trModele(k); return; } if (a === 'stop') { await trArret(); return; }
+    if (a === 'sup' && await askConfirm('Supprimer ce modèle de ' + THIS_PC + ' ?', 'Vos transcriptions ne sont pas touchées. Il faudra le télécharger de nouveau pour transcrire avec lui.', { ok: 'Supprimer', danger: true })) { await trPont.supprimer(k); localStorage.removeItem('glose:trVeut'); TR.etat = { ...(await trPont.etat()) }; }
     if (a === 'abandon' && await askConfirm('Abandonner cette transcription ?', 'Elle appartient à un autre projet. Ce qui n’y est pas encore enregistré sera perdu ; l’enregistrement n’est pas touché.', { ok: 'Abandonner', danger: true })) { await trPont.annuler(k); await trOublier(k); }
   } catch (err) { toast(trMsg(err), 'err'); } finally { b.disabled = false; trReglagesMaj(); }
 });

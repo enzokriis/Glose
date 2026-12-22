@@ -57,10 +57,12 @@ async function showStart() {
     : `<div class="warnbox"><b>Mode navigateur.</b> Ce navigateur ne permet pas de travailler dans un dossier (Safari, Firefox). Le projet est conservé dans le navigateur ; téléchargez régulièrement une sauvegarde. L’application Glose (Mac ou Windows) ou Chrome/Edge/Brave/Arc permettent de travailler dans un dossier.</div>
       ${local ? `<button class="btn primary big" id="resume">Reprendre « ${esc(localName || 'le projet')} »</button>` : ''}
       <button class="btn big" id="newLocal">Nouveau projet</button>`}
+    <div id="trAcc"></div>
     <div class="srow sec"><button class="btn ghost" id="demo">${lu('book-open')}Projet d’exemple</button>
     <label class="btn ghost">${lu('history')}Ouvrir une sauvegarde…<input type="file" id="openJson" accept=".json" hidden></label></div>
     <p class="muted small ver">Glose ${APP_RELEASE} · <a class="lnk" data-act="help">aide</a>${NATIVE ? ' · <a class="lnk" data-act="manual">mode d’emploi</a>' : ''}</p>
   </div>`;
+  trAccueil();
   const go = () => { S.style.display = 'none'; renderAll(); if (!localStorage.getItem('glose:toured') && FS.mode !== 'demo') setTimeout(() => startTour(), 400); };
   // ouverture : « Ouverture de … » pendant le chargement ; une erreur est toujours affichée (jamais un clic sans effet)
   const opening = (on, name) => { S.classList.toggle('busy', !!on); const b = $('.sbox', S); if (b) b.setAttribute('aria-busy', on ? 'true' : 'false'); if (on) toast(`Ouverture de « ${name} »…`, '', 60000); else { const t = $('#toast'); if (t && /^Ouverture de/.test(t.textContent)) t.className = ''; } };

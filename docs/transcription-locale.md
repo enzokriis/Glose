@@ -30,7 +30,7 @@ Codes d'erreur : `modele-absent`, `son-introuvable`, `son-illisible`, `son-vide`
 ## Modèle conseillé
 
 `etat().conseil` = `{ modele, raison, puce, memoire, place }` (Go), d'après la puce, la mémoire et la place libre (`conseil.js`). `raison` est une phrase à afficher telle quelle. L'utilisateur garde le choix.
-Seuils provisoires : précis sur Mac à partir de 16 Go de mémoire, rapide ailleurs.
+Modèle précis sur les Mac à puce Apple dès 8 Go de mémoire (mesuré sur un MacBook Air M2 de 8 Go), sauf le M1 de 8 Go, pas encore mesuré ; rapide ailleurs.
 
 ## Fichiers à télécharger
 

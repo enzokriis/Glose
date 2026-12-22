@@ -219,4 +219,6 @@ function tourner() {
 }
 /* arrêt de Glose : le processus de calcul est tué, l'état sur disque suffit à reprendre */
 function quitter() { if (marche) { marche.quitter = true; marche.ctl.abort('attente'); } }
-module.exports = { ajouter, charger, vue, suspendre, poursuivre, oublier, resultat, tourner, quitter, occupe: m => !!marche && (!m || marche.t.modele === m), configurer: o => { dire = o.dire; autoriser = o.autoriser; } };
+/* ce qui serait interrompu si l'on quittait maintenant ; rien pour une file vide ou en pause */
+const enCours = () => marche && !marche.ctl.signal.aborted ? { phase: marche.t.phase, reste: marche.t.reste ?? null, suivants: ordre().filter(t => t !== marche.t).length } : null;
+module.exports = { ajouter, enCours, charger, vue, suspendre, poursuivre, oublier, resultat, tourner, quitter, occupe: m => !!marche && (!m || marche.t.modele === m), configurer: o => { dire = o.dire; autoriser = o.autoriser; } };

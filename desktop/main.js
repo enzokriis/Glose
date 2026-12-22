@@ -10,7 +10,7 @@ const path = require('path');
 const os = require('os');
 
 const isMac = process.platform === 'darwin';
-let win = null, allowClose = false, dirty = false, recent = [];
+let win = null, allowClose = false, demande = false, extinction = false, dirty = false, recent = [];
 app.setName('Glose');
 
 /* ---------- fenêtre ---------- */
@@ -126,7 +126,14 @@ function createWindow() {
     saveState();
     if (allowClose) return;
     if (UI?.patched && readUiState().pending) return;   // interface corrigée qui n'a pas démarré : rien à enregistrer, on ferme
-    e.preventDefault();
+    e.preventDefault(); if (demande) return;
+    // une transcription en cours : on demande d'abord, sauf si l'ordinateur s'éteint. Le travail fait est sur le disque et reprendra
+    const tr = !extinction && TRANSCRIPTION.enCours(); if (!tr) return fermer();
+    demande = true; const min = tr.phase === 'transcription' && tr.reste >= 60 ? Math.round(tr.reste / 60) : 0;
+    dialog.showMessageBox(win, { type: 'question', buttons: ['Continuer la transcription', 'Quitter quand même'], defaultId: 0, cancelId: 0, message: 'Quitter pendant la transcription ?', detail: `${min ? `Il reste environ ${min >= 60 ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}` : `${min} min`}${tr.suivants ? ' pour cet entretien' : ''}. ` : ''}Si vous quittez, la transcription s’arrête. Elle reprendra là où elle en était à la prochaine ouverture de Glose.` })
+      .then(r => { demande = false; if (r.response === 1 && win) fermer(); }, () => { demande = false; });
+  });
+  function fermer() {
     let answered = false;
     const t = setTimeout(async () => {
       if (answered) return; answered = true;
@@ -140,7 +147,7 @@ function createWindow() {
       if (r.response === 1) { allowClose = true; win.close(); }
     });
     win.webContents.send('close-request');
-  });
+  }
   win.on('closed', () => { win = null; allowClose = false; TRANSCRIPTION.quitter(); });
 }
 
@@ -513,6 +520,7 @@ else {
   let started = false;
   app.whenReady().then(async () => { await RESEAU.couperInterface(session.defaultSession, fileOk).then(() => { OFFLINE = true; }, e => console.error('réseau :', e)); buildMenu(); started = true; createWindow(); });
   app.on('activate', () => { if (started && !win) createWindow(); });
+  require('electron').powerMonitor.on('shutdown', () => { extinction = true; setTimeout(() => { extinction = false; }, 60000); });   // un arrêt annulé par une autre application
   app.on('window-all-closed', () => { app.quit(); });
   app.on('before-quit', () => { if (ocrWorker) ocrWorker.terminate().catch(() => { }); });
 }

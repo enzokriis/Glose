@@ -198,6 +198,12 @@ jobs:
         timeout-minutes: 6
         run: node e2e59.js
         env: { GLOSE_APP: '${{ github.workspace }}/desktop' }
+      - name: Bout-en-bout (préparer la transcription en un oui, quitter en cours)
+        if: always()
+        working-directory: e2e
+        timeout-minutes: 6
+        run: node e2e60.js
+        env: { GLOSE_APP: '${{ github.workspace }}/desktop' }
       - name: Bout-en-bout (son et notification de fin de transcription)
         if: always()
         working-directory: e2e

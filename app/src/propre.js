@@ -96,7 +96,7 @@ function proPhrases(d, M, Z, signes) {
     if (w.trou) return; const x = signes[i];
     if (x) E.push([w.e, w.e, x === '?' || x === ':' ? '\u00A0' + x : x]);
     // après un point, une majuscule, même là où Whisper avait ponctué ; des points de suspension peuvent continuer la phrase
-    if ((dans.has(i) ? !i || M[i - 1].trou || fin(i - 1) : i && !M[i - 1].trou && /[.!?]["»)]*$/.test(M[i - 1].t) && !/\.\.$/.test(M[i - 1].t) && fin(i - 1)) && /^\p{Ll}/u.test(w.t)) E.push([w.s, w.s + 1, w.t[0].toLocaleUpperCase('fr')]);
+    if ((dans.has(i) ? !i || M[i - 1].trou || fin(i - 1) : i && !M[i - 1].trou && /[.!?]["»)]*$/.test(M[i - 1].t) && !/\.\.$/.test(M[i - 1].t) && fin(i - 1) || i && /^[.?]$/.test(signes[i - 1] || '')) && /^\p{Ll}/u.test(w.t)) E.push([w.s, w.s + 1, w.t[0].toLocaleUpperCase('fr')]);
     else if (i && !M[i - 1].trou && !proAutre(w, M[i - 1]) && proPetit(w.t) && (signes[i - 1] === ',' || /[\p{Ll}\p{N},]$/u.test(M[i - 1].t) && !signes[i - 1])) E.push([w.s, w.s + 1, w.t[0].toLocaleLowerCase('fr')]);
     if (fin(i)) fins.push(i);
   });

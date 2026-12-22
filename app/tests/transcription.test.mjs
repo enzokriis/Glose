@@ -48,6 +48,6 @@ test('segments : phrases, voix, phrases inventées sur du silence', () => {
 });
 test('modèle conseillé selon l’ordinateur', () => {
   const { conseiller } = R('../../desktop/transcription/conseil.js'), c = o => conseiller({ plateforme: 'darwin', puce: 'Apple M2', memoire: 16, place: 100, ...o });
-  assert.equal(c({}).modele, 'large'); assert.equal(c({ memoire: 8 }).modele, 'turbo'); assert.match(c({ memoire: 8 }).raison, /^Ce Mac a 8 Go/); assert.equal(c({ memoire: 15.7 }).modele, 'large');
+  assert.equal(c({}).modele, 'large'); assert.equal(c({ memoire: 8 }).modele, 'large'); const m1 = c({ memoire: 8, puce: 'Apple M1' }); assert.equal(m1.modele, 'turbo'); assert.equal(c({ puce: 'Apple M1 Pro' }).modele, 'large'); assert.match(m1.raison, /^Ce Mac a 8 Go/); assert.equal(c({ memoire: 15.7 }).modele, 'large');
   assert.equal(c({ place: 1.2 }).modele, 'turbo'); assert.match(c({ place: .4 }).raison, /libérer/); assert.equal(c({ plateforme: 'win32', memoire: 32 }).modele, 'turbo'); assert.equal(c({ place: null }).place, null);
 });

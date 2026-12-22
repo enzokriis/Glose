@@ -14,6 +14,6 @@ function register(ipcMain, safe, { envoyer, lisible }) {
   h('pause', async id => FILE.suspendre(id)); h('reprendre', async id => FILE.poursuivre(id));
   h('annuler', async id => FILE.oublier(id)); h('oublier', async id => FILE.oublier(id)); h('resultat', async id => FILE.resultat(id));
   app.on('will-quit', FILE.quitter);
-  return { quitter: FILE.quitter };                          // appelé quand la fenêtre de Glose est fermée pour de bon, et non à la demande de quitter : l'utilisateur peut y renoncer
+  return { quitter: FILE.quitter, enCours: FILE.enCours };                          // appelé quand la fenêtre de Glose est fermée pour de bon, et non à la demande de quitter : l'utilisateur peut y renoncer
 }
 module.exports = { register };

@@ -1035,3 +1035,9 @@ html.nomotion .trbar i,html.nomotion .ditem .trb b{transition:width .24s linear!
 :root .nmt del{color:var(--mute);text-decoration-thickness:1px} :root .nmt ins{color:var(--ink);font-weight:600;text-decoration:none}
 :root .nmn{margin:0 0 4px 20px} :root .nmvide{margin:0;padding:12px 0} :root .nmr{margin-bottom:12px}
 :root .nmk{margin-top:12px;font:400 var(--t-ui) var(--sans);color:var(--ink2)} :root .nmkl{display:flex;justify-content:space-between;gap:12px;padding:4px 0}
+/* accueil : préparer la transcription */
+:root .tracc{margin:18px 0 4px;padding-top:16px;border-top:1px solid var(--line);font:400 var(--t-ui) var(--sans);color:var(--ink2)}
+:root .tracc p{margin:0 0 10px;max-width:52ch}
+:root .tracc p b{display:block;color:var(--ink);font-weight:600;margin-bottom:2px}
+:root #start .tracc .srow{margin:0;padding:0}
+:root .tracc>.btn{margin-left:-12px}

@@ -10,6 +10,8 @@ Préversion d’essai de la version de mars, avec la transcription. Version comp
 - Les voix sont séparées : vous écoutez un extrait de chacune et vous lui donnez un nom
 - Pendant l’écoute, la phrase entendue se souligne et la page suit (transcriptions faites par Glose)
 - Le texte transcrit par Glose arrive ponctué, débarrassé des hésitations et des reprises, en paragraphes qui suivent la parole ; ⌘Z rend le texte brut, et un mot mal entendu reste signalé, jamais corrigé en silence
+- Un seul oui pour préparer la transcription, dès l’accueil : Glose dit le poids, télécharge tout pendant que vous travaillez et reprend seul après une coupure
+- Quitter pendant une transcription : Glose demande confirmation, et la transcription reprend où elle en était à la prochaine ouverture
 - Plusieurs enregistrements pour un même entretien, avec un minutage continu
 - Transcriptions importées (.json de ShareDocs, .srt…) : hésitations et reprises retirées dès l’import, ponctuation et paragraphes rétablis sur votre ordinateur, sans changer les mots ; le texte brut reste à un clic
 - Relecture : passages à réécouter signalés, corrections proposées par Claude à accepter une par une ou en lot
@@ -18,6 +20,7 @@ Préversion d’essai de la version de mars, avec la transcription. Version comp
 ### Détail
 
 - Temps restant d’une transcription calculé sur la vitesse réelle, sans remonter à chaque à-coup ; pour un long enregistrement, la barre montre l’avancement réel
+- Modèle précis conseillé sur les Mac à puce Apple dès 8 Go de mémoire, sauf le M1 de 8 Go
 - Moins de mémoire : le modèle de l’assistance locale est rendu après une minute sans calcul, et l’analyse du projet attend la fin d’une transcription
 - Dépôt de fichiers n’importe où dans la fenêtre ; panneau de droite plus calme, colonnes égales ; étiquettes de marge décollées du bord ; barres de progression
 - Un nom corrigé reste pseudonymisé sous toutes ses orthographes ; les mémos de la marge suivent leur passage quand le texte est modifié
