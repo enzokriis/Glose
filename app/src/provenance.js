@@ -49,14 +49,8 @@ function methodeTranscription() {
   S.push(R.join(' ; ') + '.');
   return { texte: S.join(' '), cours };
 }
-/* le paragraphe dans un document Word, comme les autres annexes ; les crochets à compléter y sont surlignés */
-async function exportMethodeDocx() {
-  const { texte } = methodeTranscription(); if (!texte) return toast('Aucune transcription automatique dans ce projet');
-  const { Paragraph, TextRun, HeadingLevel, Packer } = docx, nom = `Transcription des entretiens — ${safeName(P.name)}.docx`;
-  const ch = [new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun('Transcription des entretiens')] }),
-  new Paragraph({ children: texte.split(/(\[[^\]]*\])/).filter(Boolean).map(t => new TextRun({ text: t, ...(t[0] === '[' ? { highlight: 'yellow' } : {}) })) })];
-  await saveBlob(await Packer.toBlob(docxDoc(ch)), nom, 'Document Word', DOCX_MIME);
-}
+/* copié pour être collé dans la thèse ; les crochets à compléter y arrivent surlignés (mso-highlight : un vrai surlignage dans Word, qui s'enlève comme les autres) */
+const methodeHtml = t => `<p>${esc(t).replace(/\[[^\]]*\]/g, m => `<span style="background:yellow;mso-highlight:yellow">${m}</span>`)}</p>`;
 /* sur la page « Annexes de méthode » : une ligne de plus, la même que les autres, seulement si le projet a des transcriptions automatiques */
 {
   const re = renderExport;
@@ -65,7 +59,7 @@ async function exportMethodeDocx() {
     const L = XP.cur === 'method' && $('.exports2.xone .xrows'); if (!L) return;
     const { texte, cours } = methodeTranscription(); if (!texte) return;
     const r = document.createElement('div'); r.className = 'xrow';
-    r.innerHTML = `<div><b>Transcription des entretiens · Word</b><span>Un paragraphe à adapter pour le chapitre de méthode : modèle, nettoyage, relecture.${cours ? ` ${cours > 1 ? `Les ${cours} transcriptions en cours ne sont pas comptées` : 'La transcription en cours n’est pas comptée'}.` : ''}</span></div><button class="btn" id="xmeth">Exporter</button>`;
-    L.appendChild(r); $('#xmeth', r).onclick = () => exportMethodeDocx().catch(e => toast('Erreur : ' + e.message, 'err'));
+    r.innerHTML = `<div><b>Transcription des entretiens</b><span>Un paragraphe à adapter pour le chapitre de méthode : modèle, nettoyage, relecture. À coller dans votre texte.${cours ? ` ${cours > 1 ? `Les ${cours} transcriptions en cours ne sont pas comptées` : 'La transcription en cours n’est pas comptée'}.` : ''}</span></div><button class="btn" id="xmeth">Copier</button>`;
+    L.appendChild(r); $('#xmeth', r).onclick = () => copyRich({ text: texte, html: methodeHtml(texte) }).then(() => copiedSwap($('#xmeth', r), 'Copié'), e => toast('Erreur : ' + e.message, 'err'));
   };
 }
