@@ -61,6 +61,8 @@ test('réglages venus de l’interface : des nombres connus et bornés, rien d�
   for (const n of N) { const [, min, max] = TABLE[n]; assert.ok(valider({ [n]: min })[n] >= min && valider({ [n]: max })[n] <= max); assert.equal(valider({ [n]: max + 1e-6 })[n], TABLE[n][0]); assert.equal(valider({ [n]: min - 1e-6 })[n], TABLE[n][0]); }
   // deux valeurs permises ne font jamais une paire impossible, quel que soit l'ordre
   const ex = [undefined, 0, 1]; for (const a of ex) for (const b of ex) for (const c of ex) for (const d of ex) { const o = {}; for (const [n, x] of [['blocMin', a], ['blocMax', b], ['petitMin', c], ['petitMax', d]]) if (x != null) o[n] = TABLE[n][1 + x]; const z = valider(o); assert.ok(z.blocMin * 2 <= z.blocMax && z.petitMin * 2 <= z.petitMax && z.petitMax <= z.blocMax && z.blocMax < 30, JSON.stringify(z)); }
+  // une durée qui ne tombe pas sur une trame de 20 ms ne coupe pas en pleine parole
+  { const V = voix(Array(60).fill([[9.5, 1], [.5, 0]]).flat()); for (const min of [8, 8.33, 8.34, 7.777]) for (const max of [28, 27.77]) { const B = S.decouper(V, { min, max }); assert.ok(B.length <= 31 && B.every(b => b.b >= 599 || !V[Math.round(b.b * 50)]), `${min} ${max} ${B.length}`); } }
   // un son sans aucun silence, aux réglages les plus courts : des blocs d'au moins 2 s
   const z = valider({ petitMin: 2, petitMax: 6 }); for (const b of S.decouper(voix([[600, 1]]), { max: z.petitMax, min: z.petitMin })) assert.ok(b.b - b.a <= 6.01 && b.b - b.a >= .3);
 });

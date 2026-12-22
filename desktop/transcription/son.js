@@ -60,19 +60,20 @@ const secondesParlees = (V, a, b) => { let n = 0; for (let i = Math.floor(a * 50
 /* blocs [{ a, b }] en secondes, de a à b : coupés de préférence sur un changement de voix, puis dans le plus long silence.
    Les blocs où personne ne parle sont écartés : Whisper y invente des phrases (« Sous-titrage… »). */
 function decouper(V, { a = 0, b = V.length / 50, tours = [], max = BLOC_MAX, min = BLOC_MIN } = {}) {
+  const M = Math.round(max * 50), m0 = Math.round(min * 50);      // en trames entières : une durée fractionnaire ferait lire entre deux trames, donc couper en pleine parole
   const T = Math.min(V.length, Math.round(b * 50)); let i = Math.max(0, Math.round(a * 50)); const out = [];
   const chg = new Set(); for (let k = 1; k < tours.length; k++) if (tours[k].voix !== tours[k - 1].voix) chg.add(Math.round((tours[k - 1].end + tours[k].start) * 25));
   while (i < T) {
     while (i < T && !V[i]) i++;                                 // le silence de tête n'est pas transcrit
     if (i >= T) break;
-    const deb = Math.max(0, i - 10), lim = deb + max * 50; let fin = T;
+    const deb = Math.max(0, i - 10), lim = deb + M; let fin = T;
     if (lim < T) {
       let best = -1; fin = lim;
-      for (let k = deb + min * 50; k < lim;) {
+      for (let k = deb + m0; k < lim;) {
         if (V[k]) { k++; continue; }
         let z = k; while (z < T && !V[z]) z++;
         const m = Math.min(lim, (k + Math.min(z, k + 100)) >> 1), sil = Math.min(100, z - k);
-        let s = sil + (m - deb) / (max * 50) * 25;               // un long silence, et plutôt loin : moins de blocs à calculer
+        let s = sil + (m - deb) / M * 25;               // un long silence, et plutôt loin : moins de blocs à calculer
         for (let c = k - 15; c <= z + 15; c++) if (chg.has(c)) { s += 60; break; }
         if (sil >= 6 && s > best) { best = s; fin = m; }
         k = z;
