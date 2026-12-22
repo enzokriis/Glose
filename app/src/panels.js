@@ -228,8 +228,9 @@ function renderDocInspector(R, d) {
       <p class="muted small">${pl(P.restricted.filter(x => x.docId === d.id && !x.orphan).length, 'passage(s) marqué(s) non citable(s)')}.</p>
       ${NATIVE ? `<label class="chk"><input type="checkbox" id="docAi"${d.aiExclude || d.privacy === 'nocite' ? '' : ' checked'}${d.privacy === 'nocite' ? ' disabled' : ''}> Claude peut lire cette source${P.settings.ai ? '' : ' <span class="muted small">(Claude est désactivé pour ce projet)</span>'}</label>` : ''}</div>
     <div class="isec"><h4>Média</h4>
-      ${d.media ? `<p class="small">♪ ${esc(d.media.name)} <button class="lnk" data-act="unmedia">retirer</button></p>` : '<p class="muted small">Associez l’enregistrement : les horodatages [00:12:34] de la transcription deviendront cliquables.</p>'}
-      <label class="btn sm">${d.media ? 'Remplacer' : 'Associer'} un fichier audio/vidéo…<input type="file" id="docMedia" accept="audio/*,video/*" hidden></label></div>
+      ${multi(d) ? partiesFiche(d) : d.media ? `<p class="small">♪ ${esc(d.media.name)} <button class="lnk" data-act="unmedia">retirer</button></p>` : '<p class="muted small">Associez l’enregistrement : les horodatages [00:12:34] de la transcription deviendront cliquables.</p>'}
+      <div class="partb"><label class="btn sm"${multi(d) ? ' style="display:none"' : ''}>${d.media ? 'Remplacer' : 'Associer'} un fichier audio/vidéo…<input type="file" id="docMedia" accept="audio/*,video/*" hidden></label>
+      ${d.media ? '<label class="btn sm" title="L’entretien a été enregistré en plusieurs fichiers">Ajouter la suite…<input type="file" id="docSuite" accept="audio/*,video/*" hidden></label>' : ''}${multi(d) && d.media ? '<button class="btn sm" data-act="unmedia">Retirer les enregistrements</button>' : ''}</div></div>
     <div class="isec"><h4>Mémo de la source</h4><textarea id="docMemo" rows="4" placeholder="Contexte, conditions de l’entretien, impressions…">${esc(d.memo || '')}</textarea>
       ${memos.length ? `<div class="chips">${memos.map(m => `<span class="mpill" data-memo="${m.id}">✎ ${esc(m.title)}</span>`).join('')}</div>` : ''}</div>
     <div class="isec"><h4>Codage</h4><p class="muted">${pl(rs.length, 'passage(s)')} · ${pl(byCode.size, 'code(s)')} · ${words(d.text).toLocaleString('fr-FR')} mots</p>
@@ -237,7 +238,7 @@ function renderDocInspector(R, d) {
     ${orph.length ? `<div class="isec warnbox"><h4>${pl(orph.length, 'rattachement(s)')} à reprendre</h4><p class="muted small">Ces passages n’ont pas été retrouvés après la mise à jour de la source.</p>
       ${orph.map(r => `<div class="ref"><div class="rmeta"><span class="tag" style="--c:${r.codeId ? codeById(r.codeId)?.color : '#7b4b94'}">${esc(r.codeId ? codeById(r.codeId)?.name : '◆ ' + (caseById(r.caseId)?.name || ''))}</span></div><blockquote>${esc(r.orphanText || '')}</blockquote><button class="lnk" data-delorphan="${r.id}">retirer</button></div>`).join('')}</div>` : ''}
     <div class="isec meta"><p>${d.kind.toUpperCase()} · importée le ${fmtDate(d.importedAt)}${d.ocr ? ` · texte obtenu par OCR (confiance ${d.ocr.confidence} %)` : ''}${d.transcript ? ` · transcription ${d.transcript.format.toUpperCase()} (${d.transcript.segments} segments${d.transcript.timed ? ', horodatée' : ''})${d.transcript.claude ? ` · nettoyée avec Claude : ${pl(d.transcript.claude.c, 'correction(s)')} et ${d.transcript.claude.t} tours de parole acceptés, ${d.transcript.claude.non} refusés` : ''}${d.transcript.relue ? ` · relue le ${fmtDate(d.transcript.relue)}` : ''}` : ''}${d.edited ? ` · <b>texte modifié dans Glose</b> (${d.edited.n} fois, dernière le ${fmtDate(d.edited.last)})` : ''}${d.path ? `<br><code>${esc(d.path)}</code>` : '<br>copie importée (hors du dossier du projet)'}</p>
-      ${d.path && FS.mode === 'fs' ? '<button class="btn sm" data-act="reimport">Relire la source</button>' : ''}
+      ${d.path && FS.mode === 'fs' && !multi(d) ? '<button class="btn sm" data-act="reimport">Relire la source</button>' : ''}
       ${d.path && FS.dir?.native ? '<button class="btn sm" data-act="opensrc">Ouvrir le fichier</button>' : ''}
       ${d.kind === 'pdf' && d.path && NATIVE ? `<button class="btn sm" data-act="ocr" title="Refaire la lecture du PDF par reconnaissance de caractères (pour les scans ou les PDF mal lus)">${d.ocr ? 'Refaire l’OCR' : 'Lire par OCR'}</button>` : ''}
       <button class="btn sm danger" data-act="deldoc">Retirer du projet</button>
@@ -260,6 +261,8 @@ function renderDocInspector(R, d) {
   const ps = $('#docPseudo'); if (ps) ps.onchange = () => { d.pseudonym = ps.value.trim(); touch(); };
   $$('[data-dstset]', R).forEach(b => b.onclick = () => setDocStatus(d, b.dataset.dstset || null)); bindFiche(d, R);
   const ai = $('#docAi'); if (ai) ai.onchange = () => setAiExclude(d, !ai.checked);
+  if ($('#docSuite')) $('#docSuite').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { toast('Copie du média…'); await ajouterPartie(d, f); renderDocInspector(R, d); rerenderIfCode(); toast('Enregistrement ajouté à la suite'); } catch (err) { toast('Impossible d’ajouter l’enregistrement : ' + err.message, 'err'); } };
+  $$('[data-part]').forEach(i => i.onchange = async e => { const f = e.target.files[0], k = +i.dataset.part; if (!f) return; try { toast('Copie du média…'); await associerPartie(d, k, f); renderDocInspector(R, d); renderLeft(); rerenderIfCode(); toast('Média associé'); } catch (err) { toast('Impossible d’associer le média : ' + err.message, 'err'); } });
   $('#docMedia').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { toast('Copie du média…'); await attachMedia(d, f); renderDocInspector(R, d); renderLeft(); rerenderIfCode(); toast('Média associé'); } catch (err) { toast('Impossible d’associer le média : ' + err.message, 'err'); } };
 }
 function renderCodeInspector(R, c) {

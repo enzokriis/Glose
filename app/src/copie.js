@@ -53,7 +53,7 @@ async function copyListFiles() {
     for (const e of list) { if (e.name.endsWith('.tmp') || e.name === '.DS_Store') continue; const r = rel + '/' + e.name; if (e.dir) await walk(r); else out.add(r); }
   };
   await walk(BACKUP_DIR); await walk(MEDIA_DIR);
-  for (const d of P.documents) { if (d.path) out.add(d.path); if (d.media?.path) out.add(d.media.path); }
+  for (const d of P.documents) { if (d.path) out.add(d.path); if (d.media?.path) out.add(d.media.path); for (const p of d.parties || []) { if (p.path) out.add(p.path); if (p.media?.path) out.add(p.media.path); } }
   return [...out].filter(r => !/(^|\/)\.\.(\/|$)/.test(r));
 }
 function copyFolderName() { return safeName(FS.dir.name || P.name || 'Projet').trim() + ' (copie Glose)'; }
@@ -135,7 +135,7 @@ async function copyOut(o = {}) {
     const plan = [];
     for (const r of files) {
       const s = await NATIVE.stat(pjoin(FS.dir.path, r)).catch(() => null);
-      if (!s || s.isDir) { if (P.documents.some(d => d.path === r || d.media?.path === r)) missing.push(r); continue; }
+      if (!s || s.isDir) { if (P.documents.some(d => d.path === r || d.media?.path === r || d.parties?.some(p => p.path === r || p.media?.path === r))) missing.push(r); continue; }
       const t = await NATIVE.stat(pjoin(target, r)).catch(() => null);
       const same = t && !t.isDir && t.size === s.size && t.mtime >= s.mtime;
       total += s.size; plan.push({ r, size: s.size, same });

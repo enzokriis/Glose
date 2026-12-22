@@ -413,28 +413,29 @@ function log(text, kind = 'auto') { if (!P) return; P.journal.push({ t: Date.now
 
 /* ---------- annulation ---------- */
 const UNDO_KEYS = ['codes', 'refs', 'caseLinks', 'restricted', 'cases', 'memos', 'folders', 'xlinks', 'xends'];
-const UNDO_DOC_KEYS = ['text', 'marks', 'ptypes', 'speakers', 'edited', 'pageStarts', 'noSpeakers', 'caseIds', 'spkIgnore', 'transcript', 'temps', 'douteux', 'props'];
+const UNDO_DOC_KEYS = ['text', 'marks', 'ptypes', 'speakers', 'edited', 'pageStarts', 'noSpeakers', 'caseIds', 'spkIgnore', 'transcript', 'temps', 'douteux', 'props', 'media', 'parties', 'attrs', 'memo', 'privacy', 'pseudonym', 'aiExclude'];
 const UNDO_BUDGET = 25e6;   // ~25 millions de caractères au total pour l'historique d'annulation
-/* un instantané = l'état des collections + le texte des sources modifiées (édition du texte) */
-function undoSnap(docIds) {
+/* un instantané = l'état des collections + le texte des sources modifiées (édition du texte) ; « liste » : aussi la liste des
+   sources, pour une action qui en retire (les sources retirées restent en mémoire telles quelles) */
+function undoSnap(docIds, liste) {
   const o = {}; for (const k of UNDO_KEYS) o[k] = P[k];
-  const snap = { s: JSON.stringify(o), docs: null };
+  const snap = { s: JSON.stringify(o), docs: null, liste: liste ? [...P.documents] : null };
   if (docIds?.length) { snap.docs = {}; for (const id of docIds) { const d = docById(id); if (d) { const x = {}; for (const k of UNDO_DOC_KEYS) x[k] = d[k]; snap.docs[id] = JSON.stringify(x); } } }
   snap.size = snap.s.length + (snap.docs ? Object.values(snap.docs).reduce((a, x) => a + x.length, 0) : 0);
   return snap;
 }
 function restoreSnap(snap) {
-  Object.assign(P, JSON.parse(snap.s));
+  Object.assign(P, JSON.parse(snap.s)); if (snap.liste) P.documents = [...snap.liste];
   if (snap.docs) for (const [id, js] of Object.entries(snap.docs)) { const d = docById(id); if (!d) continue; const x = JSON.parse(js); for (const k of UNDO_DOC_KEYS) { if (x[k] === undefined) delete d[k]; else d[k] = x[k]; } resetDocCaches(d); }
 }
-function pushUndo(docIds) {
-  undoStack.push(undoSnap(docIds)); redoStack = [];
+function pushUndo(docIds, liste) {
+  undoStack.push(undoSnap(docIds, liste)); redoStack = [];
   let total = undoStack.reduce((a, x) => a + x.size, 0);
   while (undoStack.length > 1 && (undoStack.length > 80 || total > UNDO_BUDGET)) total -= undoStack.shift().size;
 }
 function undo() {
   const s = undoStack.pop(); if (!s) { toast('Rien à annuler'); return; }
-  redoStack.push(undoSnap(s.docs ? Object.keys(s.docs) : null));
+  redoStack.push(undoSnap(s.docs ? Object.keys(s.docs) : null, s.liste));
   restoreSnap(s);
   if (UI.codeId && !codeById(UI.codeId)) UI.codeId = null;
   if (UI.insp?.type === 'code' && !codeById(UI.insp.id)) UI.insp = null;
@@ -442,7 +443,7 @@ function undo() {
 }
 function redo() {
   const s = redoStack.pop(); if (!s) { toast('Rien à rétablir'); return; }
-  undoStack.push(undoSnap(s.docs ? Object.keys(s.docs) : null)); restoreSnap(s);
+  undoStack.push(undoSnap(s.docs ? Object.keys(s.docs) : null, s.liste)); restoreSnap(s); if (UI.docId && !docById(UI.docId)) UI.docId = null; if (UI.insp?.type === 'doc' && !docById(UI.insp.id)) UI.insp = null;
   if (UI.insp?.type === 'code' && !codeById(UI.insp.id)) UI.insp = null;
   touch(); renderAll(); toast('Action rétablie');
 }
@@ -852,7 +853,7 @@ async function scanFolder(dir = FS.dir, prefix = '', out = []) {
 async function checkSourceChanges() {
   changedDocs.clear(); if (FS.mode !== 'fs') return;
   for (const d of P.documents) {
-    if (!d.path) continue;
+    if (!d.path || multi(d)) continue;   // source réunie : son texte vient de plusieurs fichiers
     const fh = await fileHandleAt(d.path); if (!fh) continue;
     try { const f = await fh.getFile(); if (d.sourceModified && f.lastModified > d.sourceModified + 1000) changedDocs.add(d.id); } catch { }
   }
@@ -872,7 +873,7 @@ async function attachMedia(doc, file) {
     doc.media = { path: MEDIA_DIR + '/' + name, name: file.name, type: file.type };
   } else {
     await idbSet('media:' + doc.id, file, 'blobs');
-    doc.media = { idb: true, name: file.name, type: file.type };
+    doc.media = { idb: true, cle: doc.id, name: file.name, type: file.type };
   }
   mediaURLs.delete(doc.id); log(`Média associé à « ${doc.name} » : ${file.name}`); touch();
 }
@@ -883,7 +884,7 @@ async function mediaURL(doc) {
   let blob = null;
   try {
     if (doc.media.path) { const fh = await fileHandleAt(doc.media.path); blob = fh ? await fh.getFile() : null; }
-    else if (doc.media.idb) blob = await idbGet('media:' + doc.id, 'blobs');
+    else if (doc.media.idb) blob = await idbGet('media:' + (doc.media.cle || doc.id), 'blobs');
   } catch { }
   if (!blob) return null;
   const u = URL.createObjectURL(blob); mediaURLs.set(doc.id, u); return u;
@@ -1017,7 +1018,7 @@ function transcriptExtract(src, ext) {
   if (!segs.length) throw new Error('aucun segment de transcription trouvé');
   const ancres = { temps: [], douteux: [] };
   const text = cleanLines(groupSegments(segs, { ancres })), perdu = segPerdu(segs);
-  return { kind: 'txt', text, marks: [], ptypes: {}, ...ancres, ...(perdu ? { warn: `Whisper n’a pas transcrit ${dureeMots(perdu)} de cet enregistrement, le texte est incomplet. Les passages sont signalés « à réécouter ».` } : {}), transcript: { ...(perdu ? { perdu } : {}), format: ext, segments: segs.length, timed: segs.some(s => s.start != null) } };
+  return { kind: 'txt', text, marks: [], ptypes: {}, ...ancres, ...(perdu ? { warn: `Whisper n’a pas transcrit ${dureeMots(perdu)} de cet enregistrement, le texte est incomplet. Les passages sont signalés « à réécouter ».` } : {}), transcript: { ...(perdu ? { perdu } : {}), format: ext, segments: segs.length, timed: segs.some(s => s.start != null), fin: Math.max(0, ...segs.slice(-20).map(s => s.end || 0)) } };
 }
 function txtExtract(src) {
   const raw = src.replace(/\r\n?/g, '\n');
@@ -1070,6 +1071,7 @@ function applyTextEdit(doc, s, e, ins, label) {
   }
   doc.marks = (doc.marks || []).map(m => ({ ...m, ...markMap(m, s, e, ins.length, map) })).filter(m => m.e > m.s);
   if (doc.pageStarts) doc.pageStarts = doc.pageStarts.map(p => map(p, 'start'));
+  if (doc.parties) doc.parties = doc.parties.map(p => ({ ...p, pos: p.pos <= s ? p.pos : map(p.pos, 'start') }));
   // transcription : repères de temps, passages à réécouter et propositions en attente. Ce qui touche au passage modifié tombe : la main du chercheur l'emporte.
   if (doc.temps) doc.temps = doc.temps.filter(x => x[0] <= s || x[0] >= e).map(x => [map(x[0], 'start'), x[1]]);
   for (const k of ['douteux', 'props']) if (doc[k]) doc[k] = doc[k].filter(x => x.k === 't' ? x.s <= s || x.s >= e : x.e <= s || x.s >= e).map(x => ({ ...x, s: x.s >= e ? x.s + delta : x.s, e: x.s >= e ? x.e + delta : x.e }));
