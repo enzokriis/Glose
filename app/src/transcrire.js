@@ -67,7 +67,7 @@ function trBoutons(d) {
   if (p === 'modele-erreur') return b('modele', 'Reprendre le téléchargement', ' primary') + stop;
   if (p === 'modele-absent') return b('modele', 'Télécharger le modèle', ' primary') + stop;
   if (p === 'pause') return b('reprendre', 'Reprendre', ' primary') + stop;
-  if (p === 'erreur') { const c = trTache(d).code; return c === 'modele-absent' ? b('modele', 'Télécharger le modèle', ' primary') + stop : c === 'son-illisible' || c === 'son-vide' ? b('arreter', 'Arrêter…') : b('reprendre', 'Réessayer', ' primary') + stop; }
+  if (p === 'erreur') { const c = trTache(d).code; return c === 'modele-absent' ? b('modele', 'Télécharger le modèle', ' primary') + stop : c === 'son-illisible' || c === 'son-vide' ? b('arreter', d.text ? 'Arrêter…' : 'Retirer…') : b('reprendre', 'Réessayer', ' primary') + stop; }
   if (p === 'perdue') return b('refaire', 'Transcrire de nouveau', ' primary') + stop;
   if (p === 'sans') return stop;
   if (p === 'fini') return '';
@@ -79,7 +79,7 @@ const trBarreVraie = (d, p) => Math.round(100 * (p === 'modele' ? (TR.etat.total
 function trPiedHtml(d) {
   if (!d.tr) return ''; const p = trPhase(d), ko = /erreur|perdue|sans/.test(p);
   return `<div class="trpied${ko ? ' ko' : ''}${p === 'pause' ? ' repos' : ''}" data-doc="${d.id}" data-phase="${p}" role="group" aria-label="Transcription">
-    ${trBarre(p) ? `<div class="trbar" role="progressbar" aria-label="${p === 'modele' ? 'Téléchargement du modèle' : 'Avancement de la transcription'}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${trBarreVraie(d, p)}"><i style="width:${trBarreLarg(d, p)}"></i></div>` : ''}
+    ${trBarre(p) && !(p === 'erreur' && !trAvance(trTache(d))) ? `<div class="trbar" role="progressbar" aria-label="${p === 'modele' ? 'Téléchargement du modèle' : 'Avancement de la transcription'}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${trBarreVraie(d, p)}"><i style="width:${trBarreLarg(d, p)}"></i></div>` : ''}
     <p class="trt"${ko ? ' role="alert"' : ''}>${esc(trTexte(d))}</p><div class="trbt">${trBoutons(d)}</div></div>`;
 }
 function trStatutHtml(d) {
@@ -247,7 +247,7 @@ async function trModele(m) { progOubli('trmodele'); try { await trPont.installer
 async function trArreter(d) {
   const t = trTache(d), n = P.refs.filter(r => r.docId === d.id).length, fait = d.tr.garde ? 0 : t?.fait || (d.temps?.length ? d.temps[d.temps.length - 1][1] : 0);
   const garder = d.text ? 'Garder le texte obtenu' : null, retirer = 'Retirer la source';
-  const r = await askChoice('Arrêter la transcription ?', d.text ? `« ${d.name} » contient déjà ${pl(words(d.text), 'mot(s)')}${n ? ` et ${pl(n, 'codage(s)')}` : ''}. Le passage manquant sera signalé dans le texte.` : `« ${d.name} » n’a pas encore de texte. Vos enregistrements d’origine ne sont pas touchés.`, [garder, retirer].filter(Boolean));
+  const r = await askChoice(!d.text && TR_FATAL.has(t?.code) ? 'Retirer cette source ?' : 'Arrêter la transcription ?', d.text ? `« ${d.name} » contient déjà ${pl(words(d.text), 'mot(s)')}${n ? ` et ${pl(n, 'codage(s)')}` : ''}. Le passage manquant sera signalé dans le texte.` : `« ${d.name} » n’a pas encore de texte. Vos enregistrements d’origine ne sont pas touchés.`, [garder, retirer].filter(Boolean));
   if (r == null || !d.tr) return; const id = d.tr.id, projet = P;
   if (d.text && r === 0) {
     if (trPont && t && !d.tr.garde) {
