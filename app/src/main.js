@@ -211,7 +211,11 @@ async function importDialog() {
     <p class="muted small">Word (.docx, mise en forme et notes conservées), PDF (.pdf${NATIVE ? ', les PDF scannés sont lus par reconnaissance de caractères' : ''}), Markdown (.md), texte (.txt). Transcriptions Whisper (Huma-Num ShareDocs ou autre) : .txt, .srt, .vtt, .json, .tsv — l’enregistrement de même nom placé à côté est associé automatiquement. Projet NVivo/ATLAS.ti/MAXQDA : <button class="lnk txt" data-act="importQdpx">importer un fichier REFI-QDA (.qdpx)</button>.</p>
     <div id="iprog" class="muted"></div>`, m => {
     const run = async (items, btn) => {
-      if (m._importing) return; if (!items.length) { toast('Cochez au moins une source à importer'); return; } m._importing = true;
+      if (m._importing) { toast('Un import est déjà en cours'); return; } if (!items.length) { toast('Cochez au moins une source à importer'); return; }
+      // #modal sert à toutes les fenêtres : sans cette remise à zéro, plus aucun import ne partirait ensuite
+      m._importing = true; try { await importer(items, btn); } finally { m._importing = false; }
+    };
+    const importer = async (items, btn) => {
       const pr = $('#iprog', m); let n = 0, ok = 0, last = null;
       // le bouton qui a lancé l'import devient sa barre de progression ; l'autre ne peut plus relancer
       $$('#idoit, label.btn:has(#ifiles)', m).forEach(b => b !== btn && b.classList.add('wait'));
