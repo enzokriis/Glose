@@ -1,7 +1,7 @@
 /* Glose — © Enzo Jadot. Logiciel libre sous licence CeCILL v2.1 (voir LICENCE à la racine du dépôt). */
 /* ---------- « Retranscrire ce passage » : refaire un trou signalé dans une transcription ----------
    Proposition non encore validée par Enzo (décembre 2026). Tout tient ici : pour la retirer, supprimer ce fichier, son nom dans
-   build.mjs et la section 7 de e2e48.js ; rien d'autre n'en dépend.
+   build.mjs et la section 7 de e2e51.js ; rien d'autre n'en dépend.
    Le passage à refaire est un doute (d.douteux) qui porte une note ; x.tr = identifiant de la tâche pendant qu'elle tourne. Le doute suit le
    texte (core.js) ; s'il disparaît (passage corrigé à la main), la tâche est abandonnée : la main du chercheur l'emporte. */
 const retTrouver = id => { for (const d of P?.documents || []) { const x = d.douteux?.find(y => y.tr === id); if (x) return [d, x]; } return null; };
