@@ -28,6 +28,9 @@ Glose se fond dans macOS : la page occupe la fenêtre, les colonnes flottent des
 - Une fenêtre pose une question à la fois. Ce qui a une bonne réponse d'office tient sur une ligne, avec « Modifier » (`details`).
 - Une attente longue dit l'étape, le temps restant et la suite (`.trpied.vide`).
 
+**Annonce d'une grande version** : une œuvre classique très granuleuse, liée au thème de la version, et tout le contenu
+visible sans défiler. Règle complète : `design/annonce/LISEZ-MOI.md`.
+
 ## 1. Jetons, jamais de valeurs en dur
 
 - Couleurs, rayons, tailles de texte, durées : toujours par les variables de `app/src/theme.css`
