@@ -75,10 +75,10 @@
 :root #status,:root #status:hover{background:var(--rub2)} :root #status:hover{filter:brightness(.97)}
 
 /* ───────── colonnes ───────── */
-:root #left .lhead{padding:12px 10px 8px 16px} :root #left .lhead h3{flex:1;font:600 var(--t-head) var(--serif)}
+:root #left .lhead{padding:12px 9px 8px 18px} :root #left .lhead h3{flex:1;font:600 var(--t-head) var(--serif)}
 :root #left{--mute:#57524b;--faint:#57524b} :root.dark #left{--mute:#b0aaa2;--faint:#b0aaa2} :root.hc #left{--mute:var(--ink2);--faint:var(--ink2)}
 :root #left input.filter{border-radius:99px!important}
-:root #left .ctools{gap:4px}
+:root #left .ctools{gap:4px;padding-inline:8px 9px} :root #left .ltabs{margin-inline:8px} :root #left .dstf{margin-inline:-4px} /* un seul bord avec les lignes de liste ; les « + » et « ··· » sur un même axe */
 :root #left :is(.ditem.on,.cnode.on,.cnode.sel){background:var(--choix)}
 :root #left .ditem.on .dn,:root #left :is(.cnode.on,.cnode.sel) .cn{font-weight:600;color:var(--choix-ink)}
 :root #left .ditem.on .kind{background-color:var(--choix-ink)}
@@ -111,7 +111,7 @@
    onglet non choisi qui s'efface en entier (il passe à une seconde ligne, cachée) : ni bouton qui dépasse, ni nombre coupé */
 @media (max-width:1360px){ :root #left .ltabs>button:not(.icon){flex:1 1 auto;min-width:min-content;flex-wrap:wrap;align-content:flex-start;overflow:hidden;line-height:24px!important;padding-inline:4px!important;column-gap:4px} :root #left .ltabs>button:not(.icon) span{line-height:24px!important} :root #left .ltabs>button.on{flex-shrink:0} :root #left .ltabs>button:not(.icon,.on)~button:not(.icon,.on){flex-shrink:1000000} }
 :root #left .ltabs>button.on{padding-inline:10px!important}
-@media (max-width:1200px){ :root #left .ltabs{margin-inline:8px} :root #left .dstf{margin-inline:-4px} :root #left .ctools{padding-inline:8px} :root #left .ltabs .icon{margin-left:0} :root #left .ltabs>button.on{padding-inline:8px!important} }
+@media (max-width:1200px){ :root #left .ltabs .icon{margin-left:0} :root #left .ltabs>button.on{padding-inline:8px!important} }
 @media (max-width:1120px){ :root header{gap:6px} :root #nav{margin-left:0} :root #nav button{padding:0 7px} :root header .aipill{padding:0 9px;font-size:0;gap:4px} :root header .aipill b{font-size:var(--t-micro)} }
 @media (max-width:1040px){ :root .projet #pname{display:none} } /* un nom coupé à trois lettres ne dit rien : son menu reste */
 
