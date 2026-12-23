@@ -270,6 +270,7 @@ function askUpdateConsent() {
    bouton qui y mène), les améliorations plus petites, et — si l'on a sauté des versions — ce qu'elles apportaient. */
 const NEWS = {
   // image : fichier de app/img (origine et droits : design/annonce/LISEZ-MOI.md). Invisible tant que APP_RELEASE < 4.3
+  '4.3.1': { title: 'Une barre du haut plus nette', items: ['Barre du haut : l’onglet choisi est une pastille claire, en relief', 'Connexion à Claude : le dossier d’échange reste à jour, même sur un disque lent'] },
   '4.3': { nom: 'Verbatim', image: 'verbatim',
     title: 'Écouter, et noter mot pour mot', lead: 'Un entretien vaut par les mots de la personne. Glose les écrit sur votre ordinateur, les souligne à l’écoute, signale ce dont il doute, et ne remplace jamais un mot sans vous.',
     cards: [
@@ -348,7 +349,8 @@ const newsNommee = () => Object.keys(NEWS).filter(v => NEWS[v].nom && verCmp(v, 
 function showNews(vs) {
   // la version qui porte la présentation : la plus récente qui a des cartes, sinon la plus récente
   const hero = vs.find(v => NEWS[v].cards) || vs[0]; const H = NEWS[hero];
-  const newer = vs.filter(v => verCmp(v, hero) > 0), older = vs.filter(v => verCmp(v, hero) < 0);
+  // une grande version à image tient dans la fenêtre sans défiler : ses correctifs rejoignent la ligne repliée
+  const newer = H.image ? [] : vs.filter(v => verCmp(v, hero) > 0), older = vs.filter(v => v !== hero && !newer.includes(v));
   const shown = vs[0];
   const cards = (H.cards || []).map((c, i) => `<div class="nw-card" style="--i:${i}"><div class="nw-ic">${c.kbd ? `<kbd>${esc(c.kbd)}</kbd>` : newsIcon(c.ic)}</div><h4>${esc(c.t)}</h4><p>${esc(c.d)}</p>${c.go && (!c.go.when || c.go.when()) ? `<button class="lnk" data-nwgo="${i}">${esc(c.go.label)} ›</button>` : ''}</div>`).join('');
   const list = items => `<ul class="nw-list">${items.map(x => `<li>${gi('✓')}<span>${esc(x)}</span></li>`).join('')}</ul>`;
