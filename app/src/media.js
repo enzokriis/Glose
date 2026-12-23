@@ -3,31 +3,30 @@
 const MEDIA = new Map();                      // une balise média par source, conservée d'un affichage à l'autre
 const MP = {
   min: localStorage.getItem('glose:mpMin') === '1',
-  follow: localStorage.getItem('glose:mpFollow') === '1',
+  follow: localStorage.getItem('glose:mpSuivi') !== '0',          // suivi de la lecture (suivi.js) : actif d'office
   vid: localStorage.getItem('glose:mpVid') !== '0',
   vsize: +(localStorage.getItem('glose:mpVsize') || 1),
   vpos: (() => { try { return JSON.parse(localStorage.getItem('glose:mpVpos') || 'null'); } catch { return null; } })(),
-  scrolledAt: 0,
 };
 const RATES = [0.75, 1, 1.25, 1.5, 1.75, 2];
 const VSIZES = [240, 340, 480];
-const mpSave = () => { try { localStorage.setItem('glose:mpMin', MP.min ? '1' : '0'); localStorage.setItem('glose:mpFollow', MP.follow ? '1' : '0'); localStorage.setItem('glose:mpVid', MP.vid ? '1' : '0'); localStorage.setItem('glose:mpVsize', String(MP.vsize)); localStorage.setItem('glose:mpVpos', JSON.stringify(MP.vpos)); } catch { } };
+const mpSave = () => { try { localStorage.setItem('glose:mpMin', MP.min ? '1' : '0'); localStorage.setItem('glose:mpSuivi', MP.follow ? '1' : '0'); localStorage.setItem('glose:mpVid', MP.vid ? '1' : '0'); localStorage.setItem('glose:mpVsize', String(MP.vsize)); localStorage.setItem('glose:mpVpos', JSON.stringify(MP.vpos)); } catch { } };
 const fmtT = s => { if (!isFinite(s)) return '–:––'; s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
 const fmtRate = r => String(r).replace('.', ',') + '×';
-const isVideo = d => (d.media?.type || '').startsWith('video') || /\.(mp4|m4v|mov|webm|mkv)$/i.test(d.media?.name || '');
+const isVideo = d => !multi(d) && ((d.media?.type || '').startsWith('video') || /\.(mp4|m4v|mov|webm|mkv)$/i.test(d.media?.name || ''));
 
 function mbarHtml(d, slot) {
-  const v = isVideo(d), hasTs = tsIndex(d).length > 0;
+  const v = isVideo(d), suivi = motsDe(d).length > 0;
   return `<div class="mbar${MP.min ? ' min' : ''}" data-slot="${slot}" data-doc="${d.id}" role="region" aria-label="Lecteur ${v ? 'vidéo' : 'audio'}">
     <div class="mb-full">
       <button class="mb-btn mb-play" data-mb="play" title="Lecture / pause (${PLAY_KEY})" aria-label="Lecture">${ICO.play}</button>
       <button class="mb-btn" data-mb="back" title="Reculer de 5 s (${ALT_KEY}←)" aria-label="Reculer de 5 secondes">${ICO.back}</button>
       <button class="mb-btn" data-mb="fwd" title="Avancer de 5 s (${ALT_KEY}→)" aria-label="Avancer de 5 secondes">${ICO.fwd}</button>
       <span class="mb-time mb-cur">0:00</span>
-      <div class="mb-track" role="slider" tabindex="0" aria-label="Position de lecture" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="mb-rail"><div class="mb-buf"></div><div class="mb-fill"></div></div><div class="mb-knob"></div><div class="mb-tip"></div></div>
+      <div class="mb-track" role="slider" tabindex="0" aria-label="Position de lecture" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="mb-rail"><div class="mb-buf"></div><div class="mb-fill"></div>${partiesRail(d)}</div><div class="mb-knob"></div><div class="mb-tip"></div></div>
       <span class="mb-time mb-dur">–:––</span>
       <button class="mb-rate" data-mb="rate" title="Vitesse de lecture (cliquer pour changer)">${fmtRate(UI.rate || 1)}</button>
-      ${hasTs ? `<button class="mb-btn${MP.follow ? ' on' : ''}" data-mb="follow" aria-pressed="${MP.follow}" title="Suivre la lecture dans le texte">${ICO.follow}</button>` : ''}
+      ${suivi ? `<button class="mb-btn${MP.follow ? ' on' : ''}" data-mb="follow" aria-pressed="${MP.follow}" title="Suivre la lecture : souligne la phrase entendue et fait défiler le texte" aria-label="Suivre la lecture dans le texte">${ICO.follow}</button>` : ''}
       ${v ? `<button class="mb-btn${MP.vid ? ' on' : ''}" data-mb="vid" aria-pressed="${MP.vid}" title="Afficher la vidéo">${ICO.video}</button>` : ''}
       <span class="mb-name" title="${esc(d.media.name)}">${esc(d.media.name)}</span>
       <button class="mb-btn" data-mb="min" title="Réduire le lecteur" aria-label="Réduire le lecteur">${ICO.down}</button>
@@ -41,27 +40,31 @@ function mvidHtml(slot) {
   return `<div class="mvid${MP.vid ? '' : ' hide'}${MP.vpos ? ' placed' : ''}" data-slot="${slot}" style="width:${w}px;${pos}"><div class="mv-host"></div>
     <div class="mv-bar"><span class="mv-grip" title="Glisser pour déplacer"></span><button class="mb-btn" data-mv="size" title="Changer la taille">${ICO.size}</button><button class="mb-btn" data-mv="hide" title="Masquer la vidéo (le son continue)">${ICO.close}</button></div></div>`;
 }
-/* horodatages de la transcription → paragraphe en cours de lecture */
-const TSIDX = new WeakMap();
-function tsIndex(d) {
-  if (!d || !d.media) return [];
-  const c = TSIDX.get(d); if (c && c.text === d.text) return c.list;
-  const list = []; let m; TS_RE.lastIndex = 0;
-  while ((m = TS_RE.exec(d.text))) { const sec = tsToSec(m[1]); if (isFinite(sec)) list.push({ sec, i: paraIndexAt(d, m.index) }); }
-  TSIDX.set(d, { text: d.text, list }); return list;
+function mediaOublier(d) {
+  if (!d) return; const m = MEDIA.get(d.id); if (m) { MEDIA.delete(d.id); try { m.pause(); m.removeAttribute('src'); m.load(); } catch { } }
+  for (const k of [...mediaURLs.keys()]) if (k === d.id || k.startsWith(d.id + '~')) mediaURLs.delete(k);
 }
-function paraAtTime(d, t) { const L = tsIndex(d); let best = -1; for (const x of L) { if (x.sec <= t + 0.2) best = x.i; else if (best >= 0) break; } return best; }
-
 async function mediaEl(d) {
-  if (!d?.media) return null;
+  if (!d?.media) { mediaOublier(d); return null; }
+  if (MEDIA.get(d.id) && MEDIA.get(d.id)._cle !== mediaCle(d)) mediaOublier(d);   // enregistrement remplacé, ajouté ou retiré
+  if (MEDIA.get(d.id)?._err) mediaOublier(d);   // illisible tout à l'heure (pas encore téléchargé, disque débranché) : on réessaie
   if (MEDIA.has(d.id)) return MEDIA.get(d.id);
-  const u = await mediaURL(d); if (!u) return null;
+  const cle = mediaCle(d), us = multi(d) ? await Promise.all(d.parties.map((p, k) => p.media ? mediaURL(partieDoc(d, k)) : null)) : [await mediaURL(d)]; if (!us.some(Boolean)) return null;
   if (MEDIA.has(d.id)) return MEDIA.get(d.id);
-  const m = document.createElement(isVideo(d) ? 'video' : 'audio');
-  m.className = 'media'; m.preload = 'metadata'; m.src = u; m.playbackRate = UI.rate || 1; m.playsInline = true;
+  const m = multi(d) ? new PartAudio(d, us) : document.createElement(isVideo(d) ? 'video' : 'audio');
+  if (!multi(d)) { m.preload = 'metadata'; m.src = us[0]; }
+  m._cle = cle; m.className = 'media'; m.playbackRate = UI.rate || 1; m.playsInline = true;
   m._doc = d.id; MEDIA.set(d.id, m);
   for (const ev of ['timeupdate', 'play', 'pause', 'loadedmetadata', 'durationchange', 'progress', 'ratechange', 'ended']) m.addEventListener(ev, () => updateBars(d.id));
-  m.addEventListener('error', () => { for (const b of $$(`.mbar[data-doc="${d.id}"]`)) { $('.mb-name', b).textContent = 'fichier média introuvable'; b.classList.add('err'); } });
+  for (const ev of ['play', 'pause', 'durationchange', 'ratechange', 'seeked']) m.addEventListener(ev, () => sonEtat(d.id, m));
+  m.addEventListener('error', async () => {
+    m._err = true; const p = (multi(d) ? d.parties.map(x => x.media?.path) : [d.media?.path]).find(Boolean);
+    const la = NATIVE && p && FS.dir?.native && await NATIVE.stat(pjoin(FS.dir.path, p)).catch(() => null); if (MEDIA.get(d.id) !== m) return;
+    for (const b of $$(`.mbar[data-doc="${d.id}"]`)) {
+      const e = $('.mb-name', b); e.textContent = la ? 'enregistrement illisible pour l’instant' : 'fichier média introuvable'; b.classList.add('err');
+      if (la) e.title = `Le fichier est bien dans le dossier. S’il est resté en ligne (iCloud, par exemple), téléchargez-le dans ${FINDER}, puis rouvrez la source.`;
+    }
+  });
   if (m.tagName === 'VIDEO') m.addEventListener('click', () => mpToggle(d.id));
   return m;
 }
@@ -71,7 +74,8 @@ function updateBars(docId) {
   const dur = m.duration, cur = m.currentTime, f = isFinite(dur) && dur > 0 ? cur / dur : 0;
   let buf = 0; try { if (m.buffered.length && isFinite(dur)) buf = m.buffered.end(m.buffered.length - 1) / dur; } catch { }
   for (const b of mbarFor(docId)) {
-    $$('.mb-play', b).forEach(p => { p.innerHTML = m.paused ? ICO.play : ICO.pause; p.setAttribute('aria-label', m.paused ? 'Lecture' : 'Pause'); });
+    $$('.mb-play', b).forEach(p => { const l = m.paused ? 'Lecture' : 'Pause'; if (p.getAttribute('aria-label') === l) return; p.innerHTML = m.paused ? ICO.play : ICO.pause; p.setAttribute('aria-label', l);      // seulement quand l'état change
+      if (motionOK()) p.firstElementChild?.animate([{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'cubic-bezier(.2,.7,.2,1)' }); });
     b.classList.toggle('playing', !m.paused);
     $$('.mb-cur', b).forEach(x => x.textContent = fmtT(cur));
     $('.mb-dur', b).textContent = isFinite(dur) ? '−' + fmtT(dur - cur) : '–:––';
@@ -80,19 +84,9 @@ function updateBars(docId) {
     $('.mb-buf', b).style.width = (buf * 100) + '%';
     const tr = $('.mb-track', b); tr.setAttribute('aria-valuenow', Math.round(f * 100)); tr.setAttribute('aria-valuetext', fmtT(cur));
     $('.mb-rate', b).textContent = fmtRate(m.playbackRate);
+    const d = docById(docId); if (multi(d)) { const n = `Partie ${partieA(d, cur) + 1} sur ${d.parties.length}`, x = $('.mb-name', b); if (x.textContent !== n) { x.textContent = n; x.title = partieNom(d.parties[partieA(d, cur)]); } }
   }
-  markPlaying(docId, cur, !m.paused);
-}
-function markPlaying(docId, t, playing) {
-  const d = docById(docId); const art = $(`article.docview[data-doc="${docId}"]`); if (!d || !art) return;
-  const i = !playing && t < 0.3 ? -1 : paraAtTime(d, t);   // rien n'est signalé avant la première lecture
-  const old = $('.para.playing', art);
-  if (old && +old.dataset.i === i) return;
-  old?.classList.remove('playing');
-  if (i < 0) return;
-  const el = $(`.para[data-i="${i}"]`, art); if (!el) return;
-  el.classList.add('playing');
-  if (MP.follow && playing && Date.now() - MP.scrolledAt > 4000) el.scrollIntoView({ block: 'center', behavior: motionOK() ? 'smooth' : 'auto' });
+  suiviMaj(docId, m);
 }
 function mpToggle(docId) { const m = MEDIA.get(docId); if (!m) return; if (m.paused) m.play().catch(err => toast('Lecture impossible : ' + err.message, 'err')); else m.pause(); }
 function mpSkip(docId, s) { const m = MEDIA.get(docId); if (!m) return; m.currentTime = Math.max(0, Math.min((m.duration || 1e9) - 0.1, m.currentTime + s)); }
@@ -100,6 +94,52 @@ function mpSkip(docId, s) { const m = MEDIA.get(docId); if (!m) return; m.curren
 function shownMediaDoc() { for (const id of [UI.docId, UI.docId2]) { const d = id && docById(id); if (d?.media && $(`.mbar[data-doc="${id}"]`)) return d; } return null; }
 
 
+/* ---------- commandes de son du système : barre des menus, centre de contrôle, écran verrouillé, touches du clavier, écouteurs ----------
+   Le logo de Glose et un titre neutre, posés d'avance : sans eux le système affiche le titre de la fenêtre, donc le nom du projet.
+   Ni source ni projet n'y sont jamais nommés : l'écran verrouillé se lit sans mot de passe. */
+const SON = { id: null, repos: 0, delai: 30000 };      // la dernière source écoutée
+/* Le lecteur ne reste dans la barre des menus du Mac que si un son joue (demande d'Enzo). Une courte pause le garde 30 s, le temps de
+   reprendre avec la touche lecture du clavier ; ensuite Glose le rend au système, sans toucher à la position de lecture. */
+const sonJoue = () => [...MEDIA.values()].some(m => !m.paused);
+function sonRepos() {
+  clearTimeout(SON.repos); if (typeof NATIVE === 'undefined' || !NATIVE?.sonRendre || sonJoue()) return;
+  SON.repos = setTimeout(() => { if (!sonJoue()) NATIVE.sonRendre().catch(() => { }); }, SON.delai);
+}
+function sonMedia() { const d = SON.id && mbarFor(SON.id).length ? docById(SON.id) : shownMediaDoc(); return d ? [d.id, MEDIA.get(d.id)] : []; }
+function sonEtat(docId, m) {
+  sonRepos();
+  if (!m.paused) SON.id = docId; if (!navigator.mediaSession || SON.id !== docId) return;
+  navigator.mediaSession.playbackState = m.paused ? 'paused' : 'playing';
+  // la durée et la position de l'entretien entier, même en plusieurs enregistrements
+  const D = m.duration; if (isFinite(D) && D > 0) navigator.mediaSession.setPositionState({ duration: D, position: Math.max(0, Math.min(D, m.currentTime)), playbackRate: m.playbackRate || 1 });
+}
+if (navigator.mediaSession) {
+  navigator.mediaSession.metadata = new MediaMetadata({ title: 'Entretien', artist: 'Glose', artwork: [{ src: window.__POCHETTE, sizes: '512x512', type: 'image/png' }] });
+  const sur = (a, f) => { try { navigator.mediaSession.setActionHandler(a, x => { const [id, m] = sonMedia(); if (m) f(id, m, x); }); } catch { } };      // action inconnue du système : on s'en passe
+  sur('play', (id, m) => { if (m.paused) mpToggle(id); }); sur('pause', (id, m) => m.pause());
+  for (const a of ['seekbackward', 'previoustrack']) sur(a, id => mpSkip(id, -5));          // « piste précédente » (F7, écouteurs) : 5 s, comme dans Glose
+  for (const a of ['seekforward', 'nexttrack']) sur(a, id => mpSkip(id, 5));
+  sur('seekto', (id, m, x) => { m.currentTime = x.seekTime; });
+}
+
+/* La pastille s'étire en barre, et la barre se replie en pastille : même objet, même bouton rouge qui voyage avec le bord gauche.
+   Le temps du geste, la barre flotte au-dessus du texte : rien d'autre ne bouge. */
+function mbPlier(bar, min) {
+  if (bar.classList.contains('min') === min) return;
+  const pose = () => { bar.classList.toggle('min', min); };
+  if (!motionOK() || !bar.offsetWidth) return pose();
+  const zone = bar.parentElement.getBoundingClientRect(), boite = () => { const r = bar.getBoundingClientRect(); return { left: r.left - zone.left + 'px', top: r.top - zone.top + 'px', width: r.width + 'px', height: r.height + 'px' }; }, rond = parseFloat(getComputedStyle(bar).borderTopLeftRadius);
+  const bouton = () => { const b = bar.getBoundingClientRect(), p = $(bar.classList.contains('anim') || !bar.classList.contains('min') ? '.mb-full .mb-play' : '.mb-pill .mb-play', bar).getBoundingClientRect(); return { x: p.left - b.left, y: p.top - b.top + p.height / 2 - b.height / 2, w: p.width }; };
+  const a = boite(), pa = bouton(); for (const x of bar._pli || []) x.cancel(); bar.classList.remove('anim');
+  pose(); const z = boite(), pz = bouton(); bar.classList.add('anim');
+  const o = { duration: 320, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'both' }, jeu = $('.mb-full .mb-play', bar), base = bouton();
+  const place = p => ({ transform: `translate(${p.x - base.x - (base.w - p.w) / 2}px,${p.y}px) scale(${p.w / base.w})` });
+  const r = parseFloat((min ? z : a).height) / 2 + 'px', r0 = Math.min(rond, parseFloat(a.height) / 2) + 'px';        // les coins : ronds presque tout le long, droits seulement contre les bords
+  const L = bar._pli = [bar.animate([a, z], o), bar.animate(min ? [{ borderRadius: r0 }, { borderRadius: r, offset: .3 }, { borderRadius: r }] : [{ borderRadius: r0 }, { borderRadius: r, offset: .5 }, { borderRadius: '0px' }], { ...o, easing: 'linear' }), jeu.animate([place(pa), place(pz)], o)];
+  for (const e of $('.mb-full', bar).children) if (e !== jeu) L.push(e.animate(min ? [{ opacity: 1 }, { opacity: 0, offset: .45 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 0, offset: .3 }, { opacity: 1 }], o));
+  L.push($('.mb-open', bar).animate(min ? [{ opacity: 0 }, { opacity: 0, offset: .5 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0, offset: .3 }, { opacity: 0 }], o));
+  L[0].onfinish = () => { bar.classList.remove('anim'); for (const x of L) x.cancel(); bar._pli = null; };
+}
 function mountPlayers() {
   for (const pane of $$('.pane-doc')) {
     const slot = +pane.dataset.slot; const d = docById(slot === 2 ? UI.docId2 : UI.docId);
@@ -108,8 +148,7 @@ function mountPlayers() {
     if (isVideo(d)) pane.insertAdjacentHTML('beforeend', mvidHtml(slot));
     const place = m => { if (!m) { const b = $(`.mbar[data-slot="${slot}"]`, pane); if (b) { $('.mb-name', b).textContent = 'fichier média introuvable'; b.classList.add('err'); } return; }
       m.dataset.slot = slot; const host = $('.mvid .mv-host', pane); if (host && m.tagName === 'VIDEO') host.appendChild(m); updateBars(d.id); };
-    if (MEDIA.has(d.id)) place(MEDIA.get(d.id)); else mediaEl(d).then(place);   // synchrone si déjà chargée : la lecture continue
-    const sc = $('.docscroll', pane); if (sc) for (const ev of ['wheel', 'touchmove']) sc.addEventListener(ev, () => { MP.scrolledAt = Date.now(); }, { passive: true });
+    if (MEDIA.has(d.id) && !MEDIA.get(d.id)._err && MEDIA.get(d.id)._cle === mediaCle(d)) place(MEDIA.get(d.id)); else mediaEl(d).then(place);   // synchrone si déjà chargée : la lecture continue
   }
   // une source qui n'est plus affichée cesse de jouer
   const shown = new Set([UI.docId, UI.docId2].filter(Boolean));
@@ -121,8 +160,8 @@ on('close', () => { for (const [, m] of MEDIA) { try { m.pause(); m.removeAttrib
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-mb]'); if (b) {
     const bar = b.closest('.mbar'); const id = bar.dataset.doc; const m = MEDIA.get(id); const k = b.dataset.mb;
-    if (k === 'min' || k === 'max') { MP.min = k === 'min'; mpSave(); $$('.mbar').forEach(x => x.classList.toggle('min', MP.min)); return; }
-    if (k === 'follow') { MP.follow = !MP.follow; mpSave(); $$('[data-mb="follow"]').forEach(x => { x.classList.toggle('on', MP.follow); x.setAttribute('aria-pressed', MP.follow); }); if (MP.follow) { MP.scrolledAt = 0; const art = $(`article.docview[data-doc="${id}"]`); $('.para.playing', art)?.scrollIntoView({ block: 'center', behavior: 'smooth' }); } toast(MP.follow ? 'Le texte suit la lecture' : 'Le texte ne suit plus la lecture'); return; }
+    if (k === 'min' || k === 'max') { MP.min = k === 'min'; mpSave(); $$('.mbar').forEach(x => mbPlier(x, MP.min)); return; }
+    if (k === 'follow') { MP.follow = !MP.follow; mpSave(); $$('[data-mb="follow"]').forEach(x => { x.classList.toggle('on', MP.follow); x.setAttribute('aria-pressed', MP.follow); }); suiviBasculer(); toast(MP.follow ? 'Le texte suit la lecture' : 'Le texte ne suit plus la lecture'); return; }
     if (k === 'vid') { MP.vid = !MP.vid; mpSave(); $$('.mvid').forEach(x => x.classList.toggle('hide', !MP.vid)); $$('[data-mb="vid"]').forEach(x => { x.classList.toggle('on', MP.vid); x.setAttribute('aria-pressed', MP.vid); }); return; }
     if (!m) return toast('Le média n’est pas encore chargé');
     if (k === 'play') mpToggle(id);

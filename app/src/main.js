@@ -51,16 +51,18 @@ async function showStart() {
       ${recents.length ? `<div class="recents"><h4>Récents</h4>${recents.slice(0, 6).map((r, i) => `<button class="recent" data-recent="${i}" title="${esc(r.path)}">${recentThumb(r)}<b>${esc(r.name)}</b><span>${esc(fmtRel(r.t))} · ${esc(String(r.path).replace(/^(\/Users\/|\/home\/)[^/]+/, '~'))}</span><em>${fmtDate(r.t)}</em></button>`).join('')}</div>` : ''}
       <div class="srow"><button class="btn primary big" id="newNative" title="Un projet est un dossier : celui de vos sources, par exemple. Glose y enregistre en continu ${PROJECT_FILE} et des sauvegardes horodatées.">Nouveau projet…</button><button class="btn big" id="openNative">Ouvrir un projet…</button></div>`
     : HAS_FS ? `
-      ${last ? `<button class="btn primary big" id="reopen">Rouvrir « ${esc(last.name)} »</button>` : ''}
-      <button class="btn ${last ? '' : 'primary'} big" id="openDir">Ouvrir ou créer un projet (choisir un dossier)…</button>
+      <div class="srow">${last ? `<button class="btn primary big" id="reopen" title="${esc(last.name)}">Rouvrir « ${esc(last.name)} »</button>` : ''}
+      <button class="btn ${last ? '' : 'primary'} big" id="openDir">${last ? 'Ouvrir un autre dossier…' : 'Ouvrir ou créer un projet (choisir un dossier)…'}</button></div>
       <p class="muted small" title="${PROJECT_FILE} et ${BACKUP_DIR}/">Choisissez le dossier qui contient (ou contiendra) vos sources. Glose y enregistre tout au fur et à mesure, avec des copies de sécurité datées.</p>`
     : `<div class="warnbox"><b>Mode navigateur.</b> Ce navigateur ne permet pas de travailler dans un dossier (Safari, Firefox). Le projet est conservé dans le navigateur ; téléchargez régulièrement une sauvegarde. L’application Glose (Mac ou Windows) ou Chrome/Edge/Brave/Arc permettent de travailler dans un dossier.</div>
-      ${local ? `<button class="btn primary big" id="resume">Reprendre « ${esc(localName || 'le projet')} »</button>` : ''}
-      <button class="btn big" id="newLocal">Nouveau projet</button>`}
+      <div class="srow">${local ? `<button class="btn primary big" id="resume">Reprendre « ${esc(localName || 'le projet')} »</button>` : ''}
+      <button class="btn big" id="newLocal">Nouveau projet</button></div>`}
+    <div id="trAcc"></div>
     <div class="srow sec"><button class="btn ghost" id="demo">${lu('book-open')}Projet d’exemple</button>
     <label class="btn ghost">${lu('history')}Ouvrir une sauvegarde…<input type="file" id="openJson" accept=".json" hidden></label></div>
     <p class="muted small ver">Glose ${APP_RELEASE} · <a class="lnk" data-act="help">aide</a>${NATIVE ? ' · <a class="lnk" data-act="manual">mode d’emploi</a>' : ''}</p>
   </div>`;
+  trAccueil();
   const go = () => { S.style.display = 'none'; renderAll(); if (!localStorage.getItem('glose:toured') && FS.mode !== 'demo') setTimeout(() => startTour(), 400); };
   // ouverture : « Ouverture de … » pendant le chargement ; une erreur est toujours affichée (jamais un clic sans effet)
   const opening = (on, name) => { S.classList.toggle('busy', !!on); const b = $('.sbox', S); if (b) b.setAttribute('aria-busy', on ? 'true' : 'false'); if (on) toast(`Ouverture de « ${name} »…`, '', 60000); else { const t = $('#toast'); if (t && /^Ouverture de/.test(t.textContent)) t.className = ''; } };
@@ -89,7 +91,7 @@ async function showStart() {
   if ($('#resume')) $('#resume').onclick = async () => { const o = migrate(JSON.parse(local)); if (!(await lockOrWarn(o))) return; P = o; FS.mode = 'idb'; afterOpen(); go(); };
   if ($('#newLocal')) $('#newLocal').onclick = async () => {
     if (local && !(await askConfirm('Remplacer le projet du navigateur ?', `Le projet « ${localName} » est déjà stocké dans ce navigateur. Téléchargez-en d’abord une sauvegarde si besoin.`, { ok: 'Remplacer', danger: true }))) return;
-    newProjectDialog('Mon projet', async p => { P = p; FS.mode = 'idb'; await lockOrWarn(P); afterOpen(); await save(true); go(); importDialog(); });
+    newProjectDialog('Mon projet', async p => { P = p; FS.mode = 'idb'; await lockOrWarn(P); FS.creation = true; try { afterOpen(); await save(true); go(); await importDialog(); } finally { FS.creation = false; } });
   };
   $('#demo').onclick = () => { FS.mode = 'demo'; FS.dir = null; P = buildDemo(); afterOpen(); UI.docId = P.documents[0].id; UI.insp = { type: 'doc', id: UI.docId }; go(); toast('Projet d’exemple : explorez librement, rien n’est enregistré', '', 5000); };
   $('#openJson').onchange = async e => {
@@ -146,7 +148,7 @@ async function loadDir(dir) {
   catch (e) {
     if (e.name === 'NotFoundError') {
       FS.dir = dir; FS.mode = 'fs';
-      return new Promise(res => newProjectDialog(dir.name, async p => { P = p; P.lastApp = APP_VERSION; if (!(await lockOrWarn(P))) return res(false); afterOpen(); SAVE.fileMod = 0; await save(true); await backup('creation'); res(true); importDialog(); }, () => res(false)));
+      return new Promise(res => newProjectDialog(dir.name, async p => { P = p; P.lastApp = APP_VERSION; if (!(await lockOrWarn(P))) return res(false); FS.creation = true; try { afterOpen(); SAVE.fileMod = 0; await save(true); await backup('creation'); res(true); await importDialog(); } finally { FS.creation = false; } }, () => res(false)));
     }
     if (e instanceof SyntaxError) {
       toast('Le fichier du projet est illisible (endommagé). Restaurez une sauvegarde : Glose en garde dans « ' + BACKUP_DIR + ' ».', 'err', 12000);
@@ -155,12 +157,22 @@ async function loadDir(dir) {
     throw e;
   }
   try { migrate(o); } catch (e) { if (e.name === 'VersionError') { askConfirm('Version de Glose trop ancienne', 'Impossible d’ouvrir « ' + (o.name || dir.name) + ' » : ' + e.message, { ok: 'Compris', cancel: null }); return false; } throw e; }
-  const mir = await idbGet('mirror:' + o.id);
-  if (mir && mir.modified > (o.modified || 0) + 1000) {
-    if (await askConfirm('Reprendre la version la plus récente ?', `Une version plus récente de « ${o.name} » (${fmtDate(mir.modified)}) a été gardée par Glose : la dernière session s’est probablement fermée avant l’enregistrement dans le dossier. La version du dossier sera conservée dans les sauvegardes.`, { ok: 'Reprendre la version récente' })) {
-      FS.dir = dir; FS.mode = 'fs'; await backup('avant-reprise', text); o = migrate(JSON.parse(mir.data));
+  SAVE.repris = null; const sec = await mirChercher(o, dir);
+  if (sec) {
+    const quand = `« ${o.name} » (${fmtDate(sec.mir.modified)})`, fin = ' La version que vous ne choisissez pas sera conservée dans les sauvegardes.';
+    const dit = sec.origine === 'ici' ? `Une version plus récente de ${quand} a été gardée par Glose : la dernière session s’est probablement fermée avant l’enregistrement dans le dossier.`
+      : sec.origine === 'deplace' ? `Glose a gardé une version plus récente de ${quand}, qui n’avait pas pu être enregistrée dans « ${pbase(sec.mir.dossier)} ». Ce dossier n’est plus à sa place : reprenez-la si vous l’avez déplacé ou renommé.`
+        : `Glose a gardé une version plus récente de ${quand}, sans savoir dans quel dossier. Reprenez-la si la dernière session s’est fermée avant l’enregistrement. Si vous avez travaillé dans une copie de ce projet, elle vient sans doute de là : gardez alors la version du dossier.`;
+    // d'où vient cette version ? Sans certitude, le choix proposé d'abord (touche Entrée) est celui qui ne remplace rien, et l'on peut renoncer à ouvrir
+    let reprendre;
+    if (sec.origine === 'ici') reprendre = await dialog({ title: 'Reprendre la version la plus récente ?', message: dit + fin, ok: 'Reprendre la version récente', cancel: 'Garder celle du dossier' });
+    else { const c = await askChoice('Quelle version ouvrir ?', dit + fin, ['Garder celle du dossier', 'Reprendre la version récente']); if (c == null) return false; reprendre = c === 1; }
+    FS.dir = dir; FS.mode = 'fs';
+    if (reprendre) {
+      await backup('avant-reprise', text); o = migrate(JSON.parse(sec.mir.data));
       o.journal.push({ t: Date.now(), kind: 'auto', text: 'Reprise automatique de la version la plus récente gardée par Glose.' });
-    }
+      if (sec.origine !== 'ici') SAVE.repris = sec.cle;   // effacée une fois le projet enregistré ici
+    } else if (await backup('version-ecartee', sec.mir.data) && sec.origine === 'inconnue') await idbDel(sec.cle);   // rangée dans le dossier : la question ne revient pas
   }
   if (!(await lockOrWarn(o))) return false;
   FS.dir = dir; FS.mode = 'fs';
@@ -171,18 +183,19 @@ async function loadDir(dir) {
     log(`Jalon « Avant Glose ${APP_VERSION} » créé : le projet tel qu’il était avant cette version est gardé dans les sauvegardes.`);
     o.lastApp = APP_VERSION;
   }
-  await backup(o._recolored ? 'avant-' + o._recolored : 'ouverture', text);
+  await backup(o._recolored ? 'avant-' + o._recolored : o._repare ? 'avant-controle' : 'ouverture', text);
   if (o._recolored) toast(o._recolored === 'glose-4' ? 'Couleurs des codes harmonisées pour Glose 4 ; l’original est gardé dans les sauvegardes.' : 'Palette élargie à 50 teintes : les codes qui partageaient une couleur en ont reçu une propre ; l’original est gardé dans les sauvegardes.', 'ok', 8000);
   await checkSourceChanges();
   if (changedDocs.size) toast(`${pl(changedDocs.size, 'source(s) modifiée(s)')} depuis leur import — point orange dans la liste`, 'err', 6000);
-  await save(true);
+  if (await save(true) && SAVE.repris) { await idbDel(SAVE.repris); await idbDel(mirEcrit(SAVE.repris)); }
+  SAVE.repris = null;
   return true;
 }
 function afterOpen() {
   UI.docId = null; UI.docId2 = null; UI.codeId = null; UI.caseId = null; UI.insp = null; UI.view = 'code'; undoStack = []; redoStack = []; EX.sel = null; A.net = null;
   UI.search.results = []; mediaURLs.clear(); SAVE.lastBackup = Date.now(); HIST.back = []; HIST.fwd = [];
   document.title = P.name + ' — Glose'; NATIVE?.setTitle(P.name + ' — Glose');
-  setStatus(FS.mode === 'demo' ? 'Démonstration — rien n’est enregistré' : 'Ouvert', FS.mode === 'demo' ? 'pending' : 'ok');
+  setStatus(FS.mode === 'demo' ? 'Démonstration — rien n’est enregistré' : 'Ouvert', FS.mode === 'demo' ? '' : 'ok');
   emit('open');
 }
 async function closeProject(silent) {
@@ -198,38 +211,87 @@ async function importDialog() {
   if (FS.mode === 'demo') { toast('Le projet d’exemple ne permet pas d’importer : créez votre propre projet'); return; }
   let found = [];
   if (FS.mode === 'fs') { try { found = await scanFolder(); } catch (e) { console.warn(e); } }
-  const have = new Set(P.documents.map(d => d.path).filter(Boolean));
-  const fresh = found.filter(f => !have.has(f.path));
+  const have = new Set(P.documents.flatMap(d => [d.path, ...(d.parties || []).map(p => p.path)]).filter(Boolean));
+  const deja = new Set([...have].map(p => p.replace(/\.[^.]+$/, '')));
+  const fresh = found.filter(f => !have.has(f.path) && !(/\.json$/i.test(f.path) && deja.has(f.path.slice(0, -5))));
+  // entretiens en plusieurs fichiers : groupes proposés d'après les noms, que l'on peut défaire ou compléter
+  const sons = FS.mode === 'fs' && trDispo() ? await trScan().catch(e => (console.warn(e), [])) : [];
+  let G = groupesSuite(fresh.map(f => dupOf(f, fresh) || /\.pdf$/i.test(f.path) ? '' : f.path));
+  // d'abord déposer ou choisir ; puis ce qui attend déjà dans le dossier du projet ; le détail des formats à la demande
   openModal('Importer des sources', `
-    ${FS.mode === 'fs' ? `<h4>Dans le dossier du projet</h4>
-      ${fresh.length ? `<p class="muted"><button class="lnk txt" id="iall">tout cocher</button> / <button class="lnk txt" id="inone">rien</button></p>
-      <div class="ilist">${fresh.map((f, i) => `<label class="chk"><input type="checkbox" data-fi="${i}"${dupOf(f, fresh) ? '' : ' checked'}><span class="kind ${f.path.split('.').pop()}">${f.path.split('.').pop()}</span>${esc(f.path)}</label>`).join('')}</div>
-      <button class="btn primary" id="idoit">Importer la sélection</button>` : `<p class="muted">Toutes les sources du dossier sont déjà importées${found.length ? '' : ' (aucun fichier .docx, .pdf, .md, .txt, .srt ou .vtt trouvé)'}.</p>`}
-      <h4>D’ailleurs</h4>` : ''}
-    <p class="muted">Fichiers situés hors du dossier du projet (par exemple des notes d’un coffre Obsidian) : ils sont copiés dans le projet${FS.mode === 'fs' ? ' et ne seront pas suivis s’ils changent' : ''}.</p>
-    <label class="btn">Choisir des fichiers…<input type="file" id="ifiles" multiple accept=".docx,.pdf,.md,.txt,.srt,.vtt,.json,.tsv" hidden></label>
-    <p class="muted small">Word (.docx, mise en forme et notes conservées), PDF (.pdf${NATIVE ? ', les PDF scannés sont lus par reconnaissance de caractères' : ''}), Markdown (.md), texte (.txt). Transcriptions Whisper (Huma-Num ShareDocs ou autre) : .txt, .srt, .vtt, .json, .tsv — l’enregistrement de même nom placé à côté est associé automatiquement. Projet NVivo/ATLAS.ti/MAXQDA : <button class="lnk txt" data-act="importQdpx">importer un fichier REFI-QDA (.qdpx)</button>.</p>
+    <div class="izone"><span class="izi" aria-hidden="true">${ICO.ecoute}</span><div><b>Déposez vos fichiers dans la fenêtre</b><span>${trDispo() ? 'Enregistrements, transcriptions' : 'Transcriptions'}, Word, PDF, texte</span></div>
+      <label class="btn${fresh.length || sons.length ? '' : ' primary'}">Choisir des fichiers…<input type="file" id="ifiles" multiple accept=".docx,.pdf,.md,.txt,.srt,.vtt,.json,.tsv${trDispo() ? ',' + AUDIO_EXT.map(x => '.' + x).join() : ''}" hidden></label></div>
+    ${FS.mode === 'fs' && (fresh.length || sons.length) ? `<h4>Déjà dans le dossier du projet</h4>
+      ${sons.length ? `<div class="trimp"><span>${sons.length > 1 ? `${sons.length} enregistrements sans transcription` : `« ${esc(sons[0].nom)} » n’a pas de transcription`}</span><button class="btn${fresh.length ? '' : ' primary'}" id="itr">Transcrire…</button></div>` : ''}
+      ${fresh.length ? `<div class="ilist" id="ifl"></div><p class="muted small" id="ifg" hidden>Les fichiers dont le nom se suit forment un seul entretien. Glissez un fichier sur un autre pour les réunir.</p>
+      <div class="iact"><span class="muted"${fresh.length > 1 ? '' : ' hidden'}><button class="lnk txt" id="iall">Tout cocher</button> <button class="lnk txt" id="inone">Tout décocher</button></span><button class="btn primary" id="idoit">Importer la sélection</button></div>` : ''}` : ''}
+    <details class="iaide"><summary>Formats et précisions</summary><dl>
+      ${trDispo() ? `<dt>Enregistrement</dt><dd>.mp3, .m4a, .wav… Seul, il est transcrit sur ${THIS_PC}. À côté d’une transcription de même nom, il lui est associé.</dd>` : '<dt>Enregistrement</dt><dd>Placé à côté d’une transcription de même nom, il lui est associé.</dd>'}
+      <dt>Transcription</dt><dd>Whisper, Huma-Num ShareDocs ou autre. <b>Préférez le .json</b> : il garde les passages à réécouter. .srt, .vtt, .tsv et .txt conviennent.</dd>
+      <dt>Texte</dt><dd>Word (.docx, avec mise en forme et notes), PDF${NATIVE ? ' (les PDF scannés sont lus)' : ''}, Markdown, .txt.</dd>
+      <dt>Autre logiciel</dt><dd>NVivo, ATLAS.ti, MAXQDA : <button class="lnk txt" data-act="importQdpx">importer un fichier REFI-QDA (.qdpx)</button></dd>
+      <dt>Plusieurs fichiers</dt><dd>07a et 07b deviennent un seul entretien.</dd>
+      <dt>Copie</dt><dd>Un fichier venu d’ailleurs est copié dans le projet${FS.mode === 'fs' ? ' ; s’il change ensuite, Glose ne le suit pas' : ''}.</dd></dl></details>
     <div id="iprog" class="muted"></div>`, m => {
-    const run = async (items, btn) => {
+    const run = async (items, btn, groupes) => {
       if (m._importing) { toast('Un import est déjà en cours'); return; } if (!items.length) { toast('Cochez au moins une source à importer'); return; }
       // #modal sert à toutes les fenêtres : sans cette remise à zéro, plus aucun import ne partirait ensuite
-      m._importing = true; try { await importer(items, btn); } finally { m._importing = false; }
+      m._importing = true; try { await importer(items, btn, groupes); } finally { m._importing = false; }
     };
-    const importer = async (items, btn) => {
-      const pr = $('#iprog', m); let n = 0, ok = 0, last = null;
+    const importer = async (items, btn, groupes) => {
+      const pr = $('#iprog', m); let n = 0, ok = 0, last = null; const rates = [];
       // le bouton qui a lancé l'import devient sa barre de progression ; l'autre ne peut plus relancer
       $$('#idoit, label.btn:has(#ifiles)', m).forEach(b => b !== btn && b.classList.add('wait'));
       const bp = btnProgress(btn, `Import… 0/${items.length}`);
+      const faits = new Map();
       for (const it of items) {
         pr.textContent = `Lecture de ${it.name}… (${++n}/${items.length})`; bp.set((n - 1) / items.length, `Import… ${n}/${items.length}`);
-        try { last = await importFile(await it.get(), it.path, msg => pr.textContent = `${it.name} — ${msg}`); ok++; } catch (e) { toast(`${it.name} : ${e.message}`, 'err', 6000); }
+        try { last = await importFile(await it.get(), it.path, msg => pr.textContent = `${it.name} — ${msg}`); ok++; faits.set(it, last); } catch (e) { console.warn('import', it.name, e); rates.push(`${it.name} : ${e.message}`); }
       }
-      bp.set(1); touch(); closeModal(); if (last) { UI.docId = last.id; UI.insp = { type: 'doc', id: last.id }; UI.view = 'code'; }
-      renderAll(); toast(`${pl(ok, 'source(s) importée(s)')}`);
+      for (const g of groupes || []) {
+        const L = g.map(k => faits.get(items[k])).filter(Boolean); if (L.length < 2 || !L.every(joignable)) continue; pr.textContent = 'Mise bout à bout…';
+        const nom = nomEntretien(L[0].name); try { for (const b of L.slice(1)) { await joindre(L[0], b, { muet: true }); ok--; } L[0].name = nom; last = L[0]; } catch (e) { console.error(e); rates.push(`${nom} : les parties n’ont pas pu être réunies (${e.message})`); }
+      }
+      const nets = [...new Set(faits.values())].filter(d => P.documents.includes(d) && proNouvelle(d));
+      for (const d of nets) { pr.textContent = `Mise au propre de ${d.name}…`; try { await proNettoyer(d); } catch (e) { console.error('mise au propre', e); } }
+      bp.set(1); touch(); await progFin(); closeModal(); if (last) { UI.docId = last.id; UI.insp = { type: 'doc', id: last.id }; UI.view = 'code'; }
+      renderAll();
+      // un fichier refusé est toujours dit : le compte des réussites n'efface plus le message d'erreur
+      if (rates.length) toast((ok ? pl(ok, 'source(s) importée(s)') + '. ' : '') + rates.slice(0, 3).join('. ') + (rates.length > 3 ? `. Et ${rates.length - 3} de plus.` : ''), 'err');
+      else if (nets.some(d => d.transcript.propre?.n)) toast(`${pl(ok, 'source(s) importée(s)')}, ${proBilan(nets)}`, '', 9000, { label: 'Garder le texte brut', run: () => proBrut(nets) });
+      else toast(`${pl(ok, 'source(s) importée(s)')}`);
     };
-    if ($('#iall', m)) { $('#iall', m).onclick = () => $$('[data-fi]', m).forEach(c => c.checked = true); $('#inone', m).onclick = () => $$('[data-fi]', m).forEach(c => c.checked = false); }
-    if ($('#idoit', m)) $('#idoit', m).onclick = () => run($$('[data-fi]:checked', m).map(c => { const f = fresh[+c.dataset.fi]; return { name: f.path, path: f.path, get: () => f.handle.getFile() }; }), $('#idoit', m));
-    $('#ifiles', m).onchange = e => run([...e.target.files].map(f => ({ name: f.name, path: null, get: async () => f })), e.target.closest('label'));
+    if ($('#iall', m)) { $('#iall', m).onclick = () => $$('[data-fi]', m).forEach(c => { c.checked = true; coche.add(+c.dataset.fi); }); $('#inone', m).onclick = () => $$('[data-fi]', m).forEach(c => { c.checked = false; coche.delete(+c.dataset.fi); }); }
+    const coche = new Set(fresh.map((f, i) => dupOf(f, fresh) ? -1 : i));
+    const dessine = () => {
+      const box = $('#ifl', m); if (!box) return; const vu = new Set();
+      const ligne = i => `<label class="chk" draggable="true" data-row="${i}"><input type="checkbox" data-fi="${i}"${coche.has(i) ? ' checked' : ''}><span class="kind ${fresh[i].path.split('.').pop()}">${fresh[i].path.split('.').pop()}</span>${esc(fresh[i].path)}</label>`;
+      box.innerHTML = fresh.map((f, i) => { if (vu.has(i)) return ''; const g = G.find(x => x.includes(i)); if (!g) return ligne(i); g.forEach(k => vu.add(k)); return `<div class="igrp"><div class="igh"><b>${esc(nomEntretien(fresh[g[0]].path.split('/').pop().replace(/\.[^.]+$/, '')))}</b><span class="muted">${g.length} parties, mises bout à bout</span><button class="btn sm" data-sep="${g[0]}">Séparer</button></div>${g.map(ligne).join('')}</div>`; }).join('');
+      $('#ifg', m).hidden = fresh.length < 2;
+    };
+    dessine();
+    { const box = $('#ifl', m); let pris = null;
+      if (box) {
+        box.onchange = e => { const c = e.target.closest('[data-fi]'); if (c) c.checked ? coche.add(+c.dataset.fi) : coche.delete(+c.dataset.fi); };
+        box.onclick = e => { const b = e.target.closest('[data-sep]'); if (b) { G = G.filter(g => g[0] !== +b.dataset.sep); dessine(); } };
+        const but = e => e.target.closest('[data-row], .igrp'), sur = x => $$('.on', box).forEach(y => y !== x && y.classList.remove('on'));
+        box.ondragstart = e => { const r = e.target.closest('[data-row]'); if (r) { pris = +r.dataset.row; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', fresh[pris].path); } };
+        box.ondragover = e => { const t = but(e); if (pris == null || !t || +t.dataset.row === pris) return; e.preventDefault(); sur(t); t.classList.add('on'); };
+        box.ondragend = () => { pris = null; sur(); };
+        box.ondrop = e => {
+          const t = but(e); if (pris == null || !t) return; e.preventDefault(); const k = +(t.dataset.row ?? $('[data-row]', t).dataset.row), p = pris; pris = null; if (k === p) return dessine();
+          if ([k, p].some(i => /\.pdf$/i.test(fresh[i].path))) { toast('Un PDF ne peut pas être réuni avec un autre fichier'); return dessine(); }
+          G = G.map(g => g.filter(i => i !== p)); let g = G.find(x => x.includes(k)); if (!g) G.push(g = [k]); g.push(p); g.sort((a, b) => collator.compare(fresh[a].path, fresh[b].path)); G = G.filter(x => x.length > 1); coche.add(p).add(k); dessine();
+        };
+      } }
+    if ($('#itr', m)) $('#itr', m).onclick = () => trDialogue(sons);
+    if ($('#idoit', m)) $('#idoit', m).onclick = () => { const L = $$('[data-fi]:checked', m).map(c => +c.dataset.fi).sort((a, b) => a - b); run(L.map(i => { const f = fresh[i]; return { name: f.path, path: f.path, get: () => f.handle.getFile() }; }), $('#idoit', m), G.map(g => g.map(i => L.indexOf(i)).filter(k => k >= 0))); };
+    const choisis = async (fs, btn) => {
+      let g = groupesSuite(fs.map(f => /\.pdf$/i.test(f.name) ? '' : f.name));
+      if (g.length) { const r = await askChoice('Un seul entretien ?', g.map(x => x.map(i => `« ${fs[i].name} »`).join(' puis ')).join(' ; ') + ' : ces fichiers se suivent.', ['Mettre bout à bout', 'Garder séparés']); if (r == null) return; if (r !== 0) g = []; }
+      await run(fs.map(f => ({ name: f.name, path: null, get: async () => f })), btn, g);
+    };
+    $('#ifiles', m).onchange = e => { const fs = [...e.target.files], btn = e.target.closest('label'); return fs.some(f => trEstSon(f.name)) ? trRecevoir(fs, L => choisis(L, btn)) : choisis(fs, btn); };
   });
 }
 
@@ -257,7 +319,8 @@ async function showBackups(fromBroken) {
       const it = list[+b.dataset.bk];
       if (!(await askConfirm('Restaurer cette sauvegarde ?', `« ${it.name} » remplacera le projet actuel, qui sera lui-même sauvegardé avant.`, { ok: 'Restaurer' }))) return;
       try {
-        const o = migrate(JSON.parse(await it.get()));
+        const lent = setTimeout(() => toast('Lecture de la sauvegarde… Si elle est restée en ligne (iCloud, par exemple), son téléchargement peut prendre un moment.', '', 60000), 1200);
+        const o = migrate(JSON.parse(await it.get().finally(() => clearTimeout(lent))));
         if (P) await backup('avant-restauration');
         P = o; log(`Restauration de la sauvegarde « ${it.name} »`); afterOpen(); await save(true);
         if (fromBroken) { await acquireLock(P.id); await holdFolderLock(FS.dir); rememberDir(FS.dir); $('#start').style.display = 'none'; }
@@ -267,7 +330,7 @@ async function showBackups(fromBroken) {
   });
 }
 function showSettings(tab) {
-  const tabs = ST_TABS.filter(([k]) => P || !['claude', 'projet'].includes(k));
+  const tabs = ST_TABS.filter(([k]) => (P || !['claude', 'projet'].includes(k)) && (k !== 'transcription' || trPont));
   let k = typeof tab === 'string' ? tab : (localStorage.getItem('glose:stTab') || 'general'); if (!tabs.some(t => t[0] === k)) k = 'general';
   openModal('Réglages', `<div class="stwrap"><nav class="stnav" role="tablist" aria-label="Rubriques">${tabs.map(([key, l]) => `<button role="tab" data-st="${key}">${stIco(key)}<span>${l}</span></button>`).join('')}</nav><div class="stpane" role="tabpanel"></div></div>`, m => {
     $('.mbox', m).classList.add('settings');
@@ -285,7 +348,7 @@ function showHelp() {
     <h4>Enregistrement</h4><p>Tout est enregistré automatiquement (indicateur en haut à droite ; cliquez-le pour voir et restaurer les sauvegardes).</p>
     <div class="btnrow"><button class="btn sm" data-act="tour">Revoir la visite guidée</button>${NATIVE ? '<button class="btn sm" data-act="manual">Mode d’emploi (PDF)</button>' : ''}</div></div>`);
 }
-async function showAbout() { const i = NATIVE ? await NATIVE.info() : {}; openModal('À propos de Glose', `<div class="about"><div class="brand-big">Glose<span>.</span></div><p>Version ${esc(i.version || APP_RELEASE)} · format de projet ${SCHEMA}</p><p class="muted">Analyse qualitative de données textuelles. Fonctionne entièrement sur votre ordinateur : aucune donnée n’est transmise, sauf à Claude si vous l’activez pour un projet (et seulement ce que vous autorisez).</p><p class="muted small">© Enzo Jadot. Logiciel libre sous licence CeCILL v2.1, fourni tel quel, sans garantie.</p><p class="muted small">Composants libres intégrés : Electron, PDF.js, Mammoth, docx, SheetJS, JSZip, Tesseract.js, ONNX Runtime ; modèle de langue bge-m3 (BAAI, licence MIT).</p></div>`); }
+async function showAbout() { const i = NATIVE ? await NATIVE.info() : {}; openModal('À propos de Glose', `<div class="about"><div class="brand-big">Glose<span>.</span></div><p>Version ${esc(i.version || APP_RELEASE)} · format de projet ${SCHEMA}</p><p class="muted">Analyse qualitative de données textuelles. Fonctionne entièrement sur votre ordinateur : aucune donnée n’est transmise, sauf à Claude si vous l’activez pour un projet (et seulement ce que vous autorisez).</p><p class="muted small">© Enzo Jadot. Logiciel libre sous licence CeCILL v2.1, fourni tel quel, sans garantie.</p><p class="muted small">Composants libres intégrés : Electron, PDF.js, Mammoth, docx, SheetJS, JSZip, Tesseract.js, ONNX Runtime ; modèle de langue bge-m3 (BAAI, licence MIT). Transcription : whisper.cpp et modèles Whisper d’OpenAI (licence MIT) ; séparation des voix : pyannote segmentation 3.0 (© 2022 CNRS, licence MIT) et WeSpeaker ResNet34-LM (équipe WeSpeaker, licence CC BY 4.0). Ponctuation : punctuate-all (licence MIT).</p></div>`); }
 function pickSplit() {
   const others = P.documents.filter(d => d.id !== UI.docId);
   if (!others.length) { toast('Il faut au moins deux sources'); return; }
@@ -304,14 +367,18 @@ function doAct(act, arg) {
     backup: () => saveBlob(new Blob([serialize()], { type: 'application/json' }), `${safeName(P.name)}-sauvegarde-${stamp()}.json`, 'Sauvegarde Glose', { 'application/json': ['.json'] }),
     close: () => closeProject(), toggleinsp: toggleInspector, toggleleft: () => toggleLeft(), split: pickSplit, unsplit: () => { UI.docId2 = null; renderViewer(); },
     margin: () => { P.settings.margin = marginMode() === 'labels' ? 'stripes' : 'labels'; touch(); rerenderViewerKeep(); },
+    projmenu: () => menuSous('projmenu', [{ label: 'Renommer le projet…', icon: '✎', run: () => $('#pname').click() }, { label: 'Sauvegardes…', icon: '⟳', run: showBackups }, '-', { label: 'Fermer le projet', icon: '✕', run: closeProject }]),
+    codemenu: () => menuSous('codemenu', (x, y) => codeMenu(codeById(UI.insp?.id), x, y)),
+    srcmenu: () => menuSous('srcmenu', srcMenu),
+    treemenu: () => menuSous('treemenu', [{ label: 'Tout replier', icon: '⊟', run: () => doAct('foldall') }, { label: 'Tout déplier', icon: '⊞', run: () => doAct('unfoldall') }]),
     foldall: () => { for (const c of P.codes) if (childrenOf(c.id).length) UI.collapsed.add(c.id); renderLeft(); },
     unfoldall: () => { UI.collapsed.clear(); renderLeft(); },
     reimport: () => d && reimportDoc(d).catch(err => toast(err.message, 'err')),
     ocr: async () => { if (d && await askConfirm('Lire ce PDF par reconnaissance de caractères ?', 'Le texte sera remplacé par celui obtenu par OCR ; vos codages seront replacés lorsque c’est possible (sinon listés pour être recodés). Une sauvegarde est faite avant.', { ok: 'Lancer l’OCR' })) reimportDoc(d, { ocr: true }).catch(err => toast(err.message, 'err')); },
     opensrc: () => d?.path && FS.dir?.native && NATIVE.openPath(pjoin(FS.dir.path, d.path)),
-    deldoc: async () => { if (!d) return; const n = P.refs.filter(r => r.docId === d.id).length; if (!(await askConfirm(`Retirer « ${d.name} » du projet ?`, `Ses ${pl(n, 'codage(s)')} seront supprimés. Le fichier source n’est pas touché. Une sauvegarde est faite avant.`, { ok: 'Retirer', danger: true }))) return; backup('avant-retrait-source'); pushUndo(); log(`Source retirée du projet : « ${d.name} » (${pl(n, 'codage(s)')})`); P.documents = P.documents.filter(x => x !== d); for (const k of ['refs', 'caseLinks', 'restricted']) P[k] = P[k].filter(r => r.docId !== d.id); if (UI.docId2 === d.id) UI.docId2 = null; UI.docId = null; UI.insp = null; touch(); renderAll(); toastUndo(`« ${d.name} » retiré du projet`); },
+    deldoc: async () => { if (!d) return; const n = P.refs.filter(r => r.docId === d.id).length; if (!(await askConfirm(`Retirer « ${d.name} » du projet ?`, `Ses ${pl(n, 'codage(s)')} seront supprimés. Le fichier source n’est pas touché. Une sauvegarde est faite avant.`, { ok: 'Retirer', danger: true }))) return; backup('avant-retrait-source'); pushUndo(null, true); log(`Source retirée du projet : « ${d.name} » (${pl(n, 'codage(s)')})`); P.documents = P.documents.filter(x => x !== d); for (const k of ['refs', 'caseLinks', 'restricted']) P[k] = P[k].filter(r => r.docId !== d.id); if (UI.docId2 === d.id) UI.docId2 = null; UI.docId = null; UI.insp = null; touch(); renderAll(); toastUndo(`« ${d.name} » retiré du projet`); },
     redetect: () => { if (!d) return; d.noSpeakers = false; d.speakers = detectSpeakers(d, d.speakers || {}); touch(); renderAll(); toast(`${pl(Object.keys(d.speakers).length, 'locuteur(s) détecté(s)')}`); },
-    unmedia: () => { if (!d) return; delete d.media; mediaURLs.delete(d.id); touch(); renderAll(); },
+    unmedia: () => { if (!d) return; pushUndo([d.id]); delete d.media; if (d.parties) d.parties = d.parties.map(({ media, ...p }) => p); mediaOublier(d); touch(); renderAll(); },
     newcase: async () => { const n = await askText('Nouveau cas', '', 'Une personne, une institution, une affaire, un événement…', 'Nom du cas'); if (!n) return; const k = createCase(n, UI.caseType || null); UI.caseId = k.id; UI.leftTab = 'cases'; UI.insp = { type: 'case', id: k.id }; renderAll(); },
     newcaserow: async () => { const n = await askText('Nouveau cas', '', '', 'Nom du cas'); if (!n) return; const k = createCase(n, UI.caseType); UI.caseId = k.id; UI.insp = { type: 'case', id: k.id }; renderAll(); },
     newcasetype: async () => { const n = await askText('Nouveau type de cas', '', 'Par exemple : Personne, Sanction, Institution, Séance.'); if (!n) return; UI.caseType = ensureCaseType(n.trim()).id; renderAll(); },
@@ -357,7 +424,9 @@ NATIVE?.onMenu(async (cmd, arg) => {
 });
 NATIVE?.onCloseRequest(async () => {
   let ok = true;
-  try { if (P && FS.mode !== 'demo') ok = await save(true); await releaseFolderLock(); await aiShutdown(); } catch { ok = false; }
+  // un enregistrement automatique peut être en cours : save() répondrait « non » tout de suite, et Glose annoncerait un échec qui n'en est pas un.
+  // On attend sa fin ; s'il dure plus de 8 s, la coquille le dit (« L'enregistrement ne répond pas ») et laisse le choix.
+  try { while (SAVE.saving) await new Promise(r => setTimeout(r, 50)); if (P && FS.mode !== 'demo') ok = await save(true); await releaseFolderLock(); await aiShutdown(); } catch { ok = false; }
   NATIVE.closeReply(ok);
 });
 

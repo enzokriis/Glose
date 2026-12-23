@@ -14,10 +14,10 @@ function renderLeft() {
   const tab = UI.leftTab;
   let body = '';
   if (tab === 'codes') {
-    const qc = quickCodes(); const cf = norm(UI.codeFilter || '');
+    const qc = quickCodes(), stats = codeCompteur(); const cf = norm(UI.codeFilter || '');
     const keep = new Set(); if (cf) for (const c of P.codes) if (norm(c.name).includes(cf)) { let x = c; while (x) { keep.add(x.id); x = x.parentId ? codeById(x.parentId) : null; } }
     const tree = (pid, depth) => childrenOf(pid).filter(c => !cf || keep.has(c.id)).map(c => {
-      const kids = childrenOf(c.id).length; const st = codeStats(c.id, false); const sta = kids ? codeStats(c.id, true) : st;
+      const kids = childrenOf(c.id).length; const st = stats(c.id, false); const sta = kids ? stats(c.id, true) : st;
       const col = UI.collapsed.has(c.id) && !cf; const qn = qc.indexOf(c.id);
       return `<div class="cnode${c.id === UI.codeId ? ' on' : ''}${cf && norm(c.name).includes(cf) ? ' match' : ''}" data-code="${c.id}" draggable="true" style="--d:${depth}" tabindex="-1">
         <span class="car">${kids ? (col ? '▸' : '▾') : ''}</span><i style="background:${c.color}"></i>
@@ -26,7 +26,7 @@ function renderLeft() {
         <span class="cnt" title="${pl(st.refs, 'passage(s)')} dans ${pl(st.docs, 'source(s)')}${kids ? ` — avec sous-codes : ${sta.refs} / ${sta.docs}` : ''}">${(kids ? sta.refs : st.refs) || ''}</span>
       </div>${kids && !col ? tree(c.id, depth + 1) : ''}`;
     }).join('');
-    body = `<div class="ctools"><input class="filter" id="codeFilter" placeholder="Filtrer les codes…" value="${esc(UI.codeFilter || '')}"><button class="icon" data-act="foldall" title="Tout replier">⊟</button><button class="icon" data-act="unfoldall" title="Tout déplier">⊞</button></div>
+    body = `<div class="ctools"><input class="filter" id="codeFilter" placeholder="Filtrer les codes…" value="${esc(UI.codeFilter || '')}"><button class="icon" data-act="treemenu" title="Replier ou déplier les codes" aria-haspopup="menu">⋯</button></div>
       <div class="ctree" id="ctree" role="tree">${tree(null, 0) || (cf ? '<p class="muted pad">Aucun code ne correspond.</p>' : '<p class="muted pad">Pas encore de codes. Sélectionnez un passage dans une source pour créer le premier.</p>')}
       <div class="rootdrop" data-rootdrop="1">Déposer ici pour placer à la racine</div></div>`;
   } else if (tab === 'cases') {
@@ -42,8 +42,8 @@ function renderLeft() {
   }
   L.innerHTML = `
     <section class="lsec docs">
-      <div class="lhead"><h3>Sources <span class="muted">${P.documents.length}</span></h3><button class="icon" data-act="import" title="Importer des sources">＋</button></div>
-      ${P.documents.length > 6 ? `<input class="filter" id="docFilter" placeholder="Filtrer les sources…" value="${esc(UI.docFilter)}">` : ''}${statusFilterHtml()}${P.documents.length ? srcModeHtml() : ''}
+      <div class="lhead"><h3>Sources <span class="muted">${P.documents.length}</span></h3>${P.documents.length ? '<button class="icon" data-act="srcmenu" title="Ranger les sources" aria-haspopup="menu">⇅</button>' : ''}<button class="icon" data-act="import" title="Importer des sources">＋</button></div>
+      ${P.documents.length > 6 ? `<input class="filter" id="docFilter" placeholder="Filtrer les sources…" value="${esc(UI.docFilter)}">` : ''}${statusFilterHtml()}
       <div class="dlist">${docsHtml || '<p class="muted pad">Aucune source importée.</p>'}</div>
     </section>
     <section class="lsec codes">
@@ -140,13 +140,19 @@ function memosLinkedTo(t, id) { return P.memos.filter(m => m.links.some(l => (l.
 function refCard(r, opts = {}) {
   const d = docById(r.docId), c = codeById(r.codeId); if (!d || !c) return '';
   const t = refText(r); const lab = speakerAt(d, r.start);
+  const pin = opts.pin ? `<button class="lnk pin" data-pin="${r.id}" title="Choisir comme exemple type du code">${!opts.pinned ? '☆' : opts.nom ? '★' : '★ exemple type'}</button>` : '';
   return `<div class="ref" data-open="${r.id}">
     <div class="rmeta">${opts.showCode !== false ? `<span class="tag" style="--c:${c.color}" title="${esc(codePath(c.id))}">${esc(c.name)}</span>` : ''}
-      <span class="src">${esc(d.name)} · § ${paraIndexAt(d, r.start) + 1}${d.pageStarts ? ' · p. ' + pageAt(d, r.start) : ''}${lab ? ' · ' + esc(lab) : ''}</span>
+      <span class="src">${opts.sansSource && !opts.nom ? '' : esc(d.name) + ' · '}§ ${paraIndexAt(d, r.start) + 1}${opts.sansSource && minuteAt(d, r.start) ? ' · ' + minuteAt(d, r.start) : ''}${d.pageStarts ? ' · p. ' + pageAt(d, r.start) : ''}${lab ? ' · ' + esc(lab) : ''}</span>
       ${isRestricted(r.docId, r.start, r.end) ? '<span class="badge red" title="Exclu des exports de citations">non citable</span>' : ''}
-      ${opts.pin ? `<button class="lnk pin" data-pin="${r.id}" title="Choisir comme exemple type du code">${opts.pinned ? '★ exemple type' : '☆'}</button>` : ''}</div>
+      ${opts.sansSource && (!opts.pinned || opts.nom) ? '' : pin}</div>
     <blockquote>${esc(t.length > 900 && !opts.full ? t.slice(0, 900) + '…' : t)}</blockquote>
-    ${r.comment ? `<div class="rcom">✎ ${esc(r.comment)}</div>` : ''}<button class="ctxb" data-ctx="${r.docId}|${r.start}|${r.end}" title="Afficher le paragraphe précédent et suivant">± contexte</button><button class="ctxb" data-cite="${r.id}" title="Copier la citation et sa note de bas de page">❝ citer</button></div>`;
+    ${r.comment ? `<div class="rcom">✎ ${esc(r.comment)}</div>` : ''}${opts.sansSource ? `<div class="ract">${opts.pinned && !opts.nom ? '' : pin}` : ''}<button class="ctxb" data-ctx="${r.docId}|${r.start}|${r.end}" title="Afficher le paragraphe précédent et suivant">± contexte</button><button class="ctxb" data-cite="${r.id}" title="Copier la citation et sa note de bas de page">❝ citer</button>${opts.sansSource ? '</div>' : ''}</div>`;
+}
+/* la minute écrite au début du paragraphe, sans les zéros inutiles (« 4:12 ») ; rien si la transcription n'est pas minutée */
+function minuteAt(d, pos) {
+  const p = paras(d)[paraIndexAt(d, pos)], m = p && new RegExp(TS_RE.source).exec(d.text.slice(p.start, Math.min(p.end, p.start + 80)));
+  return m ? m[1].replace(/^0+:(?=\d+:)/, '').replace(/^0(?=\d)/, '') : '';
 }
 function contextHtml(docId, start, end) {
   const d = docById(docId); const ps = paras(d); const a = paraIndexAt(d, start), b = paraIndexAt(d, Math.max(start, end - 1));
@@ -177,8 +183,8 @@ function renderInspector0() {
 function attrInput(a, v, data = 'attr') {
   if (a.type === 'choice') { const opts = [...a.options]; if (v && !opts.includes(v)) opts.push(v); return `<select data-${data}="${a.id}"><option value=""></option>${opts.map(o => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}<option value="__new">＋ autre valeur…</option></select>`; }
   if (a.type === 'date') return `<input type="date" data-${data}="${a.id}" value="${esc(v || '')}">`;
-  if (a.type === 'number') return `<input type="number" data-${data}="${a.id}" value="${esc(v || '')}">`;
-  return `<input data-${data}="${a.id}" value="${esc(v || '')}">`;
+  if (a.type === 'number') return `<input type="number" data-${data}="${a.id}" value="${esc(v || '')}" placeholder="Ajouter…">`;
+  return `<input data-${data}="${a.id}" value="${esc(v || '')}" placeholder="Ajouter…">`;
 }
 function bindAttrInputs(R, list, target, data = 'attr', after) {
   $$(`[data-${data}]`, R).forEach(el => el.onchange = () => {
@@ -206,21 +212,22 @@ function renderDocInspector(R, d) {
   const allCases = P.cases.items.map(k => [k.id, k.name]).sort((a, b) => collator.compare(a[1], b[1]));
   const memos = memosLinkedTo('doc', d.id);
   R.innerHTML = `
-    <div class="ihead"><span class="eyebrow">Source</span><input class="title-in" id="docName" value="${esc(d.name)}">
+    <div class="ihead"><input class="title-in" id="docName" aria-label="Nom de la source" value="${esc(d.name)}">
       <div class="dstrow">${[['', 'À traiter'], ['wip', WIPI + ' En cours'], ['done', '✓ Traitée']].map(([k, l]) => `<button class="${(d.status || '') === k ? 'on' : ''}${k === 'done' ? ' okb' : ''}" data-dstset="${k}">${l}</button>`).join('')}</div>${folderLineHtml(d)}</div>
     <div class="isec"><h4>Attributs <button class="lnk" data-act="attrs">Gérer…</button></h4>
       <div class="attrs">${P.attributes.map(a => `<label><span>${esc(a.name)}</span>${attrInput(a, d.attrs?.[a.id])}</label>`).join('')}
-        <label><span>Zotero</span><span class="zrow"><input id="docKey" placeholder="clé de citation (citekey)" value="${esc(d.citekey || '')}">${d.citekey ? `<a class="lnk" href="zotero://select/items/@${encodeURIComponent(d.citekey)}" title="Ouvrir dans Zotero (Better BibTeX)">↗</a>` : ''}</span></label></div></div>
+        <label><span>Zotero</span><span class="zrow"><input id="docKey" placeholder="Ajouter…" title="Clé de citation Zotero (citekey Better BibTeX)" value="${esc(d.citekey || '')}">${d.citekey ? `<a class="lnk" href="zotero://select/items/@${encodeURIComponent(d.citekey)}" title="Ouvrir dans Zotero (Better BibTeX)">↗</a>` : ''}</span></label></div></div>
     <div class="isec"><h4>Cas rattachés à toute la source</h4>
       <div class="chips">${d.caseIds.map(id => caseById(id) ? `<span class="kpill" data-case="${id}">◆ ${esc(caseById(id).name)} <button class="x" data-unlinkdoc="${id}">×</button></span>` : '').join('') || '<span class="muted small">aucun</span>'}</div>
       ${P.cases.items.length ? `<select id="docAddCase">${optList(caseOpts, '', '＋ Rattacher un cas…')}</select>` : '<p class="muted small">Créez des cas dans l’onglet Cas.</p>'}</div>
-    ${spk.length ? `<div class="isec"><h4>Locuteurs <span class="muted">${spk.length}</span> <button class="lnk" data-act="speakers">Attribuer…</button> <button class="lnk" data-act="redetect">Redétecter</button></h4>
+    ${spk.length ? `<div class="isec"><h4>Locuteurs <span class="muted">${spk.length}</span> <button class="lnk" data-act="speakers">Attribuer…</button> <button class="lnk spk-redetect" data-act="redetect" title="Relire les « Nom : » en début de paragraphe">Redétecter</button></h4>
+      ${d.rolesDevines ? '<p class="muted small spkdev"><span>Rôles devinés d’après les questions posées : à vérifier.</span><button class="btn sm" data-spkok="1">C’est juste</button></p>' : ''}
       <div class="spk-list">${spk.map(([lab, s]) => `<div class="spk-b"><div class="spk-n" title="${esc(lab)}">${esc(lab)}<button class="x spk-x" data-spkdel="${esc(lab)}" title="Retirer ce locuteur : ses paragraphes ne sont plus traités comme des tours de parole (le texte n’est pas modifié)" aria-label="Retirer ${esc(lab)}">×</button></div>
         <div class="spk-g"><label>Rôle<select data-spkrole="${esc(lab)}">${optList(Object.entries(ROLES).filter(([k]) => k), s.role)}</select></label>
         <label>Cas<select data-spkcase="${esc(lab)}">${optList(allCases, s.caseId, '—')}</select></label>
-        <label>Pseudonyme<input data-spkpseudo="${esc(lab)}" value="${esc(s.pseudonym || '')}" placeholder="—"></label></div></div>`).join('')}</div>
+        <label>Pseudonyme<input data-spkpseudo="${esc(lab)}" value="${esc(s.pseudonym || '')}" placeholder="Ajouter…"></label></div></div>`).join('')}</div>
       <p class="muted small">Le rôle permet de limiter recherches, analyses et exports à la parole des enquêtés.${d.spkIgnore?.length ? ` ${d.spkIgnore.length} retiré${d.spkIgnore.length > 1 ? 's' : ''} (${d.spkIgnore.map(esc).join(', ')}) · <button class="lnk" data-spkrestore="1">rétablir</button>` : ''}</p></div>`
-      : `<div class="isec"><h4>Locuteurs</h4><p class="muted small">Aucun tour de parole détecté (format attendu : « Nom : … » en début de paragraphe, ou « M. X. — … » pour des débats). <button class="lnk" data-act="redetect">relancer</button></p>${d.transcript || d.kind === 'txt' ? '<button class="btn sm" data-act="speakers">Attribuer les tours de parole…</button><p class="muted small">Pour une transcription automatique (Whisper) : indiquez qui parle, paragraphe par paragraphe, au clavier.</p>' : ''}</div>`}
+      : d.tr ? '<div class="isec"><h4>Locuteurs</h4><p class="muted small">Ils apparaîtront ici avec le texte.</p></div>' : `<div class="isec"><h4>Locuteurs</h4><p class="muted small">Aucun tour de parole détecté (format attendu : « Nom : … » en début de paragraphe, ou « M. X. — … » pour des débats). <button class="lnk" data-act="redetect">relancer</button></p>${d.transcript || d.kind === 'txt' ? '<button class="btn sm" data-act="speakers">Attribuer les tours de parole…</button><p class="muted small">Pour une transcription automatique (Whisper) : indiquez qui parle, paragraphe par paragraphe, au clavier.</p>' : ''}</div>`}
     ${ficheHtml(d)}
     <div class="isec"><h4>Confidentialité</h4>
       <div class="attrs"><label><span>Statut</span><select id="docPriv">${optList([['normal', 'Citable normalement'], ['pseudo', 'Pseudonymiser dans les exports'], ['nocite', 'Ne jamais citer (exclue des exports)']], d.privacy)}</select></label>
@@ -228,16 +235,17 @@ function renderDocInspector(R, d) {
       <p class="muted small">${pl(P.restricted.filter(x => x.docId === d.id && !x.orphan).length, 'passage(s) marqué(s) non citable(s)')}.</p>
       ${NATIVE ? `<label class="chk"><input type="checkbox" id="docAi"${d.aiExclude || d.privacy === 'nocite' ? '' : ' checked'}${d.privacy === 'nocite' ? ' disabled' : ''}> Claude peut lire cette source${P.settings.ai ? '' : ' <span class="muted small">(Claude est désactivé pour ce projet)</span>'}</label>` : ''}</div>
     <div class="isec"><h4>Média</h4>
-      ${d.media ? `<p class="small">♪ ${esc(d.media.name)} <button class="lnk" data-act="unmedia">retirer</button></p>` : '<p class="muted small">Associez l’enregistrement : les horodatages [00:12:34] de la transcription deviendront cliquables.</p>'}
-      <label class="btn sm">${d.media ? 'Remplacer' : 'Associer'} un fichier audio/vidéo…<input type="file" id="docMedia" accept="audio/*,video/*" hidden></label></div>
+      ${multi(d) ? partiesFiche(d) : d.media ? `<p class="small">♪ ${esc(d.media.name)}${d.tr ? '' : ' <button class="lnk" data-act="unmedia">retirer</button>'}</p>` : '<p class="muted small">Associez l’enregistrement : les horodatages [00:12:34] de la transcription deviendront cliquables.</p>'}
+      <div class="partb"${d.tr ? ' hidden' : ''}><label class="btn sm"${multi(d) ? ' style="display:none"' : ''}>${d.media ? 'Remplacer' : 'Associer'} un fichier audio/vidéo…<input type="file" id="docMedia" accept="audio/*,video/*" hidden></label>
+      ${d.media ? '<label class="btn sm" title="L’entretien a été enregistré en plusieurs fichiers">Ajouter la suite…<input type="file" id="docSuite" accept="audio/*,video/*" hidden></label>' : ''}${multi(d) && d.media ? '<button class="btn sm" data-act="unmedia">Retirer les enregistrements</button>' : ''}</div></div>
     <div class="isec"><h4>Mémo de la source</h4><textarea id="docMemo" rows="4" placeholder="Contexte, conditions de l’entretien, impressions…">${esc(d.memo || '')}</textarea>
       ${memos.length ? `<div class="chips">${memos.map(m => `<span class="mpill" data-memo="${m.id}">✎ ${esc(m.title)}</span>`).join('')}</div>` : ''}</div>
     <div class="isec"><h4>Codage</h4><p class="muted">${pl(rs.length, 'passage(s)')} · ${pl(byCode.size, 'code(s)')} · ${words(d.text).toLocaleString('fr-FR')} mots</p>
       <div class="cbars">${[...byCode.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([id, n]) => { const c = codeById(id); return c ? `<div class="cbar" data-code="${id}"><span>${esc(c.name)}</span><b>${n}</b><i style="background:${c.color};width:${Math.max(6, 100 * n / Math.max(...byCode.values()))}%"></i></div>` : ''; }).join('')}</div></div>
     ${orph.length ? `<div class="isec warnbox"><h4>${pl(orph.length, 'rattachement(s)')} à reprendre</h4><p class="muted small">Ces passages n’ont pas été retrouvés après la mise à jour de la source.</p>
       ${orph.map(r => `<div class="ref"><div class="rmeta"><span class="tag" style="--c:${r.codeId ? codeById(r.codeId)?.color : '#7b4b94'}">${esc(r.codeId ? codeById(r.codeId)?.name : '◆ ' + (caseById(r.caseId)?.name || ''))}</span></div><blockquote>${esc(r.orphanText || '')}</blockquote><button class="lnk" data-delorphan="${r.id}">retirer</button></div>`).join('')}</div>` : ''}
-    <div class="isec meta"><p>${d.kind.toUpperCase()} · importée le ${fmtDate(d.importedAt)}${d.ocr ? ` · texte obtenu par OCR (confiance ${d.ocr.confidence} %)` : ''}${d.transcript ? ` · transcription ${d.transcript.format.toUpperCase()} (${d.transcript.segments} segments${d.transcript.timed ? ', horodatée' : ''})` : ''}${d.edited ? ` · <b>texte modifié dans Glose</b> (${d.edited.n} fois, dernière le ${fmtDate(d.edited.last)})` : ''}${d.path ? `<br><code>${esc(d.path)}</code>` : '<br>copie importée (hors du dossier du projet)'}</p>
-      ${d.path && FS.mode === 'fs' ? '<button class="btn sm" data-act="reimport">Relire la source</button>' : ''}
+    <div class="isec meta"><p>${d.kind.toUpperCase()} · importée le ${fmtDate(d.importedAt)}${d.ocr ? ` · texte obtenu par OCR (confiance ${d.ocr.confidence} %)` : ''}${d.transcript ? ` · ${d.transcript.glose ? `transcrite sur cet ordinateur (Whisper ${esc(d.transcript.glose)})` : `transcription ${d.transcript.format.toUpperCase()} (${d.transcript.segments} segments${d.transcript.timed ? ', horodatée' : ''})`}${d.transcript.propre?.n || d.transcript.propre?.ponct ? ` · mise au propre dans Glose : ${[d.transcript.propre.n ? proCompte(d.transcript.propre) : '', d.transcript.propre.ponct ? 'ponctuation rétablie' : ''].filter(Boolean).join(', ')}` : ''}${d.transcript.claude ? ` · nettoyée avec Claude : ${pl(d.transcript.claude.c, 'correction(s)')} et ${d.transcript.claude.t} tours de parole acceptés, ${d.transcript.claude.non} refusés` : ''}${d.transcript.relue ? ` · relue le ${fmtDate(d.transcript.relue)}` : ''}` : ''}${d.edited ? ` · <b>texte modifié dans Glose</b> (${d.edited.n} fois, dernière le ${fmtDate(d.edited.last)})` : ''}${d.path ? `<br><code>${esc(d.path)}</code>` : d.tr || d.transcript?.glose ? '' : '<br>copie importée (hors du dossier du projet)'}</p>
+      ${d.path && FS.mode === 'fs' && !multi(d) ? '<button class="btn sm" data-act="reimport">Relire la source</button>' : ''}
       ${d.path && FS.dir?.native ? '<button class="btn sm" data-act="opensrc">Ouvrir le fichier</button>' : ''}
       ${d.kind === 'pdf' && d.path && NATIVE ? `<button class="btn sm" data-act="ocr" title="Refaire la lecture du PDF par reconnaissance de caractères (pour les scans ou les PDF mal lus)">${d.ocr ? 'Refaire l’OCR' : 'Lire par OCR'}</button>` : ''}
       <button class="btn sm danger" data-act="deldoc">Retirer du projet</button>
@@ -253,13 +261,15 @@ function renderDocInspector(R, d) {
     log(`Locuteur retiré de « ${d.name} » : ${lab}`); touch(); if (UI.view === 'code') rerenderViewerKeep(); renderInspector(); toastUndo(`« ${lab} » n’est plus traité comme un locuteur`);
   });
   $$('[data-spkrestore]', R).forEach(b => b.onclick = () => { pushUndo([d.id]); d.spkIgnore = []; d.speakers = detectSpeakers(d, d.speakers || {}); touch(); if (UI.view === 'code') rerenderViewerKeep(); renderInspector(); });
-  $$('[data-spkrole]', R).forEach(s => s.onchange = () => { d.speakers[s.dataset.spkrole].role = s.value; touch(); rerenderIfCode(); });
+  $$('[data-spkrole]', R).forEach(s => s.onchange = () => { d.speakers[s.dataset.spkrole].role = s.value; if (d.rolesDevines) { trRolesVus(d); $('.spkdev', R)?.remove(); } touch(); rerenderIfCode(); });
   $$('[data-spkcase]', R).forEach(s => s.onchange = () => { d.speakers[s.dataset.spkcase].caseId = s.value; touch(); });
   $$('[data-spkpseudo]', R).forEach(s => s.onchange = () => { d.speakers[s.dataset.spkpseudo].pseudonym = s.value.trim(); touch(); });
   $('#docPriv').onchange = e => { d.privacy = e.target.value; log(`Confidentialité de « ${d.name} » : ${e.target.selectedOptions[0].text}`); touch(); renderDocInspector(R, d); renderLeft(); rerenderIfCode(); };
   const ps = $('#docPseudo'); if (ps) ps.onchange = () => { d.pseudonym = ps.value.trim(); touch(); };
   $$('[data-dstset]', R).forEach(b => b.onclick = () => setDocStatus(d, b.dataset.dstset || null)); bindFiche(d, R);
   const ai = $('#docAi'); if (ai) ai.onchange = () => setAiExclude(d, !ai.checked);
+  if ($('#docSuite')) $('#docSuite').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { toast('Copie du média…'); await ajouterPartie(d, f); renderDocInspector(R, d); rerenderIfCode(); toast('Enregistrement ajouté à la suite'); } catch (err) { toast('Impossible d’ajouter l’enregistrement : ' + err.message, 'err'); } };
+  $$('[data-part]').forEach(i => i.onchange = async e => { const f = e.target.files[0], k = +i.dataset.part; if (!f) return; try { toast('Copie du média…'); await associerPartie(d, k, f); renderDocInspector(R, d); renderLeft(); rerenderIfCode(); toast('Média associé'); } catch (err) { toast('Impossible d’associer le média : ' + err.message, 'err'); } });
   $('#docMedia').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { toast('Copie du média…'); await attachMedia(d, f); renderDocInspector(R, d); renderLeft(); rerenderIfCode(); toast('Média associé'); } catch (err) { toast('Impossible d’associer le média : ' + err.message, 'err'); } };
 }
 function renderCodeInspector(R, c) {
@@ -270,30 +280,44 @@ function renderCodeInspector(R, c) {
   const opts = codesInTreeOrder().filter(x => !descendants(c.id).includes(x.code.id)).map(x => [x.code.id, ' '.repeat(x.depth) + x.code.name]);
   const ex = c.exampleRefId && P.refs.find(r => r.id === c.exampleRefId);
   const memos = memosLinkedTo('code', c.id);
+  // la fiche montre la définition et les passages ; couleurs, critères vides et rangement s'ouvrent à la demande
+  const F = UI.fiche?.id === c.id ? UI.fiche : (UI.fiche = { id: c.id });
+  const crit = (id, titre, aide, v) => v || F.crit ? `<h4 class="sub">${titre}</h4><textarea id="${id}" rows="1" placeholder="${aide}">${esc(v || '')}</textarea>` : '';
+  const parSource = new Map(); for (const r of rs) parSource.set(r.docId, (parSource.get(r.docId) || 0) + 1);
+  // les passages hors de l'écran ne sont pas mis en page (relief.css) ; redessinée, la fiche garde les hauteurs connues et ne saute pas
+  const hauteurs = new Map(R._fiche === c.id ? $$('.fpass .ref', R).map(e => [e.dataset.open, e.getBoundingClientRect().height]) : []), defile = hauteurs.size ? R.scrollTop : 0; R._fiche = c.id;
+  let src = null;
+  const cartes = rs.map(r => { const tete = r.docId !== src ? `<div class="rsrc"><span>${esc(docById(r.docId)?.name || '')}</span><b>${parSource.get(r.docId)}</b></div>` : ''; src = r.docId; return tete + refCard(r, { showCode: r.codeId !== c.id, sansSource: true, pin: true, pinned: r.id === c.exampleRefId }); }).join('');
   R.innerHTML = `
-    <div class="ihead"><span class="eyebrow">Code</span>
-      <div class="crow"><input type="color" id="codeColor" value="${c.color}" title="Autre couleur…"><input class="title-in" id="codeName" value="${esc(c.name)}"></div>
-      <div class="swatches${c.parentId ? '' : ' many'}" role="radiogroup" aria-label="Couleur du code">${(() => {
+    <div class="ihead fcode">
+      <div class="crow"><button class="cpast" id="codePast" style="--c:${c.color}" title="Changer la couleur" aria-label="Changer la couleur du code" aria-expanded="${!!F.sw}"></button><input class="title-in" id="codeName" value="${esc(c.name)}" aria-label="Nom du code"><button class="icon" data-act="codemenu" title="Actions sur ce code" aria-label="Actions sur ce code">⋯</button></div>
+      ${c.parentId ? `<p class="muted path">${esc(codePath(c.parentId))} ›</p>` : ''}
+      <div class="fcoul"${F.sw ? '' : ' hidden'}><div class="swatches${c.parentId ? '' : ' many'}" role="radiogroup" aria-label="Couleur du code">${(() => {
         // teintes déjà prises par un autre code de premier niveau : estompées, avec son nom au survol
         const taken = new Map(c.parentId ? [] : P.codes.filter(x => !x.parentId && x.id !== c.id).map(x => [String(x.color).toLowerCase(), x.name]));
         return (c.parentId ? NUANCES.map((_, k) => nuance(codeById(c.parentId)?.color || c.color, k)).slice(0, 6) : PALETTE).map((h, i) => { const nm = c.parentId ? 'Nuance ' + (i + 1) : PALETTE_NAMES[i], by = taken.get(h.toLowerCase()); return `<button class="sw${h.toLowerCase() === String(c.color).toLowerCase() ? ' on' : ''}${by ? ' taken' : ''}" data-sw="${h}" style="--c:${h}" title="${esc(nm + (by ? ' — déjà prise par « ' + by + ' »' : ''))}" aria-label="${esc(nm + (by ? ', déjà prise' : ''))}"></button>`; }).join('');
-      })()}</div>
-      ${c.parentId ? `<p class="muted path">${esc(codePath(c.parentId))} ›</p>` : ''}</div>
-    <div class="isec"><h4>Définition</h4><textarea id="codeMemo" rows="3" placeholder="Ce que recouvre le code, définition opératoire…">${esc(c.memo || '')}</textarea>
-      <h4 class="sub">Critères d’inclusion</h4><textarea id="codeIncl" rows="2" placeholder="Coder quand…">${esc(c.incl || '')}</textarea>
-      <h4 class="sub">Critères d’exclusion</h4><textarea id="codeExcl" rows="2" placeholder="Ne pas coder quand… (voir plutôt tel code)">${esc(c.excl || '')}</textarea>
-      <h4 class="sub">Exemple type</h4>${ex ? refCard(ex, { showCode: false, pin: true, pinned: true }) : '<p class="muted small">Cliquez ☆ sur un passage ci-dessous pour en faire l’exemple type.</p>'}
-      ${memos.length ? `<div class="chips">${memos.map(m => `<span class="mpill" data-memo="${m.id}">✎ ${esc(m.title)}</span>`).join('')}</div>` : ''}</div>
-    <div class="isec tools">
+      })()}</div><label class="fautre"><input type="color" id="codeColor" value="${c.color}"> Autre couleur…</label></div></div>
+    <div class="isec tools frange"${F.range ? '' : ' hidden'}>
       <label>Parent <select id="codeParent">${optList(opts, c.parentId, '— racine —')}</select></label>
       <label>Fusionner dans <select id="codeMerge">${optList(opts, '', '…')}</select></label>
-      <div class="btnrow"><button class="btn sm" data-act="subcode">＋ Sous-code</button><button class="btn sm" data-act="memocode">✎ Mémo</button><button class="btn sm danger" data-act="delcode">Supprimer</button></div>
     </div>
-    <div class="isec"><h4>Passages <span class="muted">${rs.length} dans ${pl(nd, 'source(s)')}</span></h4>
-      <div class="inline-opts">${childrenOf(c.id).length ? `<label class="chk"><input type="checkbox" id="inclSub"${agg ? ' checked' : ''}> sous-codes</label>` : ''}
-      <label>Parole <select id="codeRole">${optList([['', 'toutes'], ['enquete', 'enquêtés'], ['enqueteur', 'enquêteur'], ['autre', 'autres']], role)}</select></label></div>
-      <div class="reflist">${rs.map(r => refCard(r, { showCode: ids.length > 1, pin: true, pinned: r.id === c.exampleRefId })).join('') || '<p class="muted">Aucun passage codé.</p>'}</div></div>`;
-  const tx = (id, key, label) => { $(id).oninput = debounce(e => { c[key] = e.target.value; touch(); }, 400); $(id).onchange = () => log(`${label} modifiée : « ${c.name} »`); };
+    <div class="isec fdef"><h4>Définition</h4><textarea id="codeMemo" rows="1" placeholder="Ce que recouvre le code, définition opératoire…">${esc(c.memo || '')}</textarea>
+      ${crit('codeIncl', 'Critères d’inclusion', 'Coder quand…', c.incl)}${crit('codeExcl', 'Critères d’exclusion', 'Ne pas coder quand… (voir plutôt tel code)', c.excl)}
+      ${ex ? `<h4 class="sub">Exemple type</h4><div class="parsrc exemple">${refCard(ex, { showCode: false, sansSource: true, nom: true, pin: true, pinned: true })}</div>` : F.crit ? '<h4 class="sub">Exemple type</h4><p class="muted small">Cliquez ☆ sur un passage ci-dessous pour en faire l’exemple type.</p>' : ''}
+      ${!F.crit && !(c.incl && c.excl && ex) ? `<button class="lnk fcrit" id="codeCrit">${c.incl || c.excl || ex ? 'Compléter les critères ou l’exemple type' : 'Ajouter des critères ou un exemple type'}</button>` : ''}
+      ${memos.length ? `<div class="chips">${memos.map(m => `<span class="mpill" data-memo="${m.id}">✎ ${esc(m.title)}</span>`).join('')}</div>` : ''}</div>
+    <div class="isec fpass"><h4>Passages <span class="muted">${rs.length} dans ${pl(nd, 'source(s)')}</span></h4>
+      <div class="inline-opts">${childrenOf(c.id).length ? `<label class="chk"><input type="checkbox" id="inclSub"${agg ? ' checked' : ''}> Avec les sous-codes</label>` : ''}
+      <label class="fparole">Parole <select id="codeRole">${optList([['', 'toutes'], ['enquete', 'enquêtés'], ['enqueteur', 'enquêteur'], ['autre', 'autres']], role)}</select></label></div>
+      <div class="reflist parsrc">${cartes || '<p class="muted">Aucun passage codé.</p>'}</div></div>`;
+  // jamais affiché : hauteur estimée d'après la longueur du passage (une trentaine de signes par ligne), pour que la barre de défilement dise vrai
+  const fiches = $$('.fpass .ref', R), cs = fiches[0] && getComputedStyle(fiches[0]), bords = cs ? ['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth'].reduce((n, k) => n + (parseFloat(cs[k]) || 0), 0) : 0;   // la hauteur déclarée est celle du contenu
+  fiches.forEach((e, i) => { const r = rs[i], n = Math.min(900, r.end - r.start), h = hauteurs.get(r.id); e.style.containIntrinsicSize = `auto ${h ? h - bords : Math.ceil(n / 31) * 22.5 + (r.codeId !== c.id ? 44 : 25)}px`; });
+  $$('.fdef textarea', R).forEach(t => { const h = () => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }; h(); t.addEventListener('input', h); });
+  if (defile) R.scrollTop = defile;
+  $('#codePast').onclick = () => { F.sw = !F.sw; $('.fcoul', R).hidden = !F.sw; $('#codePast').setAttribute('aria-expanded', F.sw); };
+  if ($('#codeCrit')) $('#codeCrit').onclick = () => { F.crit = true; renderInspector(); $('#codeIncl')?.focus(); };
+  const tx = (id, key, label) => { if (!$(id)) return; $(id).oninput = debounce(e => { c[key] = e.target.value; touch(); }, 400); $(id).onchange = () => log(`${label} modifiée : « ${c.name} »`); };
   $('#codeName').onchange = e => { const v = e.target.value.trim(); if (v && v !== c.name) { pushUndo(); log(`Code renommé : « ${c.name} » → « ${v} »`); c.name = v; touch(); renderLeft(); rerenderIfCode(); } };
   // couleur : une teinte de la palette (ou une nuance du parent) ; les sous-codes suivent en nuances
   const setColor = h => { pushUndo(); c.color = h; const down = p => childrenOf(p.id).forEach((k, i) => { k.color = nuance(p.color, i); down(k); }); down(c); touch(); renderLeft(); renderInspector(); rerenderIfCode(); };

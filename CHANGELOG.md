@@ -1,5 +1,49 @@
 # Journal des versions
 
+## 4.3.0 · Verbatim
+
+Glose transcrit vos enregistrements sur votre ordinateur. Version complète, à télécharger (enveloppe au niveau 10).
+
+### Pour vous
+
+- Transcrire un enregistrement sur votre ordinateur : déposez le son dans Glose, choisissez le modèle conseillé, lisez et codez le texte pendant qu’il s’écrit. Aucun son n’est envoyé. Le temps restant s’affiche dès le repérage des voix ; sur batterie, Glose conseille de brancher l’ordinateur pour un long entretien
+- Les voix sont séparées : vous écoutez un extrait de chacune et vous lui donnez un nom
+- Pendant l’écoute, la phrase entendue se souligne et la page suit (transcriptions faites par Glose)
+- Le texte transcrit par Glose arrive ponctué, débarrassé des hésitations et des reprises, en paragraphes qui suivent la parole ; ⌘Z rend le texte brut, et un mot mal entendu reste signalé, jamais corrigé en silence
+- Un seul oui pour préparer la transcription, dès l’accueil : Glose dit le poids, télécharge tout pendant que vous travaillez et reprend seul après une coupure
+- Quitter pendant une transcription : Glose demande confirmation, et la transcription reprend où elle en était à la prochaine ouverture
+- Plusieurs enregistrements pour un même entretien, avec un minutage continu
+- Transcriptions importées (.json de ShareDocs, .srt…) : hésitations et reprises retirées dès l’import, ponctuation et paragraphes rétablis sur votre ordinateur, sans changer les mots ; le texte brut reste à un clic
+- Relecture : passages à réécouter signalés, corrections proposées par Claude à accepter une par une ou en lot
+- Nettoyage par Claude guidé pas à pas (lecture, voix, corrections, contrôle) : il vérifie les tours de parole là où l’on se coupe, garde la façon de parler et finit par un bilan des passages à réécouter
+- Un passage tiré d’une transcription que vous n’avez pas encore relue le dit dans les exports, et l’annexe de méthode propose un paragraphe sur la transcription, à adapter
+- Corriger un nom partout (clic droit sur le nom) : Glose montre chaque occurrence, propose les écritures voisines, corrige tous les entretiens d’un coup et retient l’orthographe pour les prochaines transcriptions ; tout s’annule en une fois
+
+- Nouvelle interface, plus nette autour du texte, accordée à macOS ; nouvelle icône
+- Projets plus sûrs : un dossier de projet dupliqué n’est plus confondu avec l’original, et la liste des sauvegardes d’un projet dans iCloud s’ouvre sans tout retélécharger
+
+### Détail
+
+- Temps restant d’une transcription calculé sur la vitesse réelle, sans remonter à chaque à-coup ; pour un long enregistrement, la barre montre l’avancement réel
+- Modèle précis conseillé sur les Mac à puce Apple dès 8 Go de mémoire, sauf le M1 de 8 Go
+- Moins de mémoire : le modèle de l’assistance locale est rendu après une minute sans calcul, et l’analyse du projet attend la fin d’une transcription
+- Gros projets : enregistrer ne fige presque plus la fenêtre, la fiche d’un code très employé s’ouvre plus vite et garde sa place ; le moteur de lecture des scans est rendu lui aussi au repos
+- Dossier de projet dupliqué : la copie de secours et la sauvegarde hors du projet de l’un ne sont plus prises pour celles de l’autre
+- Projet dans iCloud ou un autre dossier synchronisé : ouvrir la liste des sauvegardes ne les retélécharge plus toutes ; un enregistrement resté en ligne est signalé comme tel et se relit une fois arrivé
+- Dépôt de fichiers n’importe où dans la fenêtre ; panneau de droite plus calme, colonnes égales ; étiquettes de marge décollées du bord ; barres de progression
+- Enregistrement : rien ne s’affiche quand tout va bien ; un G rouge apparaît si un enregistrement échoue ou tarde. Les sauvegardes s’ouvrent par le menu du projet
+- Lecteur : il se déplie et se replie d’un seul geste, et quitte la barre des menus du Mac trente secondes après la fin de l’écoute
+- « Arrêter » une transcription : un vrai bouton, et une question qui dit ce que devient le texte
+- Notifications : macOS demande l’autorisation à la première transcription lancée, pas à la fin ; Réglages › Transcription ouvre les réglages du système
+- Paragraphes, attribution des mots, seuils des voix, découpe du son et conseil du modèle se corrigent sans retélécharger Glose
+- Un nom corrigé reste pseudonymisé sous toutes ses orthographes ; les mémos de la marge suivent leur passage quand le texte est modifié
+- Quitter pendant un enregistrement automatique : la dernière modification est toujours écrite, sans fausse alerte
+- Menus du clic droit : toujours entiers dans la fenêtre, même ouverts tout en bas ou à droite ; ils défilent si la fenêtre est trop basse
+- Fenêtre étroite : les onglets ne passent plus sur les flèches « retour » et « avancer »
+- Export Obsidian : deux sources, cas ou mémos de même nom gardent chacun leur fiche (la seconde remplaçait la première), numérotée au besoin, et chaque lien mène à la bonne
+- Protection renforcée : projet contrôlé à l’ouverture, accès aux fichiers resserré, moteur de l’application mis à jour
+- « Respecter la confidentialité » s’applique de la même façon à tous les formats d’export ; désactiver Claude pour un projet efface ce qui lui avait été transmis
+
 ## 4.2.5
 
 Correctif d’interface, installé dans Glose sans rien retélécharger.

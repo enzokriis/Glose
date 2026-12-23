@@ -13,7 +13,9 @@ const KEY = crypto.generateKeyPairSync('ed25519'), SECOURS = crypto.generateKeyP
 const pem = k => k.publicKey.export({ type: 'spki', format: 'pem' });
 const sign = (msg, k = KEY) => crypto.sign(null, msg, k.privateKey).toString('base64');
 const bump = (v, n = 1) => { const p = v.split('.').map(Number); p[2] += n; return p.join('.'); };
-const withVersion = v => base.replace(/const APP_RELEASE = '[^']*'/, `const APP_RELEASE = '${v}'`);
+// une interface modifiée pour l'essai porte l'empreinte de ses propres scripts, comme celle que produit app/build.mjs
+const empreintes = h => h.replace(/script-src [^;]*;/, () => 'script-src ' + [...h.matchAll(/<script(?: [^>]*)?>([\s\S]*?)<\/script>/g)].map(m => `'sha256-${crypto.createHash('sha256').update(m[1].replace(/\r\n?/g, '\n')).digest('base64')}'`).join(' ') + ' blob:;');
+const withVersion = v => empreintes(base.replace(/const APP_RELEASE = '[^']*'/, `const APP_RELEASE = '${v}'`));
 
 /* une archive zip minimale (sans compression), avec l'application attendue sur chaque système */
 const CRC = (() => { const t = new Int32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c; } return b => { let c = -1; for (const x of b) c = t[(c ^ x) & 255] ^ (c >>> 8); return (c ^ -1) >>> 0; }; })();
@@ -105,7 +107,7 @@ const msg = e => String(e).replace(/^Error invoking remote method '[^']+': (Erro
     await t('lire', () => NATIVE.readFile(ud + '/canal.json'));
     return r;
   }, await a.evaluate(({ app }) => app.getPath('userData').replace(/\\/g, '/')));   // macOS : /private/tmp, comme le voit l'enveloppe
-  T(prot.revoc === 'refusé' && prot.acces === 'refusé' && prot.ui === 'refusé' && prot.uiRm === 'refusé' && prot.detour === 'refusé' && prot.claude === 'permis' && prot.lire === 'permis' && !fs.existsSync(UD + '/cles-revoquees.json'), 'l’interface ne peut pas modifier les fichiers de l’enveloppe (révocation, dossiers autorisés, correctifs)', prot);
+  T(prot.revoc === 'refusé' && prot.acces === 'refusé' && prot.ui === 'refusé' && prot.uiRm === 'refusé' && prot.detour === 'refusé' && prot.claude === 'permis' && prot.lire === 'refusé' && !fs.existsSync(UD + '/cles-revoquees.json'), 'l’interface ne peut ni lire ni modifier les fichiers de l’enveloppe (révocation, dossiers autorisés, correctifs)', prot);
   // liens externes : ceux de Glose s'ouvrent, les autres demandent d'abord ; jamais file:
   await a.evaluate(({ dialog, shell }) => { global.__dlg = 0; global.__open = []; dialog.showMessageBox = async () => { global.__dlg++; return { response: 1 }; }; shell.openExternal = async u => { global.__open.push(u); }; });
   const lk = await w.evaluate(async () => ({
@@ -116,13 +118,13 @@ const msg = e => String(e).replace(/^Error invoking remote method '[^']+': (Erro
   await w.evaluate(() => window.open('https://exemple.invalid/fenetre')); await w.waitForTimeout(300);
   const lkm = await a.evaluate(() => ({ dlg: global.__dlg, open: global.__open }));
   T(lk.gh === true && lk.ext === false && lk.file === 'refusé' && lkm.dlg === 2 && lkm.open.join() === 'https://github.com/enzokriis/glose/releases', 'liens : GitHub de Glose ouvert directement, autre site seulement après confirmation, file: refusé', { lk, lkm });
-  // adresses file:// vers un autre ordinateur : refusées ; fichiers locaux : permis
+  // adresses file:// : ni un autre ordinateur, ni un fichier hors de ce qui a été ouvert dans Glose (e2e61 : ceux du projet se lisent)
   fs.writeFileSync(TMP + '/local.png', Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'));
   const fl = await w.evaluate(async t => {
     const img = src => new Promise(res => { const i = new Image(); i.onload = () => res('chargé'); i.onerror = () => res('bloqué'); i.src = src; });
     return { local: await img((t.startsWith('/') ? 'file://' : 'file:///') + t + '/local.png'), distant: await img('file://serveur.invalid/partage/x.png') };
   }, TMP);
-  T(fl.local === 'chargé' && fl.distant === 'bloqué', 'adresses file:// : fichier local lu, partage d’un autre ordinateur refusé', fl);
+  T(fl.local === 'bloqué' && fl.distant === 'bloqué', 'adresses file:// : fichier jamais ouvert dans Glose et partage d’un autre ordinateur refusés', fl);
 
   T(await w.evaluate(async () => [await NATIVE.getChannel(), await NATIVE.setChannel('test'), await NATIVE.setChannel('autre'), await NATIVE.getChannel()].join()) === 'stable,test,stable,stable', 'canal des mises à jour : publié par défaut, préversions sur demande, rien d’autre');
   // 2. la fenêtre de mise à jour : télécharger, vérifier, décompresser dans Téléchargements
@@ -182,7 +184,8 @@ const msg = e => String(e).replace(/^Error invoking remote method '[^']+': (Erro
 
   // 3. archive altérée, empreinte fausse, archive plus grosse qu'annoncé, signature d'une autre clé, pas de signature
   const before = dlDirs().length;
-  publish(V, { serve: Buffer.concat([ARCHIVE.subarray(0, 1000), Buffer.from('X'), ARCHIVE.subarray(1001)]) });
+  const alteree = Buffer.from(ARCHIVE); alteree[1000] ^= 0xff;   // toujours différent : l'octet d'origine est tiré au hasard
+  publish(V, { serve: alteree });
   const e3 = await w.evaluate(() => NATIVE.fullDownload().then(() => 'accepté', e => e.message)).then(msg);
   T(/empreinte/.test(e3) && dlDirs().length === before, 'archive altérée en route : refusée, rien n’est décompressé', e3);
   await w.evaluate(() => checkUpdates(true)); await w.waitForSelector('#upFullGo', { timeout: 15000 }); await w.click('#upFullGo');

@@ -126,7 +126,7 @@
 
 /* ───────── contrôle segmenté (un seul style) ───────── */
 :root .dstf,:root .ltabs,:root .pop-tabs,:root .tabs2,:root .seg3{display:flex;gap:0;padding:2px;border:0;border-radius:var(--r-sm);background:var(--fill);box-shadow:inset 0 0 0 .5px var(--line3)}
-:root .dstf button,:root .ltabs button:not(.icon),:root .pop-tabs button,:root .tabs2 button,:root .seg3 button{flex:1;height:24px;border:0!important;border-radius:6.5px!important;background:none!important;font:500 12.5px var(--sans)!important;color:var(--ink2)!important;text-transform:none!important;letter-spacing:0!important;padding:0 9px!important;display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;box-shadow:none!important;cursor:pointer;transition:background .15s,box-shadow .15s}
+:root .dstf button,:root .ltabs button:not(.icon),:root .pop-tabs button,:root .tabs2 button,:root .seg3 button{flex:1;height:24px;border:0!important;border-radius:6.5px!important;background:none!important;font:500 12px var(--sans)!important;color:var(--ink2)!important;text-transform:none!important;letter-spacing:0!important;padding:0 9px!important;display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;box-shadow:none!important;cursor:pointer;transition:background .15s,box-shadow .15s}
 :root .dstf button.on,:root .ltabs button.on,:root .pop-tabs button.on,:root .tabs2 button.on,:root .seg3 button.on{background:var(--seg-on)!important;color:var(--ink)!important;box-shadow:var(--seg-lift)!important}
 :root .ltabs button span,:root .tabs2 button .muted{font:500 11.5px var(--sans)!important;color:var(--mute)!important;margin:0}
 :root .tabs2 button{flex:0 1 auto}
@@ -307,10 +307,11 @@
 :root.dark #modal{background:rgba(0,0,0,.4)}
 :root .mbox :is(h1,h2,h3,h4){font-family:var(--sans)!important;font-style:normal!important}
 :root .mbox h2{font-weight:650!important;letter-spacing:-.02em}
-:root .mbox h3{font:600 12.5px var(--sans)!important;color:var(--mute);text-transform:none!important;letter-spacing:0!important}
+:root .mbox h3{font:600 12px var(--sans)!important;color:var(--mute);text-transform:none!important;letter-spacing:0!important}
 :root .ctxmenu,:root .cmenu,:root #palette .pbox{border:0;border-radius:14px;background:var(--glasspop);-webkit-backdrop-filter:blur(36px) saturate(160%);backdrop-filter:blur(36px) saturate(160%);box-shadow:var(--rim),var(--float)}
 :root .ctxmenu .ci,:root .cmenu .cmi{border-radius:8px}
-:root #toast{background:rgba(36,32,28,.88);color:#fbfaf7;border-radius:99px;padding:9px 18px;font:500 12.5px var(--sans);box-shadow:0 12px 30px -12px rgba(0,0,0,.45)}
+:root .ctxmenu{box-sizing:border-box;max-height:calc(100vh - 12px);overflow-y:auto;overscroll-behavior:contain}
+:root #toast{background:rgba(36,32,28,.88);color:#fbfaf7;border-radius:99px;padding:9px 18px;font:500 12px var(--sans);box-shadow:0 12px 30px -12px rgba(0,0,0,.45)}
 :root.dark #toast{background:rgba(236,232,225,.92);color:#24221f}
 
 /* ───────── autres écrans ───────── */
@@ -527,6 +528,18 @@
 :root .mextra.glose>.chip[data-ref]{height:auto;min-height:0;padding:0 0 0 10px;border:0;background:none;box-shadow:none;font:italic 400 13.5px/1.3 var(--serif);font-variation-settings:"opsz" 14;color:var(--ink2);text-align:left;white-space:normal;cursor:pointer}
 :root .mextra.glose>.chip[data-ref] i{position:absolute;left:0;top:3px;bottom:3px;width:2.5px!important;height:auto!important;border-radius:2px!important;margin:0}
 :root .mextra.glose>.chip[data-ref]:hover{background:none;color:var(--ink)}
+/* la marge ne colle plus au bord de la page : sans cela, la colonne des gloses finissait contre le bord du panneau
+   (et sous la barre de défilement), une étiquette longue touchait le filet du volet voisin */
+:root .docscroll{padding-right:24px}
+/* code proposé en mode « étiquettes » : une glose comme les autres, mais à filet pointillé et d'encre plus pâle
+   (plein = codé, pointillé = proposé, comme en mode « bandes »). Un nom long passe à la ligne au lieu d'être
+   coupé avec son « ? » ; l'ancienne pastille encadrée débordait de la colonne et collait au bord. */
+:root .mextra.glose>.iasug.lab{display:block;width:auto;height:auto;min-height:0;padding:0 0 0 10px;border:0;border-radius:0;background:none;box-shadow:none;
+  font:italic 400 13.5px/1.3 var(--serif);font-variation-settings:"opsz" 14;color:var(--mute);opacity:1;white-space:normal;overflow:visible;text-align:left}
+:root .mextra.glose>.iasug.lab i{position:absolute;left:0;top:3px;bottom:3px;width:2.5px;height:auto;border-radius:0;
+  background:repeating-linear-gradient(to bottom,var(--c) 0 3px,transparent 3px 5.5px)!important}
+:root .mextra.glose>.iasug.lab:hover,:root .mextra.glose>.iasug.lab:focus-visible{background:none;color:var(--ink);outline:none}
+:root .mextra.glose>.iasug.lab:focus-visible{text-decoration:underline;text-underline-offset:3px}
 
 /* ───────── mouvement (lot 6) : le texte ne bouge pas, l'encre bouge ─────────
    Une courbe, trois durées. La source reste immobile ; seules les annotations
@@ -694,7 +707,7 @@
 /* copie hors de l'ordinateur (fenêtre des sauvegardes) : un bloc posé, filet rubriqué quand la copie date de plus d'une semaine */
 .cpblock{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin:4px 0 14px;padding:10px 14px;border:1px solid var(--line);border-left:3px solid var(--line2);border-radius:8px;background:var(--card)}
 .cpblock>div:first-child{display:flex;flex-direction:column;gap:3px;flex:1 1 300px;min-width:0}
-.cpblock b{font-weight:600} .cpblock span{color:var(--mute);font-size:12.5px;line-height:1.45}
+.cpblock b{font-weight:600} .cpblock span{color:var(--mute);font-size:12px;line-height:1.45}
 .cpblock .btnrow{flex:none;margin:0}
 .cpblock.late{border-left-color:var(--rub)} .cpblock span.cpkey{font-size:12px;margin-top:2px}
 .cpbar{width:100%;margin:6px 0 4px}
@@ -739,10 +752,16 @@
 
 /* bouton-progression : le bouton se remplit, reste lisible, ne se clique plus */
 :root .btn.prog{position:relative;overflow:hidden;cursor:progress;opacity:1!important;font-variant-numeric:tabular-nums}
-:root .btn.prog::before{content:"";position:absolute;inset:0;transform-origin:left;transform:scaleX(var(--p,0));background:color-mix(in srgb,currentColor 16%,transparent);transition:transform .3s var(--e-out)}
+:root .btn.prog::before{content:"";position:absolute;inset:0;transform-origin:left;transform:scaleX(var(--p,0));background:color-mix(in srgb,currentColor 16%,transparent);transition:transform .24s linear}
 :root .btn.prog .progt{position:relative}
 :root .btn.wait{opacity:.45;pointer-events:none}
-:root.nomotion .btn.prog::before{transition:none}
+/* barres de progression (finition.js, 4 bis) : la longueur suit la courbe commune ; le glissé entre deux mesures est
+   linéaire et court (une mesure arrive toutes les 200 ms environ : une courbe qui freine ferait avancer par à-coups) */
+:root .prog i,:root .stbar i{transition:width .24s linear}
+/* le remplissage glisse même en mouvement réduit (choix d'Enzo, 21 décembre 2026) : c'est une information qui avance
+   sur place, petite et sans rebond, pas une animation décorative ; l'éteindre ferait avancer par sauts */
+html.nomotion .prog i,html.nomotion .stbar i{transition:width .24s linear!important}
+html.nomotion .btn.prog::before{transition:transform .24s linear!important}
 
 /* rien ne saute : listes qui se réarrangent (finition.js, flipAvant) et sections qui se déplient (plier) */
 :root .flip-rel{position:relative}
@@ -766,11 +785,23 @@
   :root header .hright>#status{min-width:0}
 }
 @media (max-width:1320px){ :root #status{max-width:150px!important} }
+/* Fenêtre étroite : les onglets ne passent jamais sur le nom « Glose » ni sur les flèches. La colonne de gauche garde
+   146 px (nom, flèches et un vrai espace), et c'est l'état d'enregistrement qui se raccourcit, puis le nom du projet qui s'efface. Avant,
+   la droite gardait toute sa largeur : un état plus long ou la pastille Claude poussait les onglets sur les flèches. */
+@media (max-width:1360px){ :root header{grid-template-columns:minmax(146px,1fr) auto minmax(0,max-content)} :root .hleft{overflow-x:clip} }
+/* le nom du projet est lisible ou absent, jamais réduit à une lettre : il lui faut au moins 55 px à côté des flèches */
+:root .hleft{container-type:inline-size;container-name:nomprojet}
+@container nomprojet (max-width:204px){ :root #pname{display:none} }
+@media (max-width:1120px){
+  :root header{gap:10px} :root header .hright{gap:6px}
+  :root #nav button{padding:0 7px}
+  :root #status{padding:0 6px}
+}
 :root #status.pending::before{background:transparent;box-shadow:inset 0 0 0 2px #d4a13f,0 0 0 3px rgba(212,161,63,.16)}
 
 /* F6 · à 1280 px la page passe avant les colonnes : colonnes plus étroites, et plus de justification
    quand la ligne devient trop courte (lézardes). */
-@media (max-width:1360px){ :root main{--lcw:250px;--rcw:316px} }
+@media (max-width:1360px){ :root main{--lcw:280px;--rcw:280px} }
 :root #center{container-type:inline-size;container-name:page}
 @container page (max-width:760px){
   :root .docview.just .ptext{text-align:left!important;hyphens:manual;-webkit-hyphens:manual}
@@ -828,6 +859,15 @@
 /* F23 · l'opérateur d'une requête n'est pas une action : à l'encre */
 :root .qrow select[data-qop]{color:var(--ink)}
 
+/* F24 · dépôt de fichiers : la page s'efface derrière une feuille, le filet dit où lâcher (toute la fenêtre) */
+#depot{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:12px;background:color-mix(in srgb,var(--paper) 90%,transparent);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);opacity:0;visibility:hidden;pointer-events:none;transition:opacity var(--d-2) var(--e-out),visibility 0s var(--d-2)}
+#depot.on{opacity:1;visibility:visible;transition:opacity var(--d-2) var(--e-out)}
+#depot::before{content:"";position:absolute;inset:12px;border:1.5px dashed var(--rub);border-radius:var(--r-lg)}
+#depot div{display:grid;gap:4px;text-align:center}
+#depot b{font:600 var(--t-title) var(--display);color:var(--ink)}
+#depot span{font:400 var(--t-ui) var(--sans);color:var(--ink2)}
+:root.nomotion #depot{transition:none}
+
 /* F25 · les notifications se posent en bas à droite, hors de la page de lecture */
 :root #toast{left:auto;right:24px;transform:translateY(20px)}
 :root #toast.show{transform:none}
@@ -839,3 +879,181 @@
 :root.dark{--mute:#a8a29a;--danger:#ea9580;--warn:#d9a441} /* --warn hérité du clair (#a86a1c) : 2,9:1 sur le papier sombre */
 :root.dark .ditem.on .cnt,:root.dark :is(.dstf,.ltabs,.tabs2,.seg3) button span{color:var(--ink2)!important}
 :root.dark .mpill{color:var(--warn)}
+
+/* ───────── relecture d'une transcription (relecture.js) : l'ocre dit ce qui attend une décision ───────── */
+:root .relst{display:inline-flex;align-items:center;gap:7px;height:26px;padding:0 8px;margin-left:2px;border:0;border-radius:99px;background:transparent;font:500 var(--t-meta) var(--sans);color:var(--mute);white-space:nowrap;flex:none;cursor:pointer}
+:root .relst:hover{background:var(--hover);color:var(--ink)}
+:root .relst span{white-space:pre;margin-left:-7px}
+:root .relst i{width:6px;height:6px;border-radius:50%;background:var(--warn);flex:none}
+:root .ptext .pr-c{color:var(--mute);text-decoration:line-through;text-decoration-color:var(--warn);text-decoration-thickness:1px;cursor:pointer}
+:root .ptext .pr-fin::after{content:"\202F" attr(data-neu);display:inline;color:var(--warn);text-decoration:none}
+:root .ptext .pr-c.pr-fin::after{display:inline-block;white-space:pre-wrap;text-indent:0;border-bottom:1px solid var(--warn);line-height:1.25;margin-left:.2em}
+:root .ptext .pr-f{text-decoration-color:var(--mute)} :root .ptext .pr-c.pr-f.pr-fin::after{color:var(--ink2);border-bottom-color:var(--mute)}
+:root .ptext .pr-on,:root .ptext .pr-ton::before{background:var(--warnbg)!important;border-radius:4px;box-shadow:0 0 0 2px var(--warnbg)}
+:root .ptext .pr-t::before{content:attr(data-lab) "\2002";white-space:pre;font:650 11.5px/1 var(--sans);text-transform:uppercase;letter-spacing:.075em;color:var(--warn);vertical-align:1px;text-decoration:none;cursor:pointer}
+:root .ptext .pr-t.pr-mid::before{content:"\A" attr(data-lab) "\2002"}
+:root .ptext .pr-old{text-decoration:line-through;opacity:.6}
+:root .ptext .pr-w{text-decoration:underline dotted var(--warn);text-decoration-thickness:1.5px;text-underline-offset:4px;cursor:pointer}
+:root .relbar{flex:none;display:flex;align-items:center;gap:6px;min-height:44px;padding:7px 14px 7px 18px;border-top:.5px solid var(--line);font:400 var(--t-ui) var(--sans);color:var(--ink);z-index:6}
+:root .relbar b{font-weight:600;margin-right:4px;white-space:nowrap}
+:root .relbar .btn{flex:none;white-space:nowrap}
+:root .relbar .icon{width:26px;height:26px;padding:0;border-radius:99px;color:var(--ink2);display:inline-flex;align-items:center;justify-content:center;flex:none}
+:root .relbar .icon svg{width:16px;height:16px}
+:root .relbar .relnav{display:inline-flex;align-items:center;gap:2px;margin-right:4px}
+:root .relbar .reln{min-width:64px;text-align:center;color:var(--ink2);font-variant-numeric:tabular-nums;white-space:nowrap}
+:root .relbar .relw{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute);margin-left:6px}
+:root .relbar .relin{height:28px;width:min(260px,28%);min-width:90px;padding:0 10px;border:0;border-radius:8px;background:var(--fill);font:400 15px var(--serif);color:var(--ink)}
+:root .relask{display:flex;align-items:center;gap:12px;padding:10px 10px 10px 14px;border-radius:8px;background:var(--fill)}
+:root .relask span{flex:1;font:400 15px var(--serif);user-select:text;-webkit-user-select:text}
+:root .relask .btn{min-width:72px;justify-content:center}
+/* volet étroit (deux sources côte à côte, petite fenêtre) : le nom de la source et les décisions passent avant le détail */
+:root .pane-doc{container:volet/inline-size}
+@container volet (max-width:660px){
+  :root .relst span,:root .relbar .relw,:root .relbar>b{display:none}
+  :root .relbar{padding:7px 10px;gap:4px} :root .relbar .reln{min-width:52px} :root .relbar .btn{padding:0 10px}
+  :root .relbar .btn.ghost,:root .relbar .relin~.btn.primary{margin-left:auto} :root .relbar .relin{flex:1;width:0}
+}
+@container volet (max-width:480px){:root .relbar{flex-wrap:wrap}}
+@media print{:root .relbar,:root .relst{display:none}}
+
+/* ───────── un entretien en plusieurs enregistrements (parties.js) ───────── */
+:root .partmark{display:flex;align-items:baseline;gap:10px;margin:28px 160px 14px 56px;padding-top:12px;border-top:.5px solid var(--line2);font:400 var(--t-meta) var(--sans);color:var(--mute)}
+@media (max-width:1150px){:root .partmark{margin-left:46px;margin-right:120px}} :root .panes.split .partmark{margin-left:44px;margin-right:102px}
+:root .partmark b{font-weight:600;color:var(--ink2)}
+:root .mb-cut{position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;background:var(--paper)}
+:root .partl{list-style:none;margin:0 0 8px;padding:0}
+:root .partl li{display:flex;align-items:center;gap:8px;min-height:28px;font:400 var(--t-meta) var(--sans);color:var(--ink)}
+:root .partl .pk{width:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+:root .partl .pf{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:root .partl .pd{color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+:root .ilist [data-row]{cursor:grab;border-radius:4px} :root .ilist .on{background:var(--rub2)}
+:root .igrp{margin:4px 0;padding:4px 0 6px;border-top:.5px solid var(--line);border-bottom:.5px solid var(--line)}
+:root .igrp:first-child{margin-top:0;border-top:0} :root .igrp:last-child{margin-bottom:0;border-bottom:0}
+:root .igh{display:flex;align-items:center;gap:8px;min-height:30px;font:400 var(--t-ui) var(--sans)} :root .igh b{font-weight:600} :root .igh .btn{margin-left:auto}
+:root .partb{display:flex;flex-wrap:wrap;gap:6px}
+:root #reuOk:disabled{opacity:.4;pointer-events:none}
+
+/* ───────── les voix d'un entretien (voix.js) ───────── */
+:root .ptext .spk{cursor:pointer}
+:root .vxv{padding:12px 0;border-top:.5px solid var(--rule)} :root .vxv:first-child{padding-top:4px;border-top:0}
+:root .vxt{display:flex;align-items:center;gap:8px;min-height:28px}
+:root .vxlab{font:600 var(--t-body,15px)/1 var(--serif);font-variant-caps:all-small-caps;letter-spacing:.045em;color:var(--ink)}
+:root .vxt .icon{width:28px;height:28px;padding:0;border-radius:99px;display:inline-flex;align-items:center;justify-content:center;flex:none;color:var(--ink2)}
+:root .vxt .vxp{background:var(--fill);color:var(--ink)} :root .vxt .vxp:hover{background:var(--hover)} :root .vxt .vxp.on{color:var(--rub)} :root .vxt .vxp svg{width:16px;height:16px}
+:root .vxt .vxm{margin-left:auto}
+:root .vxq{margin:6px 0 8px;font:400 13px/1.45 var(--serif);color:var(--ink2);overflow-wrap:anywhere}
+:root .vxf{display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:6px} :root .vxf :is(input,select){width:100%;min-width:0}
+:root .vxa{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+:root .vxqn{margin:14px 0 0;font:500 var(--t-meta)/1.4 var(--sans);color:var(--ink)} :root .vxn{margin:6px 0 10px} :root .vxn button{flex:1 1 0} :root .vxn button:first-child{flex:0 0 auto;padding:0 14px}
+:root .vxh{display:flex;justify-content:space-between;gap:8px;font:400 var(--t-meta) var(--sans);color:var(--ink)} :root .vxr{color:var(--mute);font-variant-numeric:tabular-nums}
+:root .vxbar{height:4px;margin:8px 0 10px;border-radius:99px;background:var(--fill);overflow:hidden} :root .vxbar i{display:block;height:100%;border-radius:99px;background:var(--rub);transition:width 240ms linear}
+:root.hc .vxbar{box-shadow:inset 0 0 0 1px var(--line)}
+@media print{:root .ptext .spk{cursor:auto}}
+/* ───────── transcription sur l'ordinateur (transcrire.js) ───────── */
+:root #left .ditem.trenc{position:relative}
+:root .ditem .trc{white-space:nowrap;font-weight:400}
+:root .ditem .trb{position:absolute;left:31px;right:10px;bottom:2px;height:2px;border-radius:99px;background:var(--fill2);overflow:hidden}
+:root .ditem .trb.vide{display:none}
+:root .ditem .trb b{display:block;height:100%;border-radius:99px;background:var(--warn)}
+:root .ditem.trko .trc{color:var(--danger)} :root .ditem.trko .trb b{background:var(--mute)}
+:root .trst{cursor:default} :root .trst:hover{background:transparent;color:var(--mute)}
+:root .trpied{margin:22px 160px 40px 56px;max-width:var(--trw,760px);font:400 var(--t-ui) var(--sans);color:var(--ink2)}
+:root .docview:empty{padding:0;min-height:0}
+@media (max-width:1150px){:root .trpied{margin-left:46px;margin-right:120px}} :root .panes.split .trpied{margin-left:44px;margin-right:24px}
+:root .trbar{height:4px;border-radius:99px;background:var(--fill2);overflow:hidden;margin-bottom:10px}
+:root .trbar i{display:block;height:100%;border-radius:99px;background:var(--warn);transition:width .24s linear} :root .trbar[data-vif] i{transition:none!important} /* avancée par trTic */
+:root .trpied:is(.repos,.ko) .trbar i{background:var(--mute)}
+html.nomotion .trbar i{transition:width .24s linear!important}
+:root .trt{margin:0 0 12px;line-height:1.5;font-variant-numeric:tabular-nums;text-wrap:pretty}
+:root .trbt{display:flex;flex-wrap:wrap;gap:6px} :root .trbt:empty{display:none}
+:root.hc .trbar,:root.hc .ditem .trb{box-shadow:inset 0 0 0 1px var(--ctl)}
+@media print{:root .trpied,:root .trst{display:none}}
+/* fenêtre « Transcrire » */
+:root .trbox{width:min(660px,94vw)}
+:root .trintro{margin:0 0 14px}
+:root .trl{max-height:min(320px,40vh);overflow:auto;margin:0 -8px 10px}
+:root .trl>p{margin:8px}
+:root section.trg{padding:8px;border-top:.5px solid var(--line);border-radius:0} :root section.trg:first-child{border-top:0}
+:root .trgh{display:flex;align-items:center;gap:8px;min-height:28px;font:400 var(--t-ui) var(--sans)} :root .trgh b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} :root .trgh .muted{white-space:nowrap}
+:root .trga{margin-left:auto;flex:none} :root .trdu{min-width:58px;text-align:right;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+:root [data-tg=reunir],:root .trfi .icon{opacity:0;transition:opacity var(--d-2) var(--e-out)} :root section.trg:is(:hover,:focus-within) [data-tg=reunir],:root .trfi:is(:hover,:focus-within) .icon{opacity:1}
+:root .trfi{display:flex;align-items:center;gap:8px;min-height:26px;padding:0 0 0 4px;border-radius:4px;cursor:grab;font:400 var(--t-meta) var(--sans);color:var(--ink2)}
+:root .trfi:hover{background:var(--hover)} :root .trl .on{background:var(--rub2)}
+:root .trfi .ico-son{display:inline-flex;color:var(--mute)} :root .trfi .ico-son svg{width:14px;height:14px}
+:root .trfn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} :root .trkd{min-width:58px;text-align:right;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+:root .trfi .icon{width:24px;height:24px;padding:0;border-radius:99px;color:var(--mute);display:inline-flex;align-items:center;justify-content:center;flex:none} :root .trfi .icon svg{width:13px;height:13px}
+:root .trf{display:grid;grid-template-columns:170px 1fr;align-items:center;gap:12px;min-height:40px;font:400 var(--t-ui) var(--sans)} :root .trf em{font-style:normal;margin-left:4px}
+:root .trf>input{width:100%;box-sizing:border-box} :root .trseg{justify-self:start} :root .trlg{display:flex;align-items:center;gap:8px} :root .trf [hidden]{display:none}
+:root .trok{justify-content:flex-end;margin-top:14px}
+:root .relbar .retb{margin:0} :root .relbar [hidden]{display:none}
+:root .relbar.pro .stbar{flex:1;max-width:260px}
+:root:has(.relbar) #toast{bottom:76px}
+:root .relbar .relin.trou{width:min(300px,34%)}
+:root .spkdev{display:flex;align-items:center;gap:10px;margin:0 0 8px} :root .spkdev span{flex:1}
+:root .trf:has(.trnb){padding-top:6px} :root .trnb{grid-column:2;margin:-6px 0 6px} #trVa{min-height:2lh}
+:root .trimp{display:flex;align-items:center;gap:12px;margin:12px 0 4px;padding:10px 10px 10px 14px;border-radius:8px;background:var(--fill)} :root .trimp span{flex:1}
+:root .partb[hidden]{display:none}
+/* ---------- suivi de lecture (suivi.js) : la phrase entendue se souligne au rythme de la voix ----------
+   Rouge Glose (choix d'Enzo). Un code peut avoir la même couleur : le trait est plus épais que celui d'un code (3 px contre 2),
+   plus près des lettres, et ne le touche pas. Il se fond sous l'encre : jambages, cédilles et virgules restent lisibles. */
+:root .suivi{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;user-select:none;mix-blend-mode:multiply;transition:opacity var(--d-3) var(--e-out)}
+:root.dark .suivi{mix-blend-mode:lighten}
+:root .suivi.fini{opacity:0}
+:root .suivi i{position:absolute;height:3px;margin-top:-2px;background:var(--rub);transform:scaleX(0);transform-origin:0 50%}
+:root .suiret{position:relative;height:0;flex:none;z-index:5}
+:root .suiret button{position:absolute;left:50%;bottom:12px;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 14px 0 10px;border:0;border-radius:99px;background:var(--solid);color:var(--ink);box-shadow:var(--hair),0 6px 20px -6px rgba(36,32,28,.28);font:500 var(--t-ui) var(--sans);white-space:nowrap;cursor:pointer;opacity:0;visibility:hidden;transform:translate(-50%,6px);transition:opacity var(--d-2) var(--e-out),transform var(--d-2) var(--e-out),visibility 0s var(--d-2)}
+:root .suiret.vu button{opacity:1;visibility:visible;transform:translate(-50%,0);transition-delay:0s}
+:root .suiret button:hover{background:var(--paper)}
+:root.hc .suiret button{box-shadow:0 0 0 1px var(--ink)}
+:root .suiret svg{width:16px;height:16px;color:var(--rub)} :root .suiret.haut svg{transform:rotate(180deg)}
+@media (forced-colors:active){:root .suivi{mix-blend-mode:normal} :root .suivi i{height:2px;margin-top:0;background:Highlight}}
+@media print{:root .suivi,:root .suiret{display:none}}
+
+/* Inspecteur de la source : une fiche qui se lit (correctif de janvier 2027).
+   Les champs d'attributs et de locuteurs s'affichent comme du texte ; le cadre n'apparaît qu'au survol
+   ou au clavier. Un champ vide dit « Ajouter… ». Le contraste augmenté garde les champs visibles. */
+:root:not(.hc) #right :is(.attrs,.spk-g) :is(input:not([type=checkbox]):not([type=radio]),select){background-color:transparent!important;box-shadow:none!important;border-color:transparent!important;transition:background-color var(--d-1) var(--e-out)}
+:root:not(.hc) #right :is(.attrs,.spk-g) :is(input:not([type=checkbox]):not([type=radio]),select):hover{background-color:var(--fill)!important}
+:root:not(.hc) #right :is(.attrs,.spk-g) :is(input:not([type=checkbox]):not([type=radio]),select):focus{background-color:var(--fill2)!important}
+:root:not(.hc) #right :is(.attrs,.spk-g) select:not(:hover):not(:focus){background-image:none!important}
+:root:not(.hc) #right .attrs input[type=date]:not(:hover):not(:focus)::-webkit-calendar-picker-indicator{opacity:0}
+:root #right :is(.attrs,.spk-g) input::placeholder{color:var(--faint);opacity:1}
+:root #right .attrs label > span{color:var(--mute)}
+/* locuteurs : le nom comme dans le texte (petites capitales), les étiquettes en minuscules */
+:root #right .spk-n{font:600 var(--t-ui) var(--serif);font-variant-caps:all-small-caps;letter-spacing:.04em}
+:root #right .spk-g label{text-transform:none;letter-spacing:0;font-size:var(--t-meta)}
+/* « Redétecter » : outil de réglage, visible au survol de la section ou au clavier */
+:root #right .spk-redetect{opacity:0;transition:opacity var(--d-1) var(--e-out)}
+:root #right .isec:hover .spk-redetect,:root #right .spk-redetect:focus-visible{opacity:1}
+:root:not(.hc) #right :is(.attrs,.spk-g) select:not(:hover):not(:focus){padding-right:8px!important}
+:root #right .attrs label{grid-template-columns:84px minmax(0,1fr)}
+:root #right .spk-g{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(max-content,1fr)}     /* la colonne « Pseudonyme » n'est jamais plus étroite que son étiquette */
+:root #right .spk-g input{width:0;min-width:100%}
+:root #right .spk-g label{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:root #right .spk-g :is(select,input){text-overflow:ellipsis}
+:root:not(.hc) #right .attrs :is(input:not([type=checkbox]):not([type=radio]),select){padding-left:8px!important}
+:root.hc #right .spk-g{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) minmax(max-content,1fr)}
+
+/* corriger un nom partout (noms.js) */
+:root .nmf{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:end;margin-bottom:12px}
+:root .nmf label{display:block;min-width:0} :root .nmf label>span{display:block;font:500 var(--t-meta) var(--sans);color:var(--ink2);margin-bottom:4px}
+:root .nmf input{width:100%;box-sizing:border-box;height:30px;font:400 15px var(--serif)} :root .nmfl{height:30px;line-height:30px;color:var(--mute)}
+:root .nmv{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:12px} :root .nmv .tgl .muted{font-variant-numeric:tabular-nums}
+:root .nml{max-height:min(44vh,420px);overflow:auto;border-block:.5px solid var(--line);margin-bottom:12px;outline:0}
+:root .nml section{padding:8px 0} :root .nml section+section{border-top:.5px solid var(--line)}
+:root .nmh{display:flex;align-items:center;gap:8px;margin:0;padding:4px 0;font:400 var(--t-ui) var(--sans)} :root .nmh .cnt{color:var(--mute);font-variant-numeric:tabular-nums}
+:root .nmo{display:flex;align-items:baseline;gap:8px;margin:0;padding:4px 0 4px 20px;font:400 var(--t-ui)/1.5 var(--sans);cursor:pointer;border-radius:4px} :root .nmo:hover{background:var(--fill)}
+:root .nmo input,:root .nmh input{flex:none;margin:0} :root .nmo .pn{flex:none;min-width:40px;color:var(--mute);font-size:var(--t-meta);font-variant-numeric:tabular-nums} :root .nmt{min-width:0;font-family:var(--serif);color:var(--ink2);overflow-wrap:anywhere}
+:root .nmt del{color:var(--mute);text-decoration-thickness:1px} :root .nmt ins{color:var(--ink);font-weight:600;text-decoration:none}
+:root .nmn{margin:0 0 4px 20px} :root .nmvide{margin:0;padding:12px 0} :root .nmr{margin-bottom:12px}
+:root .nmk{margin-top:12px;font:400 var(--t-ui) var(--sans);color:var(--ink2)} :root .nmkl{display:flex;justify-content:space-between;gap:12px;padding:4px 0}
+/* accueil : préparer la transcription */
+:root .tracc{margin:18px 0 4px;padding-top:16px;border-top:1px solid var(--line);font:400 var(--t-ui) var(--sans);color:var(--ink2)}
+:root .tracc p{margin:0 0 10px;max-width:52ch}
+:root .tracc p b{display:block;color:var(--ink);font-weight:600;margin-bottom:2px}
+:root #start .tracc .srow{margin:0;padding:0}
+:root .tracc>.btn{margin-left:-12px}
+
+/* citations non relues (provenance.js) */
+:root .ctnr{display:flex;align-items:center;gap:7px;margin:8px 0 0;font:400 var(--t-meta)/1.4 var(--sans);color:var(--mute)}
+:root .ctnr i{width:6px;height:6px;border-radius:50%;background:var(--warn);flex:none}

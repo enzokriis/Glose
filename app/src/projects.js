@@ -8,7 +8,7 @@ async function deleteProjectDialog(path, name) {
   const folder = current ? FS.dir?.path : path;
   if (current && FS.mode === 'idb') {
     if (!(await askConfirm(`Supprimer le projet « ${name} » ?`, 'Le projet est stocké dans ce navigateur : il sera effacé définitivement. Exportez d’abord une sauvegarde si besoin (menu Sauvegardes).', { ok: 'Supprimer définitivement', danger: true }))) return;
-    const id = P.id; await closeProject(true); await idbDel('project'); await idbDel('mirror:' + id); toast('Projet supprimé'); showStart(); return;
+    const id = P.id; await closeProject(true); await idbDel('project'); await mirOublier(id); toast('Projet supprimé'); showStart(); return;
   }
   openModal(`Supprimer le projet « ${name} »`, `
     <div class="delopts">
@@ -35,8 +35,8 @@ async function deleteProjectDialog(path, name) {
           const dir = FS.dir; for (const x of [PROJECT_FILE, BACKUP_DIR, MEDIA_DIR, '.glose-ia']) { try { await dir.removeEntry(x, { recursive: true }); } catch { } }
           await idbDel('lastDir');
         }
-        if (id) await idbDel('mirror:' + id);
-        if (typeof aiForget === 'function') await aiForget(id);
+        if (id) await mirOublier(id, native ? folder : FS.dir);
+        if (!(await mirAilleurs(id, folder))) { await aiForget(id); await trOublierProjet(id); }   // dossier dupliqué : l'autre s'en sert encore
         toast(native ? 'Projet placé dans la Corbeille' : 'Projet supprimé', '', 5000);
         showStart();
       } catch (e) { toast('Suppression impossible : ' + e.message, 'err', 7000); }

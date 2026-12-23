@@ -2,10 +2,7 @@
   "fill-specializations": [
     {
       "value": {
-        "linear-gradient": [
-          "srgb:0.95686,0.91765,0.85490,1.00000",
-          "srgb:0.90196,0.84706,0.75686,1.00000"
-        ]
+        "solid": "srgb:0.93725,0.89412,0.82353,1.00000"
       }
     },
     {
@@ -22,7 +19,7 @@
         {
           "name": "passage",
           "image-name": "passage.png",
-          "glass": true,
+          "glass": false,
           "hidden": false,
           "opacity": 1
         }
@@ -31,7 +28,7 @@
         "kind": "layer-color",
         "opacity": 0.5
       },
-      "specular": true,
+      "specular": false,
       "lighting": "individual",
       "translucency": {
         "enabled": false,
@@ -44,7 +41,7 @@
         {
           "name": "texte",
           "image-name": "texte.png",
-          "glass": true,
+          "glass": false,
           "hidden": false,
           "opacity": 1,
           "fill-specializations": [
@@ -61,7 +58,7 @@
         "kind": "neutral",
         "opacity": 0.5
       },
-      "specular": true,
+      "specular": false,
       "lighting": "individual",
       "translucency": {
         "enabled": false,

@@ -20,6 +20,9 @@ const ICO = {
   memo: SVG('<path d="M6 3.8h8.6l4.4 4.4v12H6z"/><path d="M14.4 3.8v4.6H19"/><path d="M8.8 12.6h7.4M8.8 16h5"/>'),
   swap: SVG('<path d="M5 8.5h13l-3.5-3.5M19 15.5H6l3.5 3.5"/>'),
   plus: SVG('<path d="M12 5.5v13M5.5 12h13"/>'),
+  gauche: SVG('<path d="M14.5 6.5L9 12l5.5 5.5"/>'),
+  droite: SVG('<path d="M9.5 6.5L15 12l-5.5 5.5"/>'),
+  ecoute: SVG('<path d="M11 5.5L6.8 9H3.5v6h3.3l4.2 3.5z"/><path d="M15 9.2a4 4 0 0 1 0 5.6M17.8 6.4a8 8 0 0 1 0 11.2"/>'),
   trash: SVG('<path d="M5 7h14M10 7V5h4v2M7 7l.8 12h8.4L17 7"/>'),
 };
 const PLAY_KEY = IS_MAC ? '⌥ Espace' : 'Ctrl+Espace';

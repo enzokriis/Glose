@@ -9,16 +9,16 @@ function allCaseAttrs() { const out = []; for (const t of P.cases.types) for (co
 function scopePred(S) {
   if (!S) return null;
   const preds = [];
-  if (S.fAttr && S.fVal) preds.push(x => (attrValue(docById(x.docId), S.fAttr) || '—') === S.fVal);
+  if (S.fAttr && S.fVal) preds.push(x => (attrValue(docVrai(docById(x.docId)), S.fAttr) || '—') === S.fVal);
   if (S.role) preds.push(x => { const d = docById(x.docId); return roleAt(d, x.start) === S.role; });
   if (S.caseId) preds.push(x => casesOfRange(x.docId, x.start, x.end).includes(S.caseId));
-  if (S.kAttr && S.kVal) { const [, aid] = S.kAttr.split('|'); preds.push(x => casesOfRange(x.docId, x.start, x.end).some(id => (caseAttrValue(caseById(id), aid) || '—') === S.kVal)); }
+  if (S.kAttr && S.kVal) { const [, aid] = S.kAttr.split('|'); preds.push(x => casesOfRange(x.docId, x.start, x.end).some(id => (caseAttrValue(casVrai(caseById(id)), aid) || '—') === S.kVal)); }
   if (S.noRestricted) preds.push(x => !isRestricted(x.docId, x.start, x.end));
   if (S.folder && folderById(S.folder)) { const ids = docsInFolder(S.folder, true); preds.push(x => ids.has(x.docId)); }
   return preds.length ? x => preds.every(p => p(x)) : null;
 }
 function scopeDocPred(S) {
-  const base = S?.fAttr && S?.fVal ? d => (attrValue(d, S.fAttr) || '—') === S.fVal : () => true;
+  const base = S?.fAttr && S?.fVal ? d => (attrValue(docVrai(d), S.fAttr) || '—') === S.fVal : () => true;
   if (!S?.folder || !folderById(S.folder)) return base;
   const ids = docsInFolder(S.folder, true); return d => ids.has(d.id) && base(d);
 }

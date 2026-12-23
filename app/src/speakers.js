@@ -1,6 +1,7 @@
 /* Glose — © Enzo Jadot. Logiciel libre sous licence CeCILL v2.1 (voir LICENCE à la racine du dépôt). */
 /* ---------- attribution des tours de parole (transcriptions Whisper) ---------- */
 function assignSpeakers(d, startAt = 0) {
+  if (trBloque(d)) return;
   const ps = paras(d); const known = new Set(Object.keys(d.speakers || {}));
   const labels = Object.keys(d.speakers || {}).length ? Object.entries(d.speakers).map(([l, s]) => ({ from: l, name: l, role: s.role || '' }))
     : [{ from: null, name: 'Enquêteur', role: 'enqueteur' }, { from: null, name: 'Enquêté', role: 'enquete' }];
@@ -40,19 +41,19 @@ function assignSpeakers(d, startAt = 0) {
       if (new Set(labels.map(l => l.name)).size !== labels.length) { toast('Deux locuteurs portent le même nom', 'err'); return; }
       pushUndo([d.id]); backup('avant-tours-de-parole');
       let n = 0; const cps = paras(d);
-      for (let i = cps.length - 1; i >= 0; i--) {
+      motsEnLot(d, () => { for (let i = cps.length - 1; i >= 0; i--) {
         const p = cps[i]; const ex = explicit[i]; const want = A[i] >= 0 ? labels[A[i]].name + ' : ' : '';
         const curLab = ex ? d.text.slice(p.start, p.start + ex.len) : '';
         if (curLab === want || (ex && A[i] >= 0 && labels[A[i]].from === ex.label && labels[A[i]].name === ex.label)) continue;
         applyTextEdit(d, p.start, p.start + (ex ? ex.len : 0), want, false); n++;
-      }
+      } });
       if (d.spkIgnore?.length) d.spkIgnore = d.spkIgnore.filter(x => !labels.some(l => l.name === x));
       const prev = d.speakers || {}; const map = {};
       for (const l of labels) map[l.name] = { ...(l.from && prev[l.from] ? prev[l.from] : {}), role: l.role };
       d.noSpeakers = false; d.speakers = detectSpeakers(d, map);
       for (const l of labels) if (d.speakers[l.name]) d.speakers[l.name].role = l.role;
       if (n) { d.edited = { n: (d.edited?.n || 0) + 1, last: Date.now() }; log(`Tours de parole attribués dans « ${d.name} » : ${pl(n, 'paragraphe(s)')} (${labels.map(l => l.name).join(', ')})`); }
-      touch(); closeModal(); if (UI.view === 'code') rerenderViewerKeep(); renderInspector(); toast(n ? `${pl(n, 'tour(s)')} de parole mis à jour` : 'Aucun changement');
+      if (d.rolesDevines) trRolesVus(d); touch(); closeModal(); if (UI.view === 'code') rerenderViewerKeep(); renderInspector(); toast(n ? `${pl(n, 'tour(s)')} de parole mis à jour` : 'Aucun changement');
     };
     select(cur); list.focus({ preventScroll: true });
   }, null, true);

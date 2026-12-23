@@ -150,6 +150,7 @@ function afterTextEdit(d) {
   if (FIND.open) findRun(false);
 }
 function editParagraph(d, i) {
+  if (trBloque(d)) return;
   const p = paras(d)[i]; if (!p) return;
   const last = i === paras(d).length - 1;
   openModal(`Modifier le paragraphe ${i + 1}`, `${d.edited ? '' : EDIT_WARN}
@@ -160,15 +161,16 @@ function editParagraph(d, i) {
     ta.onkeydown = e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); $('#edSave', m).click(); } };
     $('#edSave', m).onclick = () => {
       const v = ta.value.replace(/\r/g, '').replace(/[ \t]+\n/g, '\n').replace(/\n{2,}/g, '\n').replace(/^\n+|\n+$/g, '');
-      const cur = paras(d)[i]; pushUndo([d.id]);
+      const cur = paras(d)[i], avant = d.text.slice(cur.start, cur.end); pushUndo([d.id]);
       if (!v) { if (!last) applyTextEdit(d, cur.start, cur.end + 1, '', 'paragraphe supprimé'); else if (cur.start > 0) applyTextEdit(d, cur.start - 1, cur.end, '', 'paragraphe supprimé'); else applyTextEdit(d, cur.start, cur.end, '', 'paragraphe supprimé'); }
       else if (!replaceRangeMinimal(d, cur.start, cur.end, v) && v === d.text.slice(cur.start, cur.end)) { closeModal(); return; }
-      closeModal(); afterTextEdit(d); toast('Paragraphe modifié');
+      closeModal(); afterTextEdit(d); if (!nomAilleurs(avant, v)) toast('Paragraphe modifié');
     };
     const j = $('#edJoin', m); if (j) j.onclick = () => { const cur = paras(d)[i]; pushUndo([d.id]); applyTextEdit(d, cur.end, cur.end + 1, ' ', 'paragraphes fusionnés'); closeModal(); afterTextEdit(d); toast('Paragraphes fusionnés'); };
   }, null, true);
 }
 function editWholeText(d) {
+  if (trBloque(d)) return;
   openModal(`Modifier le texte — ${d.name}`, `${EDIT_WARN}
     <textarea id="edAll" class="edtext big" spellcheck="true" lang="fr">${esc(d.text)}</textarea>
     <p class="muted small">Une ligne = un paragraphe. Pour une correction ponctuelle, préférez le clic droit sur le paragraphe concerné.</p>

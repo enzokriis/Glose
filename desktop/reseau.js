@@ -18,6 +18,11 @@ function fetch(url, o = {}) {
   return reseau().fetch(url, { cache: 'no-store', ...o, headers: { 'User-Agent': 'Glose/' + app.getVersion(), ...(o.headers || {}) } });
 }
 
+/* adresse d'un fichier publié par le dépôt de Glose, une fois « .. » et autres détours résolus */
+function duDepot(u, sous = '') {
+  try { const x = new URL(u); return x.protocol === 'https:' && x.hostname === 'github.com' && !x.port && !x.username && !x.password && x.pathname.toLowerCase().startsWith('/enzokriis/glose/' + sous); } catch { return false; }
+}
+
 /* seule exception côté interface : les dictionnaires du correcteur orthographique (Windows, Linux), fichiers publics de
    Google ; la requête ne contient que le nom de la langue */
 const DICO = u => { try { const x = new URL(u); return x.protocol === 'https:' && /(^|\.)gvt1\.com$/i.test(x.hostname) && x.pathname.startsWith('/edgedl/chrome/dict/'); } catch { return false; } };
@@ -71,4 +76,4 @@ async function download(url, { max, expect, toFile, onBytes, signal, stall = 600
   }
 }
 
-module.exports = { fetch, download, couperInterface, couperWebRTC };
+module.exports = { duDepot, fetch, download, couperInterface, couperWebRTC };

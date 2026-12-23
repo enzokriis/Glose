@@ -1,8 +1,10 @@
 /* Glose — © Enzo Jadot. Logiciel libre sous licence CeCILL v2.1 (voir LICENCE à la racine du dépôt). */
 /* ---------- signaler un problème : jamais de données du projet ---------- */
 const ERRLOG = [];
-window.addEventListener('error', e => { ERRLOG.push(`${new Date().toISOString().slice(11, 19)} ${e.message} (${(e.filename || '').split('/').pop()}:${e.lineno})`); if (ERRLOG.length > 20) ERRLOG.shift(); });
-window.addEventListener('unhandledrejection', e => { ERRLOG.push(`${new Date().toISOString().slice(11, 19)} ${e.reason?.message || e.reason}`); if (ERRLOG.length > 20) ERRLOG.shift(); });
+/* un message d'erreur peut citer un fichier ou un extrait : guillemets et chemins sont vidés avant d'entrer dans un rapport */
+const errPropre = t => String(t).slice(0, 400).replace(/«[^»]*»|“[^”]*”|"[^"]*"|'[^']*'/g, x => /^'[a-z_$][\w$]*'$/.test(x) ? x : '« … »').replace(/(\bJSON\b[^:]*:).*/s, '$1 …').replace(/(?:\p{Lu}[^\s:(]*[ \t]+|\d+[ \t]+)*[^\s:(]+\.(?:docx?|odt|rtf|pdf|txt|md|xlsx?|ods|csv|json|qdpx|html?|vtt|srt|mp[34]|m4a|wav|ogg|flac|aac|mov|webm|png|jpe?g)\b/giu, '[fichier]').replace(/(^|[\s(])(?:file:\/\/|[A-Za-z]:)?[\\/][^)\n]*/g, '$1[chemin]');
+window.addEventListener('error', e => { ERRLOG.push(`${new Date().toISOString().slice(11, 19)} ${errPropre(e.message)} (${(e.filename || '').split('/').pop()}:${e.lineno})`); if (ERRLOG.length > 20) ERRLOG.shift(); });
+window.addEventListener('unhandledrejection', e => { ERRLOG.push(`${new Date().toISOString().slice(11, 19)} ${errPropre(e.reason?.message || e.reason)}`); if (ERRLOG.length > 20) ERRLOG.shift(); });
 async function techInfo() {
   const i = NATIVE ? await NATIVE.info().catch(() => ({})) : {};
   return [`Glose ${APP_RELEASE} · format ${SCHEMA}`,
@@ -90,6 +92,7 @@ async function checkUpdates(manual) {
   const mo = info.full?.size ? Math.round(info.full.size / 1e6) : win ? FULL_MO.win : FULL_MO.mac;
   openModal(`Glose ${info.version} est disponible`, `
     <div class="upkind full"><span class="upk">Version complète</span><span>Cette version modifie l’application elle-même : il faut la retélécharger (environ ${mo} Mo).</span></div>
+    ${i.keys?.length ? '<p class="small warnbox">Glose n’a pas pu vérifier elle-même la signature de cette version. Si vous ne l’attendiez pas, écrivez-nous avant de l’installer (Aide › Signaler un problème).</p>' : ''}
     ${head}
     <div class="box small"><b>Installer</b><ol>${manualSteps(i)}<li>Vos projets, vos réglages et le modèle d’assistance déjà installé ne bougent pas.</li></ol>${win ? '' : '<p class="muted">Si macOS dit « Glose est endommagée », c’est le même blocage : la parade est dans le mode d’emploi, chapitre 2 « Installer l’application ».</p>'}</div>
     <div class="btnrow"><button class="btn primary" id="upGo">Télécharger</button>${later}</div>`, m => {
@@ -230,7 +233,7 @@ function showFullAssisted(info, i, head, later, bindLater) {
       startAuto(quit);
     };
     async function go() {
-      setModalTitle(`Téléchargement de Glose ${info.version}`); if (intro) intro.hidden = true;
+      setModalTitle(`Téléchargement de Glose ${info.version}`); if (intro) intro.hidden = true; progOubli('maj');
       box.innerHTML = `<p class="small" id="upStep" role="status" aria-live="polite">Téléchargement…</p><div class="prog" role="progressbar" aria-label="Téléchargement de Glose ${esc(info.version)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i style="width:0%"></i></div>
         <div class="btnrow" style="margin-top:12px"><button class="btn" id="upCancel">Annuler</button></div>`;
       $('#upCancel', box).onclick = () => NATIVE.fullCancel();
@@ -244,10 +247,10 @@ function showFullAssisted(info, i, head, later, bindLater) {
         if (p.step === 'download') {
           const pc = p.total ? Math.floor(100 * p.got / p.total) : 0, txt = `${Math.round(p.got / 1e6)} Mo sur ${Math.round(p.total / 1e6)}`;
           // texte annoncé par les lecteurs d'écran : tous les 10 % seulement
-          if (Math.floor(pc / 10) !== Number(st.dataset.dix ?? -1)) { st.dataset.dix = Math.floor(pc / 10); st.textContent = `Téléchargement… ${pc} %`; }
-          if (bar) { bar.firstElementChild.style.width = pc + '%'; bar.setAttribute('aria-valuenow', pc); bar.setAttribute('aria-valuetext', txt); bar.title = txt; }
+          if (Math.floor(pc / 10) !== Number(st.dataset.dix ?? -1)) { st.dataset.dix = Math.floor(pc / 10); st.textContent = `Téléchargement… ${txt}`; }   // des Mo plutôt qu'un % : rien à comparer à la barre, qui suit la courbe commune
+          if (bar) { progBar(bar.firstElementChild, p.total ? p.got / p.total : 0, 'maj'); bar.setAttribute('aria-valuenow', pc); bar.setAttribute('aria-valuetext', txt); bar.title = txt; }
         }
-        else if (p.step === 'extract') { st.textContent = info.full?.dmg ? 'Fichier vérifié. Ouverture de la fenêtre d’installation…' : 'Fichier vérifié. Décompression…'; if (bar) { bar.firstElementChild.style.width = '100%'; bar.setAttribute('aria-valuenow', 100); } const c = document.getElementById('upCancel'); if (c) c.disabled = true; }
+        else if (p.step === 'extract') { st.textContent = info.full?.dmg ? 'Fichier vérifié. Ouverture de la fenêtre d’installation…' : 'Fichier vérifié. Décompression…'; if (bar) { progBar(bar.firstElementChild, 1, 'maj'); bar.setAttribute('aria-valuenow', 100); } const c = document.getElementById('upCancel'); if (c) c.disabled = true; }
       });
     }
     $('#upFullGo', m).onclick = go;
@@ -266,6 +269,13 @@ function askUpdateConsent() {
    À la première ouverture après une mise à jour : la version, une phrase, les nouveautés principales en cartes (avec un
    bouton qui y mène), les améliorations plus petites, et — si l'on a sauté des versions — ce qu'elles apportaient. */
 const NEWS = {
+  // image : fichier de app/img (origine et droits : design/annonce/LISEZ-MOI.md). Invisible tant que APP_RELEASE < 4.3
+  '4.3': { nom: 'Verbatim', image: 'verbatim',
+    title: 'Écouter, et noter mot pour mot', lead: 'Un entretien vaut par les mots de la personne. Glose les écrit sur votre ordinateur, les souligne à l’écoute, signale ce dont il doute, et ne remplace jamais un mot sans vous.',
+    cards: [
+      { ic: 'voix', t: 'La transcription par locuteur', d: 'Glose écrit tout seul qui dit quoi. À vérifier si l’on se coupe la parole ou à quatre et plus.' },
+      { ic: 'interface', t: 'Une nouvelle interface', d: 'Des panneaux nets autour du texte, et une page qui se remplit pendant la transcription.' },
+    ] },
   '4.2': { title: 'Vos projets à l’abri, une page pour lire', lead: 'Glose protège mieux vos projets, se lit comme une page annotée et se met à jour en sûreté. Vos projets et vos codages ne changent pas.',
     cards: [
       { ic: 'history', t: 'Vos projets à l’abri', d: 'Un jalon jamais effacé avant chaque nouvelle version, et une copie vers une clé USB ou un dossier synchronisé : Fichier › Sauvegarder une copie vers…', go: { label: 'Ouvrir les sauvegardes', when: () => !!P && FS.mode === 'fs', run: () => showBackups() } },
@@ -314,7 +324,10 @@ const NEWS = {
 // les anciennes entrées (simples listes) deviennent { items }
 for (const [k, v] of Object.entries(NEWS)) if (Array.isArray(v)) NEWS[k] = { items: v };
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; };
-const GI_NEWS = { '⤓': '<path d="M12 4.5v11M7.5 11l4.5 4.5 4.5-4.5M5 19.5h14"/>',
+const GI_NEWS = {
+  voix: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  interface: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16M13 9h4M13 13h4"/>',
+  '⤓': '<path d="M12 4.5v11M7.5 11l4.5 4.5 4.5-4.5M5 19.5h14"/>',
   lire: '<path d="M12 5v16"/><path d="M16 13h2"/><path d="M16 9h2"/><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/><path d="M6 13h2"/><path d="M6 9h2"/>',
   verre: '<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/>',
   palette: '<path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".6" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".6" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".6" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".6" fill="currentColor"/>',
@@ -330,6 +343,8 @@ function whatsNew() {
   showNews(vs);
   return true;
 }
+// dernière version installée qui porte un nom (4.3 « Verbatim »…), ou undefined
+const newsNommee = () => Object.keys(NEWS).filter(v => NEWS[v].nom && verCmp(v, APP_RELEASE) <= 0).sort((a, b) => -verCmp(a, b))[0];
 function showNews(vs) {
   // la version qui porte la présentation : la plus récente qui a des cartes, sinon la plus récente
   const hero = vs.find(v => NEWS[v].cards) || vs[0]; const H = NEWS[hero];
@@ -338,7 +353,8 @@ function showNews(vs) {
   const cards = (H.cards || []).map((c, i) => `<div class="nw-card" style="--i:${i}"><div class="nw-ic">${c.kbd ? `<kbd>${esc(c.kbd)}</kbd>` : newsIcon(c.ic)}</div><h4>${esc(c.t)}</h4><p>${esc(c.d)}</p>${c.go && (!c.go.when || c.go.when()) ? `<button class="lnk" data-nwgo="${i}">${esc(c.go.label)} ›</button>` : ''}</div>`).join('');
   const list = items => `<ul class="nw-list">${items.map(x => `<li>${gi('✓')}<span>${esc(x)}</span></li>`).join('')}</ul>`;
   const html = `<div class="nw">
-    <div class="nw-hero"><div class="nw-kicker">Nouveautés</div><div class="nw-title"><span class="nw-brand">Glose<span>.</span></span> <b>${esc(shown)}</b></div>${H.title ? `<div class="nw-sub">${esc(H.title)}</div>` : ''}${H.lead ? `<p class="nw-lead">${esc(H.lead)}</p>` : ''}</div>
+    <div class="nw-hero${H.image ? ' nw-image nw-img-' + H.image : ''}"><div class="nw-title"><span class="nw-brand">Glose<span>.</span></span> <b>${esc(shown)}</b></div>${H.nom ? `<div class="nw-nom">${esc(H.nom)}</div>` : ''}</div>
+    ${H.title || H.lead ? `<div class="nw-intro">${H.title ? `<div class="nw-sub">${esc(H.title)}</div>` : ''}${H.lead ? `<p class="nw-lead">${esc(H.lead)}</p>` : ''}</div>` : ''}
     ${cards ? `<div class="nw-cards">${cards}</div>` : ''}
     ${!H.cards && H.items ? `<div class="nw-sec">${list(H.items)}</div>` : ''}
     ${H.cards && H.items ? `<div class="nw-sec"><h5>Aussi dans la ${esc(hero)}</h5>${list(H.items)}</div>` : ''}

@@ -17,7 +17,7 @@ function citeSegs(rng, pseudo) {
   const tr = speakerTurns(d)[paraIndexAt(d, s)]; if (tr && tr.labelEnd > s && tr.labelEnd < e) s = tr.labelEnd;
   const ms = (d.marks || []).filter(m => m.s < e && m.e > s && (m.t === 'i' || m.t === 'b'));
   const b = new Set([s, e]); for (const m of ms) { b.add(Math.max(m.s, s)); b.add(Math.min(m.e, e)); }
-  const pts = [...b].sort((x, y) => x - y); const out = [];
+  const pts = coupesNoms(d, s, e, b, pseudo); const out = [];
   for (let k = 0; k < pts.length - 1; k++) {
     let t = d.text.slice(pts[k], pts[k + 1]);
     t = t.replace(/\[\d{1,2}:\d{2}(?::\d{2})?(?:[.,]\d+)?\]\s*/g, '').replace(/\s*\n\s*/g, ' ').replace(/«\s*/g, '“').replace(/\s*»/g, '”');
@@ -35,6 +35,7 @@ function citeBuild(rng, pseudo) {
   return { plain, html };
 }
 /* si aucun des champs du modèle n'est renseigné pour cette source, on se rabat sur « source, § n » */
+noteFor = enConf(noteFor, (rng, tpl, pseudo) => pseudo);
 function noteFor(rng, tpl, pseudo) {
   const keys = [...tpl.matchAll(/\{([^}]+)\}/g)].map(m => m[1]);
   if (keys.length && !keys.some(k => { const v = citeRef(rng, '{' + k + '}', pseudo).trim(); return v && v !== '{' + k + '}'; })) return citeRef(rng, '{document}, § {§}.', pseudo);
@@ -49,7 +50,7 @@ function openCite(rng) {
   const tpl0 = P.settings.noteTpl;
   openModal('Citer', `
     ${blocked ? `<div class="warnbox"><b>${blocked}</b> <button class="lnk" id="ctForce">Citer malgré tout</button></div>` : ''}
-    <div class="ctbox"><div class="cth"><h4>Citation</h4><button class="btn primary sm" id="ctQ"${blocked ? ' disabled' : ''}>Copier la citation <kbd>↵</kbd></button></div><div class="ctq" id="ctQuote"></div></div>
+    <div class="ctbox"><div class="cth"><h4>Citation</h4><button class="btn primary sm" id="ctQ"${blocked ? ' disabled' : ''}>Copier la citation <kbd>↵</kbd></button></div><div class="ctq" id="ctQuote"></div>${nonRelue(d) ? '<p class="ctnr"><i></i>Transcription non relue : réécoutez ce passage avant de le citer.</p>' : ''}</div>
     <div class="ctbox"><div class="cth"><h4>Note de bas de page</h4><button class="btn sm" id="ctN"${blocked ? ' disabled' : ''}>Copier la note</button></div><div class="ctn" id="ctNote"></div>
       <details class="cttpl"><summary>Modèle de la note</summary>
         <select id="ctPre">${optList(NOTE_PRESETS.map(p => [p, p]), NOTE_PRESETS.includes(tpl0) ? tpl0 : '', 'personnalisé')}</select>

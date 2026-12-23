@@ -53,7 +53,7 @@ async function copyListFiles() {
     for (const e of list) { if (e.name.endsWith('.tmp') || e.name === '.DS_Store') continue; const r = rel + '/' + e.name; if (e.dir) await walk(r); else out.add(r); }
   };
   await walk(BACKUP_DIR); await walk(MEDIA_DIR);
-  for (const d of P.documents) { if (d.path) out.add(d.path); if (d.media?.path) out.add(d.media.path); }
+  for (const d of P.documents) { if (d.path) out.add(d.path); if (d.media?.path) out.add(d.media.path); for (const p of d.parties || []) { if (p.path) out.add(p.path); if (p.media?.path) out.add(p.media.path); } }
   return [...out].filter(r => !/(^|\/)\.\.(\/|$)/.test(r));
 }
 function copyFolderName() { return safeName(FS.dir.name || P.name || 'Projet').trim() + ' (copie Glose)'; }
@@ -92,6 +92,7 @@ async function copyPickDest() {
 
 /* fenêtre de progression */
 function copyProgressOpen() {
+  progOubli('copie');
   openModal('Copie du projet', `<p id="cpMsg">Préparation…</p><div class="stbar cpbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Progression de la copie"><i id="cpBar" style="width:0%"></i></div>
     <p class="muted small" id="cpSub" aria-live="polite"></p><div class="btnrow"><button class="btn sm" id="cpStop">Arrêter</button></div>`, m => {
     $('#cpStop', m).onclick = () => { COPY.cancel = true; $('#cpStop', m).disabled = true; $('#cpMsg', m).textContent = 'Arrêt après le fichier en cours…'; };
@@ -99,7 +100,7 @@ function copyProgressOpen() {
 }
 function copyProgress(msg, frac, sub) {
   const b = $('#cpBar'); if (!b) return; $('#cpMsg').textContent = msg;
-  const pc = Math.round(100 * Math.max(0, Math.min(1, frac))); b.style.width = pc + '%'; b.parentNode.setAttribute('aria-valuenow', pc);
+  const pc = Math.round(100 * Math.max(0, Math.min(1, frac))); progBar(b, frac, 'copie'); b.parentNode.setAttribute('aria-valuenow', pc);
   if (sub != null) $('#cpSub').textContent = sub;
 }
 
@@ -125,6 +126,13 @@ async function copyOut(o = {}) {
     await askConfirm('Vous travaillez dans la copie', 'Le projet ouvert est cette copie de sauvegarde elle-même. Rouvrez le projet d’origine pour mettre sa copie à jour.', { ok: 'Compris' });
     return false;
   }
+  // dossier de projet dupliqué : même identifiant, mais cette sauvegarde est celle de l'autre dossier, toujours en place
+  const m = await copyReadManifest(target);
+  if (m && m.projectId === P.id && m.from && cpNorm(m.from) !== cpNorm(FS.dir.path) && await NATIVE.stat(pjoin(m.from, PROJECT_FILE)).catch(() => null)) {
+    const c = await askChoice('Cette sauvegarde est celle d’un autre dossier', `Elle a été faite depuis « ${m.from} ». Le projet ouvert est dans « ${FS.dir.path} ». La mettre à jour remplacerait la sauvegarde de l’autre.`, ['Choisir un autre dossier…', 'La remplacer']);
+    if (c === 0) return copyOut({ pick: true });
+    if (c !== 1) return false;
+  }
   COPY.busy = true; COPY.cancel = false;
   const t0 = Date.now(); let done = 0, bytes = 0, copied = 0, total = 0, missing = [];
   copyProgressOpen();
@@ -135,7 +143,7 @@ async function copyOut(o = {}) {
     const plan = [];
     for (const r of files) {
       const s = await NATIVE.stat(pjoin(FS.dir.path, r)).catch(() => null);
-      if (!s || s.isDir) { if (P.documents.some(d => d.path === r || d.media?.path === r)) missing.push(r); continue; }
+      if (!s || s.isDir) { if (P.documents.some(d => d.path === r || d.media?.path === r || d.parties?.some(p => p.path === r || p.media?.path === r))) missing.push(r); continue; }
       const t = await NATIVE.stat(pjoin(target, r)).catch(() => null);
       const same = t && !t.isDir && t.size === s.size && t.mtime >= s.mtime;
       total += s.size; plan.push({ r, size: s.size, same });
@@ -152,7 +160,7 @@ async function copyOut(o = {}) {
     }
     done = plan.length; bytes = total;
     // le projet en dernier, juste après un enregistrement, puis relu pour vérifier qu'il s'ouvrira
-    copyProgress('Copie du projet et vérification…', 1, PROJECT_FILE);
+    copyProgress('Copie du projet et vérification…', .97, PROJECT_FILE);   // pas 100 % : le projet reste à copier et relire
     await save(true);
     const src = await NATIVE.readFile(pjoin(FS.dir.path, PROJECT_FILE));
     await NATIVE.writeAtomic(pjoin(target, PROJECT_FILE), src.data);
@@ -169,6 +177,7 @@ async function copyOut(o = {}) {
     const label = target.replace(/\\/g, '/').split('/').slice(-2, -1)[0] || target;
     st = copySetState({ folder: target, label, last: Date.now(), files: done, bytes, asked: 0 });
     log(`Copie de sauvegarde hors du projet : ${target} (${done} fichiers, ${copyMo(bytes)})`);
+    copyProgress('Copie terminée', 1); await progFin();
     COPY.busy = false; closeModal();
     const secs = Math.round((Date.now() - t0) / 1000);
     toast(`Copie à jour dans « ${label} » : ${done} fichiers, ${copyMo(bytes)}${copied ? `, dont ${copied} recopié${copied > 1 ? 's' : ''}` : ''}${secs > 5 ? ` en ${secs} s` : ''}.${missing.length ? ` ${missing.length} source${missing.length > 1 ? 's' : ''} introuvable${missing.length > 1 ? 's' : ''} dans le dossier du projet.` : ''}`, missing.length ? 'err' : '', 8000,

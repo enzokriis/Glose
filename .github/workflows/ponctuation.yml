@@ -1,0 +1,50 @@
+name: Modèle de ponctuation
+# Publie, dans une version GitHub à part (« ponctuation-N », jamais marquée « dernière »), ce que Glose télécharge pour rétablir la ponctuation
+# d'une transcription importée (docs/mise-au-propre.md). Se lance quand l'étiquette voulue est inscrite dans .github/ponctuation-publiee.
+on:
+  push:
+    branches: [claude/assemblage-mars]
+    paths: [.github/ponctuation-publiee]
+permissions:
+  contents: write
+jobs:
+  publier:
+    runs-on: ubuntu-latest
+    env: { GH_TOKEN: '${{ github.token }}', ORT: 1.31.1, HF: https://huggingface.co }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Rassembler et vérifier
+        run: |
+          T="$(tr -d '[:space:]' < .github/ponctuation-publiee)"; [[ "$T" =~ ^ponctuation-[0-9]+$ ]]; echo "T=$T" >> "$GITHUB_ENV"
+          E=entree/ponctuation; mkdir -p $E/darwin-arm64 $E/win32-x64 $E/linux-x64 ort dll
+          curl -fsSL --retry 5 -o $E/modele.onnx "$HF/onnx-community/punctuate-all-ONNX/resolve/main/onnx/model_quantized.onnx"
+          for f in tokenizer.json tokenizer_config.json; do curl -fsSL --retry 5 -o "$E/$f" "$HF/kredor/punctuate-all/resolve/main/$f"; done
+          sha256sum -c <<'EOF'
+          c73af2ff16e71cd198db85043eb687575bcefe6ee8281cb0db6b0969c6a258ec  entree/ponctuation/modele.onnx
+          f2c509a525eb51aebb33fb59c24ee923c1d4c1db23c3ae81fe05ccf354084f7b  entree/ponctuation/tokenizer.json
+          845a55fc9351c80d5adbc98a39208fc0dce07c9ef316426ac2ee553b5d48608c  entree/ponctuation/tokenizer_config.json
+          EOF
+          npm pack "onnxruntime-node@$ORT" > /dev/null && tar xzf "onnxruntime-node-$ORT.tgz" -C ort; B=ort/package/bin/napi-v6
+          cp $B/darwin/arm64/onnxruntime_binding.node $B/darwin/arm64/libonnxruntime.1.dylib $E/darwin-arm64/
+          cp $B/win32/x64/onnxruntime_binding.node $B/win32/x64/onnxruntime.dll $E/win32-x64/
+          cp $B/linux/x64/onnxruntime_binding.node $B/linux/x64/libonnxruntime.so.1 $E/linux-x64/
+          # bibliothèques Visual C++ (redistribuables) : celles déjà publiées avec l'assistance locale
+          gh release download ia-4 --pattern 'win32-x64--*140*.dll.gz' --dir dll
+          for f in dll/*.gz; do n="$(basename "$f" .gz)"; gunzip -c "$f" > "$E/win32-x64/${n#win32-x64--}"; done
+          echo "Empreinte à inscrire dans desktop/ia/ponctuation.js : $(node scripts/transcription-fiche.mjs entree sortie "$T")"
+          ls -l sortie
+      - name: Publier
+        run: |
+          if gh release view "$T" > /dev/null 2>&1; then echo "::error::$T existe déjà : une version publiée ne change jamais, choisissez l'étiquette suivante"; exit 1; fi
+          cat > notes.md <<'EOF'
+          Fichiers téléchargés par Glose pour rétablir la ponctuation d’une transcription importée. Ce n’est pas une version de l’application : rien à installer à la main.
+
+          - Modèle : punctuate-all (kredor), version int8 convertie par onnx-community. Licence MIT.
+          - Calcul : ONNX Runtime (Microsoft). Licence MIT.
+          - Windows : bibliothèques d’exécution Visual C++ redistribuables (Microsoft).
+
+          Tout le calcul se fait sur l’ordinateur ; aucun texte n’est envoyé.
+          EOF
+          gh release create "$T" --target "$GITHUB_SHA" --prerelease --latest=false --title "Ponctuation de Glose ($T)" --notes-file notes.md sortie/*

@@ -62,14 +62,38 @@ async function createEngine(dir, opts = {}) {
   }
   return { embed, dim: () => dim, close: () => session.release?.() };
 }
-module.exports = { createEngine };
+/* ponctuation d'un texte qui n'en a pas (modèle punctuate-all) : pour chaque mot, le signe qui le suit, ou '' ; les mots eux-mêmes ne sont jamais changés.
+   Le texte est lu par fenêtres qui se recouvrent : seul le milieu de chacune compte, où le modèle voit assez de mots avant et après. */
+const FENETRE = 180, BORD = 60;
+async function createPonctuation(dir, opts = {}) {
+  const ort = loadOrt(dir), tok = new Tokenizer(loadJson(path.join(dir, 'tokenizer.json')), loadJson(path.join(dir, 'tokenizer_config.json')));
+  const session = await ort.InferenceSession.create(path.join(dir, 'modele.onnx'), sessOpts(opts)), SIGNES = ['', '.', ',', '?', '', ':'];
+  async function ponctuer(mots) {
+    const out = new Array(mots.length).fill('');
+    for (let a = 0; ; a += FENETRE - 2 * BORD) {
+      const W = mots.slice(a, a + FENETRE), fin = a + FENETRE >= mots.length, ids = [0], der = [];
+      for (const w of W) { const t = tok.encode(String(w).slice(0, 60)).ids.slice(1, -1).slice(0, 12); ids.push(...t); der.push(t.length ? ids.length - 1 : -1); if (ids.length > 500) break; }
+      ids.push(2); const L = ids.length;
+      const r = await session.run({ input_ids: new ort.Tensor('int64', BigInt64Array.from(ids, BigInt), [1, L]), attention_mask: new ort.Tensor('int64', new BigInt64Array(L).fill(1n), [1, L]) });
+      const o = r.logits || r[session.outputNames[0]], C = o.dims[2];
+      for (const [i, j] of der.entries()) {
+        if (j < 0 || (a && i < BORD) || (!fin && i >= FENETRE - BORD)) continue;
+        let m = 0; for (let c = 1; c < C; c++) if (o.data[j * C + c] > o.data[j * C + m]) m = c; out[a + i] = SIGNES[m] || '';
+      }
+      if (fin) return out;
+    }
+  }
+  return { ponctuer, close: () => session.release?.() };
+}
+module.exports = { createEngine, createPonctuation };
 
 /* processus utilitaire d'Electron */
 if (process.parentPort) {
-  let eng = null, ready = null;
+  let eng = null, ready = null, pon = null;
   process.parentPort.on('message', async ({ data: m }) => {
     try {
-      if (m.t === 'init') { ready = createEngine(m.dir, m); eng = await ready; process.parentPort.postMessage({ t: 'ready', dim: eng.dim() }); }
+      if (m.t === 'ponctuer') { pon ||= createPonctuation(m.dir, m); process.parentPort.postMessage({ t: 'signes', id: m.id, signes: await (await pon).ponctuer(m.mots) }); }
+      else if (m.t === 'init') { ready = createEngine(m.dir, m); eng = await ready; process.parentPort.postMessage({ t: 'ready', dim: eng.dim() }); }
       else if (m.t === 'embed') { if (!eng) eng = await ready; const r = await eng.embed(m.texts); process.parentPort.postMessage({ t: 'vecs', id: m.id, q: r.q, s: r.s, dim: r.dim }); }
     } catch (e) { process.parentPort.postMessage({ t: 'error', id: m.id, msg: String(e && e.message || e) }); }
   });

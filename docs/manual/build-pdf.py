@@ -53,7 +53,7 @@ async def main():
         for name, d in r.named_destinations.items():
             try: pages[name.lstrip('/')] = r.get_destination_page_number(d) + 1
             except Exception: pass
-        missing = [f'ch{i}' for i in range(0, 22) if f'ch{i}' not in pages]
+        missing = [f'ch{i}' for i in range(0, 25) if f'ch{i}' not in pages]
         if missing: print('chapitres non situés :', missing)
         await pg.evaluate(TOC_JS, pages)
         await pg.pdf(path=str(OUT), **opts)

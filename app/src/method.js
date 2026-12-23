@@ -14,12 +14,12 @@ function renderMethod() {
 /* livre de codes */
 /* livre de codes : un document qu'on édite en cliquant dans le texte */
 function codebookView() {
-  const rows = codesInTreeOrder(); const nodef = rows.filter(x => !x.code.memo).length;
+  const rows = codesInTreeOrder(), stats = codeCompteur(); const nodef = rows.filter(x => !x.code.memo).length;
   const fld = (code, k, label, ph) => `<div class="cbf"><span class="cbl">${label}</span><textarea data-cb="${code.id}|${k}" rows="1" placeholder="${esc(ph)}" class="${k === 'memo' && !code.memo ? 'warnfield' : ''}">${esc(code[k] || '')}</textarea></div>`;
   return `<div class="cbtool"><p class="anadesc">${pl(rows.length, 'code(s)')} · ${nodef ? `<b class="warn">${nodef} sans définition</b>` : 'tous définis'}. Cliquez dans un texte pour le modifier ; l’enregistrement est automatique.</p>
     <span class="grow"></span><button class="btn sm" data-act="cbdocx">Word</button><button class="btn sm" data-act="cbmd">Markdown</button><button class="btn sm" id="snapNew" title="Garder une copie datée de la grille, pour la comparer plus tard">Figer une version…</button>${P.snapshots.length ? `<button class="btn sm" id="snapCmp">Comparer les versions…</button>` : ''}</div>
     <nav class="cbtoc">${rows.map(({ code, depth }) => `<a href="#cb-${code.id}" style="padding-left:${8 + depth * 12}px" class="${code.memo ? '' : 'nodef'}"><i style="background:${code.color}"></i>${esc(code.name)}</a>`).join('')}</nav>
-    <div class="cbdoc">${rows.map(({ code, depth }) => { const st = codeStats(code.id, true); const ex = (code.exemplars || []).length;
+    <div class="cbdoc">${rows.map(({ code, depth }) => { const st = stats(code.id, true); const ex = (code.exemplars || []).length;
       return `<article class="cbent d${Math.min(depth, 3)}" id="cb-${code.id}"><div class="cbh"><i style="background:${code.color}"></i><h3><a class="lnk" data-cbcode="${code.id}" title="Ouvrir le code">${esc(code.name)}</a></h3>${code.parentId ? `<span class="cbpath">${esc(codePath(code.parentId))}</span>` : ''}<span class="cbst">${st.refs} passage${st.refs > 1 ? 's' : ''} · ${st.docs} source${st.docs > 1 ? 's' : ''}${ex ? ` · ★ ${ex}` : ''}</span></div>
         ${fld(code, 'memo', 'Définition', 'Ce que recouvre ce code…')}${fld(code, 'incl', 'Inclure', 'Critères d’inclusion, cas limites à coder ici…')}${fld(code, 'excl', 'Exclure', 'Ce qui relève d’un autre code…')}</article>`; }).join('') || '<div class="empty"><h3>Aucun code</h3><p>Les codes créés pendant le codage apparaîtront ici.</p></div>'}</div>`;
 }
@@ -50,14 +50,14 @@ function journalView() {
 function bindJournal() {
   $('#jAdd').onclick = () => { const v = $('#jNote').value.trim(); if (!v) return; log(v, 'note'); touch(); renderMethod(); };
   $('#jFilter').onchange = e => { UI.method.jf = e.target.value; renderMethod(); };
-  $('#jMd').onclick = () => { const md = `# Journal de codage — ${P.name}\n\n` + P.journal.map(j => `- **${fmtDate(j.t)}** ${j.kind === 'note' ? '✎ ' : ''}${j.text.replace(/\n/g, ' ')}`).join('\n') + '\n'; saveBlob(new Blob([md], { type: 'text/markdown' }), `Journal — ${safeName(P.name)}.md`, 'Markdown', { 'text/markdown': ['.md'] }); };
+  $('#jMd').onclick = () => exportJournalMd();
 }
 
 /* mémos */
 function memosView() {
   const ms = [...P.memos].sort((a, b) => b.modified - a.modified);
   return `<div class="qctl"><button class="btn sm primary" data-act="newmemo">＋ Nouveau mémo</button><span class="muted small">L’export vers Obsidian (onglet Exports) écrit chaque mémo comme une note liée.</span></div>
-    <div class="memogrid">${ms.map(m => `<div class="memocard" data-memo="${m.id}"><h3>${esc(m.title)}</h3><p>${esc(m.text.slice(0, 320))}${m.text.length > 320 ? '…' : ''}</p><div class="chips">${m.links.map(linkLabel).filter(Boolean).map(l => `<span class="lpill">${esc(l)}</span>`).join('')}</div><span class="muted small">${fmtDate(m.modified)}</span></div>`).join('') || '<p class="muted pad">Aucun mémo.</p>'}</div>`;
+    <div class="memogrid">${ms.map(m => `<div class="memocard" data-memo="${m.id}"><h3>${esc(m.title)}</h3><p>${esc(m.text.slice(0, 320))}${m.text.length > 320 ? '…' : ''}</p><div class="chips">${m.links.map(l => [linkLabel(l), l.t === 'code' && codeById(l.id)?.color]).filter(x => x[0]).map(([l, c]) => c ? `<span class="lpill lcode" style="--c:${c}">${esc(l.replace(/^●\s*/, ''))}</span>` : `<span class="lpill">${esc(l)}</span>`).join('')}</div><span class="muted small">${fmtDate(m.modified)}</span></div>`).join('') || '<p class="muted pad">Aucun mémo.</p>'}</div>`;
 }
 function bindMemos() { }
 
@@ -201,10 +201,11 @@ function compareSnapshots(ai, bi) {
   openModal('Évolution du livre de codes', html, m => {
     $('#sA', m).onchange = e => compareSnapshots(e.target.value, $('#sB', m).value);
     $('#sB', m).onchange = e => compareSnapshots($('#sA', m).value, e.target.value);
-    $('#sMd', m).onclick = () => {
+    $('#sMd', m).onclick = enConf(() => {
+      const a = get($('#sA', m).value), b = get($('#sB', m).value), D = diffSnapshots(a, b);
       const md = `# Évolution du livre de codes — ${P.name}\n\nDe « ${a.label} » (${fmtDate(a.t)}) à « ${b.label} »\n\n## Ajoutés\n${D.added.map(c => `- ${c.path}`).join('\n') || '—'}\n\n## Supprimés ou fusionnés\n${D.removed.map(c => `- ${c.path}`).join('\n') || '—'}\n\n## Renommés\n${D.renamed.map(([o, c]) => `- ${o.name} → ${c.name}`).join('\n') || '—'}\n\n## Déplacés\n${D.moved.map(([o, c]) => `- ${o.path} → ${c.path}`).join('\n') || '—'}\n\n## Définitions modifiées\n${D.defs.map(([o, c]) => `- **${c.name}**\n  - avant : ${o.memo || '(vide)'}\n  - après : ${c.memo || '(vide)'}`).join('\n') || '—'}\n`;
       saveBlob(new Blob([md], { type: 'text/markdown' }), `Évolution du livre de codes — ${safeName(P.name)}.md`, 'Markdown', { 'text/markdown': ['.md'] });
-    };
+    });
   }, null, true);
 }
 
