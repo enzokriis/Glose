@@ -229,11 +229,13 @@ const dlgOk = async win => { await win.waitForSelector('#dlg [data-dok], #dlg [d
   for (const [v, r, dernier, n, shot] of [['3.8', null, '3.9', 78, '70-nouveautes'], ['3.9', '3.9.1', '4.0', 69, '72-nouveautes-corrective'], ['4.0', '4.0.0', '4.0.1', 59, '73-nouveautes-401'], ['4.1', '4.1.5', '4.2', 24], ['4.1', '4.1.95', '4.2', 24],
     ['4.2', '4.2.0', '4.2.1', 11], ['4.2', '4.2.1', '4.2.2', 10], ['4.2', '4.2.2', '4.2.3', 6], ['4.2', '4.2.3', '4.2.4', 3], ['4.2', '4.2.4', '4.2.5', 2], ['3.6', null, '3.7', 86, '71-nouveautes-sautees']]) {
     const x = await news(v, r, shot), L = SAUTEES.slice(0, SAUTEES.indexOf(dernier) + 1); log(`depuis la ${r || v} : ` + JSON.stringify(x));
-    assert(x.shown && x.news && x.title.includes('4.3') && x.cards === 2 && x.past && x.again === false && x.items === n + 2 && x.h5.map(h => h.split(' · ')[0]).join() === ['4.3.1', ...L].join(), `nouveautés depuis la ${r || v} : Verbatim en cartes, puis de la 4.3.1 à la ${dernier}, repliées`);
+    assert(x.shown && x.news && x.title.includes('4.3') && x.cards === 2 && x.past && x.again === false && x.items === n + 6 && x.h5.map(h => h.split(' · ')[0]).join() === ['4.3.2', '4.3.1', ...L].join(), `nouveautés depuis la ${r || v} : Verbatim en cartes, puis de la 4.3.2 à la ${dernier}, repliées`);
   }
-  for (const r of ['4.2.5', '4.2.95']) { const x = await news('4.2', r); assert(x.shown && x.title.includes('4.3') && x.cards === 2 && x.items === 2 && x.past, `nouveautés depuis la ${r} : Verbatim, et la 4.3.1 repliée`); }
-  const nw431 = await news('4.3', '4.3.0', '74-nouveautes-431'); log('depuis la 4.3.0 : ' + JSON.stringify(nw431));
-  assert(nw431.shown && nw431.title.includes('4.3.1') && nw431.cards === 0 && nw431.items === 2 && !nw431.past, 'nouveautés depuis la 4.3.0 : la 4.3.1 seule');
+  for (const r of ['4.2.5', '4.2.95']) { const x = await news('4.2', r); assert(x.shown && x.title.includes('4.3') && x.cards === 2 && x.items === 6 && x.past, `nouveautés depuis la ${r} : Verbatim, les 4.3.2 et 4.3.1 repliées`); }
+  const nw430 = await news('4.3', '4.3.0'); log('depuis la 4.3.0 : ' + JSON.stringify(nw430));
+  assert(nw430.shown && nw430.title.includes('4.3.2') && nw430.cards === 0 && nw430.items === 6 && nw430.h5.length === 1 && nw430.h5[0].startsWith('4.3.1') && nw430.past, 'nouveautés depuis la 4.3.0 : la 4.3.2, la 4.3.1 repliée');
+  const nw431 = await news('4.3', '4.3.1', '74-nouveautes-432'); log('depuis la 4.3.1 : ' + JSON.stringify(nw431));
+  assert(nw431.shown && nw431.title.includes('4.3.2') && nw431.cards === 0 && nw431.items === 4 && !nw431.past, 'nouveautés depuis la 4.3.1 : la 4.3.2 seule');
   const nw4 = await win.evaluate(() => { localStorage.setItem('glose:lastVersion', APP_VERSION); localStorage.setItem('glose:lastRelease', APP_RELEASE); return whatsNew(); });
   assert(nw4 === false, 'nouveautés : rien quand la version n’a pas changé');
   log('erreurs JS : ' + JSON.stringify(errs));

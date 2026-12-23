@@ -1,6 +1,8 @@
 # Journal des versions
 
-## Prochain correctif
+## 4.3.2
+
+Correctif d’interface, installé dans Glose sans rien retélécharger.
 
 ### Pour vous
 
