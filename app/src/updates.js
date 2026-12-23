@@ -270,6 +270,7 @@ function askUpdateConsent() {
    bouton qui y mène), les améliorations plus petites, et — si l'on a sauté des versions — ce qu'elles apportaient. */
 const NEWS = {
   // image : fichier de app/img (origine et droits : design/annonce/LISEZ-MOI.md). Invisible tant que APP_RELEASE < 4.3
+  '4.3.2': { title: 'Des panneaux plus réguliers', items: ['Sélecteurs en pilule partout ; la source et le code choisis portent la même pastille claire', 'Livre de codes : les noms longs s’affichent en entier', 'Colonne de gauche : tout est aligné, et les noms de codes ont plus de place', 'Analyses : les exports sont de vrais boutons'] },
   '4.3.1': { title: 'Une barre du haut plus nette', items: ['Barre du haut : l’onglet choisi est une pastille claire, en relief', 'Connexion à Claude : le dossier d’échange reste à jour, même sur un disque lent'] },
   '4.3': { nom: 'Verbatim', image: 'verbatim',
     title: 'Écouter, et noter mot pour mot', lead: 'Un entretien vaut par les mots de la personne. Glose les écrit sur votre ordinateur, les souligne à l’écoute, signale ce dont il doute, et ne remplace jamais un mot sans vous.',

@@ -313,3 +313,9 @@ document.addEventListener('pointerdown', () => { parSouris = true; }, true);
 document.addEventListener('keydown', () => { parSouris = false; }, true);
 document.addEventListener('focusin', e => { if (e.target !== focusVu) document.documentElement.classList.toggle('souris', parSouris); focusVu = e.target; }, true);
 document.addEventListener('focusout', () => { if (document.hasFocus()) focusVu = null; }, true); // fenêtre quittée puis reprise : même élément, rien ne change
+
+/* ---------- 8. un nom coupé dans la colonne de gauche se lit en entier au survol ---------- */
+document.addEventListener('pointerover', e => {
+  const n = e.target.closest?.('#left :is(.cn,.dn,.fn)'); if (!n || n.parentElement.title) return;
+  n.title = n.scrollWidth > n.clientWidth ? n.textContent.trim() : '';
+});

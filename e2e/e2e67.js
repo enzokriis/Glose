@@ -73,6 +73,32 @@ async function systeme() {
   await w.click('#nav button.on'); for (const k of ['Shift', 'ArrowDown']) { await w.keyboard.press(k); const n = await nav(); T(n.el === 'nav' && n.anneau === 'none', `cliqué puis ${k} : pas d’anneau`, n); }
   await w.keyboard.press('Tab'); await w.keyboard.press('Shift+Tab'); { const n = await nav(); T(n.el === 'nav' && n.anneau === 'solid', 'revenu au clavier : l’anneau est là', n); } await w.evaluate(() => document.activeElement.blur());
 
+  // 2 quater. Codes, Cas, Mémos et « + » tiennent dans leur barre, même étroite et avec de grands nombres
+  for (const L of [1300, 1100]) {
+    await a.evaluate(({ BrowserWindow }, L) => BrowserWindow.getAllWindows()[0].setContentSize(L, 800), L); await W(300);
+    const o = await w.evaluate(() => { const b = $('.ltabs'), q = b.getBoundingClientRect(), n = $$('button', b); n[0].querySelector('span').textContent = 312; n[1].querySelector('span').textContent = 128; n[2].querySelector('span').textContent = 128;
+      return { l: innerWidth, bord: q.right - n[3].getBoundingClientRect().right, coupe: n.slice(0, 3).filter(x => x.scrollWidth > x.clientWidth + 1).length }; });
+    T(o.bord >= 1.5 && !o.coupe, `fenêtre de ${L} : le « + » reste dans la barre, aucun nombre coupé`, o);
+  }
+  await a.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 860)); await w.evaluate(() => renderLeft()); await W(300);
+
+  // 2 quinquies. Analyses : les exports se voient comme des boutons, « Filtrer » respire autant à gauche qu'un autre
+  await w.evaluate(() => { setView('analyses'); A.tab = 'matrix'; renderAnalyses(); }); await W(300);
+  const ex = await w.evaluate(() => ({ b: $$('.figb .btn').map(x => { const c = getComputedStyle(x); return c.boxShadow !== 'none' && c.backgroundColor !== 'rgba(0, 0, 0, 0)'; }), f: parseFloat(getComputedStyle($('[data-scopeopen]')).paddingLeft) }));
+  T(ex.b.length === 3 && ex.b.every(Boolean) && ex.f >= 10, 'exports en boutons, marge de « Filtrer »', ex);
+  const al = await w.evaluate(() => { const q = s => $('#left ' + s).getBoundingClientRect(), axe = s => (q(s).left + q(s).right) / 2; return { g: ['.ltabs', '.ctools .filter', '.cnode'].map(s => q(s).left), d: ['.ltabs', '.cnode'].map(s => q(s).right), axes: ['.lhead .icon:last-of-type', '.ltabs .icon', '.ctools .icon'].map(axe) }; });
+  T([al.g, al.d, al.axes].every(v => Math.max(...v) - Math.min(...v) < .6), 'colonne de gauche : barres, recherche et lignes sur un même bord, boutons sur un même axe', al);
+  T(await w.evaluate(() => { const c = getComputedStyle($('#left .ditem.on')), s = getComputedStyle($('.ltabs button.on')); return parseFloat(c.borderRadius) >= 14 && c.backgroundColor === s.backgroundColor && c.boxShadow !== 'none'; }), 'source choisie : même pastille que les sélecteurs');
+  T(await w.evaluate(() => parseFloat(getComputedStyle($('.toolsw')).borderRadius) >= 14 && parseFloat(getComputedStyle($('.ltabs button.on')).borderRadius) >= 12), 'sélecteurs en pilule');
+  const cb = await w.evaluate(() => {
+    const c = createCode('Perception de la neutralité du président au fil des séances publiques', null, true); renderLeft(); setView('method');
+    const l = $(`.cbtoc a[href="#cb-${c.id}"]`), n = $(`#left .cnode[data-code="${c.id}"]`);
+    return { id: c.id, coupe: l.scrollWidth > l.clientWidth + 1, haut: l.offsetHeight, voisin: Math.min(...$$('.cbtoc a').map(x => x.offsetHeight)), marque: getComputedStyle(n.querySelector('.nodef')).display };
+  });
+  T(!cb.coupe && cb.haut > cb.voisin && cb.marque === 'none', 'livre de codes : nom long sur plusieurs lignes ; colonne : marque absente au repos', cb);
+  await w.evaluate(() => { setView('code'); }); await W(300); await w.hover(`#left .cnode[data-code="${cb.id}"] .cn`);
+  T(await w.evaluate(id => { const n = $(`#left .cnode[data-code="${id}"]`); return getComputedStyle(n.querySelector('.nodef')).display !== 'none' && n.querySelector('.cn').title.startsWith('Perception'); }, cb.id), 'au survol : la marque et le nom entier'); await w.evaluate(() => { setView('code'); }); await W(300);
+
   // 3. le système
   await a.evaluate(({ BrowserWindow }) => { const c = BrowserWindow.getAllWindows()[0].webContents, f = c.setAudioMuted; global._rendu = 0; c.setAudioMuted = function (v) { if (v) global._rendu++; return f.call(this, v); }; });
   const rendu = () => a.evaluate(() => global._rendu); await w.evaluate(() => { SON.delai = 900; });

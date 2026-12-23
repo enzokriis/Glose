@@ -109,12 +109,12 @@ components:
     height: "36px"
   segmented:
     backgroundColor: "{colors.fill}"
-    rounded: "{rounded.sm}"
+    rounded: "{rounded.pill}"
     padding: "2px"
   segmented-item-on:
     backgroundColor: "#ffffff"
     textColor: "{colors.ink}"
-    rounded: "6.5px"
+    rounded: "{rounded.pill}"
     height: "24px"
   nav-tab-on:
     backgroundColor: "#ffffff"
@@ -216,7 +216,7 @@ Les codes portent leurs propres teintes, tirées d'une palette de 50 couleurs no
 ## Layout
 
 - Fenêtre à trois colonnes : gauche 270 px (sources et codes), centre fluide (la page), droite 340 px (inspecteur) ; barre d'outils de 56 px sans bordure, qui sert aussi de zone de déplacement de la fenêtre.
-- Les colonnes flottent avec 12 px de marge sur la fenêtre ; la page centrale a ses coins arrondis (16 px).
+- Les colonnes flottent à 6 px du cadre de la fenêtre, avec un angle de 10 px, concentrique à celui de la fenêtre du Mac (16 px).
 - Grille de 4 px ; lignes de liste de 28 à 30 px ; marges intérieures de 8 à 18 px.
 - Sous 1360 px de large, les colonnes passent à 250 et 316 px, le statut garde son mot (sans l'heure) et les onglets se resserrent. Quand la page fait moins de 760 px, le texte n'est plus justifié (pas de lézardes).
 
@@ -234,7 +234,7 @@ Profondeur douce et structurelle : des filets d'un demi-pixel et des ombres long
 
 ## Shapes
 
-Rayons fermés : 4 / 8 / 12 / 16 px et pilule (99 px). Pilule pour les boutons, menus, onglets principaux et puces ; 8 px pour les champs, lignes de liste et contrôles segmentés ; 16 px pour les colonnes et la page ; 18 px pour la fenêtre de codage. Une seule épaisseur de cadre : le panneau ; à l'intérieur, des filets plutôt que des boîtes.
+Rayons fermés : 4 / 8 / 12 / 16 px et pilule (99 px). Pilule pour les boutons, menus, onglets principaux et puces ; sélecteurs horizontaux ; lignes des colonnes de gauche ; 8 px pour les champs et les menus déroulants ; 10 px pour les colonnes (angle de la fenêtre moins la marge) ; 18 px pour la fenêtre de codage. Une seule épaisseur de cadre : le panneau ; à l'intérieur, des filets plutôt que des boîtes.
 
 ## Components
 
@@ -242,7 +242,7 @@ Rayons fermés : 4 / 8 / 12 / 16 px et pilule (99 px). Pilule pour les boutons, 
 Pilules discrètes en relief. 26 px de haut (36 px pour la version grande), fond opaque, filet d'un demi-pixel, texte 12 px 500. Survol : fond papier et ombre un peu plus nette. Appui : réduction à 98 %. **Principal** : fond rouge de rubrique, texte #fffaf6, un seul par vue. **Danger** : texte rouge sans fond. **Fantôme** : sans fond ni filet.
 
 ### Contrôle segmenté
-Un seul style pour tous les sélecteurs à onglets : rail d'encre à 5 % (rayon 8 px, 2 px de marge intérieure), segment actif blanc levé (rayon 6,5 px, 24 px de haut). Sur un onglet de page, le texte et l'icône actifs passent en rouge de rubrique.
+Un seul style pour tous les sélecteurs à onglets : rail d'encre à 5 % en pilule (2 px de marge intérieure), segment actif blanc levé en pilule (24 px de haut), texte encre. Sur un onglet de page, seule l'icône active passe en rouge de rubrique.
 
 **Tous les sélecteurs à pastille glissent, et tous de la même façon** (règle d'Enzo, décembre 2026 : l'application doit faire ressentir sa fluidité). Quand on change de choix, la pastille va de l'ancien au nouveau en 190 ms (`cubic-bezier(.2,.7,.2,1)`), à l'horizontale ou à la verticale, en prenant en route l'aspect d'arrivée (« Traitée » passe au vert) ; les libellés ne font aucun fondu. C'est un composant commun (`app/src/finition.js`, « la pastille des sélecteurs glisse ») : un conteneur de boutons dont un seul est choisi (classe `.on`, ou `aria-selected` / `aria-pressed` / `aria-checked`) et se distingue par son fond ou son ombre glisse d'office, sans rien déclarer. Exceptions explicites : interrupteurs indépendants (`.tgl`), nuancier (`.swatches`), et tout conteneur marqué `data-noglide`. Coupé quand les animations le sont.
 

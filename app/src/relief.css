@@ -24,17 +24,20 @@
 :root #app,:root.vibrant #app,:root.opaque #app{background:var(--paper)}
 :root #app{grid-template-rows:54px minmax(0,1fr)}
 :root :is(main,header){--lcw:300px;--rcw:300px}
+/* rayons concentriques : la fenêtre du Mac (macOS 26, sans barre d'outils native) a un angle de 16 px, mesuré sur une capture ;
+   une colonne posée à --bord du cadre a donc un angle de 16 px moins --bord */
+:root{--bord:6px;--coin:calc(16px - var(--bord))}
 /* la colonne de gauche monte jusqu'en haut : les trois boutons de la fenêtre et le nom « Glose. » s'y posent */
-:root #left,:root.dark #left,:root.opaque #left{margin:-44px 0 10px 10px;width:calc(var(--lcw) - 14px);padding-top:46px;border-radius:18px;background:var(--pan);box-shadow:var(--h2)}
-:root #right{margin:-44px 10px 10px 0;width:calc(var(--rcw) - 14px);border-radius:18px;background:var(--pan);box-shadow:var(--h2)}
+:root #left,:root.dark #left,:root.opaque #left{margin:calc(var(--bord) - 54px) 0 var(--bord) var(--bord);width:calc(var(--lcw) - 4px - var(--bord));padding-top:calc(56px - var(--bord));border-radius:var(--coin);background:var(--pan);box-shadow:var(--h2)}
+:root #right{margin:calc(var(--bord) - 54px) var(--bord) var(--bord) 0;width:calc(var(--rcw) - 4px - var(--bord));border-radius:var(--coin);background:var(--pan);box-shadow:var(--h2)}
 /* les deux colonnes commencent à la même hauteur : à droite, l'état de l'enregistrement et les outils se posent en haut du panneau ;
    le contenu défile dessous, sans passer derrière eux */
-:root #right::before{content:"";display:block;position:sticky;top:0;z-index:4;height:44px;background:var(--pan)}
+:root #right::before{content:"";display:block;position:sticky;top:0;z-index:4;height:calc(54px - var(--bord));background:var(--pan)}
 :root #center{margin:0;border-radius:0;background:none;box-shadow:none}
 :root #left,:root #right{z-index:3} /* leur ombre passe au-dessus de la page */
 
 /* ───────── la barre ───────── */
-:root header{position:relative;z-index:6;display:flex;align-items:center;gap:8px;padding:1px 10px 0 26px;overflow:visible;pointer-events:none}
+:root header{position:relative;z-index:6;display:flex;align-items:center;gap:8px;padding:1px var(--bord) 0 26px;overflow:visible;pointer-events:none}
 :root.native.plat-darwin header{padding-left:96px}
 :root header>*{pointer-events:auto;flex:none}
 :root .hleft{container-type:normal;overflow:visible;width:calc(var(--lcw,300px) - 42px);justify-content:space-between;gap:0}
@@ -51,7 +54,7 @@
 /* l'anneau du clavier ne s'allume pas sur ce qu'on vient de cliquer (finition.js, 7) ; en contraste augmenté il reste toujours */
 :root.souris :focus-visible{outline:none}
 :root .aipill,:root .hright{margin-left:auto} :root .aipill:not([style*=none])+.hright{margin-left:0}
-:root .hright{flex:none;box-sizing:border-box;width:calc(var(--rcw) - 14px);padding:0 8px 0 10px;justify-content:flex-end;gap:2px}
+:root .hright{flex:none;box-sizing:border-box;width:calc(var(--rcw) - 4px - var(--bord));padding:0 8px 0 10px;justify-content:flex-end;gap:2px}
 /* panneau déplié : le G en tête, dans l'axe du contenu (comme « Glose. » à gauche), les commandes au même pas jusqu'au bord droit */
 :root body:not(.noinsp) .hright{gap:0;padding:0 11px 0 9px} :root body:not(.noinsp) .hright #status{margin-right:auto}
 :root body:not(.noinsp) .hright .tgroup{padding:0;gap:0} :root body:not(.noinsp) .hright :is(.tgroup .icon,.pal){width:32px;height:32px;min-width:0;padding:0;display:grid;place-items:center}
@@ -72,11 +75,10 @@
 :root #status,:root #status:hover{background:var(--rub2)} :root #status:hover{filter:brightness(.97)}
 
 /* ───────── colonnes ───────── */
-:root #left .lhead{padding:12px 10px 8px 16px} :root #left .lhead h3{flex:1;font:600 var(--t-head) var(--serif)}
+:root #left .lhead{padding:12px 9px 8px 18px} :root #left .lhead h3{flex:1;font:600 var(--t-head) var(--serif)}
 :root #left{--mute:#57524b;--faint:#57524b} :root.dark #left{--mute:#b0aaa2;--faint:#b0aaa2} :root.hc #left{--mute:var(--ink2);--faint:var(--ink2)}
 :root #left input.filter{border-radius:99px!important}
-:root #left .ctools{gap:4px}
-:root #left :is(.ditem.on,.cnode.on,.cnode.sel){background:var(--choix)}
+:root #left .ctools{gap:4px;padding-inline:8px 9px} :root #left .ltabs{margin-inline:8px} :root #left .dstf{margin-inline:-4px} /* un seul bord avec les lignes de liste ; les « + » et « ··· » sur un même axe */
 :root #left .ditem.on .dn,:root #left :is(.cnode.on,.cnode.sel) .cn{font-weight:600;color:var(--choix-ink)}
 :root #left .ditem.on .kind{background-color:var(--choix-ink)}
 :root #left :is(.cnode.on,.cnode.sel,.ditem.on) .cnt{color:var(--ink2)}
@@ -102,6 +104,13 @@
 /* ───────── fenêtre plus étroite ───────── */
 @media (max-width:1360px){ :root :is(main,header){--lcw:280px;--rcw:280px} :root .hleft{width:238px} :root.native.plat-darwin .hleft{width:168px} :root .projet #pname{max-width:180px} :root #nav button{padding:0 11px} }
 @media (max-width:1200px){ :root :is(main,header){--lcw:248px} :root .hleft{width:206px} :root.native.plat-darwin .hleft{width:136px} :root .navbtns{display:none} :root .projet #pname{max-width:130px} :root #nav button{padding:0 9px} :root #left .ltabs>button:not(.icon){padding-inline:6px!important} }
+/* champ de recherche : même arrondi que le bouton posé dedans (rayons concentriques) */
+:root .sbar{border-radius:99px!important}
+/* Codes, Cas, Mémos et « + » : tout tient dans la barre quand la colonne est étroite. Avec de très grands nombres, c'est le nombre d'un
+   onglet non choisi qui s'efface en entier (il passe à une seconde ligne, cachée) : ni bouton qui dépasse, ni nombre coupé */
+@media (max-width:1360px){ :root #left .ltabs>button:not(.icon){flex:1 1 auto;min-width:min-content;flex-wrap:wrap;align-content:flex-start;overflow:hidden;line-height:24px!important;padding-inline:4px!important;column-gap:4px} :root #left .ltabs>button:not(.icon) span{line-height:24px!important} :root #left .ltabs>button.on{flex-shrink:0} :root #left .ltabs>button:not(.icon,.on)~button:not(.icon,.on){flex-shrink:1000000} }
+:root #left .ltabs>button.on{padding-inline:10px!important}
+@media (max-width:1200px){ :root #left .ltabs .icon{margin-left:0} :root #left .ltabs>button.on{padding-inline:8px!important} }
 @media (max-width:1120px){ :root header{gap:6px} :root #nav{margin-left:0} :root #nav button{padding:0 7px} :root header .aipill{padding:0 9px;font-size:0;gap:4px} :root header .aipill b{font-size:var(--t-micro)} }
 @media (max-width:1040px){ :root .projet #pname{display:none} } /* un nom coupé à trois lettres ne dit rien : son menu reste */
 
@@ -241,9 +250,10 @@
 :root .lpill.lcode{border:0!important;box-shadow:none;padding-left:9px} :root .lpill.lcode::before{content:"";display:inline-block;flex:none;width:8px;height:8px;margin-right:6px;border-radius:50%;background:var(--c)} :root.hc .lpill.lcode{box-shadow:inset 0 0 0 1px var(--line2)}
 :root #anabody .chips:has(+.fw){margin-bottom:16px} :root .frame tbody th.rh{text-align:left}
 :root .memocard,:root.dark .memocard{border:0;border-radius:14px;padding:16px 18px;background:var(--pan);box-shadow:var(--h1)} :root .memocard:hover{box-shadow:var(--h2)} :root #center .memocard h3{font:600 15px/1.3 var(--serif)!important}
-:root :is(.tabs2,.toolsw) button.on,:root.dark :is(.tabs2,.toolsw) button.on{color:var(--ink)!important} /* le choix se lit au relief, comme dans la barre ; le rouge reste à l'icône */
+:root :is(.tabs2,.toolsw,.subtabs) button.on,:root.dark :is(.tabs2,.toolsw,.subtabs) button.on{color:var(--ink)!important} /* le choix se lit au relief, comme dans la barre ; le rouge reste à l'icône */
 :root #palette .pbox,:root.opaque #palette .pbox{background:var(--pan-haut);box-shadow:var(--h3);-webkit-backdrop-filter:none;backdrop-filter:none}
-:root .scope.compact .lnk{padding:0 8px 0 11px}
+/* un mot et une icône : la marge d'un bouton à texte, pas celle d'un bouton à icône seule (:only-child ne compte pas le texte) */
+:root .scope.compact button.lnk:not(.txt){padding:0 8px 0 12px} :root .qbuild #qadd.lnk{padding:0 12px 0 8px}
 /* pied des fenêtres, comme sur le Mac : les commandes annexes à gauche ; à droite, Annuler puis l'action principale */
 :root .mbox:not(.settings) .btnrow:has(>.btn.primary){display:flex;align-items:center;width:100%}
 :root .mbox:not(.settings) .btnrow:has(>.btn.primary)>.btn.primary{order:9} :root .mbox .btnrow:has(>.btn.primary)>[data-mclose]{order:8;margin-left:auto}
@@ -286,3 +296,23 @@
 :root .mb-play{transition:transform var(--d-2) var(--e-out)} :root .mb-play:hover{transform:none;filter:brightness(1.07)} :root .mb-play:active{transform:scale(.93)} :root.nomotion .mb-play{transition:none}
 :root .trfant{position:fixed;z-index:5;margin:0!important;pointer-events:none;box-sizing:border-box}
 :root .trfant.trbar{border-radius:99px;overflow:hidden} :root .trfant.trbar[data-vif] i{background:var(--rub);transition:width .3s ease-out!important}
+
+/* ───────── sélecteurs : tous en pilule, comme les onglets du haut (Enzo, 23 décembre 2026) ─────────
+   la barre et la pastille partagent le même centre d'arrondi */
+:root :is(.dstf,.ltabs,.pop-tabs,.tabs2,.seg3,.subtabs,.toolsw,.seg:has(>button)){border-radius:99px}
+:root :is(.dstf,.ltabs,.pop-tabs,.tabs2,.seg3,.subtabs,.toolsw,.seg)>button:not(.icon){border-radius:99px!important}
+:root :is(.pop-tabs,.tabs2,.seg3)>button{padding-inline:12px!important}
+:root .pop-tabs>.pop-k{border-radius:99px;margin-right:4px}
+
+/* livre de codes : un nom long passe à la ligne, il ne se coupe pas ; le point « sans définition » garde sa place à droite */
+:root .cbtoc a{white-space:normal;overflow:visible;overflow-wrap:anywhere;align-items:flex-start;line-height:1.35} :root .cbtoc a i{margin-top:4px} :root .cbtoc a.nodef::after{margin-top:5px}
+
+/* liste des codes : au repos, le nom prend toute la place ; l'étoile et la marque « sans définition » viennent au survol */
+:root .cnode:not(:hover,:focus-within,:focus) :is(.nodef,.fav:not(.on)){display:none} :root .cnode .nodef{color:var(--mute)}
+
+/* colonne de gauche : la ligne choisie est la même pastille claire que dans les sélecteurs (Enzo, 23 décembre 2026) */
+:root #left :is(.ditem,.cnode){border-radius:99px} :root #left .ditem{padding-inline:10px!important} :root #left .cnode{padding-right:10px!important}
+:root #left :is(.ditem.on,.cnode.on,.cnode.sel){background:var(--seg-on);box-shadow:var(--h1),0 2px 5px -1px rgba(36,32,28,.16)}
+:root.dark #left :is(.ditem.on,.cnode.on,.cnode.sel){box-shadow:var(--h1),0 2px 5px -1px rgba(0,0,0,.45)}
+:root .stnav button{border-radius:99px;padding-inline:12px} :root .stnav button.on{background:var(--seg-on);box-shadow:var(--h1),0 2px 5px -1px rgba(36,32,28,.16)} /* menu des Réglages : pareil */
+:root.hc #left :is(.ditem.on,.cnode.on,.cnode.sel){box-shadow:inset 0 0 0 2px var(--rub)}
