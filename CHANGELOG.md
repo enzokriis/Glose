@@ -1,5 +1,14 @@
 # Journal des versions
 
+## 4.3.1
+
+Correctif d’interface, installé dans Glose sans rien retélécharger.
+
+### Pour vous
+
+- Barre du haut : l’onglet choisi est une pastille claire, en relief, au lieu d’un gris plat ; le cadre rouge ne s’allume plus autour d’un bouton cliqué à la souris
+- Connexion à Claude : le dossier d’échange suit mieux l’interrupteur et la fermeture du projet, même sur un disque lent
+
 ## 4.3.0 · Verbatim
 
 Glose transcrit vos enregistrements sur votre ordinateur. Version complète, à télécharger (enveloppe au niveau 10).

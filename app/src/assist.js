@@ -934,7 +934,7 @@ async function iaWriteBridge() {
   const out = new Uint8Array(8 + meta.length + ok.length * (4 + d)); const dv = new DataView(out.buffer);
   dv.setUint32(0, 0x53454e53, true); dv.setUint32(4, meta.length, true); out.set(meta, 8); let o = 8 + meta.length; const q8 = new Uint8Array(VS.q.buffer);
   for (const x of ok) { const i = VS.slot.get(x.h); dv.setFloat32(o, VS.s[i], true); out.set(q8.subarray(i * d, (i + 1) * d), o + 4); o += 4 + d; }
-  await NATIVE.writeAtomic(pjoin(dir, 'sens.bin'), out);
+  await aiPoser('sens.bin', out, pid);
 }
 const iaBridgeSoon = debounce(() => iaWriteBridge().catch(e => console.warn('sens', e)), 6000);
 if (iaAvail()) { on('change', () => iaBridgeSoon()); on('open', () => setTimeout(iaBridgeSoon, 8000)); }

@@ -24,7 +24,9 @@ Glose se fond dans macOS : la page occupe la fenêtre, les colonnes flottent des
   seulement si l'enregistrement a échoué ou n'est pas fait au bout de 10 s. Les mots sont au survol et pour les lecteurs d'écran ;
   un échec a en plus une notification. Les sauvegardes s'ouvrent par le menu du projet ou les Réglages.
 - À partir de 1200 px, la fenêtre de codage s'ouvre dans la marge, à la hauteur du passage : elle ne cache pas le texte.
-- Un choix se lit au relief et à l'encre ; dans un sélecteur à icônes, le rouge reste à l'icône.
+- Un choix se lit au relief et à l'encre ; dans un sélecteur à icônes, le rouge reste à l'icône. La pastille choisie est **plus claire que sa
+  barre** et posée dessus (`--seg-on` et une ombre), jamais grise : un gris la creuse (Enzo, 23 décembre 2026).
+- L'anneau de focus est pour le clavier : il ne s'allume pas sur un bouton cliqué à la souris, même si l'on appuie ensuite sur une touche.
 - **Pied d'une fenêtre** : les commandes annexes à gauche ; à droite, « Annuler » puis l'action principale (`.btnrow`, automatique).
 - Une fenêtre pose une question à la fois. Ce qui a une bonne réponse d'office tient sur une ligne, avec « Modifier » (`details`).
 - Une attente longue dit l'étape, le temps restant et la suite (`.trpied.vide`) : le temps en grand, une ligne fine, les commandes, rien d'autre.
