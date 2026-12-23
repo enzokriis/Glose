@@ -45,7 +45,11 @@
 :root .navbtns,:root .tgroup{height:34px;padding:0 3px;align-items:center;box-sizing:border-box}
 :root .pal{width:34px;height:34px}
 :root #nav{height:34px;box-sizing:border-box;padding:3px;margin-left:4px}
-:root #nav button.on{background:var(--choix);box-shadow:none;font-weight:600}
+/* l'onglet choisi : une pastille de papier posée sur la barre, plus claire qu'elle ; jamais un gris, qui la creuserait */
+:root #nav button.on{background:var(--seg-on);box-shadow:var(--h1),0 2px 5px -1px rgba(36,32,28,.16);font-weight:600}
+:root.dark #nav button.on{background:#5a554f;box-shadow:var(--h1),0 2px 5px -1px rgba(0,0,0,.45)}
+/* l'anneau du clavier ne s'allume pas sur ce qu'on vient de cliquer (finition.js, 7) ; en contraste augmenté il reste toujours */
+:root [data-souris]:focus-visible{outline:none}
 :root .aipill,:root .hright{margin-left:auto} :root .aipill:not([style*=none])+.hright{margin-left:0}
 :root .hright{flex:none;box-sizing:border-box;width:calc(var(--rcw) - 14px);padding:0 8px 0 10px;justify-content:flex-end;gap:2px}
 /* panneau déplié : le G en tête, dans l'axe du contenu (comme « Glose. » à gauche), les commandes au même pas jusqu'au bord droit */

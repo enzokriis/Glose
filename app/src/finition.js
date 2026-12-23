@@ -303,3 +303,13 @@ function plier(el, cls, on) {
   a.oncancel = () => fades.forEach(f => f.cancel());
   a.onfinish = () => { if (el._pli !== a) return; el._pli = null; el.classList.remove('pliant'); el.classList.toggle(cls, on); a.cancel(); };
 }
+
+/* ---------- 7. l'anneau du clavier ne s'allume qu'au clavier ----------
+   Le navigateur montre l'anneau dès qu'une touche est enfoncée, même sur un bouton cliqué à la souris juste avant
+   (Maj, une flèche, ⌘⇧4 pour une capture). Ce qui reçoit le focus par un clic est donc marqué jusqu'à ce qu'il le perde ;
+   Tab ou une touche qui déplace le focus montre l'anneau comme avant. */
+let parSouris = false;
+document.addEventListener('pointerdown', () => { parSouris = true; }, true);
+document.addEventListener('keydown', () => { parSouris = false; }, true);
+document.addEventListener('focusin', e => { if (parSouris) e.target.dataset.souris = ''; }, true);
+document.addEventListener('focusout', e => { if (document.hasFocus()) delete e.target.dataset.souris; }, true); // fenêtre quittée : la marque attend le retour
