@@ -304,6 +304,16 @@ function plier(el, cls, on) {
   a.onfinish = () => { if (el._pli !== a) return; el._pli = null; el.classList.remove('pliant'); el.classList.toggle(cls, on); a.cancel(); };
 }
 
+/* ---------- 7. l'anneau du clavier ne s'allume qu'au clavier ----------
+   Le navigateur montre l'anneau dès qu'une touche est enfoncée, même sur un bouton cliqué à la souris juste avant
+   (Maj, une flèche, ⌘⇧4 pour une capture). La racine porte donc « souris » tant que le focus est là où un clic l'a mis ;
+   Tab ou une touche qui déplace le focus montre l'anneau comme avant. */
+let parSouris = false, focusVu = null;
+document.addEventListener('pointerdown', () => { parSouris = true; }, true);
+document.addEventListener('keydown', () => { parSouris = false; }, true);
+document.addEventListener('focusin', e => { if (e.target !== focusVu) document.documentElement.classList.toggle('souris', parSouris); focusVu = e.target; }, true);
+document.addEventListener('focusout', () => { if (document.hasFocus()) focusVu = null; }, true); // fenêtre quittée puis reprise : même élément, rien ne change
+
 /* ---------- 8. un nom coupé dans la colonne de gauche se lit en entier au survol ---------- */
 document.addEventListener('pointerover', e => {
   const n = e.target.closest?.('#left :is(.cn,.dn,.fn)'); if (!n || n.parentElement.title) return;

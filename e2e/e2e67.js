@@ -65,6 +65,14 @@ async function systeme() {
     const r = $('.plbar').getBoundingClientRect(); return { r: [r.left, r.right, r.top, r.bottom], b: $$('.plbar [data-plb]').map(x => { const q = x.getBoundingClientRect(); return [q.left, q.right, q.top, q.bottom, x.scrollWidth - x.clientWidth]; }) }; });
   T(pl.b.length === 3 && pl.b.every(q => q[0] >= pl.r[0] && q[1] <= pl.r[1] && q[2] >= pl.r[2] && q[3] <= pl.r[3] && q[4] < 2), 'passages cochés : déplacer, coder et retirer entiers dans le panneau', pl); await w.screenshot({ path: SHOTS + '/3-coches.png' });
 
+  // 2 ter. barre d'onglets : pastille plus claire que la barre, anneau réservé au clavier
+  const nav = () => w.evaluate(() => { const on = $('#nav button.on'), L = e => { const c = document.createElement('canvas').getContext('2d'); c.fillStyle = getComputedStyle(e).backgroundColor; c.fillRect(0, 0, 1, 1); const p = c.getImageData(0, 0, 1, 1).data; return p[3] === 255 ? p[0] + p[1] + p[2] : -1; };
+    return { pastille: L(on), barre: L($('#nav')), anneau: getComputedStyle(document.activeElement).outlineStyle, el: document.activeElement.closest('#nav') ? 'nav' : document.activeElement.tagName }; });
+  for (const d of [false, true]) { await w.evaluate(d => document.documentElement.classList.toggle('dark', d), d); await W(300); const n = await nav(); T(n.barre > 0 && n.pastille > n.barre, (d ? 'sombre' : 'clair') + ' : la pastille est plus claire que la barre', n); }
+  await w.evaluate(() => document.documentElement.classList.remove('dark'));
+  await w.click('#nav button.on'); for (const k of ['Shift', 'ArrowDown']) { await w.keyboard.press(k); const n = await nav(); T(n.el === 'nav' && n.anneau === 'none', `cliqué puis ${k} : pas d’anneau`, n); }
+  await w.keyboard.press('Tab'); await w.keyboard.press('Shift+Tab'); { const n = await nav(); T(n.el === 'nav' && n.anneau === 'solid', 'revenu au clavier : l’anneau est là', n); } await w.evaluate(() => document.activeElement.blur());
+
   // 2 quater. Codes, Cas, Mémos et « + » tiennent dans leur barre, même étroite et avec de grands nombres
   for (const L of [1300, 1100]) {
     await a.evaluate(({ BrowserWindow }, L) => BrowserWindow.getAllWindows()[0].setContentSize(L, 800), L); await W(300);

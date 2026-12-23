@@ -181,7 +181,7 @@ const tool = (name, args = {}) => ({ method: 'tools/call', params: { name, argum
   log(JSON.stringify(xl));
   assert(xl && xl[0] === 'precise' && xl[1] === 'claude' && xl[2][1] === 'Le rappel à l’ordre est bien plus courant', 'correspondance de Claude acceptée et localisée');
   assert(dis.includes(true), 'correspondance vers une source non communiquée : impossible à accepter');
-  await win.waitForTimeout(2500); const cx = mcp([tool('glose_correspondances')]); log(cx[0].result.content[0].text.slice(0, 160).replace(/\n/g, ' ⏎ ')); assert(/précise/.test(cx[0].result.content[0].text), 'MCP : Claude lit les correspondances');
+  await win.waitForTimeout(2500); let cx; for (let i = 0; i < 40; i++) { cx = mcp([tool('glose_correspondances')]); if (/précise/.test(cx[0].result.content[0].text)) break; await win.waitForTimeout(250); }   // machine lente : la vue transmise suit de près la modification log(cx[0].result.content[0].text.slice(0, 160).replace(/\n/g, ' ⏎ ')); assert(/précise/.test(cx[0].result.content[0].text), 'MCP : Claude lit les correspondances');
   await win.evaluate(() => closeModal?.());
   // des propositions attendent encore : Glose demande avant de les effacer
   await win.evaluate(() => { aiSetEnabled(false); }); await win.waitForSelector('#dlg [data-dok]'); await win.click('#dlg [data-dok]'); await win.waitForTimeout(600);

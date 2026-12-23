@@ -12,7 +12,7 @@ const path = require('path');
 const os = require('os');
 const N = require('./nettoyage.js');       // guide de nettoyage par étapes et contrôles automatiques
 
-const VERSION = '4.3.0';
+const VERSION = '4.3.1';
 function bridgeDir() {
   if (process.env.GLOSE_BRIDGE) return process.env.GLOSE_BRIDGE;
   const h = os.homedir();
