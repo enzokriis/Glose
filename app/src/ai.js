@@ -73,12 +73,19 @@ async function aiWriteContext(force) {
   if (!aiOn()) return; const dir = await aiBridge();
   const ctx = aiContext(); const s = JSON.stringify(ctx.sources.map(x => x.paragraphes.length)) + ctx.codes.length + ctx.codages.length + P.modified;
   if (!force && s === AI.lastCtx) return; AI.lastCtx = s;
-  await NATIVE.writeAtomic(pjoin(dir, 'contexte.json'), aiEnc(ctx));
+  await aiPoser('contexte.json', aiEnc(ctx), P.id);
+}
+/* écritures et effacements du dossier d'échange passent l'un après l'autre : une écriture lente, encore en route quand on
+   désactive Claude ou qu'on ferme le projet, ne doit pas reposer le fichier après son effacement */
+function aiPoser(nom, donnees, id) {
+  const f = (AI.file || Promise.resolve()).then(() => aiOn() && P.id === id && !AI.ferme ? NATIVE.writeAtomic(pjoin(AI.dir, nom), donnees) : null);
+  AI.file = f.catch(() => { }); return f;
 }
 const aiSoon = debounce(() => { if (aiOn()) aiWriteContext().catch(e => console.warn('claude', e)); }, 2500);
 async function aiClearFiles() {
   if (!NATIVE) return; const dir = await aiBridge();
-  for (const f of ['contexte.json', 'selection.json', 'sens.bin']) await NATIVE.remove(pjoin(dir, f)).catch(() => { });
+  AI.lastCtx = '';
+  return AI.file = (AI.file || Promise.resolve()).then(async () => { for (const f of ['contexte.json', 'selection.json', 'sens.bin']) await NATIVE.remove(pjoin(dir, f)).catch(() => { }); });
 }
 /* Claude désactivé, ou projet supprimé : ce qui reste du projet dans le dossier d'échange part aussi, propositions en attente
    (elles citent les sources) et trace des lectures (déjà recopiée dans le journal). Rien ne bouge pour les autres projets. */
@@ -145,12 +152,12 @@ async function aiWriteSelection() {
     if (s) { const a = paraIndexAt(d, s.start), b = paraIndexAt(d, Math.max(s.start, s.end - 1)); o.selection = { debut: a + 1, fin: b + 1, texte: aiSlice(d, s.start, s.end) }; }
     const sc = $('#docscroll'); const anc = sc ? viewAnchor(sc) : null; if (anc) o.paragraphe_visible = anc.i + 1;
   }
-  await NATIVE.writeAtomic(pjoin(dir, 'selection.json'), aiEnc(o)).catch(() => { });
+  await aiPoser('selection.json', aiEnc(o), o.projet).catch(() => { });
 }
 /* les modifications du projet rafraîchissent la vue transmise */
 on('change', () => { if (aiOn()) aiSoon(); });
-on('open', () => { AI.sugs = []; AI.lastCtx = ''; setTimeout(aiSync, 50); });
-on('close', async () => { clearInterval(AI.timer); AI.timer = null; await aiShutdown(); AI.sugs = []; });
+on('open', () => { AI.ferme = false; AI.sugs = []; AI.lastCtx = ''; setTimeout(aiSync, 50); });
+on('close', async () => { AI.ferme = true; clearInterval(AI.timer); AI.timer = null; await aiShutdown(); AI.sugs = []; });
 
 /* ---------- interface ---------- */
 function aiRender() {

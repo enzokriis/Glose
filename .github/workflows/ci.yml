@@ -291,6 +291,12 @@ jobs:
         timeout-minutes: 8
         run: node e2e61.js
         env: { GLOSE_APP: '${{ github.workspace }}/desktop' }
+      - name: Dossier d'échange avec Claude sur un disque lent
+        if: always()
+        working-directory: e2e
+        timeout-minutes: 5
+        run: node e2e69.js
+        env: { GLOSE_APP: '${{ github.workspace }}/desktop' }
       - name: Bout-en-bout (projets et exports)
         if: always()
         working-directory: e2e
