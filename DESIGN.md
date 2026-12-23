@@ -1,6 +1,6 @@
 ---
 name: Glose
-description: Une page de lecture douce posée sur une matière de verre ; le rouge de rubrique comme seule couleur d'identité.
+description: Une page de lecture douce sous des panneaux opaques en relief ; le rouge de rubrique comme seule couleur d'identité.
 colors:
   paper: "#fdfcfa"
   window: "#efece6"
@@ -156,7 +156,7 @@ components:
 
 **Creative North Star : « La page glosée »** (validée par Enzo le 20 décembre 2026)
 
-Glose tient son nom de la glose : la note qu'un lecteur savant écrit dans la marge d'un texte. L'interface reprend cette scène. Au centre, une page de lecture claire, composée en serif, sur laquelle le chercheur travaille longtemps ; autour, une matière de verre discrète (barre d'outils, colonne de gauche, fenêtres passagères) qui porte les outils sans jamais recouvrir le texte. La seule couleur d'identité est le rouge de rubrique, l'encre rouge des manuscrits qui signalait les titres et les repères : elle désigne ce qui est actif, la marque et l'action principale, rien d'autre.
+Glose tient son nom de la glose : la note qu'un lecteur savant écrit dans la marge d'un texte. L'interface reprend cette scène. Au centre, une page de lecture claire, composée en serif, sur laquelle le chercheur travaille longtemps ; autour, des panneaux opaques en relief (barre d'outils, colonne de gauche, fenêtres passagères) qui porte les outils sans jamais recouvrir le texte. La seule couleur d'identité est le rouge de rubrique, l'encre rouge des manuscrits qui signalait les titres et les repères : elle désigne ce qui est actif, la marque et l'action principale, rien d'autre.
 
 C'est un outil de recherche professionnel, pas un produit grand public : la précision passe avant l'effet, les quantités se lisent à l'encre, les cadres cèdent la place aux filets. Mais la DA ne doit pas devenir fade : contraste d'encre franc, titres en serif et touches de rouge brique restent la signature (décision d'Enzo, 14 décembre 2026).
 
@@ -226,11 +226,11 @@ Profondeur douce et structurelle : des filets d'un demi-pixel et des ombres long
 
 ### Shadow Vocabulary
 - **Filet** (`0 0 0 .5px rgba(36,32,28,.09)`) : contour de tout contrôle posé.
-- **Lever** (`0 1px 2px rgba(36,32,28,.05), 0 10px 28px -16px rgba(36,32,28,.20)`) : colonnes et groupes en verre.
+- **Lever** (`0 1px 2px rgba(36,32,28,.05), 0 10px 28px -16px rgba(36,32,28,.20)`) : ancien niveau, remplacé par `--h1` et `--h2`.
 - **Flotter** (`0 0 0 .5px …, 0 24px 60px -24px rgba(36,32,28,.32), 0 2px 6px …`) : fenêtres passagères (fenêtre de codage, légende).
-- **Liseré** (`inset 0 .5px 0 rgba(255,255,255,.95)`) : reflet supérieur du verre.
+- **Liseré** : en sombre seulement, un reflet d'un demi-pixel en haut des panneaux.
 
-**The Glass Is Navigation Rule.** Le verre (flou 36 px, saturation 160 %) est réservé à la barre, à la colonne de gauche et aux fenêtres passagères ; la page et l'inspecteur restent opaques. En contraste élevé, plus de verre ni de grain.
+**La règle du relief.** Depuis le 22 décembre 2026, aucune surface n'est floutée ni en dégradé : panneaux opaques, un filet et une ombre, trois hauteurs (`--h1` commande, `--h2` colonne, `--h3` menu et fenêtre ; `app/src/relief.css`). En sombre, plus haut veut dire plus clair.
 
 ## Shapes
 
@@ -239,7 +239,7 @@ Rayons fermés : 4 / 8 / 12 / 16 px et pilule (99 px). Pilule pour les boutons, 
 ## Components
 
 ### Boutons
-Pilules de verre discrètes. 26 px de haut (36 px pour la version grande), fond verre clair, filet d'un demi-pixel, texte 12 px 500. Survol : fond papier et ombre un peu plus nette. Appui : réduction à 98 %. **Principal** : fond rouge de rubrique, texte #fffaf6, un seul par vue. **Danger** : texte rouge sans fond. **Fantôme** : sans fond ni filet.
+Pilules discrètes en relief. 26 px de haut (36 px pour la version grande), fond opaque, filet d'un demi-pixel, texte 12 px 500. Survol : fond papier et ombre un peu plus nette. Appui : réduction à 98 %. **Principal** : fond rouge de rubrique, texte #fffaf6, un seul par vue. **Danger** : texte rouge sans fond. **Fantôme** : sans fond ni filet.
 
 ### Contrôle segmenté
 Un seul style pour tous les sélecteurs à onglets : rail d'encre à 5 % (rayon 8 px, 2 px de marge intérieure), segment actif blanc levé (rayon 6,5 px, 24 px de haut). Sur un onglet de page, le texte et l'icône actifs passent en rouge de rubrique.
@@ -285,6 +285,7 @@ Focus visible : contour 2 px rouge de rubrique, décalé de 2 px (bleu #0b4fb3 e
 - **Don't** remplir de rouge des surfaces, des barres ou des cellules de tableau.
 - **Don't** ajouter des cadres dans les cadres : un seul niveau de panneau, des filets à l'intérieur.
 - **Don't** introduire une nouvelle taille de texte, un nouveau rayon ou une couleur en dur hors des échelles ci-dessus.
-- **Don't** mettre du verre sur la page de lecture ou l'inspecteur.
+- **Don't** mettre de flou, de dégradé ou de halo, où que ce soit.
 - **Don't** utiliser Glose Marque ailleurs que dans le nom « Glose. ».
+- **Don't** ajouter un bouton ou une fonction inutile : chaque contrôle doit servir un geste réel du chercheur que l'existant ne couvre pas.
 - **Don't** affadir la DA en retirant la couleur : on retire des cadres, pas le contraste ni les touches de rouge.

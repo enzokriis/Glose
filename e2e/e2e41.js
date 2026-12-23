@@ -25,7 +25,9 @@ const publish = (v, html, o = {}) => {
   const msig = sign(SIG.manualMessage(v, o.badManualSig ? Buffer.from('autre fichier') : pdf));
   sheet = { version: v, date: '2026-12-09', notes: ['Correctif de test ' + v], page: U + '/page', url_arm64: U + '/mac.zip', url_x64: U + '/mac.zip', url_win: U + '/win.zip', ui: { version: v, shell, url: U + `/Glose-interface-${v}.html`, size: b.length, sha256: o.badsha ? 'f'.repeat(64) : sha(b), sig, manual: { url: U + '/Glose-mode-emploi.pdf', size: pdf.length, sha256: sha(pdf), sig: msig } } };
 };
-const withVersion = v => base.replace(/const APP_RELEASE = '[^']*'/, `const APP_RELEASE = '${v}'`);
+// une interface modifiée pour l'essai porte l'empreinte de ses propres scripts, comme celle que produit app/build.mjs
+const empreintes = h => h.replace(/script-src [^;]*;/, () => 'script-src ' + [...h.matchAll(/<script(?: [^>]*)?>([\s\S]*?)<\/script>/g)].map(m => `'sha256-${crypto.createHash('sha256').update(m[1].replace(/\r\n?/g, '\n')).digest('base64')}'`).join(' ') + ' blob:;');
+const withVersion = v => empreintes(base.replace(/const APP_RELEASE = '[^']*'/, `const APP_RELEASE = '${v}'`));
 async function launch() {
   const a = await electron.launch({ timeout: 90000, executablePath: ELECTRON, args: [APP, '--no-sandbox', `--user-data-dir=${UD}`], env: { ...process.env, GLOSE_UPDATE_URL: `http://127.0.0.1:${srv.address().port}/latest.json`, GLOSE_SIGN_KEY_TEST: KEY.publicKey.export({ type: 'spki', format: 'pem' }) } });
   const w = await a.firstWindow(); await w.waitForLoadState('domcontentloaded');

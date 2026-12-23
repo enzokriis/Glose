@@ -8,9 +8,42 @@ on:
       machine:
         description: Machine macOS pour les tests (macos-15-intel si les Mac Apple Silicon de GitHub sont saturés)
         default: macos-latest
+      repeter:
+        description: Un ou plusieurs essais, rejoués 12 fois à la suite sous Windows pour trouver un échec intermittent (par exemple e2e55 e2e56)
+        default: ''
+permissions:
+  contents: read
 jobs:
+  repeter:
+    name: Un essai rejoué sous Windows
+    if: inputs.repeter
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env: { ESSAI: '${{ inputs.repeter }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: npm ci && npm run build
+        working-directory: app
+      - run: npm ci
+        working-directory: desktop
+      - run: node scripts/prepare-desktop.mjs
+      - run: python -m pip install openpyxl
+      - run: npm install
+        working-directory: e2e
+        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' }
+      - name: Essai rejoué
+        working-directory: e2e
+        shell: bash
+        run: |
+          k=0; for i in $(seq 1 12); do for t in $ESSAI; do echo "== passage $i, $t"; node "$t.js" > passage.txt 2>&1 || { k=$((k+1)); cat passage.txt; taskkill //F //IM electron.exe || true; sleep 3; }; done; done; echo "$k échec(s) "; [ $k = 0 ]
+        env: { GLOSE_APP: '${{ github.workspace }}/desktop', GLOSE_SHOTS: '${{ github.workspace }}/captures' }
   unitaires:
     name: Tests unitaires et construction
+    if: ${{ !inputs.repeter }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,7 +55,7 @@ jobs:
         working-directory: app
       - run: npm run build
         working-directory: app
-      - run: node --check claude-extension/server/index.js && node --check desktop/main.js && node --check desktop/preload.js && node --check desktop/signature.js
+      - run: node --check claude-extension/server/index.js && node --check desktop/main.js && node --check desktop/preload.js && node --check desktop/signature.js && node --check desktop/transcription/voix.js && node --check desktop/transcription/attribuer.js && node --check desktop/transcription/assemblage.js && node --check desktop/transcription/reste.js
   interface:
     # filet de la refonte des couches v31–v38 : les écrans du projet d'exemple doivent rester identiques à ceux de
     # la branche visée. Une PR qui change l'interface exprès le fait échouer : les écarts sont joints en artefact.
@@ -54,6 +87,7 @@ jobs:
         with: { name: ecarts-interface, path: '${{ runner.temp }}/ecarts', if-no-files-found: ignore }
   appli:
     name: Application sur ${{ matrix.nom }} (tests de bout en bout)
+    if: ${{ !inputs.repeter }}
     strategy:
       fail-fast: false
       matrix:
@@ -120,11 +154,148 @@ jobs:
         timeout-minutes: 6
         run: node e2e44.js
         env: { GLOSE_APP: '${{ github.workspace }}/desktop', GLOSE_EXT: '${{ github.workspace }}/claude-extension/server/index.js' }
+      - name: "Tests de bout en bout (nettoyage d’une transcription par Claude)"
+        if: always()
+        working-directory: e2e
+        timeout-minutes: 6
+        run: node e2e46.js
+        env: { GLOSE_APP: '${{ github.workspace }}/desktop', GLOSE_CORPUS: '${{ github.workspace }}/app/testcorpus', GLOSE_EXT: '${{ github.workspace }}/claude-extension/server/index.js' }
+      - name: "Tests de bout en bout (entretien en plusieurs enregistrements)"
+        if: always()
+        working-directory: e2e
+        timeout-minutes: 6
+        run: node e2e47.js
+        env: { GLOSE_APP: '${{ github.workspace }}/desktop', GLOSE_CORPUS: '${{ github.workspace }}/app/testcorpus', GLOSE_EXT: '${{ github.workspace }}/claude-extension/server/index.js' }
+      - name: "Tests de bout en bout (moteur de transcription, Whisper simulé)"
+        if: always() && matrix.cle != 'windows'
+        working-directory: e2e
+        timeout-minutes: 6
+        run: node e2e50.js
+        env: { GLOSE_APP: '${{ github.workspace }}/desktop' }
+      - name: "Tests de bout en bout (voix d’un entretien : nommer, corriger, séparer)"
+        if: always()
+        working-directory: e2e
+        timeout-minutes: 6
+        run: node e2e48.js
+        env: { GLOSE_APP: '${{ github.workspace }}/desktop' }
+      - name: "Tests de bout en bout (écran de transcription, moteur simulé)"
+        if: always()
+        working-directory: e2e
+        timeout-minutes: 6
+        run: node e2e51.js
+        env: { GLOSE_APP: '${{ github.workspace }}/desktop' }
+      - name: "Tests de bout en bout (écran de transcription sur le vrai moteur, Whisper simulé)"
+        if: always() && matrix.cle != 'windows'
+        working-directory: e2e
+        timeout-minutes: 6
+        run: node e2e53.js
+        env: { GLOSE_APP: '${{ github.workspace }}/desktop' }
+      - name: "Tests de bout en bout (suivi de lecture)"
+        if: always()
+        working-directory: e2e
+        timeout-minutes: 6
+        run: node e2e52.js
+        env: { GLOSE_APP: '${{ github.workspace }}/desktop', GLOSE_CORPUS: '${{ github.workspace }}/app/testcorpus', GLOSE_EXT: '${{ github.workspace }}/claude-extension/server/index.js' }
+      - name: "Tests de bout en bout (quitter pendant un enregistrement)"
+        if: always()
+        working-directory: e2e
+        timeout-minutes: 6
+        run: node e2e54.js
+        env: { GLOSE_APP: '${{ github.workspace }}/desktop' }
       - name: "Tests de bout en bout (petites attentions)"
         if: always()
         working-directory: e2e
         timeout-minutes: 6
         run: node e2e45.js
+        env: { GLOSE_APP: '${{ github.workspace }}/desktop' }
+      - name: "Tests de bout en bout (déposer des fichiers dans la fenêtre)"
+        if: always()
+        working-directory: e2e
+        timeout-minutes: 6
+        run: node e2e55.js
+        env: { GLOSE_APP: '${{ github.workspace }}/desktop' }
+      - name: Bout-en-bout (mise au propre d'une transcription importée)
+        if: always()
+        working-directory: e2e
+        timeout-minutes: 6
+        run: node e2e56.js
+        env: { GLOSE_APP: '${{ github.workspace }}/desktop' }
+      - name: Bout-en-bout (corriger un nom dans tous les entretiens)
+        if: always()
+        working-directory: e2e
+        timeout-minutes: 6
+        run: node e2e57.js
+        env: { GLOSE_APP: '${{ github.workspace }}/desktop' }
+      - name: Bout-en-bout (fin d'une transcription, batterie, mémoire)
+        if: always()
+        working-directory: e2e
+        timeout-minutes: 6
+        run: node e2e59.js
+        env: { GLOSE_APP: '${{ github.workspace }}/desktop' }
+      - name: Bout-en-bout (préparer la transcription en un oui, quitter en cours)
+        if: always()
+        working-directory: e2e
+        timeout-minutes: 6
+        run: node e2e60.js
+        env: { GLOSE_APP: '${{ github.workspace }}/desktop' }
+      - name: Bout-en-bout (son et notification de fin de transcription)
+        if: always()
+        working-directory: e2e
+        timeout-minutes: 6
+        run: node e2e58.js
+        env: { GLOSE_APP: '${{ github.workspace }}/desktop' }
+      - name: Bout-en-bout (citations non relues, paragraphe de méthode)
+        if: always()
+        working-directory: e2e
+        timeout-minutes: 6
+        run: node e2e63.js
+        env: { GLOSE_APP: '${{ github.workspace }}/desktop' }
+      - name: Bout-en-bout (moteur des scans rendu au repos, fiche d’un code, fichier enregistré)
+        if: always()
+        working-directory: e2e
+        timeout-minutes: 6
+        run: node e2e64.js
+        env: { GLOSE_APP: '${{ github.workspace }}/desktop' }
+      - name: Bout-en-bout (dossier de projet dupliqué, déplacé, plantage)
+        if: always()
+        working-directory: e2e
+        timeout-minutes: 6
+        run: node e2e65.js
+        env: { GLOSE_APP: '${{ github.workspace }}/desktop' }
+      - name: Bout-en-bout (sauvegardes et enregistrement restés en ligne)
+        if: always()
+        working-directory: e2e
+        timeout-minutes: 6
+        run: node e2e66.js
+        env: { GLOSE_APP: '${{ github.workspace }}/desktop' }
+      - name: Bout-en-bout (état de l’enregistrement, lecteur qui se déplie, commandes de son rendues au système)
+        if: always()
+        working-directory: e2e
+        timeout-minutes: 6
+        run: node e2e67.js
+        env: { GLOSE_APP: '${{ github.workspace }}/desktop', GLOSE_SHOTS: '${{ runner.temp }}/shots' }
+      # deux suites essaient l'interface seule, dans Chromium
+      - name: Chromium pour les essais de l'interface seule
+        if: always()
+        working-directory: e2e
+        run: npx playwright install chromium
+      - name: Exports confidentiels, noms sous toutes leurs écritures
+        if: always()
+        working-directory: e2e
+        timeout-minutes: 6
+        run: node e2e68.js
+        env: { GLOSE_APP: '${{ github.workspace }}/desktop', GLOSE_SHOTS: '${{ runner.temp }}/shots' }
+      - name: Bout-en-bout (accès aux fichiers)
+        if: always()
+        working-directory: e2e
+        timeout-minutes: 8
+        run: node e2e61.js
+        env: { GLOSE_APP: '${{ github.workspace }}/desktop' }
+      - name: Bout-en-bout (projets et exports)
+        if: always()
+        working-directory: e2e
+        timeout-minutes: 8
+        run: node e2e62.js
         env: { GLOSE_APP: '${{ github.workspace }}/desktop' }
       - name: Tests de bout en bout (assistance locale, vrai modèle)
         if: always()

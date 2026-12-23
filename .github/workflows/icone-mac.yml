@@ -6,6 +6,8 @@ on:
   pull_request:
     paths: ['desktop/icons/**', 'design/icone/**', 'scripts/icone-mac.sh', 'scripts/package-mac.sh', '.github/workflows/icone-mac.yml']
   workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   macos-26:
     name: Compiler et afficher (macOS 26)

@@ -42,6 +42,7 @@ function iaJunk(body) {
 }
 const IAC = new Map();
 function iaChunks(d) {
+  if (d.tr) return [];                                          // transcription en cours : analysée à la fin
   const c = IAC.get(d.id); if (c && c.text === d.text) return c.chunks;
   const out = []; const ps = paras(d), turns = speakerTurns(d);
   ps.forEach((p, i) => {
@@ -97,11 +98,14 @@ function iaNeeded(limit) {
   return want;
 }
 function iaCounts() { let n = 0, t = 0; for (const d of P.documents) for (const c of iaChunks(d)) { t++; if (VS.slot.has(c.h)) n++; } IA.done = n; IA.todo = t; return { n, t }; }
+/* pendant une transcription, l'analyse de fond attend : deux modèles en mémoire à la fois, c'est trop pour un ordinateur de 8 Go.
+   Une recherche par le sens demandée par le chercheur, elle, passe toujours. */
+const iaAttend = () => [...TR.taches.values()].some(t => TR_ACTIF.has(t.phase));
 async function iaPump() {
-  if (IA.busy || !iaReady()) return; IA.busy = true; const pid = P.id, gen = IA.gen;
+  if (IA.busy || !iaReady() || iaAttend()) return; IA.busy = true; const pid = P.id, gen = IA.gen;
   try {
     for (;;) {
-      if (!iaReady() || !P || P.id !== pid || gen !== IA.gen) break;
+      if (!iaReady() || iaAttend() || !P || P.id !== pid || gen !== IA.gen) break;
       const batch = iaNeeded(12); if (!batch.length) break;
       let r; try { r = await iaEmbedTexts(batch.map(b => b.t)); } catch (e) { IA.err++; if (IA.err > 3) { console.warn('assistance locale', e); break; } await new Promise(z => setTimeout(z, 1500)); continue; }
       if (!P || P.id !== pid || gen !== IA.gen) break;
@@ -462,11 +466,12 @@ function iaWhy(row, off) {
   // qu'une proposition en a un, et sa hauteur est fixe (deux lignes)
   const withWhy = (st?.sug || []).filter(x => x.t === 'code' && x.why && docById(x.why.docId));
   const s = off || !st ? null : withWhy.find(x => x.id === row?.dataset.code) || withWhy[0];
-  if (!s) { if (el) el.remove(); return; }
-  if (!el) { el = document.createElement('div'); el.className = 'pop-why'; $('#pop .pop-foot')?.before(el); }
+  if (!s) { if (el) { el.remove(); placePop(); } return; }
+  const neuf = !el; if (!el) { el = document.createElement('div'); el.className = 'pop-why'; $('#pop .pop-foot')?.before(el); }
   const k = s.id + '@' + s.why.docId + ':' + s.why.start; if (el.dataset.k === k) return; el.dataset.k = k;
   const d = docById(s.why.docId); const t = iaNorm(d.text.slice(s.why.start, s.why.end));
   el.innerHTML = `${SPARK}<span>${s.fort ? 'Proche de' : 'Peut-être : ressemble à'} <b>${esc(d.name)}, § ${paraIndexAt(d, s.why.start) + 1}</b> : « ${esc(t.length > 150 ? t.slice(0, 150) + '…' : t)} »</span>`;
+  if (neuf) placePop();      // rouverte aussitôt à la même hauteur, la fenêtre ne déclenche pas le ResizeObserver et dépasserait en bas
 }
 {
   const sm = setPopMode;
@@ -554,7 +559,7 @@ document.addEventListener('contextmenu', () => {
     const b = document.createElement('button'); b.className = 'ci'; b.dataset.iasim = '1'; b.setAttribute('role', 'menuitem');
     b.innerHTML = `<span class="cic">${SPARK}</span><span class="cil">Passages semblables</span>`;
     b.onclick = () => { closeCtx(); iaSimilarFrom(tgt.docId, tgt.start, tgt.end).catch(e => toast('Assistance locale : ' + e.message, 'err')); };
-    const first = m.querySelector('.csep'); first ? m.insertBefore(b, first) : m.appendChild(b);
+    const first = m.querySelector('.csep'); first ? m.insertBefore(b, first) : m.appendChild(b); placeCtx(m);
   }, 0);
 }, true);
 
@@ -797,7 +802,7 @@ function iaMarginPaint() {
       const lab = marginMode() === 'labels';
       const b = document.createElement('button'); b.className = 'iasug' + (lab ? ' lab' : ''); b.style.setProperty('--c', c.color);
       b.dataset.label = c.name + ' ?'; b.title = `Pourrait relever de « ${c.name} » — cliquer pour coder`; b.setAttribute('aria-label', b.title);
-      if (lab) b.innerHTML = `<i style="background:${c.color}"></i>${esc(c.name)} ?`;
+      if (lab) b.innerHTML = `<i style="background:${c.color}"></i>${esc(c.name)}\u202F?`; // espace fine insécable : le « ? » ne part pas seul à la ligne
       // l'étiquette du survol flotte au-dessus de la page, à hauteur du pointeur (voir iaSugTip)
       // après un clic, la fenêtre de codage est ouverte : plus d'étiquette tant que le pointeur n'a pas quitté la bande
       if (!lab) { b.onmouseenter = b.onmousemove = b.onfocus = e => { if (!b._quiet) iaSugTip(b, false, e); }; b.onmouseleave = () => { b._quiet = false; iaSugTip(b, true); }; b.onblur = () => iaSugTip(b, true); }
@@ -849,7 +854,7 @@ function iaStatusText() {
   if (e.phase === 'indisponible') return e.message || 'Cet ordinateur n’est pas pris en charge.';
   if (e.phase !== 'pret') return 'Préparation…';
   if (!P) return 'Prête.';
-  iaCounts(); return IA.done >= IA.todo ? `Prête : les ${IA.todo} paragraphes du projet sont analysés.` : `Analyse du projet : ${IA.done} paragraphes sur ${IA.todo}. Les propositions s’affinent au fil de l’analyse.`;
+  iaCounts(); return IA.done >= IA.todo ? `Prête : les ${IA.todo} paragraphes du projet sont analysés.` : iaAttend() ? `Analyse du projet : ${IA.done} paragraphes sur ${IA.todo}. Elle reprendra après la transcription.` : `Analyse du projet : ${IA.done} paragraphes sur ${IA.todo}. Les propositions s’affinent au fil de l’analyse.`;
 }
 /* ce que vaut la mise en avant sur ce projet, mesuré en relisant les passages déjà codés */
 function iaReliabilityText() {
@@ -861,7 +866,14 @@ function iaReliabilityText() {
 function iaUpdateStatus() {
   const el = $('#stIaState'); if (el) el.textContent = iaStatusText();
   const rl = $('#stIaRel'); if (rl) rl.textContent = iaReliabilityText();
-  const bar = $('#stIaBar'); if (bar) { const e = IA.etat || {}; const p = e.phase === 'telechargement' && e.total ? 100 * e.recu / e.total : (iaReady() && P ? 100 * IA.done / Math.max(1, IA.todo) : 0); bar.style.width = Math.round(p) + '%'; }
+  const bar = $('#stIaBar'); if (bar) { const g = iaProg(); progBar(bar, g.f, g.cle); bar.parentNode.setAttribute('aria-valuenow', Math.round(100 * g.f)); }
+}
+/* avancée montrée par la barre de l'assistance : téléchargement du modèle, puis analyse du projet (deux tâches, deux mémoires) */
+function iaProg() {
+  const e = IA.etat || {};
+  if (e.phase === 'telechargement' && e.total) return { f: e.recu / e.total, cle: 'ia-modele' };
+  if (iaReady() && P) { iaCounts(); return { f: IA.done / Math.max(1, IA.todo), cle: 'ia-analyse:' + P.id }; }
+  return { f: 0, cle: null };
 }
 async function iaSetPref(v) {
   localStorage.setItem('glose:ia', v);
@@ -889,7 +901,8 @@ if (iaAvail()) {
 /* la seule question : au premier projet ouvert */
 function iaAsk() {
   if (iaPref() != null || !P) return;
-  if ($('#modal').style.display === 'flex') { setTimeout(iaAsk, 1500); return; }
+  // projet en cours de création : la fenêtre d'import va s'ouvrir, et remplacerait la question avant qu'on y ait répondu
+  if (FS.creation || $('#modal').style.display === 'flex') { setTimeout(iaAsk, 1500); return; }
   openModal('Une assistance qui reste sur votre ordinateur', `
     <div class="iaask">${SPARK.replace('class="spark"', 'class="spark big"')}
       <p>Glose peut <b>mettre en avant</b> le code qui correspond à un passage, retrouver les <b>passages semblables</b> et les <b>échos</b> d’un entretien à l’autre, et chercher <b>par le sens</b>, pas seulement par les mots.</p>

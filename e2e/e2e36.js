@@ -32,7 +32,7 @@ function mcp(msgs) {
   const files = [[], [], [], []]; themed.forEach((x, i) => files[i % 4].push(x.t)); C.filler.forEach((t, i) => files[i % 4].splice(1 + (i * 3) % files[i % 4].length, 0, t));
   files.forEach((ps, i) => fs.writeFileSync(`${PROJ}/Entretien ${i + 1}.txt`, ps.join('\n\n')));
   let { app, win, errs } = await launch();
-  await win.click('#newNative'); await win.waitForSelector('#npGo'); await win.fill('#npName', 'Essai IA'); await win.click('#npGo');
+  await win.click('#newNative'); await win.waitForSelector('#npGo'); await win.fill('#npName', 'Essai IA'); await win.click('#npGo'); await win.waitForFunction(() => P && !document.documentElement.classList.contains('starting'));
   await win.waitForSelector('#idoit'); await win.click('#idoit');
   await win.waitForFunction(() => P && P.documents.length === 4, null, { timeout: 30000 });
   // la seule question, au premier projet
@@ -86,14 +86,14 @@ function mcp(msgs) {
     for (const sel of ['#poplist .pi.sug', '#poplist .pi:not(.sug)[data-code]', '#poplist .pi.sug', '#poplist .pi:not(.sug)[data-code]']) {
       const b = await win.evaluate(q => { const r = $(q).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, sel);
       await win.mouse.move(b.x, b.y, { steps: 3 }); await win.waitForTimeout(250);
-      tops.push(await win.evaluate(() => ({ top: $('#pop').getBoundingClientRect().top, above: $('#pop').classList.contains('above'), why: !!$('#pop .pop-why') })));
+      tops.push(await win.evaluate(() => ({ top: $('#pop').getBoundingClientRect().top, entiere: $('#pop').getBoundingClientRect().bottom <= innerHeight, why: !!$('#pop .pop-why') })));
     }
     return tops;
   };
   const t1 = await still(false), t2 = await still(true);
   log('survol, haut de la fenêtre : ' + JSON.stringify(t1.map(t => t.top)) + ' / sans passage : ' + JSON.stringify(t2.map(t => t.top)));
-  assert(t1.every(t => t.above && t.why && Math.abs(t.top - t1[0].top) < 1), 'fenêtre au-dessus de la sélection : le survol des propositions ne la fait pas sursauter');
-  assert(t2.every(t => t.above && !t.why && Math.abs(t.top - t2[0].top) < 1), 'proposition sans passage justificatif : pas d’encart vide, pas de sursaut');
+  assert(t1.every(t => t.entiere && t.why && Math.abs(t.top - t1[0].top) < 1), 'fenêtre ouverte en bas de l’écran (dans la marge ou au-dessus de la sélection), entière : le survol des propositions ne la fait pas sursauter');
+  assert(t2.every(t => t.entiere && !t.why && Math.abs(t.top - t2[0].top) < 1), 'proposition sans passage justificatif : pas d’encart vide, pas de sursaut');
   await win.evaluate(() => closePop());
   await win.evaluate(p => { selectOffsets(p.s, p.e, p.doc); const r = getSelection().getRangeAt(0).getBoundingClientRect(); openCodePopover({ docId: p.doc, start: p.s, end: p.e, rect: r }); }, pick);
   await win.waitForSelector('#poplist .pi.sug', { timeout: 10000 });
@@ -168,8 +168,8 @@ function mcp(msgs) {
   const pert = await win.evaluate(() => { const rows = $$('.spert .hit2'); const top = UI.search.results.slice().sort((a, b) => (b.rel || 0) - (a.rel || 0)).slice(0, 5).map(r => docById(r.docId).text.slice(r.start, r.end).slice(0, 60)); return { n: rows.length, on: $('.sordr button.on')?.dataset.sorder, top }; });
   log(JSON.stringify(pert.top));
   assert(pert.on === 'pert' && pert.n > 0 && $countArgent(pert.top) >= 3, `recherche : résultats classés par pertinence (${pert.n} lignes, ${$countArgent(pert.top)} des 5 premiers sur le sujet)`);
-  await win.click('.sordr [data-sorder="texte"]'); await win.waitForTimeout(200);
-  assert(await win.evaluate(() => !$('.spert') && $$('.sdoc2').length > 0 && localStorage.getItem('glose:sordre') === 'texte'), 'recherche : retour à l’ordre du texte, retenu');
+  await win.click('.sordr [data-sorder="texte"]'); await win.waitForFunction(() => !$('.spert:not(.flip-ombre)') && $$('.sdoc2').length > 0, null, { timeout: 10000 }).catch(() => { });      // .flip-ombre : copie de l'ancienne liste qui se replie pendant 160 ms, posée une image après le redessin
+  assert(await win.evaluate(() => !$('.spert:not(.flip-ombre)') && $$('.sdoc2').length > 0 && localStorage.getItem('glose:sordre') === 'texte'), 'recherche : retour à l’ordre du texte, retenu');
   await win.evaluate(() => { localStorage.setItem('glose:sordre', 'pert'); SR.order = 'pert'; });
   // l'index est rangé dans le projet, et relu à la réouverture sans recalcul
   await win.evaluate(() => iaSave()); await win.waitForTimeout(1500);

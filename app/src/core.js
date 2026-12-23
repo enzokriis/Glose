@@ -2,8 +2,8 @@
 /* ===================== Glose — noyau (v2) ===================== */
 'use strict';
 
-const APP_VERSION = '4.2';
-const APP_RELEASE = '4.2.5';   // numéro complet (les nouveautés d'une version corrective s'affichent aussi)
+const APP_VERSION = '4.3';
+const APP_RELEASE = '4.3.0';   // numéro complet (les nouveautés d'une version corrective s'affichent aussi)
 const SCHEMA = 4;
 const PROJECT_FILE = 'projet-glose.json';
 const BACKUP_DIR = 'sauvegardes-glose';
@@ -93,12 +93,16 @@ function newProject(name, tpl = 'mixte') {
 function migrate(o) {
   o.schema = o.schema || 1;
   if (o.schema > SCHEMA) { const e = new Error(`ce projet a été enregistré par une version plus récente de Glose (format ${o.schema}). Mettez Glose à jour pour l’ouvrir : l’ouvrir avec cette version risquerait d’abîmer des données.`); e.name = 'VersionError'; throw e; }
+  const repare = assainir(o);                                     // assainir.js : ne touche à rien dans un projet sain
   o.id = o.id || uuid();
-  o.settings = Object.assign({ citeTpl: '{document}, § {§}', noteTpl: 'Entretien avec {Enquêté / auteur}, {Fonction}, {Date:long}.', readSize: 16.5, readWidth: 860, justify: true, speakers: true, backupMin: 15, pseudoTable: [], ai: false }, o.settings || {});
+  o.settings = Object.assign({ citeTpl: '{document}, § {§}', noteTpl: 'Entretien avec {Enquêté / auteur}, {Fonction}, {Date:long}.', readSize: 16.5, readWidth: 860, justify: false, speakers: true, backupMin: 15, pseudoTable: [], ai: false }, o.settings || {});
   if (!o.settings.pseudoTable) o.settings.pseudoTable = [];
-  for (const k of ['attributes', 'documents', 'codes', 'refs', 'caseLinks', 'restricted', 'memos', 'journal', 'periods', 'events', 'reliability', 'snapshots', 'folders', 'xlinks', 'xends']) o[k] = o[k] || [];
+  for (const k of ['attributes', 'documents', 'codes', 'refs', 'caseLinks', 'restricted', 'memos', 'journal', 'periods', 'events', 'reliability', 'snapshots', 'folders', 'xlinks', 'xends', 'noms']) o[k] = o[k] || [];
   o.cases = o.cases || { types: [], items: [] };
   o.framework = o.framework || { rows: 'docs', codeIds: [], cells: {} };
+  o.cases.types ||= []; o.cases.items ||= []; o.framework.rows ||= 'docs'; o.framework.codeIds ||= []; o.framework.cells ||= {};
+  if (repare) Object.defineProperty(o, '_repare', { value: true, configurable: true });
+  if (repare) o.journal.push({ t: Date.now(), kind: 'auto', text: `Projet contrôlé à l’ouverture : ${repare} valeur${repare > 1 ? 's' : ''} technique${repare > 1 ? 's' : ''} irrecevable${repare > 1 ? 's' : ''} réparée${repare > 1 ? 's' : ''}. Les textes n’ont pas été touchés ; l’original est gardé dans les sauvegardes (« avant-controle »).` });
   if (!o.attributes.find(a => a.id === 'a_type')) o.attributes.unshift({ id: 'a_type', name: 'Type', type: 'choice', options: [] });
   for (const d of o.documents) {
     d.marks = d.marks || []; d.ptypes = d.ptypes || {}; d.attrs = d.attrs || {}; d.caseIds = d.caseIds || [];
@@ -237,10 +241,13 @@ function detectSpeakers(doc, prev) {
   });
   const out = {};
   for (const [lab, n] of Object.entries(counts)) {
-    if (n < 2 && !deb[lab] && !prev?.[lab]) continue;
+    if (n < 2 && !deb[lab] && !prev?.[lab] && !/^Voix \d+$/.test(lab)) continue;      // une voix séparée par Glose compte dès sa première phrase
     const old = prev?.[lab];
     out[lab] = old || { role: deb[lab] ? 'autre' : (quest[lab] || 0) / n > 0.5 ? 'enqueteur' : 'enquete', caseId: '', pseudonym: '' };
   }
+  // personne ne pose surtout des questions (un enquêteur relance, reformule) : c'est celui qui en pose nettement plus que les autres, sinon on ne tranche pas
+  const T = Object.keys(out).filter(l => !prev?.[l] && !deb[l]).map(l => [l, (quest[l] || 0) / counts[l]]).sort((a, b) => b[1] - a[1]);
+  if (T.length > 1 && !Object.values(out).some(x => x.role === 'enqueteur') && quest[T[0][0]] >= 3 && T[0][1] >= .25 && T[0][1] >= 2 * T[1][1]) out[T[0][0]].role = 'enqueteur';
   const n = Object.keys(out).length; if (n === 1) { const k = Object.keys(out)[0]; if (!prev?.[k] && out[k].role === 'enqueteur') out[k].role = 'enquete'; }
   return out;
 }
@@ -279,6 +286,17 @@ function codeStats(id, agg) {
   const ids = new Set(agg ? descendants(id) : [id]);
   const rs = P.refs.filter(r => ids.has(r.codeId) && !r.orphan);
   return { refs: rs.length, docs: new Set(rs.map(r => r.docId)).size };
+}
+/* les mêmes comptes pour tout un arbre de codes : les passages ne sont parcourus qu'une fois. À refaire à chaque dessin (rien n'est gardé) */
+function codeCompteur() {
+  const m = new Map(), kids = new Map();
+  for (const r of P.refs) { if (r.orphan) continue; let x = m.get(r.codeId); if (!x) m.set(r.codeId, x = { n: 0, docs: new Set() }); x.n++; x.docs.add(r.docId); }
+  for (const c of P.codes) { const p = c.parentId || null; if (!kids.has(p)) kids.set(p, []); kids.get(p).push(c.id); }
+  return (id, agg) => {
+    const vu = new Set(), docs = new Set(); let refs = 0;
+    const voir = i => { if (vu.has(i)) return; vu.add(i); const x = m.get(i); if (x) { refs += x.n; for (const d of x.docs) docs.add(d); } if (agg) (kids.get(i) || []).forEach(voir); };
+    voir(id); return { refs, docs: docs.size };
+  };
 }
 function casesOfRange(docId, start, end) {
   const d = docById(docId); const out = new Set(d?.caseIds || []);
@@ -335,17 +353,10 @@ function attrConf(a, d, pseudo) {
   const n = norm(a.name);
   return isNameAttr(a) ? (d.pseudonym || 'anonyme') : ATTR_HIDE_RE.test(n) ? '' : null;
 }
-/* texte libre (journal, mémo, annotation) quand la confidentialité est demandée : noms des sources pseudonymisées remplacés
-   par leur pseudonyme, ceux des sources « ne jamais citer » masqués, puis la table de pseudonymisation */
-function confText(t) {
-  if (!t) return t;
-  for (const d of [...P.documents].sort((a, b) => b.name.length - a.name.length)) {
-    if (!d.name || d.name.length < 3) continue;
-    if (d.privacy === 'nocite') t = t.split(d.name).join('[source non citable]');
-    else if (d.privacy === 'pseudo') t = t.split(d.name).join(d.pseudonym || 'source pseudonymisée');
-  }
-  return pseudonymize(t, null);
-}
+/* texte libre (journal, mémo, annotation, nom de code…) quand la confidentialité est demandée : la table du projet, les noms des
+   sources et des personnes pseudonymisées, ceux des sources « ne jamais citer ». Dans la vue confidentielle (confidentiel.js),
+   ces textes sont déjà passés par ici : on n'y revient pas */
+function confText(t) { return typeof t === 'string' && t && !VUE_CONF ? pseudoApply(t, pseudoPairs(null)) : t; }
 function docDisplayName(d, pseudo) { return pseudo && d.privacy === 'pseudo' ? (d.pseudonym || 'Source ' + (P.documents.findIndex(x => x.id === d.id) + 1 || 'pseudonymisée')) : d.name; }
 function citeRef(r, tpl, pseudo) {
   const d = docById(r.docId); if (!d) return '';
@@ -374,31 +385,92 @@ function pseudoRegex(froms) {
   const wl = new RegExp('^' + PSEUDO_W, 'u'), wr = new RegExp(PSEUDO_W + '$', 'u');
   return new RegExp(froms.map(f => `${wl.test(f) ? `(?<!${PSEUDO_W})` : ''}${lit(f)}${wr.test(f) ? `(?!${PSEUDO_W})` : ''}`).join('|'), 'giu');
 }
-function pseudoApply(text, pairs) {
-  if (!text) return text;
-  const map = new Map();
-  for (const { from, to } of pairs) { const f = String(from || '').trim(); if (f && !map.has(pseudoKey(f))) map.set(pseudoKey(f), { f, to: String(to ?? '') }); }
-  if (!map.size) return text;
-  const froms = [...map.values()].map(x => x.f).sort((a, b) => b.length - a.length);
-  return text.normalize('NFC').replace(pseudoRegex(froms), m => {
-    const hit = map.get(pseudoKey(m)); if (!hit) return m;
-    const caps = x => x.length > 1 && x === x.toLocaleUpperCase('fr') && x !== x.toLocaleLowerCase('fr'), up = caps(m) && !caps(hit.f);
-    return up ? hit.to.toLocaleUpperCase('fr') : hit.to;
-  });
+const PSEUDO_PRETES = new WeakMap();                                  // liste de paires → expression prête (une liste n'est pas modifiée après usage)
+/* trace (facultatif) : reçoit chaque remplacement { at, len, to }, pour revenir d'une position du texte pseudonymisé au texte d'origine */
+function pseudoApply(text, pairs, trace) {
+  if (!text || typeof text !== 'string') return text;
+  const noms = pairs.noms, D = noms ? nomsDans(text = text.normalize('NFC'), noms) : [];      // les autres écritures des mêmes personnes (identites.js)
+  let c = PSEUDO_PRETES.get(pairs);
+  if (!c) {
+    const map = new Map();
+    for (const { from, to, autre } of pairs) { const f = String(from || '').trim(); if (f && !map.has(pseudoKey(f))) map.set(pseudoKey(f), { f, to: String(to ?? ''), autre }); }
+    PSEUDO_PRETES.set(pairs, c = { map, re: map.size ? pseudoRegex([...map.values()].map(x => x.f).sort((a, b) => b.length - a.length)) : null });
+  }
+  const { map, re } = c, E = []; text = text.normalize('NFC'); const caps = x => x.length > 1 && x === x.toLocaleUpperCase('fr') && x !== x.toLocaleLowerCase('fr');
+  if (re) for (const { 0: m, index: at } of text.matchAll(re)) {
+    const hit = map.get(pseudoKey(m)); if (!hit || (hit.autre && (m[0] !== m[0].toLocaleUpperCase('fr') || noms?.idx.get(nomPli(m))?.some(x => x.n === 1))) || nomOrdinaire(hit.f, m)) continue;      // autre source : « Rose » est un nom, « une robe rose » non
+    E.push({ at, len: m.length, to: caps(m) && !caps(hit.f) ? hit.to.toLocaleUpperCase('fr') : hit.to });
+  }
+  for (const x of D) { const m = text.substr(x.at, x.len); if (caps(m) && x.to !== NOM_MASQUE && x.to !== PRENOM_MASQUE) x.to = x.to.toLocaleUpperCase('fr'); }
+  // en une passe : le plus long l'emporte (« Bernard Kibouz » sur « Bernard »), à longueur égale ce que dit la table
+  const L = []; for (const x of D.length ? [...E, ...D].sort((a, b) => a.at - b.at || b.len - a.len) : E) { const y = L.at(-1); if (!y || x.at >= y.at + y.len) L.push(x); else if (x.len > y.len) L[L.length - 1] = x; }
+  let out = '', pos = 0; for (const x of L) { out += text.slice(pos, x.at) + x.to; pos = x.at + x.len; trace?.push(x); }
+  return out + text.slice(pos);
 }
 /* paires d'une source : la table du projet, les pseudonymes des locuteurs ; pour une source pseudonymisée, aussi le nom de
-   l'enquêté (attribut « Enquêté », « Nom »…) et le libellé du locuteur enquêté qui n'a pas de pseudonyme propre */
-function pseudoPairs(d) {
-  const pairs = [...(P.settings.pseudoTable || [])];
-  for (const [lab, s] of Object.entries(d?.speakers || {})) if (s.pseudonym) pairs.push({ from: lab, to: s.pseudonym });
+   l'enquêté (attribut « Enquêté », « Nom »…) et le libellé du locuteur enquêté qui n'a pas de pseudonyme propre.
+   Puis les personnes pseudonymisées des autres sources : un entretien peut en nommer un autre */
+let VUE_CONF = null, LOT_CONF = null;                              // vue confidentielle en cours ; paires déjà calculées d'un traitement en lot
+function pairesPropres(d) {
+  const pairs = [];
+  for (const [lab, s] of Object.entries(d?.speakers || {})) if (s.pseudonym) pairs.push({ from: lab, to: s.pseudonym, qui: 1 });
   if (d?.privacy === 'pseudo') {
     const alias = d.pseudonym || 'Enquêté anonyme';
-    for (const a of P.attributes) if (isNameAttr(a) && d.attrs?.[a.id]) pairs.push({ from: String(d.attrs[a.id]), to: alias });
-    for (const [lab, s] of Object.entries(d.speakers || {})) if (!s.pseudonym && s.role === 'enquete') pairs.push({ from: lab, to: alias });
+    for (const a of P.attributes) if (isNameAttr(a) && d.attrs?.[a.id]) pairs.push({ from: String(d.attrs[a.id]), to: alias, qui: 1 });
+    for (const [lab, s] of Object.entries(d.speakers || {})) if (!s.pseudonym && s.role === 'enquete') pairs.push({ from: lab, to: alias, qui: 1 });
   }
   return pairs;
 }
-function pseudonymize(text, d) { return pseudoApply(text, pseudoPairs(d)); }
+/* un libellé qui dit un rôle et non un nom (« Enquêteur », « Voix 2 », « Q ») ne vaut que dans sa propre source */
+const LAB_ROLE = /^((enquet|interview|locut|intervenant|participant|president|moderat|animat|chercheu|infirmi|direct|enseignant|professeur|instit|etudiant|medecin|docteur|patient|educat|eleve|secretaire|responsable|chef|cadre|salarie|employe|ouvrier|agricult|militant|benevole|avocat|juge|surveillant|detenu|temoin|assistant|psycholog|sociolog|journalist|commerc|artisan|retraite|habitant|usager|client|adherent|membre)[a-z]*|voix|speaker|questions?|reponses?|hommes?|femmes?|maire|elue?|depute|senateur|ministre|m\. le|mme la|pere|mere|fils|fille|frere|soeur|mari|epouse|epoux|conjointe?|grand-(pere|mere)|parents?|ami|amie|collegue|voisine?|notes?|journal|carnet|observations?|entretiens?|terrain|annexes?|archives?|reunion|focus group|groupe|resume|synthese|transcriptions?|enregistrements?|audio|document|introduction|conclusion|essai|test)(?![a-z])/;
+const labNom = l => { const n = norm(l).trim(); return n.length > 2 && !(LAB_ROLE.test(n) && !/\s\p{Lu}/u.test(String(l).trim())); };      // « Directeur » est un rôle, « Directeur Quibouze » un nom
+/* personnes et sources à masquer partout ; stricte : seulement celles que le chercheur a marquées (pseudonymisées, « ne jamais citer ») */
+function pairesProjet(sauf, stricte) {
+  const pairs = [];
+  for (const d of P.documents) {
+    if (d === sauf || (sauf && d.id === sauf.id)) continue;
+    const cache = d.privacy === 'pseudo' || d.privacy === 'nocite'; if (stricte && !cache) continue;
+    if (d.privacy === 'nocite') {
+      for (const a of P.attributes) if (isNameAttr(a) && labNom(d.attrs?.[a.id] || '')) pairs.push({ from: String(d.attrs[a.id]), to: '[personne non citable]', alias: 1, qui: 1 });
+      for (const [lab, s] of Object.entries(d.speakers || {})) if ((s.role === 'enquete' || s.pseudonym) && labNom(lab)) pairs.push({ from: lab, to: '[personne non citable]', alias: 1, qui: 1 });
+    } else for (const p of pairesPropres(d)) if (labNom(p.from)) pairs.push(p);
+    if (cache && labNom(d.name || '')) pairs.push({ from: d.name, to: d.privacy === 'nocite' ? '[source non citable]' : d.pseudonym || 'source pseudonymisée', alias: 1 });
+  }
+  return pairs;
+}
+function pseudoPairs(d) {
+  if (d?._pairs) return d._pairs;
+  if (LOT_CONF?.has(d)) return LOT_CONF.get(d);
+  const propres = [...(P.settings.pseudoTable || []), ...pairesPropres(d)], miens = new Set(propres.map(p => p.to));
+  // un pseudonyme partagé avec une autre source ne sert, au retour, qu'à la personne de celle-ci
+  const L = nomPaires([...propres, ...pairesProjet(d).map(p => ({ ...p, autre: 1, ...(miens.has(p.to) ? { alias: 1 } : {}) }))], d);
+  LOT_CONF?.set(d, L); return L;
+}
+/* traitement en lot : les paires d'une source ne sont calculées qu'une fois. fn est synchrone et ne modifie pas le projet */
+function enLot(fn) { if (LOT_CONF) return fn(); LOT_CONF = new Map(); try { return fn(); } finally { LOT_CONF = null; } }
+/* un nom corrigé partout (noms.js) reste pseudonymisé sous toutes ses orthographes, dans un sens comme dans l'autre.
+   alias : une mauvaise écriture, qui ne sert qu'à masquer (jamais à revenir du pseudonyme au nom) */
+const nomRe = formes => new RegExp(pseudoRegex([...formes].sort((a, b) => b.length - a.length)).source, 'gu');
+function nomPaires(pairs, d) {
+  const out = [], vu = new Set(pairs.map(p => pseudoKey(String(p.from || '').trim()))), plus = (from, to, alias, autre, qui) => { const k = pseudoKey(from); if (vu.has(k)) return; vu.add(k); out.push({ from, to, ...(alias ? { alias: 1 } : {}), ...(autre ? { autre: 1 } : {}), ...(qui ? { qui: 1 } : {}) }); };
+  for (const p of pairs) {
+    let faux = false; const f = String(p.from || '');
+    if (f.trim()) for (const r of P.noms || []) {
+      const L = [r.vers, ...r.formes], x = L.find(y => nomRe([y]).test(f)); if (!x) continue;
+      for (const y of L) if (y !== x) plus(f.replace(nomRe([x]), () => y), p.to, y !== r.vers, p.autre, p.qui);
+      if (x !== r.vers) faux = true;
+    }
+    out.push(faux ? { ...p, alias: 1 } : p);
+  }
+  out.noms = nomsDe(out, d); return out;
+}
+function pseudonymize(text, d) { return VUE_CONF && !d ? text : pseudoApply(text, pseudoPairs(d)); }
+/* un passage se met en forme par morceaux (italique, gras) : une coupure tombée au milieu d'un nom à masquer est repoussée après lui */
+function coupesNoms(d, s, e, coupes, pseudo) {
+  const L = [...coupes].sort((x, y) => x - y); if (!pseudo || L.length < 3) return L;
+  const brut = d.text.slice(s, e), noms = []; if (brut === brut.normalize('NFC')) pseudoApply(brut, pseudoPairs(d), noms);
+  return [...new Set(L.map(c => { const n = noms.find(n => c > s + n.at && c < s + n.at + n.len); return n ? s + n.at + n.len : c; }))].sort((x, y) => x - y);
+}
 /* nom d'un locuteur tel qu'il peut sortir */
 function speakerOut(d, lab, pseudo) { if (!lab || !pseudo) return lab || ''; return d.speakers?.[lab]?.pseudonym || pseudonymize(lab, d); }
 function attrValue(doc, attrId) {
@@ -411,29 +483,30 @@ function attrValue(doc, attrId) {
 function log(text, kind = 'auto') { if (!P) return; P.journal.push({ t: Date.now(), kind, text }); }
 
 /* ---------- annulation ---------- */
-const UNDO_KEYS = ['codes', 'refs', 'caseLinks', 'restricted', 'cases', 'memos', 'folders', 'xlinks', 'xends'];
-const UNDO_DOC_KEYS = ['text', 'marks', 'ptypes', 'speakers', 'edited', 'pageStarts', 'noSpeakers', 'caseIds', 'spkIgnore'];
+const UNDO_KEYS = ['codes', 'refs', 'caseLinks', 'restricted', 'cases', 'memos', 'folders', 'xlinks', 'xends', 'noms'];
+const UNDO_DOC_KEYS = ['text', 'marks', 'ptypes', 'speakers', 'edited', 'pageStarts', 'noSpeakers', 'caseIds', 'spkIgnore', 'transcript', 'temps', 'mots', 'douteux', 'props', 'media', 'parties', 'attrs', 'memo', 'privacy', 'pseudonym', 'aiExclude'];
 const UNDO_BUDGET = 25e6;   // ~25 millions de caractères au total pour l'historique d'annulation
-/* un instantané = l'état des collections + le texte des sources modifiées (édition du texte) */
-function undoSnap(docIds) {
+/* un instantané = l'état des collections + le texte des sources modifiées (édition du texte) ; « liste » : aussi la liste des
+   sources, pour une action qui en retire (les sources retirées restent en mémoire telles quelles) */
+function undoSnap(docIds, liste) {
   const o = {}; for (const k of UNDO_KEYS) o[k] = P[k];
-  const snap = { s: JSON.stringify(o), docs: null };
+  const snap = { s: JSON.stringify(o), docs: null, liste: liste ? [...P.documents] : null };
   if (docIds?.length) { snap.docs = {}; for (const id of docIds) { const d = docById(id); if (d) { const x = {}; for (const k of UNDO_DOC_KEYS) x[k] = d[k]; snap.docs[id] = JSON.stringify(x); } } }
   snap.size = snap.s.length + (snap.docs ? Object.values(snap.docs).reduce((a, x) => a + x.length, 0) : 0);
   return snap;
 }
 function restoreSnap(snap) {
-  Object.assign(P, JSON.parse(snap.s));
+  Object.assign(P, JSON.parse(snap.s)); if (snap.liste) P.documents = [...snap.liste];
   if (snap.docs) for (const [id, js] of Object.entries(snap.docs)) { const d = docById(id); if (!d) continue; const x = JSON.parse(js); for (const k of UNDO_DOC_KEYS) { if (x[k] === undefined) delete d[k]; else d[k] = x[k]; } resetDocCaches(d); }
 }
-function pushUndo(docIds) {
-  undoStack.push(undoSnap(docIds)); redoStack = [];
+function pushUndo(docIds, liste) {
+  undoStack.push(undoSnap(docIds, liste)); redoStack = [];
   let total = undoStack.reduce((a, x) => a + x.size, 0);
   while (undoStack.length > 1 && (undoStack.length > 80 || total > UNDO_BUDGET)) total -= undoStack.shift().size;
 }
 function undo() {
   const s = undoStack.pop(); if (!s) { toast('Rien à annuler'); return; }
-  redoStack.push(undoSnap(s.docs ? Object.keys(s.docs) : null));
+  redoStack.push(undoSnap(s.docs ? Object.keys(s.docs) : null, s.liste));
   restoreSnap(s);
   if (UI.codeId && !codeById(UI.codeId)) UI.codeId = null;
   if (UI.insp?.type === 'code' && !codeById(UI.insp.id)) UI.insp = null;
@@ -441,7 +514,7 @@ function undo() {
 }
 function redo() {
   const s = redoStack.pop(); if (!s) { toast('Rien à rétablir'); return; }
-  undoStack.push(undoSnap(s.docs ? Object.keys(s.docs) : null)); restoreSnap(s);
+  undoStack.push(undoSnap(s.docs ? Object.keys(s.docs) : null, s.liste)); restoreSnap(s); if (UI.docId && !docById(UI.docId)) UI.docId = null; if (UI.insp?.type === 'doc' && !docById(UI.insp.id)) UI.insp = null;
   if (UI.insp?.type === 'code' && !codeById(UI.insp.id)) UI.insp = null;
   touch(); renderAll(); toast('Action rétablie');
 }
@@ -464,48 +537,103 @@ const idbKeys = (s = 'kv') => idbOp(s, 'readonly', st => st.getAllKeys()).catch(
 
 /* ---------- enregistrement fiable ---------- */
 const SAVE = { saving: false, dirty: false, fileMod: 0, lastBackup: 0, lastOk: 0, release: null, failures: 0, lastMirror: 0 };
-function setStatus(txt, cls = '') { const s = $('#status'); if (!s) return; const [short, long] = String(txt).split(' — '); const [mot, ...reste] = short.split(' · '); s.innerHTML = `<span class="st-m">${esc(mot)}</span>${reste.length ? `<span class="st-t"> · ${esc(reste.join(' · '))}</span>` : ''}`; s.className = cls; s.title = long ? txt : 'Enregistrement et sauvegardes'; }
+/* Rien ne s'affiche quand tout va bien : le G rouge n'apparaît que si l'enregistrement a échoué (err) ou n'est toujours pas fait
+   dix secondes après une modification (tard). Un enregistrement ordinaire prend environ une seconde. */
+const TARD = { t: 0, on: false, delai: 10000 };
+function setStatus(txt, cls = '') {
+  const s = $('#status'); if (!s) return;
+  if (cls !== 'pending') { clearTimeout(TARD.t); TARD.t = 0; TARD.on = false; }
+  else if (!TARD.t) TARD.t = setTimeout(() => { TARD.on = true; setStatus('Modifications pas encore enregistrées', 'pending'); }, TARD.delai);
+  if (cls === 'pending' && (TARD.on || SAVE.failures)) { cls = 'pending tard'; txt = 'Modifications pas encore enregistrées'; }
+  const [short, long] = String(txt).split(' — '); const [mot, ...reste] = short.split(' · '); (s.querySelector?.('.st-w') || s).innerHTML = `<span class="st-m">${esc(mot)}</span>${reste.length ? `<span class="st-t"> · ${esc(reste.join(' · '))}</span>` : ''}`; s.className = cls; s.title = long ? txt : `${txt}. Cliquer pour voir les sauvegardes`;
+}
 /* petit bus d'événements : 'change' (projet modifié), 'open', 'close' */
 const EVT = {}; function on(ev, fn) { (EVT[ev] ||= []).push(fn); }
 function emit(ev, ...a) { for (const fn of EVT[ev] || []) { try { fn(...a); } catch (e) { console.error(ev, e); } } }
 function touch() {
   if (!P) return; SAVE.dirty = true; P.modified = Date.now(); emit('change');
-  if (FS.mode === 'demo') { setStatus('Démonstration — rien n’est enregistré', 'pending'); return; }
+  if (FS.mode === 'demo') { setStatus('Démonstration — rien n’est enregistré'); return; }
   if (typeof NATIVE !== 'undefined' && NATIVE) NATIVE.setDirty(true);
-  setStatus('Modifications…', 'pending'); saveSoon();
+  setStatus('Enregistrement…', 'pending'); saveSoon();
 }
 const saveSoon = debounce(() => save(), 900);
 /* Sérialisation : le texte des sources (l'essentiel du volume) est mis en forme une fois et réutilisé tant qu'il ne
-   change pas ; seul le reste du projet est réécrit à chaque enregistrement. */
+   change pas ; seul le reste du projet est réécrit à chaque enregistrement. Même chose pour l'heure des mots (d.mots), aussi
+   longue que le texte. Les octets de ces deux morceaux sont gardés, pas leur chaîne : c'est leur conversion qui figeait la fenêtre. */
 const SER_REP = (k, v) => k.startsWith('_') ? undefined : v;
-const TXT_JSON = new Map();
-function serialize() {
-  const { documents, ...rest } = P;
-  const head = JSON.stringify(rest, SER_REP);
-  const docs = (documents || []).map(d => {
-    let c = TXT_JSON.get(d.id); if (!c || c.text !== d.text) { c = { text: d.text, json: JSON.stringify(d.text ?? '') }; TXT_JSON.set(d.id, c); }
-    const { text, ...meta } = d; const m = JSON.stringify(meta, SER_REP);
-    return m === '{}' ? `{"text":${c.json}}` : `{"text":${c.json},${m.slice(1)}`;
+const TXT_JSON = new Map(), UTF8 = new TextEncoder();
+function serializeBytes() {
+  const { documents, ...rest } = P, L = documents || [], out = []; let txt = '';
+  const pose = b => { if (txt) { out.push(UTF8.encode(txt)); txt = ''; } out.push(b); };
+  const head = JSON.stringify(rest, SER_REP); txt = (head === '{}' ? '{' : head.slice(0, -1) + ',') + '"documents":[';
+  L.forEach((d, i) => {
+    let c = TXT_JSON.get(d.id); if (!c) TXT_JSON.set(d.id, c = {});
+    if (!c.octets || c.text !== d.text) { c.text = d.text; c.octets = UTF8.encode(JSON.stringify(d.text ?? '')); }
+    const { text, ...meta } = d;
+    txt += (i ? ',' : '') + '{"text":'; pose(c.octets);
+    if (typeof d.mots === 'string') {
+      if (!c.heures || c.mots !== d.mots) { c.mots = d.mots; c.heures = UTF8.encode(JSON.stringify(d.mots)); }
+      delete meta.mots; txt += ',"mots":'; pose(c.heures);
+    } else { delete c.mots; delete c.heures; }
+    const m = JSON.stringify(meta, SER_REP); txt += m === '{}' ? '}' : ',' + m.slice(1);
   });
-  if (TXT_JSON.size > (documents || []).length * 2 + 50) { const ids = new Set((documents || []).map(d => d.id)); for (const k of TXT_JSON.keys()) if (!ids.has(k)) TXT_JSON.delete(k); }
-  return (head === '{}' ? '{' : head.slice(0, -1) + ',') + '"documents":[' + docs.join(',') + ']}';
+  if (TXT_JSON.size > L.length * 2 + 50) { const ids = new Set(L.map(d => d.id)); for (const k of TXT_JSON.keys()) if (!ids.has(k)) TXT_JSON.delete(k); }
+  txt += ']}'; pose(new Uint8Array(0));
+  const all = new Uint8Array(out.reduce((n, b) => n + b.length, 0)); let o = 0; for (const b of out) { all.set(b, o); o += b.length; } return all;
 }
+function serialize() { return new TextDecoder().decode(serializeBytes()); }
 async function writeFile(dir, name, data) {
   const fh = await dir.getFileHandle(name, { create: true });
   const w = await fh.createWritable(); await w.write(data); await w.close();   // écriture atomique (fichier temporaire puis remplacement)
   return fh;
 }
+/* Copie de secours (IndexedDB), gardée au cas où le disque n'a pas suivi. Elle est rangée par projet ET par dossier : dupliquer
+   un dossier duplique aussi l'identifiant du projet, et la copie de secours de l'un ne doit pas être prise pour celle de l'autre.
+   « ecrit: » retient ce qui est bien arrivé sur le disque. Jusqu'à la 4.2.5, la clé était « mirror:<projet> », sans dossier. */
+const mirLieu = dir => typeof dir === 'string' ? dir : dir?.path || dir?.name || '';
+const mirNorm = p => { let s = String(p || '').normalize('NFC').replace(/\\/g, '/').replace(/\/+$/, ''); return NATIVE && NATIVE.platform !== 'linux' ? s.toLowerCase() : s; };
+const mirCle = (id, dir) => 'mirror:' + id + (dir ? ':' + mirNorm(mirLieu(dir)) : '');
+const mirEcrit = cle => cle.replace(/^mirror:/, 'ecrit:');
+async function mirOublier(id, dir) { for (const c of new Set([mirCle(id), mirCle(id, dir)])) { await idbDel(c); await idbDel(mirEcrit(c)); } }
+/* le même projet existe-t-il encore dans un autre dossier (dossier dupliqué) ? Ce qui est rangé par projet sert alors toujours */
+async function mirAilleurs(id, dir) {
+  if (!NATIVE) return false; const ici = mirCle(id, dir);
+  for (const k of await idbKeys()) if (typeof k === 'string' && k !== ici && k.startsWith(mirCle(id) + ':')) { const x = await idbGet(k); if (x?.dossier && await NATIVE.stat(pjoin(x.dossier, PROJECT_FILE)).catch(() => null)) return true; }
+  return false;
+}
+/* copie de secours plus récente que le projet qu'on ouvre : { mir, cle, origine }, ou null.
+   origine : 'ici' (ce dossier), 'deplace' (un dossier qui n'existe plus, dont le dernier travail n'avait pas pu être enregistré),
+   'inconnue' (version 4.2.5 ou antérieure). Celle d'un autre dossier toujours en place n'est jamais proposée. */
+async function mirChercher(o, dir) {
+  const neuf = m => m && m.modified > (o.modified || 0) + 1000, ici = mirCle(o.id, dir), m = await idbGet(ici);
+  if (neuf(m)) return { mir: m, cle: ici, origine: 'ici' };
+  const vus = [];
+  for (const k of await idbKeys()) {
+    if (typeof k !== 'string' || k === ici || !(k === mirCle(o.id) || k.startsWith(mirCle(o.id) + ':'))) continue;
+    const x = await idbGet(k); if (!x) continue;
+    if (k === mirCle(o.id)) { if (neuf(x)) vus.push({ mir: x, cle: k, origine: 'inconnue' }); else await idbDel(k); continue; }
+    if (NATIVE && await NATIVE.stat(pjoin(x.dossier, PROJECT_FILE)).catch(() => null)) continue;
+    if ((await idbGet(mirEcrit(k)) || 0) >= x.modified) continue;   // tout était sur le disque : le dossier déplacé le contient déjà
+    if (neuf(x)) vus.push({ mir: x, cle: k, origine: 'deplace' });
+  }
+  return vus.sort((a, b) => b.mir.modified - a.mir.modified)[0] || null;
+}
 async function save(force) {
   if (!P || FS.mode === 'demo') return true;
-  if (SAVE.saving) { saveSoon(); return false; }
+  if (SAVE.saving) {
+    if (!force) { saveSoon(); return false; }
+    // on ferme ou on change de projet pendant un enregistrement automatique : attendre sa fin, puis écrire ce qui a changé depuis
+    const Pj = P; while (SAVE.saving) await new Promise(r => setTimeout(r, 40));
+    if (P !== Pj) return true;
+  }
   if (!SAVE.dirty && !force) return true;
-  SAVE.saving = true; SAVE.dirty = false; const Pj = P;
-  const data = serialize(); const bytes = new TextEncoder().encode(data); const size = bytes.length;
+  SAVE.saving = true; SAVE.dirty = false; const Pj = P, lieu = FS.mode === 'fs' ? FS.dir : null, mk = mirCle(Pj.id, lieu); let mir = false;
+  const modif = Pj.modified, bytes = serializeBytes(), size = bytes.length; let chaine = null; const data = () => chaine ??= new TextDecoder().decode(bytes);   // la chaîne ne sert qu'au miroir et au stockage du navigateur
   try {
     // 1. miroir de secours dans le navigateur (avant toute écriture disque)
     // dans l'application, l'écriture disque est atomique et vérifiée : le miroir n'est rafraîchi que toutes les 2 minutes (et en cas d'échec)
     const native = typeof NATIVE !== 'undefined' && NATIVE && FS.mode === 'fs';
-    if (!native || Date.now() - SAVE.lastMirror > 120000) { await idbSet('mirror:' + Pj.id, { modified: Pj.modified, name: Pj.name, data }).catch(e => console.warn('miroir', e)); SAVE.lastMirror = Date.now(); }
+    if (!native || Date.now() - SAVE.lastMirror > 120000) { mir = true; await idbSet(mk, { modified: modif, name: Pj.name, dossier: mirLieu(lieu), data: data() }).catch(e => console.warn('miroir', e)); SAVE.lastMirror = Date.now(); }
     if (FS.mode === 'fs' && FS.dir) {
       const fh = await FS.dir.getFileHandle(PROJECT_FILE, { create: true });
       // 2. modification externe ? (synchronisation cloud, autre ordinateur…)
@@ -519,19 +647,19 @@ async function save(force) {
       const w = await fh.createWritable(); await w.write(bytes); await w.close();
       const back = fh.stat ? await fh.stat() : await fh.getFile();
       if (!back || back.size !== size) throw new Error(`vérification échouée (${back.size} octets écrits au lieu de ${size})`);
-      SAVE.fileMod = back.lastModified;
-      if (Date.now() - SAVE.lastBackup > (Pj.settings.backupMin || 15) * 60000) await backup('auto', data);
+      SAVE.fileMod = back.lastModified; if (mir) await idbSet(mirEcrit(mk), modif).catch(() => { });
+      if (Date.now() - SAVE.lastBackup > (Pj.settings.backupMin || 15) * 60000) await backup('auto', bytes);
     } else {
-      await idbSet('project', data);
-      const chk = await idbGet('project'); if (!chk || chk.length !== data.length) throw new Error('vérification du stockage navigateur échouée');
-      if (Date.now() - SAVE.lastBackup > (Pj.settings.backupMin || 15) * 60000) await backup('auto', data);
+      await idbSet('project', data());
+      const chk = await idbGet('project'); if (!chk || chk.length !== data().length) throw new Error('vérification du stockage navigateur échouée');
+      if (Date.now() - SAVE.lastBackup > (Pj.settings.backupMin || 15) * 60000) await backup('auto', data());
     }
     SAVE.lastOk = Date.now(); SAVE.failures = 0; if (NATIVE && !SAVE.dirty) NATIVE.setDirty(false);
     setStatus('Enregistré · ' + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }), 'ok');
     return true;
   } catch (e) {
     console.error(e); SAVE.dirty = true; SAVE.failures++;
-    idbSet('mirror:' + Pj.id, { modified: Pj.modified, name: Pj.name, data }).catch(() => { }); SAVE.lastMirror = Date.now();
+    idbSet(mk, { modified: modif, name: Pj.name, dossier: mirLieu(lieu), data: data() }).catch(() => { }); SAVE.lastMirror = Date.now();
     setStatus('Non enregistré — cliquer ici', 'err');
     toast('Enregistrement impossible : ' + e.message + '. Une copie de secours est gardée dans le navigateur ; téléchargez une sauvegarde par précaution.', 'err', 10000);
     if (SAVE.failures < 4) setTimeout(() => save(), 4000 * SAVE.failures);
@@ -584,13 +712,16 @@ async function backup(label, data) {
       const ks = (await idbKeys()).filter(k => String(k).startsWith('bk:' + pid + ':') && !/-jalon-/.test(String(k))).sort();
       while (ks.length > 15) await idbDel(ks.shift());
     }
-    SAVE.lastBackup = Date.now();
+    SAVE.lastBackup = Date.now(); return true;
   } catch (e) { console.warn('sauvegarde', e); toast('Sauvegarde horodatée impossible : ' + e.message, 'err'); }
 }
 async function listBackups() {
   const out = [];
   if (FS.mode === 'fs' && FS.dir) {
-    try { const bd = await FS.dir.getDirectoryHandle(BACKUP_DIR); for await (const [n, h] of bd.entries()) if (h.kind === 'file' && n.endsWith('.json')) { const f = await h.getFile(); out.push({ name: n, size: f.size, date: f.lastModified, get: () => f.text() }); } } catch { }
+    try { const bd = await FS.dir.getDirectoryHandle(BACKUP_DIR); for await (const [n, h] of bd.entries()) if (h.kind === 'file' && n.endsWith('.json')) {
+      // taille et date seulement : lire chaque fichier retéléchargerait toutes les sauvegardes laissées en ligne par iCloud. Le contenu n'est lu que pour restaurer
+      const f = await (h.stat ? h.stat() : h.getFile()).catch(() => null); out.push({ name: n, size: f?.size || 0, date: f?.lastModified || 0, get: async () => (await h.getFile()).text() });
+    } } catch { }
   } else if (P) {
     for (const k of await idbKeys()) if (String(k).startsWith('bk:' + P.id + ':')) { const n = String(k).split(':').slice(2).join(':'); out.push({ name: n, size: 0, date: 0, get: () => idbGet(k) }); }
   }
@@ -788,7 +919,7 @@ async function importFile(file, path, progress) {
   };
   if (r.pageStarts) doc.pageStarts = r.pageStarts;
   if (r.ocr) { doc.ocr = { date: Date.now(), confidence: r.confidence }; }
-  if (r.transcript) { doc.transcript = r.transcript; if (!doc.attrs.a_type) doc.attrs.a_type = guessType('entretien', 'txt'); }
+  if (r.transcript) { doc.transcript = { ...r.transcript, relue: false }; for (const k of ['temps', 'mots', 'douteux']) if (r[k]?.length) doc[k] = r[k]; if (!doc.attrs.a_type) doc.attrs.a_type = guessType('entretien', 'txt'); }
   if (path && FS.mode === 'fs') await findSiblingAudio(doc, path);
   doc.speakers = detectSpeakers(doc, {});
   P.documents.push(doc);
@@ -807,8 +938,8 @@ function reanchor(list, docId, old, text) {
   return { kept, lost };
 }
 /* mémos de la marge : même recalage ; si leur passage a disparu, ils restent à peu près au même endroit du texte plutôt que de se perdre */
-function reanchorMemos(docId, old, text) {
-  for (const m of P.memos || []) for (const l of m.links || []) {
+function reanchorMemos(docId, old, text, memos = P.memos) {
+  for (const m of memos || []) for (const l of m.links || []) {
     if (l.t !== 'pos' || l.id !== docId) continue;
     const frag = old.slice(l.start, l.end), debut = frag.slice(0, 40), i = nearestIndexOf(text, frag, l.start), j = i < 0 ? nearestIndexOf(text, debut, l.start) : i;
     const n = i < 0 && j >= 0 ? debut.length : frag.length; l.start = j >= 0 ? j : Math.min(text.length, Math.round(l.start * text.length / Math.max(1, old.length))); l.end = Math.min(text.length, l.start + n);
@@ -825,6 +956,8 @@ async function reimportDoc(doc, opts = {}) {
   const a = reanchor(P.refs, doc.id, old, r.text); const b = reanchor(P.caseLinks, doc.id, old, r.text); reanchor(P.restricted, doc.id, old, r.text); reanchor(P.xends || [], doc.id, old, r.text);
   reanchorMemos(doc.id, old, r.text);
   Object.assign(doc, { text: r.text, kind: r.kind, marks: r.marks || [], ptypes: r.ptypes || {}, sourceModified: file.lastModified }); delete doc.edited; resetDocCaches(doc);
+  for (const k of ['temps', 'mots', 'douteux', 'props']) { if (r[k]?.length) doc[k] = r[k]; else delete doc[k]; }
+  if (r.transcript) doc.transcript = { ...r.transcript, relue: false };
   if (r.pageStarts) doc.pageStarts = r.pageStarts; else delete doc.pageStarts;
   doc.speakers = detectSpeakers(doc, doc.speakers || {});
   changedDocs.delete(doc.id);
@@ -846,17 +979,19 @@ async function fileHandleAt(path) {
   } catch { return null; }
 }
 async function scanFolder(dir = FS.dir, prefix = '', out = []) {
-  for await (const [name, h] of dir.entries()) {
+  // un .json n'est proposé que s'il accompagne un enregistrement ou une transcription de même nom : c'est alors une sortie de Whisper
+  const L = [], noms = new Set(); for await (const x of dir.entries()) { L.push(x); const m = /^(.+)\.([^.]+)$/.exec(x[0]); if (m && (AUDIO_EXT.includes(m[2].toLowerCase()) || /^(srt|vtt)$/i.test(m[2]))) noms.add(norm(m[1])); }
+  for (const [name, h] of L) {
     if (name.startsWith('.') || name.startsWith('~$') || name === BACKUP_DIR || name === MEDIA_DIR || name === 'node_modules') continue;
     if (h.kind === 'directory') { if (prefix.split('/').length < 6) await scanFolder(h, prefix + name + '/', out); }
-    else { const ext = name.split('.').pop().toLowerCase(); if (SUPPORTED.includes(ext) && !['json', 'tsv'].includes(ext) && name !== PROJECT_FILE) out.push({ path: prefix + name, handle: h }); }
+    else { const ext = name.split('.').pop().toLowerCase(); if (SUPPORTED.includes(ext) && ext !== 'tsv' && (ext !== 'json' || noms.has(norm(name.slice(0, -5)))) && name !== PROJECT_FILE) out.push({ path: prefix + name, handle: h }); }
   }
   return out.sort((a, b) => collator.compare(a.path, b.path));
 }
 async function checkSourceChanges() {
   changedDocs.clear(); if (FS.mode !== 'fs') return;
   for (const d of P.documents) {
-    if (!d.path) continue;
+    if (!d.path || multi(d)) continue;   // source réunie : son texte vient de plusieurs fichiers
     const fh = await fileHandleAt(d.path); if (!fh) continue;
     try { const f = await fh.getFile(); if (d.sourceModified && f.lastModified > d.sourceModified + 1000) changedDocs.add(d.id); } catch { }
   }
@@ -876,7 +1011,7 @@ async function attachMedia(doc, file) {
     doc.media = { path: MEDIA_DIR + '/' + name, name: file.name, type: file.type };
   } else {
     await idbSet('media:' + doc.id, file, 'blobs');
-    doc.media = { idb: true, name: file.name, type: file.type };
+    doc.media = { idb: true, cle: doc.id, name: file.name, type: file.type };
   }
   mediaURLs.delete(doc.id); log(`Média associé à « ${doc.name} » : ${file.name}`); touch();
 }
@@ -887,7 +1022,7 @@ async function mediaURL(doc) {
   let blob = null;
   try {
     if (doc.media.path) { const fh = await fileHandleAt(doc.media.path); blob = fh ? await fh.getFile() : null; }
-    else if (doc.media.idb) blob = await idbGet('media:' + doc.id, 'blobs');
+    else if (doc.media.idb) blob = await idbGet('media:' + (doc.media.cle || doc.id), 'blobs');
   } catch { }
   if (!blob) return null;
   const u = URL.createObjectURL(blob); mediaURLs.set(doc.id, u); return u;
@@ -930,19 +1065,82 @@ function parseCues(src) {
   }
   return segs;
 }
+/* mots d'un segment et confiance de Whisper : « words » (Whisper avec word_timestamps, WhisperX, faster-whisper) ou « tokens » (whisper.cpp -ojf),
+   où un mot peut être coupé en plusieurs morceaux (la confiance retenue est la plus basse). a, b : début et fin en secondes, s'ils sont donnés */
+function segWords(s) {
+  if (Array.isArray(s.words)) return s.words.map(w => ({ t: String(w.word ?? w.text ?? '').trim(), p: w.probability ?? w.score ?? w.p ?? null, a: w.start ?? null, b: w.end ?? null })).filter(w => w.t);
+  if (!Array.isArray(s.tokens) || typeof s.tokens[0]?.text !== 'string') return null;
+  const out = [];
+  for (const k of s.tokens) {
+    if (/^\[_|^<\|/.test(k.text)) continue;
+    const l = out[out.length - 1], a = k.offsets ? k.offsets.from / 1000 : null, b = k.offsets ? k.offsets.to / 1000 : null;
+    if (!l || /^\s/.test(k.text)) out.push({ t: k.text.trim(), p: k.p ?? null, a, b }); else { l.t += k.text; l.a ??= a; l.b = b ?? l.b; if (k.p != null) l.p = l.p == null ? k.p : Math.min(l.p, k.p); }
+  }
+  return out.filter(w => w.t);
+}
+const DOUTE_P = .35;   // en dessous, Whisper hésitait : le mot est à réécouter
+/* passages douteux d'un segment : mots peu sûrs, étendus aux mots entiers ; les voisins sont réunis */
+function segDoutes(text, words) {
+  const out = []; let pos = 0;
+  for (const w of words || []) {
+    const at = text.indexOf(w.t, pos); if (at < 0) continue; pos = at + w.t.length;
+    if (w.p == null || w.p >= DOUTE_P || !/[\p{L}\p{N}]/u.test(w.t)) continue;
+    let a = at, b = pos; while (a > 0 && !/\s/.test(text[a - 1])) a--; while (b < text.length && !/\s/.test(text[b])) b++;
+    while (a < b && !/[\p{L}\p{N}]/u.test(text[a])) a++; while (b > a && !/[\p{L}\p{N}]/u.test(text[b - 1])) b--;
+    const l = out[out.length - 1];
+    if (l && a - l[1] <= 1) l[1] = Math.max(l[1], b); else out.push([a, b]);
+  }
+  return out;
+}
+/* Whisper décroche parfois : il répète la même phrase en boucle, ou écrit n'importe quoi, pendant que les gens parlent encore.
+   La boucle est repliée : la première occurrence reste, le temps perdu devient un repère à réécouter, et rien ne laisse croire que le passage est complet.
+   Un tour écrit sans aucune certitude (seuil de Whisper lui-même : -1) est gardé, et marqué en entier. */
+const BOUCLE_N = 4, PERTE_S = 5, CONF_MIN = -1;
+const dureeMots = s => { s = Math.round(s); const m = Math.floor(s / 60); return m ? `${m} min${s % 60 ? ' ' + String(s % 60).padStart(2, '0') : ''}` : `${s} s`; };
+function segPertes(segs) {
+  const out = [], cle = s => norm(s.text).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  for (let i = 0; i < segs.length;) {
+    const c = cle(segs[i]); let j = i + 1; while (c && j < segs.length && cle(segs[j]) === c && segs[j].speaker === segs[i].speaker) j++;
+    if (j - i < BOUCLE_N) { out.push(segs[i++]); continue; }
+    const a = segs[i].end, b = segs[j - 1].end; out.push(segs[i]);
+    if (a != null && b - a >= PERTE_S) out.push({ start: a, end: b, speaker: null, perte: b - a, text: `[passage non transcrit par Whisper : ${dureeMots(b - a)}]` });
+    i = j;
+  }
+  return out;
+}
+/* secondes d'enregistrement sans transcription fiable */
+const segPerdu = segs => Math.round(segPertes(segs).reduce((n, s) => n + (s.perte || (s.conf < CONF_MIN && s.end > s.start ? s.end - s.start : 0)), 0));
+/* segments → paragraphes. o.ancres reçoit { temps: [[position, secondes]…], douteux: [{ s, e }…], heures: [{ s, e, t0, t1 }…] } dans le texte rendu */
 function groupSegments(segs, o = {}) {
-  const pause = o.pause ?? 2.0, minLen = 140, maxLen = 700; const paras = []; let cur = null;
+  const pause = o.pause ?? 2.0, minLen = 140, maxLen = 700, sansPoint = 1000; const paras = []; let cur = null;   // sansPoint : Whisper perd parfois la ponctuation, un paragraphe ne doit pas durer vingt minutes
+  segs = segPertes(segs);
   const flush = () => { if (cur && cur.text.trim()) paras.push(cur); cur = null; };
   for (const s of segs) {
-    if (!s.text) continue;
+    const t = String(s.text || '').replace(/\s+/g, ' ').trim(); if (!t) continue;
     const gap = cur && s.start != null && cur.end != null ? s.start - cur.end : 0;
-    const brk = !cur || (s.speaker && s.speaker !== cur.speaker) || (gap > pause && cur.text.length > minLen) || (cur.text.length > maxLen && /[.!?…]["»]?$/.test(cur.text));
-    if (brk) { flush(); cur = { speaker: s.speaker || cur?.speaker || null, start: s.start, end: s.end, text: s.text.trim() }; }
-    else { cur.text += (/^[,.;:!?)]/.test(s.text) ? '' : ' ') + s.text.trim(); cur.end = s.end; }
+    const finie = cur && /[.!?…]["»)]?$/.test(cur.text);         // une pause au milieu d'une phrase (on cherche ses mots) ne coupe pas le paragraphe
+    const brk = !cur || (s.speaker && s.speaker !== cur.speaker) || (gap > pause && cur.text.length > minLen && (finie || cur.text.length > maxLen)) || (cur.text.length > maxLen && finie) || (cur.text.length > sansPoint && (!s.speaker || gap > .5 || cur.text.length > 3 * sansPoint)) || s.perte || cur.perte || s.coupe;
+    if (brk) { flush(); cur = { speaker: s.speaker || cur?.speaker || null, start: s.start, end: s.end, text: '', seg: [], perte: !!s.perte }; }
+    else cur.end = s.end;
+    if (cur.text && !/^[,.;:!?)]/.test(t)) cur.text += ' ';
+    cur.seg.push([cur.text.length, s, t]); cur.text += t;
   }
   flush();
-  const timed = segs.some(s => s.start != null);
-  return paras.map(p => (p.speaker ? p.speaker + ' : ' : '') + (timed && p.start != null ? `[${fmtTs(p.start)}] ` : '') + p.text.replace(/\s+/g, ' ')).join('\n');
+  const timed = segs.some(s => s.start != null); let off = 0;
+  return paras.map(p => {
+    const tete = (p.speaker ? p.speaker.replace(/\s+/g, ' ') + ' : ' : '') + (timed && p.start != null ? `[${fmtTs(p.start)}] ` : '');
+    if (o.ancres) for (const [at, s, t] of p.seg) {
+      const q = off + tete.length + at;
+      if (s.start != null) o.ancres.temps.push([q, Math.round(s.start * 100) / 100]);
+      if (o.ancres.heures && !s.perte) for (const w of segHeures(t, s.words)) o.ancres.heures.push({ ...w, s: q + w.s, e: q + w.e });
+      if (s.perte || s.conf < CONF_MIN) {
+        const note = s.perte ? s.note || 'Whisper a répété la même phrase en boucle' : 'Whisper n’était sûr de rien ici', l = o.ancres.douteux[o.ancres.douteux.length - 1];
+        if (l && l.note === note && q - l.e <= 1) l.e = q + t.length; else o.ancres.douteux.push({ s: q, e: q + t.length, note });      // phrases voisines : un seul passage à réécouter
+      }
+      else for (const [a, b] of segDoutes(t, s.words)) o.ancres.douteux.push({ s: q + a, e: q + b });
+    }
+    off += tete.length + p.text.length + 1; return tete + p.text;
+  }).join('\n');
 }
 function transcriptExtract(src, ext) {
   let segs = [];
@@ -951,15 +1149,17 @@ function transcriptExtract(src, ext) {
     let o; try { o = JSON.parse(src); } catch { throw new Error('fichier JSON illisible'); }
     const arr = Array.isArray(o) ? o : o.segments || o.transcription || o.results;
     if (!Array.isArray(arr) || !arr.length || typeof (arr[0].text ?? arr[0].transcript) !== 'string') throw new Error('ce fichier JSON n’est pas une transcription Whisper reconnue');
-    segs = arr.map(s => { const [spk, t] = splitSpeaker(String(s.text ?? s.transcript)); return { start: s.start ?? (s.offsets ? s.offsets.from / 1000 : null), end: s.end ?? (s.offsets ? s.offsets.to / 1000 : null), text: t.trim(), speaker: s.speaker ? speakerName(String(s.speaker)) : spk }; });
+    segs = arr.map(s => { const [spk, t] = s.perte ? [null, String(s.text)] : splitSpeaker(String(s.text ?? s.transcript));   // « [passage non transcrit…] » n'est pas un nom de locuteur
+      return { start: s.start ?? (s.offsets ? s.offsets.from / 1000 : null), end: s.end ?? (s.offsets ? s.offsets.to / 1000 : null), text: t.trim(), speaker: s.speaker ? speakerName(String(s.speaker)) : spk, words: segWords(s), conf: s.avg_logprob, ...(s.perte ? { perte: s.perte, note: 'Ce passage n’a pas été transcrit' } : {}), ...(s.coupe ? { coupe: true } : {}) }; });
   } else if (ext === 'tsv') {
     const rows = src.replace(/\r/g, '').split('\n').filter(Boolean); const head = rows[0].split('\t').map(h => h.trim().toLowerCase());
     const iS = head.indexOf('start'), iE = head.indexOf('end'), iT = head.indexOf('text'); if (iT < 0) throw new Error('fichier TSV non reconnu (colonne « text » absente)');
     segs = rows.slice(1).map(r => { const c = r.split('\t'); const ms = v => v == null ? null : (+v > 1000 ? +v / 1000 : +v); const [spk, t] = splitSpeaker(c[iT] || ''); return { start: ms(c[iS]), end: ms(c[iE]), text: t.trim(), speaker: spk }; });
   }
   if (!segs.length) throw new Error('aucun segment de transcription trouvé');
-  const text = cleanLines(groupSegments(segs));
-  return { kind: 'txt', text, marks: [], ptypes: {}, transcript: { format: ext, segments: segs.length, timed: segs.some(s => s.start != null) } };
+  const heures = [], ancres = { temps: [], douteux: [] };
+  const text = cleanLines(groupSegments(segs, { ancres: { ...ancres, heures } })), mots = motsEcrire(text, heures), perdu = segPerdu(segs);
+  return { kind: 'txt', text, marks: [], ptypes: {}, ...ancres, ...(mots ? { mots } : {}), ...(perdu ? { warn: `Whisper n’a pas transcrit ${dureeMots(perdu)} de cet enregistrement, le texte est incomplet. Les passages sont signalés « à réécouter ».` } : {}), transcript: { ...(perdu ? { perdu } : {}), format: ext, segments: segs.length, timed: segs.some(s => s.start != null), fin: Math.max(0, ...segs.slice(-20).map(s => s.end || 0)) } };
 }
 function txtExtract(src) {
   const raw = src.replace(/\r\n?/g, '\n');
@@ -968,7 +1168,8 @@ function txtExtract(src) {
   const tsLine = /^\s*\[?\s*((?:\d+:)?\d{1,2}:\d{2}(?:[.,]\d+)?)\s*-->\s*((?:\d+:)?\d{1,2}:\d{2}(?:[.,]\d+)?)\s*\]?\s*(.*)$/;
   if (tl.length > 3 && tl.filter(l => tsLine.test(l)).length / tl.length > 0.6) {
     const segs = tl.map(l => tsLine.exec(l)).filter(Boolean).map(m => { const [spk, t] = splitSpeaker(m[3]); return { start: tsSec(m[1]), end: tsSec(m[2]), text: t.trim(), speaker: spk }; });
-    return { kind: 'txt', text: cleanLines(groupSegments(segs)), marks: [], ptypes: {}, transcript: { format: 'txt', segments: segs.length, timed: true } };
+    const ancres = { temps: [], douteux: [] };
+    return { kind: 'txt', text: cleanLines(groupSegments(segs, { ancres })), marks: [], ptypes: {}, ...ancres, transcript: { format: 'txt', segments: segs.length, timed: true } };
   }
   // transcription « brute » : beaucoup de lignes courtes sans ligne vide → regroupement en paragraphes
   const lens = tl.map(l => l.trim().length).sort((a, b) => a - b); const med = lens[Math.floor(lens.length / 2)] || 0;
@@ -996,6 +1197,99 @@ async function findSiblingAudio(doc, path) {
   } catch (e) { console.warn('audio', e); }
 }
 
+/* ---------- l'heure de chaque mot ----------
+   d.mots : pour chaque mot dont Whisper a donné l'heure, sa place dans le texte et ses instants. Une chaîne compacte (écarts
+   en base 36, une centaine de Ko par heure de son : le projet est réécrit à chaque enregistrement), précédée de l'empreinte
+   du texte. Si le texte a changé sans que les heures suivent (version plus ancienne de Glose), l'empreinte ne correspond
+   plus et les heures sont ignorées : mieux vaut ne rien montrer que montrer le mauvais mot.
+   On ne lit jamais d.mots directement : motsDe(d) → [{ s, e, t0, t1 }], motsPoser(d, W), motA(d, t). */
+const MOTS = new WeakMap(); let motsLot = null;
+function motsEmpreinte(t) { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return t.length.toString(36) + '.' + (h >>> 0).toString(36); }
+/* mots dans l'ordre du texte, dont les heures avancent toujours : celui qui remonte le temps (heure aberrante, paroles mêlées) perd la sienne */
+function motsOrdonner(W) {
+  W = W.filter(w => w.e > w.s && isFinite(w.t0) && w.t0 >= 0).sort((a, b) => a.s - b.s); let fin = 0; W = W.filter(w => w.s >= fin && (fin = w.e));
+  const tete = [], avant = new Array(W.length);                    // plus longue suite croissante
+  W.forEach((w, i) => { let a = 0, b = tete.length; while (a < b) { const m = a + b >> 1; if (W[tete[m]].t0 <= w.t0) a = m + 1; else b = m; } avant[i] = a ? tete[a - 1] : -1; tete[a] = i; });
+  const out = []; for (let i = tete.length ? tete[tete.length - 1] : -1; i >= 0; i = avant[i]) out.push(W[i]); return out.reverse();
+}
+function motsEcrire(text, W) {
+  W = motsOrdonner(W); if (!W.length) return '';
+  let p = 0, t = 0; const n = x => x.toString(36);
+  return motsEmpreinte(text) + '|' + W.map(w => { const a = Math.round(w.t0 * 100), d = Math.max(1, Math.round(((w.t1 ?? w.t0) - w.t0) * 100)), x = [n(w.s - p), n(w.e - w.s), n(a - t), n(d)].join(); p = w.e; t = a; return x; }).join(';');
+}
+function motsDe(d) {
+  if (motsLot?.d === d) return motsLot.W; if (!d?.mots) return [];
+  const c = MOTS.get(d); if (c && c.text === d.text && c.mots === d.mots) return c.W;
+  const W = [], [cle, suite] = String(d.mots).split('|');
+  if (suite && cle === motsEmpreinte(d.text)) { let p = 0, t = 0; for (const x of suite.split(';')) { const [a, l, h, n] = x.split(',').map(y => parseInt(y, 36)); const s = p + a, e = s + l; t += h; W.push({ s, e, t0: t / 100, t1: (t + n) / 100 }); p = e; } }
+  MOTS.set(d, { text: d.text, mots: d.mots, W }); return W;
+}
+function motsPoser(d, W) { const m = motsEcrire(d.text, W); if (m) d.mots = m; else delete d.mots; }
+/* les heures du passage [s, e[ remplacées par celles de W (positions dans d.text) : passage retranscrit */
+function motsPlacer(d, s, e, W) {
+  W = motsOrdonner(W.filter(w => w.s >= s && w.e <= e)); const t0 = W[0]?.t0 ?? Infinity, t1 = W[W.length - 1]?.t0 ?? -1;            // en cas de désaccord, la nouvelle transcription l'emporte
+  motsPoser(d, [...motsDe(d).filter(w => w.e <= s ? w.t0 <= t0 : w.s >= e && w.t0 >= t1), ...W]);
+}
+/* plusieurs modifications à la suite : les heures ne sont réécrites qu'une fois, à la fin */
+function motsEnLot(d, faire) {
+  if (motsLot || !d.mots) return faire();
+  motsLot = { d, W: motsDe(d).map(w => ({ ...w })) };
+  try { return faire(); } finally { const { W } = motsLot; motsLot = null; motsPoser(d, W); }
+}
+/* rang du dernier mot commencé à l'instant t (-1 : aucun) */
+function motRang(W, t) { let a = 0, b = W.length; while (a < b) { const m = a + b >> 1; if (W[m].t0 <= t) a = m + 1; else b = m; } return a - 1; }
+/* mot entendu à l'instant t, ou null (silence, passage sans heures) */
+function motA(d, t) { const W = motsDe(d), w = W[motRang(W, t)]; return w && t <= w.t1 ? w : null; }
+/* place et heures des mots d'un segment dans son texte */
+function segHeures(text, words) {
+  const out = []; let pos = 0;
+  for (const w of words || []) { const at = text.indexOf(w.t, pos); if (at < 0 || at - pos > 40) continue; pos = at + w.t.length; if (w.a != null) out.push({ s: at, e: pos, t0: +w.a, t1: Math.max(+w.a, +(w.b ?? w.a)) }); }
+  return out;
+}
+/* le passage [s, e[ devient ins. Les mots inchangés gardent leur heure ; un mot corrigé prend celle du mot qu'il remplace ;
+   deux mots pour un se partagent son temps ; un mot ajouté n'en a pas (il n'a pas été entendu à cet endroit). Modifie W. */
+function motsModifier(W, old, s, e, ins) {
+  const plein = c => c != null && /\S/.test(c), delta = ins.length - (e - s);
+  let i = 0, n = W.length; while (i < n) { const m = i + n >> 1; if (W[m].e < s) i = m + 1; else n = m; }
+  while (i < W.length && W[i].e === s && !plein(ins[0])) i++;
+  let j = i; while (j < W.length && (W[j].s < e || (W[j].s === e && plein(ins[ins.length - 1])))) j++;
+  const A = W.slice(i, j).map(w => ({ ...w, k: motCle(old.slice(w.s, w.e)) }));
+  for (let k = j; k < W.length; k++) { W[k].s += delta; W[k].e += delta; }
+  if (!A.length) return W;
+  const neu = old.slice(0, s) + ins + old.slice(e), r0 = Math.min(s, A[0].s), r1 = Math.max(e, A[A.length - 1].e) + delta;
+  // mots du passage, sans les étiquettes de locuteur ni les horodatages
+  const B = []; let p = neu.lastIndexOf('\n', r0 - 1) + 1;
+  while (p < r1) {
+    let q = neu.indexOf('\n', p); if (q < 0) q = neu.length;
+    const L = neu.slice(p, q), lab = speakerLabelOf(L)?.len || 0;
+    for (const m of L.slice(0, r1 - p).replace(/[\[(](?:\d{1,2}:)?\d{1,2}:\d{2}[\])]/g, x => ' '.repeat(x.length)).matchAll(/\S+/g)) { const k = motCle(m[0]); if (k && m.index >= lab && p + m.index >= r0) B.push({ s: p + m.index, e: p + m.index + m[0].length, k }); }
+    p = q + 1;
+  }
+  const out = [], partage = (x, y) => {
+    if (!x.length || !y.length) return;
+    if (x.length === y.length) { y.forEach((w, k) => out.push({ s: w.s, e: w.e, t0: x[k].t0, t1: x[k].t1 })); return; }
+    let t = x[0].t0; const pas = Math.max(.01 * y.length, x[x.length - 1].t1 - t) / y.reduce((z, w) => z + w.k.length, 0);
+    for (const w of y) { const f = t + pas * w.k.length; out.push({ s: w.s, e: w.e, t0: t, t1: f }); t = f; }
+  };
+  const C = A.filter(w => w.k); let a = 0, b = 0;
+  for (const [x, y] of [...motsCommuns(C, B), [C.length, B.length]]) { partage(C.slice(a, x), B.slice(b, y)); if (x < C.length) out.push({ s: B[y].s, e: B[y].e, t0: C[x].t0, t1: C[x].t1 }); a = x + 1; b = y + 1; }
+  W.splice(i, j - i, ...out); return W;
+}
+const motCle = t => norm(t).replace(/[^\p{L}\p{N}]+/gu, '');
+/* paires [rang dans A, rang dans B] des mots communs, dans l'ordre */
+function motsCommuns(A, B) {
+  const out = [], fin = []; let a = 0, x = A.length, y = B.length;
+  while (a < x && a < y && A[a].k === B[a].k) { out.push([a, a]); a++; }
+  while (x > a && y > a && A[x - 1].k === B[y - 1].k) fin.unshift([--x, --y]);
+  const n = x - a, m = y - a;
+  if (n && m && n * m <= 4e6) {
+    const T = new Uint16Array((n + 1) * (m + 1)), l = m + 1;
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) T[i * l + j] = A[a + i].k === B[a + j].k ? T[(i + 1) * l + j + 1] + 1 : Math.max(T[(i + 1) * l + j], T[i * l + j + 1]);
+    for (let i = 0, j = 0; i < n && j < m;) { if (A[a + i].k === B[a + j].k) out.push([a + i++, a + j++]); else if (T[(i + 1) * l + j] >= T[i * l + j + 1]) i++; else j++; }
+  }
+  return [...out, ...fin];
+}
+
 /* ---------- édition du texte dans Glose : recalage de tout ce qui est ancré ---------- */
 function resetDocCaches(d) { for (const k of ['_parasLen', '_spkLen']) if (k in d) d[k] = -1; for (const k of Object.getOwnPropertyNames(d)) if (/^_f\d\d$/.test(k)) delete d[k]; }
 function applyTextEdit(doc, s, e, ins, label) {
@@ -1012,10 +1306,15 @@ function applyTextEdit(doc, s, e, ins, label) {
   for (const m of P.memos || []) for (const l of m.links || []) if (l.t === 'pos' && l.id === doc.id) { const a = map(l.start, 'start'); l.end = Math.max(a, map(l.end, 'end')); l.start = a; }      // mémos de la marge
   doc.marks = (doc.marks || []).map(m => ({ ...m, ...markMap(m, s, e, ins.length, map) })).filter(m => m.e > m.s);
   if (doc.pageStarts) doc.pageStarts = doc.pageStarts.map(p => map(p, 'start'));
+  if (doc.parties) doc.parties = doc.parties.map(p => ({ ...p, pos: p.pos <= s ? p.pos : map(p.pos, 'start') }));
+  // transcription : repères de temps, passages à réécouter et propositions en attente. Ce qui touche au passage modifié tombe : la main du chercheur l'emporte.
+  if (doc.temps) doc.temps = doc.temps.filter(x => x[0] <= s || x[0] >= e).map(x => [map(x[0], 'start'), x[1]]);
+  for (const k of ['douteux', 'props']) if (doc[k]) doc[k] = doc[k].filter(x => x.k === 't' ? x.s <= s || x.s >= e : x.e <= s || x.s >= e).map(x => ({ ...x, s: x.s >= e ? x.s + delta : x.s, e: x.s >= e ? x.e + delta : x.e }));
+  const heures = doc.mots || motsLot?.d === doc ? motsModifier(motsLot?.d === doc ? motsLot.W : motsDe(doc).map(w => ({ ...w })), doc.text, s, e, ins) : null;
   // types de paragraphes : recalés sur l'index du paragraphe
   const oldParas = paras(doc).map(p => p.start);
   doc.text = doc.text.slice(0, s) + ins + doc.text.slice(e);
-  resetDocCaches(doc);
+  resetDocCaches(doc); if (heures && motsLot?.d !== doc) motsPoser(doc, heures);
   if (doc.ptypes && Object.keys(doc.ptypes).length) { const np = {}; for (const [i, t] of Object.entries(doc.ptypes)) { const pos = map(oldParas[+i] ?? 0, 'start'); np[paraIndexAt(doc, pos)] = t; } doc.ptypes = np; }
   if (label !== false) doc.edited = { n: (doc.edited?.n || 0) + 1, last: Date.now() };
   if (label !== false) log(`Texte modifié dans Glose — « ${doc.name} » : « ${old.slice(0, 80).replace(/\n/g, ' ¶ ')}${old.length > 80 ? '…' : ''} » → « ${ins.slice(0, 80).replace(/\n/g, ' ¶ ')}${ins.length > 80 ? '…' : ''} »${label ? ' (' + label + ')' : ''}`);

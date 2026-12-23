@@ -11,6 +11,10 @@ const { pipeline } = require('stream/promises'); const { Readable } = require('s
 
 const TAG = 'ia-4';
 const MANIFEST = `https://github.com/enzokriis/Glose/releases/download/${TAG}/manifeste.json`;
+/* empreinte de la fiche publiée avec « ia-4 » : la fiche donne l'empreinte de chaque fichier, elle-même est donc vérifiée ici.
+   Une nouvelle version du modèle prend une nouvelle étiquette et une nouvelle empreinte (transcription/modeles.js fait de même). */
+const MANIFEST_SHA = '1074061cda500c9637087f1ba49409b5297a40983a572349ccbedfc7366c3367';
+const SOURCE = () => app.isPackaged ? '' : process.env.GLOSE_IA_SOURCE;      // essais hors ligne, jamais dans l'application publiée
 const base = () => path.join(app.getPath('userData'), 'ia');
 const dir = () => path.join(base(), TAG);
 const plat = () => `${process.platform}-${app.runningUnderARM64Translation ? 'arm64' : process.arch}`;
@@ -42,16 +46,18 @@ async function status() {
 
 /* ---------- téléchargement ---------- */
 async function getManifest() {
-  const src = process.env.GLOSE_IA_SOURCE;
+  const src = SOURCE();
   if (src) return JSON.parse(await fsp.readFile(path.join(src, 'manifeste.json'), 'utf8'));
   const r = await RESEAU.fetch(MANIFEST);
   if (!r.ok) throw new Error('fiche du modèle indisponible (' + r.status + ')');
-  return r.json();
+  const b = Buffer.from(await r.arrayBuffer());
+  if (crypto.createHash('sha256').update(b).digest('hex') !== MANIFEST_SHA) throw new Error('fiche du modèle altérée : rien n’a été installé');
+  return JSON.parse(b.toString('utf8'));
 }
 async function openPart(url) {
-  const src = process.env.GLOSE_IA_SOURCE;
+  const src = SOURCE();
   if (src) return fs.createReadStream(path.join(src, path.basename(new URL(url).pathname)));
-  if (!/^https:\/\/github\.com\/enzokriis\/Glose\/releases\/download\//i.test(url)) throw new Error('adresse non autorisée');
+  if (!RESEAU.duDepot(url, 'releases/download/')) throw new Error('adresse non autorisée');
   const r = await RESEAU.fetch(url, { cache: 'default' });
   if (!r.ok || !r.body) throw new Error('téléchargement impossible (' + r.status + ')');
   return Readable.fromWeb(r.body);
@@ -124,6 +130,11 @@ function threads() {
   const onBattery = (() => { try { return powerMonitor.isOnBatteryPower(); } catch { return false; } })();
   return Math.max(1, Math.min(onBattery ? 2 : 4, Math.floor(n / 2)));
 }
+/* le modèle occupe près d'un gigaoctet : il est rendu dès qu'il ne sert plus, et rechargé en quelques secondes à la demande suivante.
+   Les arrêts attendent toujours la fin des calculs en cours. */
+const REPOS = 60e3;
+let repos = null;
+function reposer(ms = REPOS) { clearTimeout(repos); repos = setTimeout(() => { if (!pending.size) stop(); }, ms); }
 function start() {
   if (engineReady) return engineReady;
   engineReady = new Promise((resolve, reject) => {
@@ -133,14 +144,15 @@ function start() {
       if (m.t === 'ready') { ok = true; crashes = 0; resolve(p); return; }
       const w = pending.get(m.id);
       if (m.t === 'error' && !w && !ok) { reject(new Error(m.msg)); return; }
-      if (!w) return; pending.delete(m.id);
+      if (!w) return; pending.delete(m.id); if (!pending.size) reposer();
       m.t === 'error' ? w.reject(new Error(m.msg)) : w.resolve({ q: m.q, s: m.s, dim: m.dim });
     });
     p.on('exit', code => {
-      engine = null; engineReady = null;
+      if (engine && engine !== p) return;                       // un moteur rendu au repos, déjà remplacé
+      const voulu = !engine; engine = null; engineReady = null;
       for (const w of pending.values()) w.reject(new Error('moteur arrêté')); pending.clear();
       if (!ok) reject(new Error('le moteur n’a pas démarré (' + code + ')'));
-      else if (code !== 0) crashes++;
+      else if (code !== 0 && !voulu) crashes++;
     });
     engine = p;
     const inst = (() => { try { return JSON.parse(fs.readFileSync(path.join(dir(), 'installe.json'), 'utf8')); } catch { return {}; } })();
@@ -149,10 +161,10 @@ function start() {
   engineReady.catch(() => { crashes++; engineReady = null; });
   return engineReady;
 }
-function stop() { if (engine) { try { engine.kill(); } catch { } } engine = null; engineReady = null; }
+function stop() { clearTimeout(repos); if (engine) { try { engine.kill(); } catch { } } engine = null; engineReady = null; }
 async function embed(texts) {
   if (crashes >= 3) throw new Error('moteur indisponible');
-  const p = await start(); const id = ++seq;
+  clearTimeout(repos); const p = await start(); const id = ++seq;
   return new Promise((resolve, reject) => { pending.set(id, { resolve, reject }); p.postMessage({ t: 'embed', id, texts: texts.map(t => String(t).slice(0, 4000)) }); });
 }
 

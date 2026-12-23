@@ -12,6 +12,10 @@ on:
         description: "Préversion (essais) : publiée sans devenir « la dernière version » ; seuls les Glose réglés sur « Recevoir les préversions » la voient. Peut partir d'une autre branche que main."
         type: boolean
         default: false
+      annoncer:
+        description: "Préversion : la proposer aux Glose réglés sur « Recevoir les préversions ». Décoché : seul le lien de la version y mène."
+        type: boolean
+        default: true
       revoquer:
         description: "Révoquer la clé de signature courante (seulement si elle est compromise et que le secret GLOSE_SIGN_KEY contient la clé de secours). Taper : oui"
         default: ''
@@ -109,7 +113,7 @@ jobs:
             # --target : l'étiquette est posée sur le commit construit (utile quand la préversion part d'une autre branche)
             gh release create "v$V" --title "Glose $V" --notes-file release/notes.md --target "$GITHUB_SHA" $PRE $FILES
           fi
-          if [ -n "$PRE" ]; then
+          if [ -n "$PRE" ] && [ "${{ inputs.annoncer }}" != "false" ]; then
             # fiche du canal « préversions » (4.2), à une adresse fixe : releases/download/preversion/latest.json
             gh release view preversion >/dev/null 2>&1 || gh release create preversion --prerelease --target "$GITHUB_SHA" --title "Préversion (essais)" --notes "Fiche des préversions de Glose. Rien à télécharger ici : les préversions sont les versions marquées « Pre-release »."
             gh release upload preversion release/latest.json --clobber

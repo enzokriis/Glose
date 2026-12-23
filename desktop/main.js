@@ -1,19 +1,21 @@
 /* Glose — © Enzo Jadot. Logiciel libre sous licence CeCILL v2.1 (voir LICENCE à la racine du dépôt). */
 // Glose — processus principal (Electron)
 'use strict';
-const { app, BrowserWindow, ipcMain, dialog, Menu, shell, nativeTheme, clipboard, session } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Menu, shell, nativeTheme, clipboard, session, Notification } = require('electron');
 const RESEAU = require('./reseau.js');
 const COMPLETE = require('./complete.js');   // l'interface coupée du réseau ; l'enveloppe télécharge par une session à part
 const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
 const os = require('os');
+const { fileURLToPath } = require('url');
 
 const isMac = process.platform === 'darwin';
-let win = null, allowClose = false, dirty = false, recent = [];
+let win = null, allowClose = false, demande = false, extinction = false, dirty = false, recent = [];
 app.setName('Glose');
 
 /* ---------- fenêtre ---------- */
+const PERMIS = ['clipboard-sanitized-write', 'clipboard-read'];   // ni micro, ni caméra, ni position
 const stateFile = () => path.join(app.getPath('userData'), 'fenetre.json');
 function loadState() { try { return JSON.parse(fs.readFileSync(stateFile(), 'utf8')); } catch { return { width: 1440, height: 900 }; } }
 function saveState() { if (!win || win.isDestroyed()) return; try { fs.writeFileSync(stateFile(), JSON.stringify({ ...win.getNormalBounds(), max: win.isMaximized() })); } catch { } }
@@ -120,13 +122,21 @@ function createWindow() {
   // liens externes (zotero://, http…) : hors de l'application
   win.webContents.setWindowOpenHandler(({ url }) => { openOut(url).catch(() => { }); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { e.preventDefault(); openOut(url).catch(() => { }); });
-  win.webContents.session.setPermissionRequestHandler((_wc, perm, cb) => cb(['clipboard-sanitized-write', 'clipboard-read'].includes(perm)));
+  win.webContents.session.setPermissionRequestHandler((_wc, perm, cb) => cb(PERMIS.includes(perm)));
+  win.webContents.session.setPermissionCheckHandler((_wc, perm) => PERMIS.includes(perm));
   // fermeture : on laisse l'interface enregistrer d'abord
   win.on('close', e => {
     saveState();
     if (allowClose) return;
     if (UI?.patched && readUiState().pending) return;   // interface corrigée qui n'a pas démarré : rien à enregistrer, on ferme
-    e.preventDefault();
+    e.preventDefault(); if (demande) return;
+    // une transcription en cours : on demande d'abord, sauf si l'ordinateur s'éteint. Le travail fait est sur le disque et reprendra
+    const tr = !extinction && TRANSCRIPTION.enCours(); if (!tr) return fermer();
+    demande = true; const min = tr.phase === 'transcription' && tr.reste >= 60 ? Math.round(tr.reste / 60) : 0;
+    dialog.showMessageBox(win, { type: 'question', buttons: ['Continuer la transcription', 'Quitter quand même'], defaultId: 0, cancelId: 0, message: 'Quitter pendant la transcription ?', detail: `${min ? `Il reste environ ${min >= 60 ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}` : `${min} min`}${tr.suivants ? ' pour cet entretien' : ''}. ` : ''}Si vous quittez, la transcription s’arrête. Elle reprendra là où elle en était à la prochaine ouverture de Glose.` })
+      .then(r => { demande = false; if (r.response === 1 && win) fermer(); }, () => { demande = false; });
+  });
+  function fermer() {
     let answered = false;
     const t = setTimeout(async () => {
       if (answered) return; answered = true;
@@ -140,8 +150,8 @@ function createWindow() {
       if (r.response === 1) { allowClose = true; win.close(); }
     });
     win.webContents.send('close-request');
-  });
-  win.on('closed', () => { win = null; allowClose = false; });
+  }
+  win.on('closed', () => { win = null; allowClose = false; TRANSCRIPTION.quitter(); });
 }
 
 /* ---------- fichiers ---------- */
@@ -154,8 +164,8 @@ async function renameRetry(a, b) {
 async function writeAtomic(p, data) {
   const buf = Buffer.isBuffer(data) ? data : typeof data === 'string' ? Buffer.from(data, 'utf8') : Buffer.from(data.buffer ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : data);
   await fsp.mkdir(path.dirname(p), { recursive: true });
-  const tmp = path.join(path.dirname(p), `.${path.basename(p)}.${process.pid}.${Date.now()}.tmp`);
-  const fh = await fsp.open(tmp, 'w');
+  const tmp = path.join(path.dirname(p), `.${path.basename(p)}.${process.pid}.${require('crypto').randomBytes(6).toString('hex')}.tmp`);
+  const fh = await fsp.open(tmp, 'wx');
   try { await fh.writeFile(buf); await fh.sync(); } finally { await fh.close(); }
   const st = await fsp.stat(tmp);
   if (st.size !== buf.length) { await fsp.rm(tmp, { force: true }); throw new Error(`écriture incomplète (${st.size}/${buf.length} octets)`); }
@@ -182,32 +192,61 @@ function grant(p) {
 // sous Windows, les chemins ne tiennent pas compte de la casse
 const lc = s => process.platform === 'win32' ? s.toLowerCase() : s;
 function inside(p, root) { p = lc(p); root = lc(root); return p === root || p.startsWith(root.endsWith(path.sep) ? root : root + path.sep); }
-/* fichiers de l'enveloppe dans le dossier de réglages : l'interface (même un correctif) ne peut ni les écrire ni les
-   supprimer. Sinon elle pourrait par exemple révoquer la clé de signature ou s'autoriser de nouveaux dossiers. */
-const SHELL_FILES = ['interface', 'cles-revoquees.json', 'canal.json', 'telechargements.json', 'acces-autorises.json', 'fenetre.json', 'Nouvelle version', 'ia', 'ia-redaction.json', 'tessdata-lstm'];
+/* dossier de réglages : l'interface (même un correctif) n'y touche qu'à « claude », le dossier d'échange avec Claude Desktop.
+   Tout le reste appartient à l'enveloppe : clés, accès autorisés, correctifs, et surtout les moteurs téléchargés, que Glose
+   exécute. Règle par liste de ce qui est permis : un nouveau dossier de l'enveloppe est protégé d'office. */
+const UI_SHARED = ['claude'];
 const ci = s => process.platform === 'linux' ? s : s.toLowerCase();   // macOS et Windows : casse ignorée par défaut
-function shellOwned(r) {
-  const real = p => { try { return fs.realpathSync(p); } catch { try { return path.join(fs.realpathSync(path.dirname(p)), path.basename(p)); } catch { return p; } } };
-  const ud = app.getPath('userData');
-  const bases = [...new Set([ud, real(ud)])].flatMap(d => SHELL_FILES.map(n => ci(path.join(d, n))));
-  return [r, real(r)].map(ci).some(y => bases.some(f => y === f || y.startsWith(f + path.sep)));
+/* chemin réel, liens symboliques suivis ; pour un fichier à créer, celui du premier dossier qui existe */
+function reel(p) {
+  let d = p, reste = [];
+  for (;;) { try { return path.join(fs.realpathSync(d), ...reste); } catch { const h = path.dirname(d); if (h === d) return p; reste.unshift(path.basename(d)); d = h; } }
+}
+const dans = (p, d) => inside(ci(p), ci(d));
+/* endroits où un lien symbolique caché dans un projet ne doit pas mener : réglages du système et des applications, clés.
+   Un lien vers un autre disque ou un autre dossier de travail reste permis. */
+function sensible(p) {
+  const h = os.homedir();
+  for (const base of new Set([h, reel(h)])) if (dans(p, base)) {
+    const [a, b] = path.relative(ci(base), ci(p)).split(path.sep);
+    if (a && a.startsWith('.') && a !== '..') return true;
+    if (isMac && a === 'library' && !['mobile documents', 'cloudstorage'].includes(b)) return true;
+    if (isWin && a === 'appdata') return true;
+  }
+  const S = isWin ? [process.env.SystemRoot || 'C:\\Windows', process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.ProgramData].filter(Boolean)
+    : ['/etc', '/private/etc', '/usr', '/bin', '/sbin', '/System', '/Library', '/Applications', '/proc', '/dev', '/root'].filter(d => d !== h);
+  return S.some(d => dans(p, d));
 }
 function check(p, mode = 'rw') {
-  if (typeof p !== 'string' || !p) throw new Error('chemin invalide');
-  const r = path.resolve(p);
-  if (mode !== 'r' && shellOwned(r)) throw new Error('accès refusé : fichier réservé à Glose (' + r + ')');
-  const fixed = [app.getPath('userData')];
-  if (mode === 'r') fixed.push(__dirname);
-  if (fixed.some(x => inside(r, x)) || [...roots()].some(x => inside(r, x))) return r;
-  throw new Error('accès refusé : ce dossier n’a pas été ouvert dans Glose (' + r + ')');
+  if (typeof p !== 'string' || !p || p.includes('\0')) throw new Error('chemin invalide');
+  const r = path.resolve(p), vrai = reel(r), ud = app.getPath('userData'), uds = [...new Set([ud, reel(ud)])];
+  // dossier de réglages, sous son nom ou par un lien : seul « claude » est ouvert, même si un dossier parent a été choisi
+  if ([r, vrai].some(x => uds.some(d => dans(x, d)))) {
+    if ([r, vrai].every(x => uds.some(d => UI_SHARED.some(n => dans(x, path.join(d, n)))))) return r;
+    if (mode === 'r' && UI && [r, vrai].some(x => ci(x) === ci(path.resolve(UI.manual)))) return r;                       // mode d'emploi livré avec un correctif
+    throw new Error('accès refusé : fichier réservé à Glose (' + r + ')');
+  }
+  if (mode === 'r' && inside(vrai, reel(__dirname))) return r;
+  if (![...roots()].some(x => inside(r, x))) throw new Error('accès refusé : ce dossier n’a pas été ouvert dans Glose (' + r + ')');
+  if (sensible(vrai) && ![...roots()].some(x => inside(vrai, reel(x)))) throw new Error('accès refusé : ce lien mène à un dossier protégé (' + vrai + ')');
+  return r;
+}
+/* supprimer ou mettre à la corbeille : jamais un dossier qui contient les réglages de Glose */
+function checkRemove(p) {
+  const r = check(p), ud = app.getPath('userData');
+  if ([ud, reel(ud)].some(d => dans(d, r) || dans(d, reel(r))) || UI_SHARED.some(n => ci(r) === ci(path.join(ud, n)))) throw new Error('refus de supprimer un dossier de Glose');
+  return r;
 }
 /* adresses file:// avec un nom d'ordinateur (file://serveur/partage/…) : sous Windows, les ouvrir envoie votre identité
    Windows (NTLM) à ce serveur. L'interface n'y a droit que dans un dossier que vous avez ouvert dans Glose (projet sur un
-   NAS) ; ailleurs, et sur Mac, refusé. */
+   NAS) ; ailleurs, et sur Mac, refusé.
+   Adresses de cet ordinateur : la page de Glose et ce que l'interface a le droit de lire (check), rien d'autre. */
 let OFFLINE = false;   // vrai une fois l'interface coupée du réseau
 function fileOk(u) {
   let x; try { x = new URL(u); } catch { return false; }
-  if (!x.hostname || x.hostname.toLowerCase() === 'localhost') return true;
+  if (!x.hostname || x.hostname.toLowerCase() === 'localhost') {
+    try { x.hostname = ''; const f = path.resolve(fileURLToPath(x)); if (UI && ci(f) === ci(path.resolve(UI.file))) return true; check(f, 'r'); return true; } catch { return false; }
+  }
   if (process.platform !== 'win32') return false;
   let p; try { p = '\\\\' + x.hostname + decodeURIComponent(x.pathname).replace(/\//g, '\\'); } catch { return false; }
   p = path.win32.resolve(p);
@@ -239,6 +278,20 @@ async function openOut(u) {
   await shell.openExternal(u); return true;
 }
 ipcMain.handle('glass', safe(async () => ({ on: glassWanted(), reduce: !!nativeTheme.prefersReducedTransparency })));
+// fin d'un long travail alors que Glose est à l'arrière-plan : notification sans son (l'interface joue le sien), clic = revenir à Glose.
+// Le Dock ou la barre des tâches fait signe aussi, au cas où le système refuserait la notification.
+let avis = null;
+ipcMain.handle('prevenir', safe(async o => {
+  if (!win || win.isDestroyed() || win.isFocused()) return false;
+  if (isMac) app.dock?.bounce('informational'); else { win.flashFrame(true); win.once('focus', () => win.flashFrame(false)); }
+  if (!Notification.isSupported()) return false;
+  avis = new Notification({ title: String(o?.titre || 'Glose').slice(0, 80), body: String(o?.corps || '').slice(0, 200), silent: true });      // gardée ici, sinon le clic se perd
+  avis.on('click', () => { if (!win || win.isDestroyed()) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); });
+  avis.show(); return true;
+}));
+// macOS demande l'autorisation dès qu'une notification est créée, même jamais montrée : l'interface choisit le bon moment (première transcription)
+ipcMain.handle('avisAutoriser', safe(async () => { if (!isMac || !Notification.isSupported()) return false; new Notification({ title: 'Glose', silent: true }); return true; }));
+ipcMain.handle('avisReglages', safe(async () => shell.openExternal(isMac ? 'x-apple.systempreferences:com.apple.Notifications-Settings.extension' : 'ms-settings:notifications')));
 ipcMain.handle('info', safe(async () => ({ host: os.hostname(), offline: OFFLINE, fullDownload: true, keys: liveKeys().map(k => k.id), version: UI?.version || app.getVersion(), shellVersion: app.getVersion(), shell: SHELL, patched: !!UI?.patched, uiNotice, platform: process.platform, arch: app.runningUnderARM64Translation ? 'arm64' : process.arch, osVersion: process.getSystemVersion?.() || os.release(), home: os.homedir() })));
 /* mises à jour : on lit seulement la fiche de la dernière version publiée sur GitHub (aucune donnée envoyée) */
 /* canal (4.2) : « stable » (par défaut) ou « test » (préversions, pour essayer une version avant sa publication). Sur le canal
@@ -248,7 +301,7 @@ const CHANNEL_FILE = () => path.join(app.getPath('userData'), 'canal.json');
 const readChannel = () => { try { return JSON.parse(fs.readFileSync(CHANNEL_FILE(), 'utf8')).canal === 'test' ? 'test' : 'stable'; } catch { return 'stable'; } };
 ipcMain.handle('getChannel', safe(async () => readChannel()));
 ipcMain.handle('setChannel', safe(async c => { writeJsonAtomic(CHANNEL_FILE(), { canal: c === 'test' ? 'test' : 'stable' }); return readChannel(); }));
-const FROM_REPO = u => typeof u === 'string' && (/^https:\/\/github\.com\/enzokriis\/glose\//i.test(u) || (!!process.env.GLOSE_UPDATE_URL && u.startsWith(new URL(process.env.GLOSE_UPDATE_URL).origin + '/')));
+const FROM_REPO = u => typeof u === 'string' && (RESEAU.duDepot(u) || (!!process.env.GLOSE_UPDATE_URL && u.startsWith(new URL(process.env.GLOSE_UPDATE_URL).origin + '/')));
 async function fetchOne(url) {
   const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 12000);
   try {
@@ -346,8 +399,9 @@ ipcMain.handle('stat', safe(async p => { p = check(p, 'r'); try { const s = awai
 ipcMain.handle('list', safe(async p => (await fsp.readdir(check(p, 'r'), { withFileTypes: true })).filter(d => d.isFile() || d.isDirectory()).map(d => ({ name: d.name, dir: d.isDirectory() }))));
 ipcMain.handle('mkdir', safe(async p => { await fsp.mkdir(check(p), { recursive: true }); }));
 ipcMain.handle('writeAtomic', safe((p, d) => writeAtomic(check(p), d)));
-ipcMain.handle('remove', safe(async p => { p = check(p); if (roots().has(p)) throw new Error('refus de supprimer un dossier racine'); await fsp.rm(p, { recursive: true, force: true }); }));
-ipcMain.handle('copyFile', safe(async (a, b) => { a = check(a, 'r'); b = check(b); await fsp.mkdir(path.dirname(b), { recursive: true }); const tmp = b + '.tmp'; await fsp.copyFile(a, tmp); await renameRetry(tmp, b); }));
+ipcMain.handle('remove', safe(async p => { p = checkRemove(p); if (roots().has(p)) throw new Error('refus de supprimer un dossier racine'); await fsp.rm(p, { recursive: true, force: true }); }));
+ipcMain.handle('copyFile', safe(async (a, b) => { a = check(a, 'r'); b = check(b); await fsp.mkdir(path.dirname(b), { recursive: true }); const tmp = path.join(path.dirname(b), `.${path.basename(b)}.${require('crypto').randomBytes(6).toString('hex')}.tmp`);
+  try { await fsp.copyFile(a, tmp, fs.constants.COPYFILE_EXCL); await renameRetry(tmp, b); } catch (e) { await fsp.rm(tmp, { force: true }).catch(() => { }); throw e; } }));
 ipcMain.handle('openExternal', safe(async u => openOut(u)));
 ipcMain.handle('grantDropped', safe(async p => { grant(p); }));
 ipcMain.handle('openPath', safe(async p => { p = check(p, 'r'); const st = await fsp.stat(p).catch(() => null); if (!st) throw new Error('introuvable'); if (!st.isDirectory() && !OPENABLE.test(p)) throw new Error('type de fichier non ouvert par Glose'); return shell.openPath(p); }));
@@ -370,10 +424,13 @@ ipcMain.handle('setMenuExtras', safe(async l => {
   buildMenu();
 }));
 ipcMain.handle('setTitle', safe(async t => { if (win) win.setTitle(t); }));
+// plus rien ne joue : la fenêtre, muette un instant, rend au système ses commandes de son (barre des menus du Mac, écran verrouillé).
+// Chromium les garderait sinon jusqu'à la fermeture. La lecture suivante les reprend ; rien ne change dans la page.
+ipcMain.handle('sonRendre', safe(async () => { const c = win?.webContents; if (!c || c.isAudioMuted()) return; c.setAudioMuted(true); c.setAudioMuted(false); }));
 ipcMain.handle('setDirty', safe(async d => { dirty = d; if (win && isMac) win.setDocumentEdited(!!d); }));
 ipcMain.handle('manualPath', safe(async () => UI?.manual || path.join(__dirname, 'app', 'mode-emploi.pdf')));
 /* v3.1 : corbeille, presse-papiers riche, dossier d'échange avec Claude Desktop */
-ipcMain.handle('trash', safe(async p => { await shell.trashItem(check(p)); }));
+ipcMain.handle('trash', safe(async p => { await shell.trashItem(checkRemove(p)); }));
 ipcMain.handle('clipWrite', safe(async o => {
   const E = require('electron');
   if (E.ClipboardItem) { const it = { 'text/plain': o.text || '' }; if (o.html) it['text/html'] = o.html; await clipboard.write([new E.ClipboardItem(it)]); }
@@ -393,6 +450,9 @@ ipcMain.handle('installExtension', safe(async () => {
 
 /* ---------- assistance locale (modèle de sens, calcul sur l'ordinateur) ---------- */
 require('./ia/gestion').register(ipcMain, safe, (ch, v) => { if (win && !win.isDestroyed()) win.webContents.send(ch, v); });
+/* transcription locale (4.3) : Whisper et la séparation des voix, dans des processus à part */
+require('./ia/ponctuation').register(ipcMain, safe, (ch, v) => { if (win && !win.isDestroyed()) win.webContents.send(ch, v); });
+const TRANSCRIPTION = require('./transcription').register(ipcMain, safe, { envoyer: (ch, v) => { if (win && !win.isDestroyed()) win.webContents.send(ch, v); }, lisible: p => check(p, 'r') });
 
 /* ---------- version complète : téléchargement assisté (4.2) ---------- */
 COMPLETE.register(ipcMain, safe, {
@@ -405,6 +465,7 @@ COMPLETE.register(ipcMain, safe, {
 /* ---------- reconnaissance de texte (OCR), entièrement locale ---------- */
 let ocrWorker = null, ocrLang = null;
 ipcMain.handle('ocrImage', safe(async (png, lang = 'fra') => {
+  if (!['fra', 'eng', 'fra+eng'].includes(lang)) throw new Error('langue non prise en charge');      // le nom sert de nom de fichier
   const { createWorker } = require('tesseract.js');
   if (!ocrWorker || ocrLang !== lang) {
     if (ocrWorker) await ocrWorker.terminate();
@@ -414,9 +475,12 @@ ipcMain.handle('ocrImage', safe(async (png, lang = 'fra') => {
     ocrLang = lang;
   }
   const buf = Buffer.from(String(png).replace(/^data:image\/\w+;base64,/, ''), 'base64');
-  const { data } = await ocrWorker.recognize(buf);
-  return { text: data.text, confidence: data.confidence };
+  // le moteur garde environ 90 Mo : rendu après une minute sans page à lire (jamais pendant une lecture), relancé à la suivante
+  clearTimeout(ocrRepos); ocrPages++;
+  try { const { data } = await ocrWorker.recognize(buf); return { text: data.text, confidence: data.confidence }; }
+  finally { if (!--ocrPages) ocrRepos = setTimeout(() => { const w = ocrWorker; ocrWorker = null; w?.terminate().catch(() => { }); }, OCR_REPOS); }
 }));
+let ocrRepos = null, ocrPages = 0; const OCR_REPOS = (!app.isPackaged && +process.env.GLOSE_OCR_REPOS) || 60e3;   // plus court pour les essais
 
 /* ---------- menus ---------- */
 const send = (cmd, arg) => () => { if (!win) createWindow(); win.webContents.send('menu', cmd, arg); };
@@ -499,6 +563,7 @@ else {
   let started = false;
   app.whenReady().then(async () => { await RESEAU.couperInterface(session.defaultSession, fileOk).then(() => { OFFLINE = true; }, e => console.error('réseau :', e)); buildMenu(); started = true; createWindow(); });
   app.on('activate', () => { if (started && !win) createWindow(); });
+  require('electron').powerMonitor.on('shutdown', () => { extinction = true; setTimeout(() => { extinction = false; }, 60000); });   // un arrêt annulé par une autre application
   app.on('window-all-closed', () => { app.quit(); });
   app.on('before-quit', () => { if (ocrWorker) ocrWorker.terminate().catch(() => { }); });
 }

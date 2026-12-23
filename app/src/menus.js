@@ -4,6 +4,14 @@
 /* ---------- menu contextuel générique ---------- */
 function closeCtx() { const m = $('#ctxmenu'); if (m) m.remove(); document.removeEventListener('mousedown', ctxOutside, true); }
 function ctxOutside(e) { if (!e.target.closest('#ctxmenu')) closeCtx(); }
+/* place le menu au point cliqué, entier dans la fenêtre avec 6 px de marge. offsetWidth et offsetHeight donnent sa vraie
+   taille ; getBoundingClientRect la donnerait réduite par l'animation d'ouverture (échelle .96), et le menu dépasserait
+   en bas et à droite. À rappeler quand une ligne s'ajoute à un menu déjà ouvert. Plus haut que la fenêtre, il défile (CSS). */
+function placeCtx(m) {
+  const w = m.offsetWidth, h = m.offsetHeight, x = Math.max(6, Math.min(m._x, innerWidth - w - 6)), y = Math.max(6, Math.min(m._y, innerHeight - h - 6));
+  m.style.left = x + 'px'; m.style.top = y + 'px';
+  m.style.transformOrigin = `${Math.round(Math.max(0, Math.min(m._x - x, w)))}px ${Math.round(Math.max(0, Math.min(m._y - y, h)))}px`;   // il naît du point cliqué
+}
 function ctxMenu(x, y, items) {
   closeCtx();
   const list = items.filter(Boolean);
@@ -12,9 +20,7 @@ function ctxMenu(x, y, items) {
   m.innerHTML = list.map((it, i) => it === '-' ? '<div class="csep"></div>' : it.head ? `<div class="chead">${esc(it.head)}</div>` :
     `<button class="ci${it.danger ? ' danger' : ''}${it.on ? ' on' : ''}" data-ci="${i}"${it.disabled ? ' disabled' : ''} role="menuitem"><span class="cic">${it.icon || ''}</span><span class="cil">${esc(it.label)}</span>${it.key ? `<kbd>${esc(it.key)}</kbd>` : ''}</button>`).join('');
   document.body.appendChild(m); m._t = Date.now();
-  const r = m.getBoundingClientRect();
-  m.style.left = Math.max(6, Math.min(x, innerWidth - r.width - 6)) + 'px';
-  m.style.top = Math.max(6, Math.min(y, innerHeight - r.height - 6)) + 'px';
+  m._x = x; m._y = y; placeCtx(m);
   m.onclick = e => { const b = e.target.closest('[data-ci]'); if (!b || b.disabled) return; const it = list[+b.dataset.ci]; closeCtx(); it.run && it.run(); };
   m.onkeydown = e => {
     const bs = $$('.ci:not([disabled])', m); let i = bs.indexOf(document.activeElement);
@@ -25,6 +31,8 @@ function ctxMenu(x, y, items) {
   setTimeout(() => document.addEventListener('mousedown', ctxOutside, true), 0);
   $('.ci:not([disabled])', m)?.focus({ preventScroll: true });
 }
+/* menu ouvert par un bouton : posé juste dessous, aligné sur lui */
+function menuSous(act, items) { const r = $(`[data-act="${act}"]`)?.getBoundingClientRect(); if (!r) return; typeof items === 'function' ? items(r.left, r.bottom + 4) : ctxMenu(r.left, r.bottom + 4, items); }
 window.addEventListener('blur', closeCtx);
 window.addEventListener('resize', closeCtx);
 document.addEventListener('scroll', e => { const m = $('#ctxmenu'); if (m && Date.now() - m._t > 250 && !m.contains(e.target)) closeCtx(); }, true);
@@ -69,10 +77,12 @@ function docMenu(d, x, y, inFolder) {
     { label: 'Dossiers…', icon: '▭', run: () => pickFolders(d) },
     fold ? { label: `Retirer du dossier « ${fold.name} »`, icon: '−', run: () => removeDocFromFolder(d.id, fold.id) } : null,
     { label: 'Attribuer les tours de parole…', icon: '☰', run: () => assignSpeakers(d) },
-    d.media ? null : { label: 'Associer un enregistrement…', icon: '♪', run: () => { openDoc(d.id); setTimeout(() => $('#docMedia')?.click(), 60); } },
+    joignable(d) && P.documents.length > 1 ? { label: 'Réunir avec sa suite…', icon: '♪', run: () => reunirDialogue(d) } : null,
+    d.media || multi(d) ? null : { label: 'Associer un enregistrement…', icon: '♪', run: () => { openDoc(d.id); setTimeout(() => $('#docMedia')?.click(), 60); } },
     NATIVE ? (d.privacy === 'nocite' ? { label: 'Jamais transmise à Claude (non citable)', icon: '⊘', disabled: true } : d.aiExclude ? { label: 'Autoriser Claude à lire cette source', icon: '✳', run: () => setAiExclude(d, false) } : { label: 'Exclure de Claude', icon: '⊘', run: () => setAiExclude(d, true) }) : null,
     native ? { label: 'Afficher dans ' + FINDER, icon: '↗', run: () => NATIVE.showItem(pjoin(FS.dir.path, d.path)) } : null,
     '-',
+    { label: 'Corriger un nom partout…', icon: '⇢', run: () => nomDialogue() },
     { label: 'Modifier le texte…', icon: '✎', run: () => editWholeText(d) },
     { label: 'Retirer du projet…', icon: '✕', danger: true, run: () => { UI.docId = d.id; doAct('deldoc'); } },
   ]);
@@ -97,9 +107,11 @@ function textMenu(e) {
     ...here.slice(0, 3).map(r => ({ label: `Ajuster les bornes « ${codeById(r.codeId)?.name} »`, icon: '↔', run: () => { UI.insp = { type: 'refs', ids: [r.id] }; UI.activeRef = r.id; showInspector(); renderInspector(); rerenderRange(r.docId, r.start, r.end); } })),
     (sel || here.length) ? '-' : null,
     { label: 'Rechercher dans cette source', icon: '⌕', key: MOD + 'F', run: () => openFind(sel ? d.text.slice(sel.start, sel.end).slice(0, 80) : '') },
+    ...(sel ? [] : vxMenu(d, off, pi)),
     para ? { label: 'Attribuer les tours de parole…', icon: '☰', run: () => assignSpeakers(d, pi) } : null,
     para ? '-' : null,
     para ? { label: 'Modifier ce paragraphe…', icon: '✎', run: () => editParagraph(d, pi) } : null,
+    nomMenu(d, sel, off),
   ]);
   return true;
 }
@@ -127,6 +139,7 @@ function codeMenu(c, x, y) {
     { label: c.fav ? 'Retirer des favoris' : 'Ajouter aux favoris', icon: c.fav ? '★' : '☆', run: () => { c.fav = !c.fav; if (c.fav) c.favOrder = Math.max(0, ...P.codes.filter(x => x.fav && x !== c).map(x => x.favOrder ?? 0)) + 1; touch(); renderLeft(); } },
     { label: 'Surligner seulement ce code', icon: '◎', run: () => { UI.codeId = c.id; UI.hlMode = 'focus'; renderLeft(); if (UI.view === 'code') rerenderViewerKeep(); } },
     { label: 'Mémo sur ce code', icon: '✎', run: () => { UI.insp = { type: 'code', id: c.id }; doAct('memocode'); } },
+    { label: 'Changer de parent ou fusionner…', icon: '⇄', run: () => { UI.codeId = c.id; UI.insp = { type: 'code', id: c.id }; UI.fiche = { ...(UI.fiche?.id === c.id ? UI.fiche : {}), id: c.id, range: true }; showInspector(); renderLeft(); renderInspector(); $('#codeParent')?.focus(); } },
     '-',
     { label: 'Supprimer…', icon: '✕', danger: true, run: () => deleteCode(c.id) },
   ]);

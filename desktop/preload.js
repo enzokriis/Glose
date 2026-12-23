@@ -41,6 +41,7 @@ contextBridge.exposeInMainWorld('gloseNative', {
   setMenuExtras: l => call('setMenuExtras', l),
   setTitle: t => call('setTitle', t),
   setDirty: d => call('setDirty', d),
+  sonRendre: () => call('sonRendre'),
   ocrImage: (png, lang) => call('ocrImage', png, lang),
   manualPath: () => callP('manualPath'),
   trash: p => call('trash', p),
@@ -54,6 +55,19 @@ contextBridge.exposeInMainWorld('gloseNative', {
     etat: () => call('ia:etat'), installer: () => call('ia:installer'), supprimer: () => call('ia:supprimer'), arreter: () => call('ia:arreter'),
     embed: texts => call('ia:embed', texts),
     onEtat: cb => ipcRenderer.on('ia-etat', (_e, s) => cb(s)),
+  },
+  // ponctuation d'une transcription importée qui n'en a pas (4.3)
+  ponct: {
+    etat: () => call('ponct:etat'), installer: () => call('ponct:installer'), annuler: () => call('ponct:annuler'), supprimer: () => call('ponct:supprimer'), ponctuer: mots => call('ponct:ponctuer', mots),
+    onEtat: cb => ipcRenderer.on('ponct-etat', (_e, s) => cb(s)),
+  },
+  // transcription locale (4.3) ; appels décrits dans docs/transcription-locale.md
+  prevenir: o => call('prevenir', o), avisAutoriser: () => call('avisAutoriser'), avisReglages: () => call('avisReglages'),
+  tr: {
+    etat: () => call('tr:etat'), installer: m => call('tr:installer', m), annulerInstallation: () => call('tr:annulerInstallation'), supprimer: m => call('tr:supprimer', m),
+    ajouter: o => call('tr:ajouter', o), file: () => call('tr:file'), resultat: id => call('tr:resultat', id),
+    pause: id => call('tr:pause', id), reprendre: id => call('tr:reprendre', id), annuler: id => call('tr:annuler', id), oublier: id => call('tr:oublier', id),
+    onEtat: cb => ipcRenderer.on('tr-etat', (_e, s) => cb(s)), onTache: cb => ipcRenderer.on('tr-tache', (_e, t) => cb(t)),
   },
   onMenu: cb => ipcRenderer.on('menu', (_e, cmd, arg) => cb(cmd, arg)),
   onCloseRequest: cb => ipcRenderer.on('close-request', () => cb()),

@@ -11,13 +11,44 @@ function rangeInPara(spans, s, e) {
 /* mode « étiquettes » : chaque code s'écrit dans la marge à la hauteur de la ligne où son passage commence */
 function fitGlose(para) {
   const box = para.querySelector('.mextra.glose'); if (!box || !box.children.length) return;
-  const spans = [...para.querySelectorAll('.ptext span[data-s]')]; const top0 = box.getBoundingClientRect().top; let y = 0;
+  // toutes les mesures, puis toutes les écritures : une seule mise en page par paragraphe (sinon le défilement perd des images)
+  const spans = [...para.querySelectorAll('.ptext span[data-s]')]; const top0 = box.getBoundingClientRect().top; let y = 0; const tops = [];
   for (const c of box.children) {
     let t = y; const s = c.dataset.s;
     if (s != null) { const r = rangeInPara(spans, +s, +s + 1); const x = r && [...r.getClientRects()].find(q => q.height); if (x) t = x.top - top0 + 4; }
-    t = Math.max(t, y); c.style.top = t + 'px'; y = t + c.offsetHeight + 5;
+    t = Math.max(t, y); tops.push(t); y = t + c.offsetHeight + 5;
   }
+  [...box.children].forEach((c, i) => { c.style.top = tops[i] + 'px'; });
   box.style.minHeight = y + 'px';
+  if (codeOuvert) poseRenvois([para]);
+}
+/* Code ouvert : tant que la fiche d'un code est affichée, ses passages ressortent dans le texte, ceux des autres codes
+   s'éclaircissent, et un filet pointillé relie chaque passage à son nom en marge. Le surlignage tient dans une feuille de
+   style écrite pour ce code : ni le texte ni les paragraphes ne sont redessinés. */
+let codeOuvert = null;
+const feuilleCode = document.createElement('style'); feuilleCode.id = 'code-ouvert'; document.head.append(feuilleCode);
+function majCodeOuvert() {
+  const c = P && UI.view === 'code' && !popState && UI.insp?.type === 'code' ? codeById(UI.insp.id) : null;
+  const fam = c ? (UI.inclSub !== false ? descendants(c.id) : [c.id]).map(codeById).filter(k => k && /^#[0-9a-f]{3,8}$/i.test(k.color)) : [];
+  const cle = fam.map(k => k.id + k.color).join() + (c ? UI.docId : ''); if (cle === (codeOuvert?.cle || '')) return;
+  const nouveau = c && codeOuvert?.id !== c.id;
+  codeOuvert = cle ? { cle, id: c.id, fam: new Map(fam.map(k => [k.id, k.color])) } : null;
+  feuilleCode.textContent = fam.map(k => { const q = `[data-cr~="${CSS.escape(k.id)}"]`; return `:root #center.focalise .hl${q}{background-color:color-mix(in srgb,${k.color} 22%,transparent)!important;box-shadow:inset 0 -2px 0 ${k.color}!important}:root #center.focalise .chip${q}{color:var(--ink);font-weight:600}`; }).join('');
+  const C = $('#center'); C.classList.toggle('focalise', !!codeOuvert);
+  // le filet se trace à l'ouverture seulement : rejoué pendant le défilement, il coûterait des images
+  clearTimeout(majCodeOuvert.t); C.classList.toggle('trace', !!nouveau); if (nouveau) majCodeOuvert.t = setTimeout(() => C.classList.remove('trace'), 300);
+  $$('.renvoi', C).forEach(e => e.remove());
+  if (codeOuvert) poseRenvois($$('article.docview .para[data-fit]', C).filter(p => { const r = p.getBoundingClientRect(); return r.bottom > -400 && r.top < innerHeight + 400 || (delete p.dataset.fit, false); }));
+}
+function poseRenvois(paras) {
+  const L = [];
+  for (const para of paras) {
+    const chips = [...para.querySelectorAll('.mextra.glose>.chip[data-cr]')].filter(h => codeOuvert.fam.has(h.dataset.cr)); if (!chips.length) continue;
+    const spans = [...para.querySelectorAll('.ptext span[data-s]')], pb = para.getBoundingClientRect();
+    for (const h of chips) { const r = rangeInPara(spans, +h.dataset.s, +h.dataset.s + 1), x = r && spans.findLast(s => +s.dataset.s <= +h.dataset.s); const a = x && [...x.getClientRects()].find(q => q.width); if (a) L.push({ para, c: codeOuvert.fam.get(h.dataset.cr), x: a.right - pb.left + 2, w: h.getBoundingClientRect().left - a.right - 3, y: a.bottom - pb.top - 1.5 }); }
+  }
+  for (const p of paras) p.querySelectorAll('.renvoi').forEach(e => e.remove());
+  for (const l of L) { if (l.w < 8) continue; const e = document.createElement('span'); e.className = 'renvoi'; e.setAttribute('aria-hidden', 'true'); e.style.cssText = `left:${l.x}px;width:${l.w}px;top:${l.y}px;color:${l.c}`; l.para.append(e); }
 }
 function fitStripes(para) {
   fitGlose(para);
@@ -40,7 +71,9 @@ function fitStripes(para) {
 }
 const FIT_IO = 'IntersectionObserver' in window ? new IntersectionObserver(es => { for (const en of es) if (en.isIntersecting && en.target.dataset.fit !== '1') fitStripes(en.target); }, { rootMargin: '400px 0px' }) : null;
 function observeParas() { if (!FIT_IO) return; for (const p of $$('article.docview .para:not([data-obs])')) { p.dataset.obs = '1'; FIT_IO.observe(p); } }
-{ const rv = renderViewer; renderViewer = function () { const r = rv.apply(this, arguments); observeParas(); return r; }; }
+{ const rv = renderViewer; renderViewer = function () { const r = rv.apply(this, arguments); observeParas(); majCodeOuvert(); return r; }; }
+{ const ri = renderInspector; renderInspector = function () { const r = ri.apply(this, arguments); majCodeOuvert(); return r; }; }
+{ const op = openCodePopover, cp = closePop; openCodePopover = function () { const r = op.apply(this, arguments); majCodeOuvert(); return r; }; closePop = function () { const r = cp.apply(this, arguments); majCodeOuvert(); return r; }; }
 { const rr = rerenderRange; rerenderRange = function () { const r = rr.apply(this, arguments); observeParas(); return r; }; }
 /* la largeur du texte change avec la fenêtre, mais aussi quand on ouvre ou ferme un panneau latéral : on recale les bandes et les gloses une fois le mouvement fini */
 { let t; const refit = () => { clearTimeout(t); t = setTimeout(() => { for (const p of $$('article.docview .para[data-fit]')) { delete p.dataset.fit; } for (const p of $$('article.docview .para')) { const r = p.getBoundingClientRect(); if (r.bottom > 0 && r.top < innerHeight + 400) fitStripes(p); } }, 150); }; window.addEventListener('resize', refit); const C = $('#center'); if (C && 'ResizeObserver' in window) { let w0 = 0; new ResizeObserver(es => { const w = Math.round(es[0].contentRect.width); if (w !== w0) { w0 = w; refit(); } }).observe(C); } }

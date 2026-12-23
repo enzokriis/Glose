@@ -62,3 +62,6 @@ function a11yLabels(root) {
 /* ---------- l'en-tête : dans l'application, Aide et Fermer sont dans les menus du Mac ---------- */
 if (NATIVE) document.body.classList.add('native');
 
+/* fenêtre à l'arrière-plan : la sélection des listes pâlit, comme dans les applications du Mac */
+window.addEventListener('blur', () => document.documentElement.classList.add('arriere'));
+window.addEventListener('focus', () => document.documentElement.classList.remove('arriere'));

@@ -123,13 +123,15 @@ function bindMatrix() {
     $$('td.sel').forEach(x => x.classList.remove('sel')); td.classList.add('sel');
     showList(`${r.code.name} — ${j === 't' ? 'total' : A._m.cols[+j].label}`, uniq);
   });
-  const csv = $('#qcsv'); if (csv) csv.onclick = () => {
-    const { cols, data } = A._m; const q = s => `"${String(s).replace(/"/g, '""')}"`;
-    const lines = [['Code', 'Chemin', ...cols.map(c => c.label), 'Total'].map(q).join(';')];
-    for (const r of data) lines.push([r.code.name, codePath(r.code.id), ...r.cells, r.total].map(q).join(';'));
+  const csv = $('#qcsv'); if (csv) csv.onclick = enConf(() => {
+    const { cols, data } = A._m, q = celluleCsv;
+    const lines = [['Code', 'Chemin', ...cols.map(colNom), 'Total'].map(q).join(';')];
+    for (const r of data) lines.push([codeById(r.code.id).name, codePath(r.code.id), ...r.cells, r.total].map(q).join(';'));
     downloadBlob(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }), `matrice-${safeName(P.name)}.csv`);
-  };
+  });
 }
+/* titre d'une colonne tel qu'il peut sortir : une source, un cas ou une valeur d'attribut peuvent nommer quelqu'un */
+const colNom = c => A.cols === 'doc' && docById(c.key) ? docById(c.key).name : sortieConf(c.label);
 
 /* ---------- co-occurrences et réseau ---------- */
 function coCodes() {
@@ -140,7 +142,7 @@ function coCodes() {
 function coPairs(Aa, B) {
   const out = [];
   if (A.coMode === 'overlap') {
-    const byDoc = new Map(); for (const b of B.refs) { if (!byDoc.has(b.docId)) byDoc.set(b.docId, []); byDoc.get(b.docId).push(b); }
+    const byDoc = B.parDoc ||= Map.groupBy(B.refs, b => b.docId);
     for (const a of Aa.refs) for (const b of byDoc.get(a.docId) || []) if (a.id !== b.id && a.start < b.end && b.start < a.end) out.push({ docId: a.docId, start: Math.min(a.start, b.start), end: Math.max(a.end, b.end) });
   } else {
     const unit = (r) => { const d = docById(r.docId); if (A.coMode === 'turn') { const t = turnRange(d, r.start); return { docId: r.docId, start: t[0], end: t[1] }; } const p = paras(d)[paraIndexAt(d, r.start)]; return { docId: r.docId, start: p.start, end: p.end }; };
@@ -157,7 +159,7 @@ function coControls() {
 function coocView() {
   const cs = coCodes(); A._co = cs;
   if (cs.length < 2) return ctlRow(coControls()) + '<p class="muted pad">Il faut au moins deux codes utilisés dans la portée choisie.</p>';
-  const M = cs.map(a => cs.map(b => a === b ? null : coPairs(a, b).length)); A._coM = M;
+  const M = cs.map(() => new Array(cs.length).fill(null)); cs.forEach((a, i) => { for (let j = 0; j < i; j++) M[i][j] = M[j][i] = coPairs(a, cs[j]).length; }); A._coM = M;   // A avec B = B avec A
   const max = Math.max(1, ...M.flat().filter(v => v != null));
   return ctlRow(coControls() + figBtns()) + `<div class="qwrap"><table class="matrix cooc"><thead><tr><th class="rh">Code</th>${cs.map((c, j) => `<th title="${esc(codePath(c.code.id))}"><div class="cn">${j + 1}</div></th>`).join('')}</tr></thead><tbody>
   ${cs.map((a, i) => `<tr>${rowHead(a.code, a.depth || 0, i + 1)}${cs.map((b, j) => j > i ? '<td class="up"></td>' : i === j ? '<td class="diag"></td>' : `<td data-co="${i}|${j}"${heatAttr(M[i][j], max, a.code.color)} title="${esc(a.code.name)} ∩ ${esc(b.code.name)}">${M[i][j] || ''}</td>`).join('')}</tr>`).join('')}
@@ -387,7 +389,7 @@ function bindLex() {
   const L = A.lex;
   bindSel('#lxSrc', L, 'src', renderAnalyses); bindSel('#lxCode', L, 'code', renderAnalyses); bindSel('#lxStop', L, 'stop', renderAnalyses); bindSel('#lxMin', L, 'min', renderAnalyses, Number);
   $$('[data-word]').forEach(x => x.onclick = () => { Object.assign(UI.search, { q: x.dataset.word, word: true, regex: false, scope: { ...A.scope } }); runSearch(); UI.view = 'search'; renderAll(); });
-  $('#lxCsv').onclick = () => downloadBlob(new Blob(['﻿mot;occurrences\n' + A._lex.map(([w, n]) => `${w};${n}`).join('\n')], { type: 'text/csv;charset=utf-8' }), `lexique-${safeName(P.name)}.csv`);
+  $('#lxCsv').onclick = enConf(() => downloadBlob(new Blob(['﻿mot;occurrences\n' + A._lex.map(([w, n]) => `${sortieConf(w)};${n}`).join('\n')], { type: 'text/csv;charset=utf-8' }), `lexique-${safeName(P.name)}.csv`));
 }
 
 /* ---------- matrice de synthèse (framework) ---------- */
@@ -405,7 +407,7 @@ function frameView() {
     ctlRow(`<label>Lignes <select id="fwRows">${optList([['docs', 'sources'], ...P.cases.types.map(t => [t.id, 'cas · ' + t.name])], F.rows)}</select></label>
       <label>Colonnes <select id="fwAdd">${codeOptions('', '＋ ajouter un code…')}</select></label>
       <button class="btn sm" id="fwDocx">Exporter (Word)</button>`) +
-    `<div class="chips">${F.codeIds.map(id => `<span class="lpill" style="--c:${codeById(id).color}">${esc(codeById(id).name)} <button class="x" data-fwdel="${id}">×</button></span>`).join('')}</div>
+    `<div class="chips">${F.codeIds.map(id => `<span class="lpill lcode" style="--c:${codeById(id).color}">${esc(codeById(id).name)} <button class="x" data-fwdel="${id}">×</button></span>`).join('')}</div>
     <div class="qwrap fw"><table class="frame"><thead><tr><th class="rh"></th>${F.codeIds.map(id => `<th><i style="background:${codeById(id).color}"></i>${esc(codeById(id).name)}</th>`).join('')}</tr></thead><tbody>
     ${rows.map(r => `<tr><th class="rh">${esc(r.label)}</th>${F.codeIds.map(cid => { const rs = refsFor(descendants(cid), r.match); const k = r.id + '|' + cid; return `<td><div class="fwc"><button class="fwn${rs.length ? '' : ' z'}" data-fwref="${k}">${rs.length}</button><textarea data-fw="${k}" rows="3" placeholder="synthèse…">${esc(F.cells[k] || '')}</textarea></div></td>`; }).join('')}</tr>`).join('') || `<tr><td class="muted pad">Aucune ligne.</td></tr>`}
     </tbody></table></div>`;
@@ -417,11 +419,11 @@ function bindFrame() {
   $$('[data-fwdel]').forEach(b => b.onclick = () => { F.codeIds = F.codeIds.filter(x => x !== b.dataset.fwdel); touch(); renderAnalyses(); });
   $$('[data-fw]').forEach(t => t.oninput = debounce(() => { F.cells[t.dataset.fw] = t.value; touch(); }, 400));
   $$('[data-fwref]').forEach(b => b.onclick = () => { const [rid, cid] = b.dataset.fwref.split('|'); const r = rows.find(x => x.id === rid); showList(`${r.label} — ${codeById(cid).name}`, refsFor(descendants(cid), r.match)); });
-  $('#fwDocx').onclick = () => exportFrameworkDocx(rows).catch(e => toast('Erreur : ' + e.message, 'err'));
+  $('#fwDocx').onclick = () => exportFrameworkDocx().catch(e => toast('Erreur : ' + e.message, 'err'));
 }
 
 /* ---------- figures pour publication (SVG / PNG) ---------- */
-function scopeNote() { const s = scopeSummary(A.scope); return s.length ? 'Portée : ' + s.join(' ; ') + '. ' : ''; }
+function scopeNote() { const s = scopeSummary(A.scope); return s.length ? 'Portée : ' + sortieConf(s.join(' ; ')) + '. ' : ''; }
 function heatSvg({ title, rows, cols, vals, fmt = v => v || '', note = '' }) {
   const F = "'Source Serif 4','Source Serif Pro',Georgia,'Times New Roman',serif"; const cw = 62, rh = 24, pad = 20;
   const lw = Math.min(300, Math.max(120, ...rows.map(r => 7 * r.label.length + 14 * (r.depth || 0)))) + 10;
@@ -455,19 +457,21 @@ function netSvg() {
   c.setAttribute('width', vb.width); c.setAttribute('height', vb.height + 40); c.setAttribute('viewBox', `0 0 ${vb.width} ${vb.height + 40}`);
   c.insertAdjacentHTML('afterbegin', `<style>.edge{stroke:#24221f;stroke-opacity:.2}.node circle{stroke:#fff;stroke-width:2}.node text{font:12px 'Source Serif 4','Source Serif Pro',Georgia,'Times New Roman',serif;text-anchor:middle;fill:#111;paint-order:stroke;stroke:#fff;stroke-width:3px}</style><rect width="100%" height="100%" fill="#fff"/>`);
   c.insertAdjacentHTML('beforeend', `<text x="20" y="${vb.height + 24}" font-family="'Source Serif 4',Georgia,'Times New Roman',serif" font-size="11" fill="#444">${xe(scopeNote())}Taille des nœuds : passages codés ; épaisseur des liens : co-occurrences (${({ overlap: 'chevauchement', para: 'même paragraphe', turn: 'même tour de parole' })[A.coMode]}). Source : Glose.</text>`);
+  for (const t of c.querySelectorAll('text, title')) if (!t.children.length) t.textContent = sortieConf(t.textContent);
   return new XMLSerializer().serializeToString(c);
 }
+exportFigure = enConf(exportFigure);
 async function exportFigure(fmt) {
   let svg, name;
   if (A.tab === 'matrix') {
     const { cols, data } = A._m; name = 'matrice';
-    svg = heatSvg({ title: `Codes × ${colOptions().find(o => o[0] === A.cols)?.[1] || ''}`, rows: data.map(r => ({ label: r.code.name, depth: r.depth })), cols: cols.map(c => A.cols === 'doc' && EX.conf && docById(c.key) ? docDisplayName(docById(c.key), true) : c.label), vals: data.map(r => r.disp), fmt: v => A.pct ? (v ? (v < 10 ? v.toFixed(1).replace('.', ',') : Math.round(v)) + ' %' : '') : (v || ''), note: scopeNote() + ({ refs: 'Nombre de passages codés', docs: 'Nombre de sources', words: 'Nombre de mots codés' })[A.measure] + (A.pct === 'row' ? ', en % de la ligne' : A.pct === 'col' ? ', en % des passages de la colonne' : '') + (A.agg ? ' ; sous-codes agrégés.' : '.') });
+    svg = heatSvg({ title: `Codes × ${colOptions().find(o => o[0] === A.cols)?.[1] || ''}`, rows: data.map(r => ({ label: codeById(r.code.id).name, depth: r.depth })), cols: cols.map(colNom), vals: data.map(r => r.disp), fmt: v => A.pct ? (v ? (v < 10 ? v.toFixed(1).replace('.', ',') : Math.round(v)) + ' %' : '') : (v || ''), note: scopeNote() + ({ refs: 'Nombre de passages codés', docs: 'Nombre de sources', words: 'Nombre de mots codés' })[A.measure] + (A.pct === 'row' ? ', en % de la ligne' : A.pct === 'col' ? ', en % des passages de la colonne' : '') + (A.agg ? ' ; sous-codes agrégés.' : '.') });
   } else if (A.tab === 'cooc') {
     const cs = A._co; name = 'co-occurrences';
-    svg = heatSvg({ title: 'Co-occurrences des codes', rows: cs.map((c, i) => ({ label: `${i + 1}. ${c.code.name}`, depth: c.depth || 0 })), cols: cs.slice(0, -1).map((c, j) => String(j + 1)), vals: A._coM.map((r, i) => r.slice(0, -1).map((v, j) => j >= i ? null : v)), fmt: v => v || '', note: scopeNote() + `Nombre de ${({ overlap: 'passages qui se chevauchent', para: 'paragraphes communs', turn: 'tours de parole communs' })[A.coMode]}.` });
+    svg = heatSvg({ title: 'Co-occurrences des codes', rows: cs.map((c, i) => ({ label: `${i + 1}. ${codeById(c.code.id).name}`, depth: c.depth || 0 })), cols: cs.slice(0, -1).map((c, j) => String(j + 1)), vals: A._coM.map((r, i) => r.slice(0, -1).map((v, j) => j >= i ? null : v)), fmt: v => v || '', note: scopeNote() + `Nombre de ${({ overlap: 'passages qui se chevauchent', para: 'paragraphes communs', turn: 'tours de parole communs' })[A.coMode]}.` });
   } else if (A.tab === 'time') {
     const { bins, cell, rows } = A._tl; name = 'frise';
-    svg = heatSvg({ title: 'Passages codés dans le temps', rows: rows.map(r => ({ label: r.code.name, depth: r.depth })), cols: bins.map(b => b.label), vals: rows.map(r => bins.map((b, i) => (cell.get(r.code.id + '§' + i) || []).length)), fmt: v => v || '', note: scopeNote() + 'Nombre de passages codés par période ; sous-codes agrégés.' });
+    svg = heatSvg({ title: 'Passages codés dans le temps', rows: rows.map(r => ({ label: codeById(r.code.id).name, depth: r.depth })), cols: bins.map(b => sortieConf(b.label)), vals: rows.map(r => bins.map((b, i) => (cell.get(r.code.id + '§' + i) || []).length)), fmt: v => v || '', note: scopeNote() + 'Nombre de passages codés par période ; sous-codes agrégés.' });
   } else if (A.tab === 'net') { svg = netSvg(); name = 'reseau'; }
   if (!svg) { toast('Pas de figure pour cet onglet'); return; }
   const base = `${safeName(P.name)} — ${name}`;
@@ -519,6 +523,17 @@ if (!A.tab || A.tab === 'matrix') A.tab = localStorage.getItem('glose:anaLast') 
     back();
   };
 }
+/* l'accueil s'ouvre sur une vraie figure : les thèmes (codes de premier niveau, sous-codes compris, comme dans l'arbre) par source.
+   Un clic ouvre la matrice complète. */
+function anaFigure() {
+  const C = new Map(P.codes.map(c => [c.id, c])), haut = c => { const vu = new Set(); while (c?.parentId && C.has(c.parentId) && !vu.has(c.id)) { vu.add(c.id); c = C.get(c.parentId); } return c; };
+  const N = new Map(), D = new Map(), T = new Map(), plus = (M, k) => M.set(k, (M.get(k) || 0) + 1);
+  for (const r of P.refs) { const c = !r.orphan && haut(C.get(r.codeId)); if (!c) continue; plus(N, c.id + '|' + r.docId); plus(T, c.id); plus(D, r.docId); }
+  const tous = P.codes.filter(c => T.get(c.id)), codes = tous.sort((x, y) => T.get(y.id) - T.get(x.id)).slice(0, 7); if (codes.length < 2 || !D.size) return '';
+  const docs = P.documents.filter(d => D.get(d.id)).sort((x, y) => D.get(y.id) - D.get(x.id)).slice(0, 16), n = (c, d) => N.get(c.id + '|' + d.id) || 0, max = Math.max(...codes.flatMap(c => docs.map(d => n(c, d))));
+  return `<button class="afig" data-atab="matrix" aria-label="Ouvrir la matrice : les thèmes principaux, par source"><span class="afl"><b>Où chaque thème pèse</b><span>${tous.length > codes.length ? `Vos ${codes.length} thèmes principaux` : 'Vos thèmes'}, sous-codes compris${docs.length < D.size ? `, dans les ${docs.length} sources les plus codées` : ''}. Plus la case est foncée, plus il y a de passages.</span></span>
+    <span class="afm${docs.length > 5 ? ' droit' : ''}" style="--n:${docs.length}" aria-hidden="true"><span class="afr afh"><em></em>${docs.map(d => `<u title="${esc(d.name)}"><span>${esc(d.name)}</span></u>`).join('')}<s></s></span>${codes.map(c => `<span class="afr" style="--c:${c.color}"><em><i></i>${esc(c.name)}</em>${docs.map(d => { const v = n(c, d); return `<u title="${esc(d.name)} : ${pl(v, 'passage(s)')}"${v ? ` style="--v:${Math.round(22 + 70 * v / max)}%"` : ''}></u>`; }).join('')}<s>${T.get(c.id)}</s></span>`).join('')}</span></button>`;
+}
 function renderAnaHome(C) {
   const last = localStorage.getItem('glose:anaLast');
   const nref = P.refs.filter(r => !r.orphan).length;
@@ -526,6 +541,7 @@ function renderAnaHome(C) {
     <div class="panehead"><h1>Analyses</h1></div>
     <p class="anadesc">${pl(P.documents.length, 'source(s)')} · ${pl(P.codes.length, 'code(s)')} · ${pl(nref, 'passage(s) codé(s)')}. Choisissez un outil ; Glose rouvrira le dernier utilisé.</p>
     ${!nref ? '<div class="empty">' + SV('<path d="M4 19V5M4 19h16"/><path d="M8 15l3-4 3 2 4-6"/>') + '<h3>Rien à analyser pour l’instant</h3><p>Codez quelques passages dans l’onglet Codage : les analyses se rempliront d’elles-mêmes.</p></div>' : ''}
+    ${anaFigure()}
     <div class="agrid">${ANA_GROUPS.map(([g, sub, ks]) => `<section class="agrp" style="--n:${ks.length}"><h2>${g}<span>${sub}</span></h2><div class="acards">${ks.map(k => `<button class="acard${k === last ? ' last' : ''}" data-atab="${k}"><span class="aico">${anaIco(k)}</span><span class="atx"><b>${ANA_INFO[k].t}${k === last ? '<em>dernier utilisé</em>' : ''}</b><span>${ANA_INFO[k].d}</span></span></button>`).join('')}</div></section>`).join('')}</div></div>
   </div>`;
   $$('[data-atab]', C).forEach(b => b.onclick = () => { A.tab = b.dataset.atab; A.sel = null; renderAnalyses(); });

@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'"><title>Glose, lecture du son</title>
+<script>
+// Fenêtre cachée : le lecteur de Chromium décode le fichier et le ramène à 16 kHz, une seule voie. Elle est fermée aussitôt.
+decodeur.surFichier(async data => {
+  try {
+    const b = await new OfflineAudioContext(1, 1, 16000).decodeAudioData(data), V = b.numberOfChannels, C = Array.from({ length: V }, (_, i) => b.getChannelData(i)), PAS = 16000 * 60;
+    for (let i = 0; i < b.length; i += PAS) {
+      const n = Math.min(PAS, b.length - i), s = new Int16Array(n);
+      for (let k = 0; k < n; k++) { let x = 0; for (let v = 0; v < V; v++) x += C[v][i + k]; x /= V; s[k] = Math.max(-32768, Math.min(32767, Math.round(x * 32767))); }
+      await decodeur.ecrire(s.buffer);
+    }
+    decodeur.fini(null);
+  } catch (e) { decodeur.fini(String(e && e.message || e)); }
+});
+</script>

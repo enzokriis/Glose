@@ -42,7 +42,7 @@ const tool = (name, args = {}) => ({ method: 'tools/call', params: { name, argum
   fs.copyFileSync(CORPUS + '/Entretien riche (test).docx', PROJ + '/Confidentiel.docx');
 
   let { app, win, errs } = await launch();
-  await win.click('#newNative'); await win.waitForSelector('#npGo'); await win.fill('#npName', 'Test 3.1'); await win.click('#npGo');
+  await win.click('#newNative'); await win.waitForSelector('#npGo'); await win.fill('#npName', 'Test 3.1'); await win.click('#npGo'); await win.waitForFunction(() => P && !document.documentElement.classList.contains('starting'));
   await win.waitForSelector('#idoit');
   const checked = await win.$$eval('[data-fi]', els => els.map(e => [e.parentElement.textContent.trim(), e.checked]));
   log(JSON.stringify(checked));
@@ -154,7 +154,7 @@ const tool = (name, args = {}) => ({ method: 'tools/call', params: { name, argum
   assert(!all.includes('Dupont') && all.includes('Durand'), 'Claude : pseudonymisation appliquée');
   const r = mcp([{ method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } } }, { method: 'tools/list' }, tool('glose_etat'), tool('glose_lire_source', { source: 'Entretien 01' }), tool('glose_proposer_codages', { propositions: [{ source: 'Entretien 01', paragraphe: 4, citation: 'Le rappel à l’ordre est bien plus courant', code: 'Rappel à l’ordre', justification: 'sanction la plus fréquente' }] })]);
   log(r[3].result.content[0].text.slice(0, 200).replace(/\n/g, ' ⏎ '));
-  assert(r[1].result.tools.length === 14 && /Durand/.test(r[3].result.content[0].text) && !/2017/.test(r[3].result.content[0].text), 'extension MCP : lecture filtrée');
+  assert(r[1].result.tools.length === 17 && /Durand/.test(r[3].result.content[0].text) && !/2017/.test(r[3].result.content[0].text), 'extension MCP : lecture filtrée');
   await win.waitForFunction(() => AI.sugs.length === 1, null, { timeout: 10000 });
   await win.waitForFunction(() => P.journal.some(j => j.kind === 'claude' && /a lu « Entretien 01 »/.test(j.text)), null, { timeout: 10000 });
   assert(true, 'accès de Claude notés dans le journal');
@@ -183,7 +183,8 @@ const tool = (name, args = {}) => ({ method: 'tools/call', params: { name, argum
   assert(dis.includes(true), 'correspondance vers une source non communiquée : impossible à accepter');
   await win.waitForTimeout(2500); const cx = mcp([tool('glose_correspondances')]); log(cx[0].result.content[0].text.slice(0, 160).replace(/\n/g, ' ⏎ ')); assert(/précise/.test(cx[0].result.content[0].text), 'MCP : Claude lit les correspondances');
   await win.evaluate(() => closeModal?.());
-  await win.evaluate(() => aiSetEnabled(false)); await win.waitForTimeout(600);
+  // des propositions attendent encore : Glose demande avant de les effacer
+  await win.evaluate(() => { aiSetEnabled(false); }); await win.waitForSelector('#dlg [data-dok]'); await win.click('#dlg [data-dok]'); await win.waitForTimeout(600);
   const off = mcp([tool('glose_sources')]);
   assert(!fs.existsSync(BR + '/contexte.json') && off[0].result.isError && /désactivé/.test(off[0].result.content[0].text), 'interrupteur : Claude désactivé, plus aucun accès');
 
@@ -191,7 +192,7 @@ const tool = (name, args = {}) => ({ method: 'tools/call', params: { name, argum
   await win.evaluate(() => { setView('code'); openDoc(P.documents.find(x => x.name === 'Confidentiel').id); }); await win.waitForTimeout(300);
   await win.dblclick('.ditem.on .dn'); await win.waitForSelector('#dlgIn'); await win.fill('#dlgIn', 'Entretien 03'); await win.click('#dlg [data-dok]'); await win.waitForTimeout(200);
   assert(await win.evaluate(() => P.documents.some(d => d.name === 'Entretien 03') && !P.documents.some(d => d.name === 'Confidentiel')), 'renommer une source (double-clic)');
-  await win.click('[data-srcmode="folders"]'); await win.click('#newFolder'); await win.waitForSelector('#dlgIn'); await win.fill('#dlgIn', 'Assemblée'); await win.click('#dlg [data-dok]'); await win.waitForTimeout(200);
+  await win.click('[data-act="srcmenu"]'); await win.click('.ctxmenu .ci:has-text("Nouveau dossier")'); await win.waitForSelector('#dlgIn'); await win.fill('#dlgIn', 'Assemblée'); await win.click('#dlg [data-dok]'); await win.waitForTimeout(200);
   await win.evaluate(() => { const f = P.folders[0]; addDocToFolder(P.documents.find(d => d.name === 'Entretien 01').id, f.id); addDocToFolder(P.documents.find(d => d.name === 'Entretien 03').id, f.id); P.folders.push({ id: 'f_q', name: 'Questeurs', parentId: f.id, order: Date.now(), docIds: [] }); addDocToFolder(P.documents.find(d => d.name === 'Entretien 03').id, 'f_q'); renderLeft(); });
   await win.waitForTimeout(300);
   const tree = await win.$$eval('#left .fold .fn', e => e.map(x => x.textContent)); log(JSON.stringify(tree));
@@ -310,9 +311,15 @@ const tool = (name, args = {}) => ({ method: 'tools/call', params: { name, argum
   await win.click('.stnav [data-st="projet"]'); await win.waitForSelector('#stBk', { state: 'attached' });
   await win.screenshot({ path: SHOTS + '/36-reglages.png' });
   await win.evaluate(() => { const r = P.settings; r.readSize = 16.5; savePref('readSize', 16.5); closeModal(); });
-  assert(nTabs === 6 && dark && size, 'réglages : six rubriques, thème, taille du texte avec aperçu');
+  assert(nTabs === (await win.evaluate(() => trPont ? 7 : 6)) && dark && size, 'réglages : ses rubriques (« Transcription » seulement avec le moteur), thème, taille du texte avec aperçu');
   assert(hc, 'réglages : contraste augmenté désactivé par défaut, activable puis retiré');
 
+  // fermer pendant un enregistrement automatique : le dernier changement est écrit aussi, sans fausse alerte
+  const fermeture = await win.evaluate(async () => {
+    SAVE.dirty = true; const p1 = save(); await Promise.resolve(); const enCours = SAVE.saving; P.descriptionEssai = 'dernier mot'; const ok = await save(true); await p1; return { enCours, ok }; });
+  const ecrit = JSON.parse(fs.readFileSync(PROJ + '/projet-glose.json', 'utf8')).descriptionEssai;
+  assert(fermeture.enCours && fermeture.ok && ecrit === 'dernier mot', 'fermer pendant un enregistrement : rien n’est perdu, pas de fausse alerte');
+  await win.evaluate(() => { delete P.descriptionEssai; });
   // garde de version
   mk(ROOT + '/futur'); fs.writeFileSync(ROOT + '/futur/projet-glose.json', JSON.stringify({ app: 'glose', schema: 99, id: 'zz', name: 'Futur', documents: [], codes: [], refs: [] }));
   await win.evaluate(() => closeProject()); await win.waitForTimeout(400);

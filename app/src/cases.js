@@ -65,11 +65,11 @@ function renderCases() {
   $$('[data-kdel]').forEach(b => b.onclick = () => deleteCase(b.dataset.kdel));
   const rs = $('#caseResync'); if (rs) rs.onclick = () => resyncCases(t).catch(e => toast('Resynchronisation impossible : ' + e.message, 'err', 8000));
   const dp = $('#caseDups'); if (dp) dp.onclick = () => showDuplicates(t);
-  const csv = $('#caseCsv'); if (csv) csv.onclick = () => {
-    const q = s => `"${String(s ?? '').replace(/"/g, '""')}"`;
-    const lines = [['Nom', ...t.attrs.map(a => a.name), 'Sources', 'Passages codés'].map(q).join(';'), ...items.map(k => [k.name, ...t.attrs.map(a => k.attrs?.[a.id] || ''), srcs.get(k.id)?.size || 0, pas.get(k.id) || 0].map(q).join(';'))];
-    downloadBlob(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }), `cas-${safeName(t.name)}.csv`);
-  };
+  const csv = $('#caseCsv'); if (csv) csv.onclick = enConf(() => {
+    const q = celluleCsv;
+    const lines = [['Nom', ...caseTypeById(t.id).attrs.map(a => a.name), 'Sources', 'Passages codés'].map(q).join(';'), ...items.map(k => caseById(k.id)).map(k => [k.name, ...t.attrs.map(a => k.attrs?.[a.id] || ''), srcs.get(k.id)?.size || 0, pas.get(k.id) || 0].map(q).join(';'))];
+    downloadBlob(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }), `cas-${safeName(caseTypeById(t.id).name)}.csv`);
+  });
   const cs = $('#cbSet'); if (cs) cs.onclick = () => { const aid = $('#cbAttr').value, v = $('#cbVal').value.trim(); const a = t.attrs.find(x => x.id === aid); if (a?.options && v && !a.options.includes(v) && a.type === 'list') a.options.push(v); pushUndo(); for (const id of CS.sel) { const k = caseById(id); if (k) { k.attrs = k.attrs || {}; k.attrs[aid] = v; } } log(`Cas : « ${a?.name} » = « ${v} » pour ${CS.sel.size} cas`); touch(); toastUndo(`« ${a?.name} » mis à jour pour ${CS.sel.size} cas`); renderCases(); };
   const cd = $('#cbDel'); if (cd) cd.onclick = async () => { const ids = [...CS.sel]; if (!(await askConfirm(`Supprimer ${ids.length} cas ?`, 'Leurs rattachements aux sources, locuteurs et passages seront supprimés. Vous pourrez annuler.', { ok: 'Supprimer', danger: true }))) return; pushUndo(); const set = new Set(ids); P.cases.items = P.cases.items.filter(k => !set.has(k.id)); P.caseLinks = P.caseLinks.filter(l => !set.has(l.caseId)); for (const d of P.documents) { d.caseIds = d.caseIds.filter(k => !set.has(k)); for (const s of Object.values(d.speakers || {})) if (set.has(s.caseId)) s.caseId = null; } log(`${ids.length} cas supprimés`); CS.sel.clear(); touch(); renderLeft(); toastUndo(`${ids.length} cas supprimés`); renderCases(); };
   const cc = $('#cbClear'); if (cc) cc.onclick = () => { CS.sel.clear(); renderCases(); };
@@ -106,9 +106,16 @@ function excelDate(v) {
   if ((m = s.match(/^(\d{4})$/))) return `${m[1]}-01-01`;
   return null;
 }
+/* un tableur peut venir de n'importe qui : ce que la bibliothèque de lecture aurait laissé dans les objets communs de JavaScript
+   à cause d'un fichier trafiqué est retiré aussitôt (la lecture est synchrone) */
+function lireClasseur(data, opt) {
+  const O = Object.prototype, avant = Object.getOwnPropertyDescriptors(O);
+  try { return XLSX.read(data, opt); }
+  finally { for (const k of Reflect.ownKeys(O)) if (!Object.hasOwn(avant, k)) delete O[k]; else if (O[k] !== avant[k].value && 'value' in avant[k]) Object.defineProperty(O, k, avant[k]); }
+}
 async function importCaseTable(file) {
   let wb;
-  try { wb = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true, raw: false, dateNF: 'yyyy-mm-dd' }); } catch (e) { toast('Tableau illisible : ' + e.message, 'err'); return; }
+  try { wb = lireClasseur(await file.arrayBuffer(), { type: 'array', cellDates: true, raw: false, dateNF: 'yyyy-mm-dd' }); } catch (e) { toast('Tableau illisible : ' + e.message, 'err'); return; }
   const st = { sheet: wb.SheetNames[0], nameCol: 0, type: UI.caseType || '__new', newType: file.name.replace(/\.[^.]+$/, ''), cols: null, path: NATIVE ? NATIVE.pathForFile(file) : null };
   const rowsOf = () => XLSX.utils.sheet_to_json(wb.Sheets[st.sheet], { header: 1, raw: true, defval: '' }).filter(r => r.some(c => String(c).trim()));
   const guess = (vals) => {
@@ -183,7 +190,7 @@ function applyCaseRows(t, rows, nameCol, amap) {
 async function resyncCases(t) {
   const s = t.source; if (!s || !NATIVE) return;
   const f = await NATIVE.readFile(s.path); if (!f) throw new Error(`fichier introuvable (${s.path})`);
-  const wb = XLSX.read(f.data, { type: 'array', cellDates: true, raw: false });
+  const wb = lireClasseur(f.data, { type: 'array', cellDates: true, raw: false });
   const ws = wb.Sheets[s.sheet] || wb.Sheets[wb.SheetNames[0]];
   const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' }).filter(r => r.some(c => String(c).trim()));
   const amap = {}; for (const [i, aid] of Object.entries(s.map)) { const a = t.attrs.find(x => x.id === aid); if (a) amap[i] = a; }

@@ -14,7 +14,7 @@ function dialog({ title, message = '', input = null, ok = 'OK', cancel = 'Annule
     const prevFocus = document.activeElement;
     const done = v => { D.style.display = 'none'; D.innerHTML = ''; document.removeEventListener('keydown', key, true); prevFocus?.focus?.(); res(v); };
     const okv = () => input ? ($('#dlgIn').value.trim() || null) : true;
-    const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(input || choices ? null : false); } if (e.key === 'Enter' && !choices) { e.preventDefault(); e.stopPropagation(); done(okv()); } };
+    const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(input || choices ? null : false); } if (e.key === 'Enter' && !choices && !document.activeElement?.closest('#dlg [data-dx]')) { e.preventDefault(); e.stopPropagation(); done(okv()); } };
     document.addEventListener('keydown', key, true);
     D.onclick = e => {
       if (e.target === D) done(input || choices ? null : false);
@@ -130,7 +130,7 @@ const TOUR = [
   ['#center', 'Coder', 'Sélectionnez un passage : une fenêtre propose vos codes. Les touches 1 à 9 appliquent vos codes favoris (★), R répète le dernier code.'],
   ['#left .lsec.codes', 'Codes, cas et mémos', 'Glissez un code sur un autre pour l’y ranger, ou glissez un passage sélectionné sur un code pour le coder.'],
   ['#nav', 'Six espaces', 'Recherche, Analyses (matrices, réseau, frise…), Cas, Méthode (livre de codes, journal, fiabilité) et Exports.'],
-  ['#status', 'Tout est enregistré', 'En continu, avec copies de secours et sauvegardes horodatées. Cliquez ici pour les voir. ' + MOD + 'P ouvre la palette pour aller n’importe où.'],
+  ['.projet', 'Tout est enregistré', 'En continu, avec copies de secours et sauvegardes horodatées : le menu à côté du nom les montre. Un G rouge apparaît en haut à droite si un enregistrement n’a pas pu se faire. ' + MOD + 'P ouvre la palette pour aller n’importe où.'],
 ];
 function startTour(i = 0) {
   const T = $('#tour'); if (i >= TOUR.length) { T.style.display = 'none'; localStorage.setItem('glose:toured', '1'); return; }
