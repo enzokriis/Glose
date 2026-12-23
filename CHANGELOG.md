@@ -1,5 +1,11 @@
 # Journal des versions
 
+## Prochain correctif
+
+### Pour vous
+
+- Colonne de gauche : dans une fenêtre étroite, le « + » à côté de Codes, Cas et Mémos ne dépasse plus de sa barre
+
 ## 4.3.0 · Verbatim
 
 Glose transcrit vos enregistrements sur votre ordinateur. Version complète, à télécharger (enveloppe au niveau 10).

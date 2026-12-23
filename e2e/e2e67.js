@@ -65,6 +65,15 @@ async function systeme() {
     const r = $('.plbar').getBoundingClientRect(); return { r: [r.left, r.right, r.top, r.bottom], b: $$('.plbar [data-plb]').map(x => { const q = x.getBoundingClientRect(); return [q.left, q.right, q.top, q.bottom, x.scrollWidth - x.clientWidth]; }) }; });
   T(pl.b.length === 3 && pl.b.every(q => q[0] >= pl.r[0] && q[1] <= pl.r[1] && q[2] >= pl.r[2] && q[3] <= pl.r[3] && q[4] < 2), 'passages cochés : déplacer, coder et retirer entiers dans le panneau', pl); await w.screenshot({ path: SHOTS + '/3-coches.png' });
 
+  // 2 quater. Codes, Cas, Mémos et « + » tiennent dans leur barre, même étroite et avec de grands nombres
+  for (const L of [1300, 1100]) {
+    await a.evaluate(({ BrowserWindow }, L) => BrowserWindow.getAllWindows()[0].setContentSize(L, 800), L); await W(300);
+    const o = await w.evaluate(() => { const b = $('.ltabs'), q = b.getBoundingClientRect(), n = $$('button', b); n[0].querySelector('span').textContent = 312; n[1].querySelector('span').textContent = 128; n[2].querySelector('span').textContent = 128;
+      return { l: innerWidth, bord: q.right - n[3].getBoundingClientRect().right, coupe: n.slice(0, 3).filter(x => x.scrollWidth > x.clientWidth + 1).length }; });
+    T(o.bord >= 1.5 && !o.coupe, `fenêtre de ${L} : le « + » reste dans la barre, aucun nombre coupé`, o);
+  }
+  await a.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 860)); await w.evaluate(() => renderLeft()); await W(300);
+
   // 3. le système
   await a.evaluate(({ BrowserWindow }) => { const c = BrowserWindow.getAllWindows()[0].webContents, f = c.setAudioMuted; global._rendu = 0; c.setAudioMuted = function (v) { if (v) global._rendu++; return f.call(this, v); }; });
   const rendu = () => a.evaluate(() => global._rendu); await w.evaluate(() => { SON.delai = 900; });

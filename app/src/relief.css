@@ -98,6 +98,12 @@
 /* ───────── fenêtre plus étroite ───────── */
 @media (max-width:1360px){ :root :is(main,header){--lcw:280px;--rcw:280px} :root .hleft{width:238px} :root.native.plat-darwin .hleft{width:168px} :root .projet #pname{max-width:180px} :root #nav button{padding:0 11px} }
 @media (max-width:1200px){ :root :is(main,header){--lcw:248px} :root .hleft{width:206px} :root.native.plat-darwin .hleft{width:136px} :root .navbtns{display:none} :root .projet #pname{max-width:130px} :root #nav button{padding:0 9px} :root #left .ltabs>button:not(.icon){padding-inline:6px!important} }
+/* champ de recherche : même arrondi que le bouton posé dedans (rayons concentriques) */
+:root .sbar{border-radius:99px!important}
+/* Codes, Cas, Mémos et « + » : tout tient dans la barre quand la colonne est étroite. Avec de très grands nombres, c'est le nombre d'un
+   onglet non choisi qui s'efface en entier (il passe à une seconde ligne, cachée) : ni bouton qui dépasse, ni nombre coupé */
+@media (max-width:1360px){ :root #left .ltabs>button:not(.icon){flex:1 1 auto;min-width:min-content;flex-wrap:wrap;align-content:flex-start;overflow:hidden;line-height:24px!important;padding-inline:4px!important;column-gap:4px} :root #left .ltabs>button:not(.icon) span{line-height:24px!important} :root #left .ltabs>button.on{flex-shrink:0} :root #left .ltabs>button:not(.icon,.on)~button:not(.icon,.on){flex-shrink:1000000} }
+@media (max-width:1200px){ :root #left .ltabs .icon{margin-left:0} }
 @media (max-width:1120px){ :root header{gap:6px} :root #nav{margin-left:0} :root #nav button{padding:0 7px} :root header .aipill{padding:0 9px;font-size:0;gap:4px} :root header .aipill b{font-size:var(--t-micro)} }
 @media (max-width:1040px){ :root .projet #pname{display:none} } /* un nom coupé à trois lettres ne dit rien : son menu reste */
 
