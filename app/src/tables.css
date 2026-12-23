@@ -19,9 +19,7 @@
 :root .qctl{gap:10px 16px;margin:2px 0 16px;font:400 var(--t-meta) var(--sans);color:var(--mute)}
 :root .qctl label{display:inline-flex;align-items:center;gap:7px}
 :root .qctl label.chk{color:var(--ink2)}
-:root .figb{display:inline-flex;gap:2px;margin-left:auto}
-:root .figb .btn{background:transparent;box-shadow:none;color:var(--ink2)}
-:root .figb .btn:hover{background:var(--hover);box-shadow:none;color:var(--ink)}
+:root .figb{display:inline-flex;gap:6px;margin-left:auto} /* exports : de vrais boutons, comme les autres (Enzo, 23 décembre 2026) */
 
 /* conteneur : défile, sans cadre */
 :root .qwrap{border:0;border-radius:0;background:none;max-height:calc(100vh - 300px);padding-bottom:2px}

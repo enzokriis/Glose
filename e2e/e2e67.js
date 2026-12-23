@@ -74,6 +74,11 @@ async function systeme() {
   }
   await a.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 860)); await w.evaluate(() => renderLeft()); await W(300);
 
+  // 2 quinquies. Analyses : les exports se voient comme des boutons, « Filtrer » respire autant à gauche qu'un autre
+  await w.evaluate(() => { setView('analyses'); A.tab = 'matrix'; renderAnalyses(); }); await W(300);
+  const ex = await w.evaluate(() => ({ b: $$('.figb .btn').map(x => { const c = getComputedStyle(x); return c.boxShadow !== 'none' && c.backgroundColor !== 'rgba(0, 0, 0, 0)'; }), f: parseFloat(getComputedStyle($('[data-scopeopen]')).paddingLeft) }));
+  T(ex.b.length === 3 && ex.b.every(Boolean) && ex.f >= 10, 'exports en boutons, marge de « Filtrer »', ex); await w.evaluate(() => { setView('code'); }); await W(300);
+
   // 3. le système
   await a.evaluate(({ BrowserWindow }) => { const c = BrowserWindow.getAllWindows()[0].webContents, f = c.setAudioMuted; global._rendu = 0; c.setAudioMuted = function (v) { if (v) global._rendu++; return f.call(this, v); }; });
   const rendu = () => a.evaluate(() => global._rendu); await w.evaluate(() => { SON.delai = 900; });

@@ -6,6 +6,7 @@
 
 - Colonne de gauche : dans une fenêtre étroite, le « + » à côté de Codes, Cas et Mémos ne dépasse plus de sa barre
 - Les deux panneaux suivent la courbe de la fenêtre du Mac : arrondis accordés, marge plus fine
+- Analyses : les exports (CSV, SVG, PNG, Excel, Word) sont de vrais boutons ; « Filtrer » a la même marge que les autres
 
 ## 4.3.0 · Verbatim
 

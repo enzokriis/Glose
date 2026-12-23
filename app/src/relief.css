@@ -248,7 +248,8 @@
 :root .memocard,:root.dark .memocard{border:0;border-radius:14px;padding:16px 18px;background:var(--pan);box-shadow:var(--h1)} :root .memocard:hover{box-shadow:var(--h2)} :root #center .memocard h3{font:600 15px/1.3 var(--serif)!important}
 :root :is(.tabs2,.toolsw) button.on,:root.dark :is(.tabs2,.toolsw) button.on{color:var(--ink)!important} /* le choix se lit au relief, comme dans la barre ; le rouge reste à l'icône */
 :root #palette .pbox,:root.opaque #palette .pbox{background:var(--pan-haut);box-shadow:var(--h3);-webkit-backdrop-filter:none;backdrop-filter:none}
-:root .scope.compact .lnk{padding:0 8px 0 11px}
+/* un mot et une icône : la marge d'un bouton à texte, pas celle d'un bouton à icône seule (:only-child ne compte pas le texte) */
+:root .scope.compact button.lnk:not(.txt){padding:0 8px 0 12px} :root .qbuild #qadd.lnk{padding:0 12px 0 8px}
 /* pied des fenêtres, comme sur le Mac : les commandes annexes à gauche ; à droite, Annuler puis l'action principale */
 :root .mbox:not(.settings) .btnrow:has(>.btn.primary){display:flex;align-items:center;width:100%}
 :root .mbox:not(.settings) .btnrow:has(>.btn.primary)>.btn.primary{order:9} :root .mbox .btnrow:has(>.btn.primary)>[data-mclose]{order:8;margin-left:auto}
