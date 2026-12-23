@@ -24,17 +24,20 @@
 :root #app,:root.vibrant #app,:root.opaque #app{background:var(--paper)}
 :root #app{grid-template-rows:54px minmax(0,1fr)}
 :root :is(main,header){--lcw:300px;--rcw:300px}
+/* rayons concentriques : la fenêtre du Mac (macOS 26, sans barre d'outils native) a un angle de 16 px, mesuré sur une capture ;
+   une colonne posée à --bord du cadre a donc un angle de 16 px moins --bord */
+:root{--bord:6px;--coin:calc(16px - var(--bord))}
 /* la colonne de gauche monte jusqu'en haut : les trois boutons de la fenêtre et le nom « Glose. » s'y posent */
-:root #left,:root.dark #left,:root.opaque #left{margin:-44px 0 10px 10px;width:calc(var(--lcw) - 14px);padding-top:46px;border-radius:18px;background:var(--pan);box-shadow:var(--h2)}
-:root #right{margin:-44px 10px 10px 0;width:calc(var(--rcw) - 14px);border-radius:18px;background:var(--pan);box-shadow:var(--h2)}
+:root #left,:root.dark #left,:root.opaque #left{margin:calc(var(--bord) - 54px) 0 var(--bord) var(--bord);width:calc(var(--lcw) - 4px - var(--bord));padding-top:calc(56px - var(--bord));border-radius:var(--coin);background:var(--pan);box-shadow:var(--h2)}
+:root #right{margin:calc(var(--bord) - 54px) var(--bord) var(--bord) 0;width:calc(var(--rcw) - 4px - var(--bord));border-radius:var(--coin);background:var(--pan);box-shadow:var(--h2)}
 /* les deux colonnes commencent à la même hauteur : à droite, l'état de l'enregistrement et les outils se posent en haut du panneau ;
    le contenu défile dessous, sans passer derrière eux */
-:root #right::before{content:"";display:block;position:sticky;top:0;z-index:4;height:44px;background:var(--pan)}
+:root #right::before{content:"";display:block;position:sticky;top:0;z-index:4;height:calc(54px - var(--bord));background:var(--pan)}
 :root #center{margin:0;border-radius:0;background:none;box-shadow:none}
 :root #left,:root #right{z-index:3} /* leur ombre passe au-dessus de la page */
 
 /* ───────── la barre ───────── */
-:root header{position:relative;z-index:6;display:flex;align-items:center;gap:8px;padding:1px 10px 0 26px;overflow:visible;pointer-events:none}
+:root header{position:relative;z-index:6;display:flex;align-items:center;gap:8px;padding:1px var(--bord) 0 26px;overflow:visible;pointer-events:none}
 :root.native.plat-darwin header{padding-left:96px}
 :root header>*{pointer-events:auto;flex:none}
 :root .hleft{container-type:normal;overflow:visible;width:calc(var(--lcw,300px) - 42px);justify-content:space-between;gap:0}
@@ -47,7 +50,7 @@
 :root #nav{height:34px;box-sizing:border-box;padding:3px;margin-left:4px}
 :root #nav button.on{background:var(--choix);box-shadow:none;font-weight:600}
 :root .aipill,:root .hright{margin-left:auto} :root .aipill:not([style*=none])+.hright{margin-left:0}
-:root .hright{flex:none;box-sizing:border-box;width:calc(var(--rcw) - 14px);padding:0 8px 0 10px;justify-content:flex-end;gap:2px}
+:root .hright{flex:none;box-sizing:border-box;width:calc(var(--rcw) - 4px - var(--bord));padding:0 8px 0 10px;justify-content:flex-end;gap:2px}
 /* panneau déplié : le G en tête, dans l'axe du contenu (comme « Glose. » à gauche), les commandes au même pas jusqu'au bord droit */
 :root body:not(.noinsp) .hright{gap:0;padding:0 11px 0 9px} :root body:not(.noinsp) .hright #status{margin-right:auto}
 :root body:not(.noinsp) .hright .tgroup{padding:0;gap:0} :root body:not(.noinsp) .hright :is(.tgroup .icon,.pal){width:32px;height:32px;min-width:0;padding:0;display:grid;place-items:center}

@@ -216,7 +216,7 @@ Les codes portent leurs propres teintes, tirées d'une palette de 50 couleurs no
 ## Layout
 
 - Fenêtre à trois colonnes : gauche 270 px (sources et codes), centre fluide (la page), droite 340 px (inspecteur) ; barre d'outils de 56 px sans bordure, qui sert aussi de zone de déplacement de la fenêtre.
-- Les colonnes flottent avec 12 px de marge sur la fenêtre ; la page centrale a ses coins arrondis (16 px).
+- Les colonnes flottent à 6 px du cadre de la fenêtre, avec un angle de 10 px, concentrique à celui de la fenêtre du Mac (16 px).
 - Grille de 4 px ; lignes de liste de 28 à 30 px ; marges intérieures de 8 à 18 px.
 - Sous 1360 px de large, les colonnes passent à 250 et 316 px, le statut garde son mot (sans l'heure) et les onglets se resserrent. Quand la page fait moins de 760 px, le texte n'est plus justifié (pas de lézardes).
 
@@ -234,7 +234,7 @@ Profondeur douce et structurelle : des filets d'un demi-pixel et des ombres long
 
 ## Shapes
 
-Rayons fermés : 4 / 8 / 12 / 16 px et pilule (99 px). Pilule pour les boutons, menus, onglets principaux et puces ; 8 px pour les champs, lignes de liste et contrôles segmentés ; 16 px pour les colonnes et la page ; 18 px pour la fenêtre de codage. Une seule épaisseur de cadre : le panneau ; à l'intérieur, des filets plutôt que des boîtes.
+Rayons fermés : 4 / 8 / 12 / 16 px et pilule (99 px). Pilule pour les boutons, menus, onglets principaux et puces ; 8 px pour les champs, lignes de liste et contrôles segmentés ; 10 px pour les colonnes (angle de la fenêtre moins la marge) ; 18 px pour la fenêtre de codage. Une seule épaisseur de cadre : le panneau ; à l'intérieur, des filets plutôt que des boîtes.
 
 ## Components
 

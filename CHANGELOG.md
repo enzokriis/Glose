@@ -5,6 +5,7 @@
 ### Pour vous
 
 - Colonne de gauche : dans une fenêtre étroite, le « + » à côté de Codes, Cas et Mémos ne dépasse plus de sa barre
+- Les deux panneaux suivent la courbe de la fenêtre du Mac : arrondis accordés, marge plus fine
 
 ## 4.3.0 · Verbatim
 
