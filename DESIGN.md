@@ -234,7 +234,7 @@ Profondeur douce et structurelle : des filets d'un demi-pixel et des ombres long
 
 ## Shapes
 
-Rayons fermés : 4 / 8 / 12 / 16 px et pilule (99 px). Pilule pour les boutons, menus, onglets principaux et puces ; sélecteurs horizontaux ; 8 px pour les champs et lignes de liste ; 10 px pour les colonnes (angle de la fenêtre moins la marge) ; 18 px pour la fenêtre de codage. Une seule épaisseur de cadre : le panneau ; à l'intérieur, des filets plutôt que des boîtes.
+Rayons fermés : 4 / 8 / 12 / 16 px et pilule (99 px). Pilule pour les boutons, menus, onglets principaux et puces ; sélecteurs horizontaux ; lignes des colonnes de gauche ; 8 px pour les champs et les menus déroulants ; 10 px pour les colonnes (angle de la fenêtre moins la marge) ; 18 px pour la fenêtre de codage. Une seule épaisseur de cadre : le panneau ; à l'intérieur, des filets plutôt que des boîtes.
 
 ## Components
 

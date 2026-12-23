@@ -79,7 +79,6 @@
 :root #left{--mute:#57524b;--faint:#57524b} :root.dark #left{--mute:#b0aaa2;--faint:#b0aaa2} :root.hc #left{--mute:var(--ink2);--faint:var(--ink2)}
 :root #left input.filter{border-radius:99px!important}
 :root #left .ctools{gap:4px;padding-inline:8px 9px} :root #left .ltabs{margin-inline:8px} :root #left .dstf{margin-inline:-4px} /* un seul bord avec les lignes de liste ; les « + » et « ··· » sur un même axe */
-:root #left :is(.ditem.on,.cnode.on,.cnode.sel){background:var(--choix)}
 :root #left .ditem.on .dn,:root #left :is(.cnode.on,.cnode.sel) .cn{font-weight:600;color:var(--choix-ink)}
 :root #left .ditem.on .kind{background-color:var(--choix-ink)}
 :root #left :is(.cnode.on,.cnode.sel,.ditem.on) .cnt{color:var(--ink2)}
@@ -299,7 +298,7 @@
 :root .trfant.trbar{border-radius:99px;overflow:hidden} :root .trfant.trbar[data-vif] i{background:var(--rub);transition:width .3s ease-out!important}
 
 /* ───────── sélecteurs : tous en pilule, comme les onglets du haut (Enzo, 23 décembre 2026) ─────────
-   la barre et la pastille partagent le même centre d'arrondi ; les listes verticales (menu des Réglages) gardent leurs 8 px */
+   la barre et la pastille partagent le même centre d'arrondi */
 :root :is(.dstf,.ltabs,.pop-tabs,.tabs2,.seg3,.subtabs,.toolsw,.seg:has(>button)){border-radius:99px}
 :root :is(.dstf,.ltabs,.pop-tabs,.tabs2,.seg3,.subtabs,.toolsw,.seg)>button:not(.icon){border-radius:99px!important}
 :root :is(.pop-tabs,.tabs2,.seg3)>button{padding-inline:12px!important}
@@ -310,3 +309,10 @@
 
 /* liste des codes : au repos, le nom prend toute la place ; l'étoile et la marque « sans définition » viennent au survol */
 :root .cnode:not(:hover,:focus-within,:focus) :is(.nodef,.fav:not(.on)){display:none} :root .cnode .nodef{color:var(--mute)}
+
+/* colonne de gauche : la ligne choisie est la même pastille claire que dans les sélecteurs (Enzo, 23 décembre 2026) */
+:root #left :is(.ditem,.cnode){border-radius:99px} :root #left .ditem{padding-inline:10px!important} :root #left .cnode{padding-right:10px!important}
+:root #left :is(.ditem.on,.cnode.on,.cnode.sel){background:var(--seg-on);box-shadow:var(--h1),0 2px 5px -1px rgba(36,32,28,.16)}
+:root.dark #left :is(.ditem.on,.cnode.on,.cnode.sel){box-shadow:var(--h1),0 2px 5px -1px rgba(0,0,0,.45)}
+:root .stnav button{border-radius:99px;padding-inline:12px} :root .stnav button.on{background:var(--seg-on);box-shadow:var(--h1),0 2px 5px -1px rgba(36,32,28,.16)} /* menu des Réglages : pareil */
+:root.hc #left :is(.ditem.on,.cnode.on,.cnode.sel){box-shadow:inset 0 0 0 2px var(--rub)}

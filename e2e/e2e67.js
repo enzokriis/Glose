@@ -88,6 +88,7 @@ async function systeme() {
   T(ex.b.length === 3 && ex.b.every(Boolean) && ex.f >= 10, 'exports en boutons, marge de « Filtrer »', ex);
   const al = await w.evaluate(() => { const q = s => $('#left ' + s).getBoundingClientRect(), axe = s => (q(s).left + q(s).right) / 2; return { g: ['.ltabs', '.ctools .filter', '.cnode'].map(s => q(s).left), d: ['.ltabs', '.cnode'].map(s => q(s).right), axes: ['.lhead .icon:last-of-type', '.ltabs .icon', '.ctools .icon'].map(axe) }; });
   T([al.g, al.d, al.axes].every(v => Math.max(...v) - Math.min(...v) < .6), 'colonne de gauche : barres, recherche et lignes sur un même bord, boutons sur un même axe', al);
+  T(await w.evaluate(() => { const c = getComputedStyle($('#left .ditem.on')), s = getComputedStyle($('.ltabs button.on')); return parseFloat(c.borderRadius) >= 14 && c.backgroundColor === s.backgroundColor && c.boxShadow !== 'none'; }), 'source choisie : même pastille que les sélecteurs');
   T(await w.evaluate(() => parseFloat(getComputedStyle($('.toolsw')).borderRadius) >= 14 && parseFloat(getComputedStyle($('.ltabs button.on')).borderRadius) >= 12), 'sélecteurs en pilule');
   const cb = await w.evaluate(() => {
     const c = createCode('Perception de la neutralité du président au fil des séances publiques', null, true); renderLeft(); setView('method');
