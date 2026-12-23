@@ -19,5 +19,7 @@ const attendre = async (f, ms = 15000) => { const t = Date.now(); while (Date.no
   await w.evaluate(() => aiSetEnabled(false)); await w.waitForTimeout(2000); T(!fs.existsSync(CTX), 'Claude désactivé pendant cette écriture : le fichier ne revient pas');
   await activer(); T(await attendre(() => fs.existsSync(CTX)), 'réactivé : la vue est de nouveau écrite');
   await w.evaluate(() => { aiWriteContext(true); }); await w.waitForTimeout(300); await w.evaluate(() => closeProject(true)); await w.waitForTimeout(2000); T(!fs.existsSync(CTX), 'projet fermé pendant une écriture : rien ne reste');
-  T(!errs.length, 'aucune erreur de page', errs); console.log(`${ok} ✓, ${ko} ✗`); await app.evaluate(({ app }) => app.exit(0)).catch(() => { }); fs.rmSync(TMP, { recursive: true, force: true }); process.exit(ko ? 1 : 0);
+  T(!errs.length, 'aucune erreur de page', errs); console.log(`${ok} ✓, ${ko} ✗`); await app.evaluate(({ app }) => app.exit(0)).catch(() => { });
+  try { fs.rmSync(TMP, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); } catch (e) { console.log('dossier d’essai laissé : ' + e.code); } // Windows tient encore le cache un instant
+  process.exit(ko ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
