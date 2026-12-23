@@ -274,6 +274,11 @@ jobs:
         timeout-minutes: 6
         run: node e2e67.js
         env: { GLOSE_APP: '${{ github.workspace }}/desktop', GLOSE_SHOTS: '${{ runner.temp }}/shots' }
+      # deux suites essaient l'interface seule, dans Chromium
+      - name: Chromium pour les essais de l'interface seule
+        if: always()
+        working-directory: e2e
+        run: npx playwright install chromium
       - name: Exports confidentiels, noms sous toutes leurs écritures
         if: always()
         working-directory: e2e
