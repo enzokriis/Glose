@@ -54,6 +54,9 @@ visible sans défiler. Règle complète : `design/annonce/LISEZ-MOI.md`.
   (8 px avec la grille). Deux arrondis égaux emboîtés donnent un coin « épais » qui se voit.
   **La fenêtre compte aussi** : celle de Glose a un angle de 16 px sous macOS 26 (mesuré sur une capture) ; les colonnes, posées à 6 px
   du cadre (`--bord`), ont donc un angle de 10 px (`--coin`). Changer l'un change l'autre. Un cran hors de la grille, pour cette raison seule.
+- **Sélecteurs horizontaux : tous en pilule**, barre et pastille (Enzo, 23 décembre 2026). Les listes verticales gardent 8 px.
+- Un nom écrit par l'utilisateur n'est jamais coupé net : il passe à la ligne, ou finit par « … » avec le nom entier au survol.
+- Une marque utile seulement au moment d'agir (étoile, « sans définition » dans la colonne) vient au survol.
 - Une commande a l'air d'un bouton : pas de texte nu cliquable pour un export (Enzo, 23 décembre 2026).
 - Filets plutôt que cadres ; un seul niveau de cadre (le panneau). Hauteurs de contrôle : 26 et 30 px,
   grille de 4 px.

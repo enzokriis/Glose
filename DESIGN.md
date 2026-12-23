@@ -109,12 +109,12 @@ components:
     height: "36px"
   segmented:
     backgroundColor: "{colors.fill}"
-    rounded: "{rounded.sm}"
+    rounded: "{rounded.pill}"
     padding: "2px"
   segmented-item-on:
     backgroundColor: "#ffffff"
     textColor: "{colors.ink}"
-    rounded: "6.5px"
+    rounded: "{rounded.pill}"
     height: "24px"
   nav-tab-on:
     backgroundColor: "#ffffff"
@@ -234,7 +234,7 @@ Profondeur douce et structurelle : des filets d'un demi-pixel et des ombres long
 
 ## Shapes
 
-Rayons fermés : 4 / 8 / 12 / 16 px et pilule (99 px). Pilule pour les boutons, menus, onglets principaux et puces ; 8 px pour les champs, lignes de liste et contrôles segmentés ; 10 px pour les colonnes (angle de la fenêtre moins la marge) ; 18 px pour la fenêtre de codage. Une seule épaisseur de cadre : le panneau ; à l'intérieur, des filets plutôt que des boîtes.
+Rayons fermés : 4 / 8 / 12 / 16 px et pilule (99 px). Pilule pour les boutons, menus, onglets principaux et puces ; sélecteurs horizontaux ; 8 px pour les champs et lignes de liste ; 10 px pour les colonnes (angle de la fenêtre moins la marge) ; 18 px pour la fenêtre de codage. Une seule épaisseur de cadre : le panneau ; à l'intérieur, des filets plutôt que des boîtes.
 
 ## Components
 
@@ -242,7 +242,7 @@ Rayons fermés : 4 / 8 / 12 / 16 px et pilule (99 px). Pilule pour les boutons, 
 Pilules discrètes en relief. 26 px de haut (36 px pour la version grande), fond opaque, filet d'un demi-pixel, texte 12 px 500. Survol : fond papier et ombre un peu plus nette. Appui : réduction à 98 %. **Principal** : fond rouge de rubrique, texte #fffaf6, un seul par vue. **Danger** : texte rouge sans fond. **Fantôme** : sans fond ni filet.
 
 ### Contrôle segmenté
-Un seul style pour tous les sélecteurs à onglets : rail d'encre à 5 % (rayon 8 px, 2 px de marge intérieure), segment actif blanc levé (rayon 6,5 px, 24 px de haut). Sur un onglet de page, le texte et l'icône actifs passent en rouge de rubrique.
+Un seul style pour tous les sélecteurs à onglets : rail d'encre à 5 % en pilule (2 px de marge intérieure), segment actif blanc levé en pilule (24 px de haut), texte encre. Sur un onglet de page, seule l'icône active passe en rouge de rubrique.
 
 **Tous les sélecteurs à pastille glissent, et tous de la même façon** (règle d'Enzo, décembre 2026 : l'application doit faire ressentir sa fluidité). Quand on change de choix, la pastille va de l'ancien au nouveau en 190 ms (`cubic-bezier(.2,.7,.2,1)`), à l'horizontale ou à la verticale, en prenant en route l'aspect d'arrivée (« Traitée » passe au vert) ; les libellés ne font aucun fondu. C'est un composant commun (`app/src/finition.js`, « la pastille des sélecteurs glisse ») : un conteneur de boutons dont un seul est choisi (classe `.on`, ou `aria-selected` / `aria-pressed` / `aria-checked`) et se distingue par son fond ou son ombre glisse d'office, sans rien déclarer. Exceptions explicites : interrupteurs indépendants (`.tgl`), nuancier (`.swatches`), et tout conteneur marqué `data-noglide`. Coupé quand les animations le sont.
 

@@ -303,3 +303,9 @@ function plier(el, cls, on) {
   a.oncancel = () => fades.forEach(f => f.cancel());
   a.onfinish = () => { if (el._pli !== a) return; el._pli = null; el.classList.remove('pliant'); el.classList.toggle(cls, on); a.cancel(); };
 }
+
+/* ---------- 8. un nom coupé dans la colonne de gauche se lit en entier au survol ---------- */
+document.addEventListener('pointerover', e => {
+  const n = e.target.closest?.('#left :is(.cn,.dn,.fn)'); if (!n || n.parentElement.title) return;
+  n.title = n.scrollWidth > n.clientWidth ? n.textContent.trim() : '';
+});

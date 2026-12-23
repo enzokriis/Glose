@@ -106,7 +106,8 @@
 /* Codes, Cas, Mémos et « + » : tout tient dans la barre quand la colonne est étroite. Avec de très grands nombres, c'est le nombre d'un
    onglet non choisi qui s'efface en entier (il passe à une seconde ligne, cachée) : ni bouton qui dépasse, ni nombre coupé */
 @media (max-width:1360px){ :root #left .ltabs>button:not(.icon){flex:1 1 auto;min-width:min-content;flex-wrap:wrap;align-content:flex-start;overflow:hidden;line-height:24px!important;padding-inline:4px!important;column-gap:4px} :root #left .ltabs>button:not(.icon) span{line-height:24px!important} :root #left .ltabs>button.on{flex-shrink:0} :root #left .ltabs>button:not(.icon,.on)~button:not(.icon,.on){flex-shrink:1000000} }
-@media (max-width:1200px){ :root #left .ltabs .icon{margin-left:0} }
+:root #left .ltabs>button.on{padding-inline:10px!important}
+@media (max-width:1200px){ :root #left .ltabs{margin-inline:8px} :root #left .dstf{margin-inline:-4px} :root #left .ctools{padding-inline:8px} :root #left .ltabs .icon{margin-left:0} :root #left .ltabs>button.on{padding-inline:8px!important} }
 @media (max-width:1120px){ :root header{gap:6px} :root #nav{margin-left:0} :root #nav button{padding:0 7px} :root header .aipill{padding:0 9px;font-size:0;gap:4px} :root header .aipill b{font-size:var(--t-micro)} }
 @media (max-width:1040px){ :root .projet #pname{display:none} } /* un nom coupé à trois lettres ne dit rien : son menu reste */
 
@@ -246,7 +247,7 @@
 :root .lpill.lcode{border:0!important;box-shadow:none;padding-left:9px} :root .lpill.lcode::before{content:"";display:inline-block;flex:none;width:8px;height:8px;margin-right:6px;border-radius:50%;background:var(--c)} :root.hc .lpill.lcode{box-shadow:inset 0 0 0 1px var(--line2)}
 :root #anabody .chips:has(+.fw){margin-bottom:16px} :root .frame tbody th.rh{text-align:left}
 :root .memocard,:root.dark .memocard{border:0;border-radius:14px;padding:16px 18px;background:var(--pan);box-shadow:var(--h1)} :root .memocard:hover{box-shadow:var(--h2)} :root #center .memocard h3{font:600 15px/1.3 var(--serif)!important}
-:root :is(.tabs2,.toolsw) button.on,:root.dark :is(.tabs2,.toolsw) button.on{color:var(--ink)!important} /* le choix se lit au relief, comme dans la barre ; le rouge reste à l'icône */
+:root :is(.tabs2,.toolsw,.subtabs) button.on,:root.dark :is(.tabs2,.toolsw,.subtabs) button.on{color:var(--ink)!important} /* le choix se lit au relief, comme dans la barre ; le rouge reste à l'icône */
 :root #palette .pbox,:root.opaque #palette .pbox{background:var(--pan-haut);box-shadow:var(--h3);-webkit-backdrop-filter:none;backdrop-filter:none}
 /* un mot et une icône : la marge d'un bouton à texte, pas celle d'un bouton à icône seule (:only-child ne compte pas le texte) */
 :root .scope.compact button.lnk:not(.txt){padding:0 8px 0 12px} :root .qbuild #qadd.lnk{padding:0 12px 0 8px}
@@ -292,3 +293,16 @@
 :root .mb-play{transition:transform var(--d-2) var(--e-out)} :root .mb-play:hover{transform:none;filter:brightness(1.07)} :root .mb-play:active{transform:scale(.93)} :root.nomotion .mb-play{transition:none}
 :root .trfant{position:fixed;z-index:5;margin:0!important;pointer-events:none;box-sizing:border-box}
 :root .trfant.trbar{border-radius:99px;overflow:hidden} :root .trfant.trbar[data-vif] i{background:var(--rub);transition:width .3s ease-out!important}
+
+/* ───────── sélecteurs : tous en pilule, comme les onglets du haut (Enzo, 23 décembre 2026) ─────────
+   la barre et la pastille partagent le même centre d'arrondi ; les listes verticales (menu des Réglages) gardent leurs 8 px */
+:root :is(.dstf,.ltabs,.pop-tabs,.tabs2,.seg3,.subtabs,.toolsw,.seg:has(>button)){border-radius:99px}
+:root :is(.dstf,.ltabs,.pop-tabs,.tabs2,.seg3,.subtabs,.toolsw,.seg)>button:not(.icon){border-radius:99px!important}
+:root :is(.pop-tabs,.tabs2,.seg3)>button{padding-inline:12px!important}
+:root .pop-tabs>.pop-k{border-radius:99px;margin-right:4px}
+
+/* livre de codes : un nom long passe à la ligne, il ne se coupe pas ; le point « sans définition » garde sa place à droite */
+:root .cbtoc a{white-space:normal;overflow:visible;overflow-wrap:anywhere;align-items:flex-start;line-height:1.35} :root .cbtoc a i{margin-top:4px} :root .cbtoc a.nodef::after{margin-top:5px}
+
+/* liste des codes : au repos, le nom prend toute la place ; l'étoile et la marque « sans définition » viennent au survol */
+:root .cnode:not(:hover,:focus-within,:focus) :is(.nodef,.fav:not(.on)){display:none} :root .cnode .nodef{color:var(--mute)}

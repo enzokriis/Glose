@@ -7,6 +7,9 @@
 - Colonne de gauche : dans une fenêtre étroite, le « + » à côté de Codes, Cas et Mémos ne dépasse plus de sa barre
 - Les deux panneaux suivent la courbe de la fenêtre du Mac : arrondis accordés, marge plus fine
 - Analyses : les exports (CSV, SVG, PNG, Excel, Word) sont de vrais boutons ; « Filtrer » a la même marge que les autres
+- Tous les sélecteurs sont en pilule, comme les onglets du haut
+- Livre de codes : un nom long passe à la ligne au lieu d’être coupé, et le point « sans définition » reste visible
+- Liste des codes : les noms ont plus de place, l’étoile et la marque « sans définition » viennent au survol ; un nom coupé se lit en entier au survol
 
 ## 4.3.0 · Verbatim
 
